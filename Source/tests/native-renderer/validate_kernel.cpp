@@ -63,7 +63,7 @@ int main(){
     VkFenceCreateInfo fi{VK_STRUCTURE_TYPE_FENCE_CREATE_INFO};VkFence fence{};check(vkCreateFence(device,&fi,nullptr,&fence),"create fence");
     std::mt19937 rng(0x6A7E2026);auto random_float=[&](float scale){return bits((float(int(rng()%20001)-10000)/10000.f)*scale);};
     unsigned cases=0;uint64_t vertices=0,words=0;
-    for(unsigned iteration=0;iteration<16;++iteration)for(bool tangent:{false,true})for(unsigned n:{1u,63u,64u,65u,513u,4096u}){
+    for(bool seeded:{false,true})for(unsigned iteration=0;iteration<16;++iteration)for(bool tangent:{false,true})for(unsigned n:{1u,63u,64u,65u,513u,4096u}){
         constexpr unsigned matrices=97;for(unsigned k=0;k<matrices*16;++k)palette[k]=random_float(k%4==3?1000.f:2.f);
         unsigned input_words=tangent?20:16,output_words=tangent?12:8;
         for(unsigned k=0;k<n;++k){auto* v=source+k*input_words;for(unsigned j=0;j<input_words;++j)v[j]=random_float(2.f);v[0]=random_float(10000.f);v[1]=random_float(10000.f);v[2]=random_float(10000.f);v[3]=bits((k&1)?1.f:0.f);unsigned at=tangent?12:8;for(unsigned j=0;j<4;++j)v[at+4+j]=rng()%matrices;}
@@ -85,7 +85,8 @@ int main(){
         for(unsigned k=0;k<n*output_words+64;++k)destination[k]=rng();for(unsigned k=0;k<n;++k){preserved[k*(tangent?2:1)]=destination[k*output_words+7];if(tangent)preserved[k*2+1]=destination[k*output_words+11];}
         std::vector<uint32_t> expected(destination,destination+n*output_words+64);reference(source,palette,expected.data(),n,tangent);
         check(vkResetCommandBuffer(cb,0),"reset CB");VkCommandBufferBeginInfo begin{VK_STRUCTURE_TYPE_COMMAND_BUFFER_BEGIN_INFO};begin.flags=VK_COMMAND_BUFFER_USAGE_ONE_TIME_SUBMIT_BIT;check(vkBeginCommandBuffer(cb,&begin),"begin CB");
-        experimental_skin::Parameters parameters{address,address+(1u<<20),address+(2u<<20),address+(3u<<20),n,matrices};pipeline.record(cb,parameters,tangent);
+        experimental_skin::Parameters parameters{address,address+(1u<<20),address+(2u<<20),address+(3u<<20),n,matrices};if(seeded){parameters.preserved=0;for(unsigned k=0;k<n*(tangent?2:1);++k)preserved[k]^=0xffffffffu;}
+        pipeline.record(cb,parameters,tangent,true,seeded);
         VkMemoryBarrier barrier{VK_STRUCTURE_TYPE_MEMORY_BARRIER};barrier.srcAccessMask=VK_ACCESS_SHADER_WRITE_BIT;barrier.dstAccessMask=VK_ACCESS_HOST_READ_BIT;vkCmdPipelineBarrier(cb,VK_PIPELINE_STAGE_COMPUTE_SHADER_BIT,VK_PIPELINE_STAGE_HOST_BIT,0,1,&barrier,0,nullptr,0,nullptr);check(vkEndCommandBuffer(cb),"end CB");
         check(vkResetFences(device,1,&fence),"reset fence");VkSubmitInfo submit{VK_STRUCTURE_TYPE_SUBMIT_INFO};submit.commandBufferCount=1;submit.pCommandBuffers=&cb;check(vkQueueSubmit(queue,1,&submit,fence),"submit");check(vkWaitForFences(device,1,&fence,VK_TRUE,5000000000ull),"wait fence");
         for(unsigned k=0;k<expected.size();++k)if(destination[k]!=expected[k]){std::fprintf(stderr,"Mismatch case %u tangent %d vertex %u word %u expected %08x actual %08x\n",cases,tangent,k/output_words,k%output_words,expected[k],destination[k]);return 5;}

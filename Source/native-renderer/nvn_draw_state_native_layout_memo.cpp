@@ -4,6 +4,7 @@
 // The replay's state commands (split from nvn_draw.cpp): binds, viewports, uniform updates, counters; draws and
 // dispatches go back to nvn_draw.cpp.
 #include <algorithm>
+#include "native_small_bindings.h"
 #include <cstdlib>
 #include <cstring>
 
@@ -46,6 +47,30 @@ static void verify_fixed_value(const Cmd& c,const CmdList& list,const State& s){
         std::fflush(stderr);fatal("Native fixed-value cache prediction differs from live replay state");
     }
     static uint64_t checked=0;if(++checked==1||checked%100000==0)log("Native fixed-value replay: %llu duplicate effects verified",(unsigned long long)checked);
+}
+void draw_small_binding_packet(const Cmd& c,const CmdList& list) {
+    if(!small_bindings::valid(c))fatal("Native binding packet header invalid");
+    if(c.mask==small_bindings::oracle_magic){
+        if(c.blob>list.small_binding_oracle.size() || c.n>list.small_binding_oracle.size()-c.blob)fatal("Native binding packet reference range invalid");
+        for(unsigned j=0;j<c.n;++j)if(!small_bindings::same(small_bindings::expand(c,j),list.small_binding_oracle[c.blob+j]))fatal("Native binding packet differs from original captured command");
+        static uint64_t checked=0;checked+=c.n;if(checked<=3||checked%100000<c.n)log("Native binding packets verified: %llu original commands",(unsigned long long)checked);
+    }
+    auto uniform=[&](const small_bindings::Item& v){
+        const auto blob=[&](size_t n)->const uint8_t* {return v.blob<list.blobs.size()&&list.blobs[v.blob].size()>=n?list.blobs[v.blob].data():nullptr;};
+        root9_apply_uniform(v.stage,v.slot,v.address,v.size,v.mask==root9_uniform_magic?blob(sizeof(catherine::root9::RigidPacket)):nullptr);
+        c02_uniform_provenance::apply(v.stage,v.slot,v.address,v.size,v.mask);
+        c03_apply_uniform(v.stage,v.slot,v.address,v.size,v.mask==c03_uniform_magic&&v.blob<list.blobs.size()&&list.blobs[v.blob].size()==sizeof(CatherineC03RigidPacket)?blob(sizeof(CatherineC03RigidPacket)):nullptr);
+        if(v.stage>=0&&v.stage<kStages&&v.slot>=0&&v.slot<18)g_state.uniforms[v.stage][v.slot]={v.address,v.size};
+    };
+    for(unsigned j=0;j<c.n;++j){
+        const auto v=small_bindings::item(c,j);
+        switch(small_bindings::op(c,j)){
+        case Cmd::BindUniformBuffer:uniform(v);break;
+        case Cmd::BindTexture:if(v.stage>=0&&v.stage<kStages&&v.slot>=0&&v.slot<32)g_state.textures[v.stage][v.slot]=v.address;break;
+        case Cmd::BindVertexBuffer:if(v.stage>=0&&v.stage<16)g_state.vertex_buffers[v.stage]={v.address,v.size};break;
+        default:fatal("Native binding packet operation invalid");
+        }
+    }
 }
 void draw_command(VkCommandBuffer cb, const Cmd& c, const CmdList& list, const Targets& targets) {
     if(c.a[4]==experimental_record::fixed_value_oracle_marker)verify_fixed_value(c,list,g_state);
@@ -144,21 +169,37 @@ void draw_command(VkCommandBuffer cb, const Cmd& c, const CmdList& list, const T
         case Cmd::SetTexturePool: s.texture_pool = c.a[0]; break;
         case Cmd::SetSamplerPool: s.sampler_pool = c.a[0]; break;
         case Cmd::BindVertexAttribs: {
-            auto* p=blob(c.n*sizeof(VertexAttrib));
+            const auto* immutable=experimental_layout::mode()&&c.a[3]==experimental_layout::command_tag?experimental_layout::pool<VertexAttrib>().resolve(c.a[4],c.n):nullptr;
+            if(experimental_layout::mode()&&c.a[3]==experimental_layout::command_tag&&!immutable)fatal("Immutable layout handle/count invalid");
+            const uint8_t* original=blob(c.n*sizeof(VertexAttrib));
+            if(immutable&&experimental_layout::mode()==2){
+                if(!original||std::memcmp(original,immutable->values.data(),size_t(c.n)*sizeof(VertexAttrib)))fatal("Immutable layout differs from original recorded blob");
+                experimental_layout::replayed(0,immutable->id);
+            }
+            const auto* p=immutable?reinterpret_cast<const uint8_t*>(immutable->values.data()):original;
             if(c.a[7]==experimental_record::layout_oracle_marker){
                 if(!p||!c.n||c.n>32||s.attribs.size()!=c.n||std::memcmp(s.attribs.data(),p,c.n*sizeof(VertexAttrib)))fatal("Native layout memo prediction differs from live attribs");
                 static uint64_t checked=0;if(++checked==1||checked%100000==0)log("Native layout replay attribs: %llu duplicate values verified",(unsigned long long)checked);
             }
-            if(p&&!experimental_replay::duplicate_layout(s.attribs,p,c.n,0))s.attribs.assign(reinterpret_cast<const VertexAttrib*>(p),reinterpret_cast<const VertexAttrib*>(p)+c.n);
+            if(immutable)s.attribs.adopt(immutable);
+            else if(p&&!experimental_replay::duplicate_layout(s.attribs,p,c.n,0))s.attribs.assign(reinterpret_cast<const VertexAttrib*>(p),reinterpret_cast<const VertexAttrib*>(p)+c.n);
             break;
         }
         case Cmd::BindVertexStreams: {
-            auto* p=blob(c.n*sizeof(VertexStream));
+            const auto* immutable=experimental_layout::mode()&&c.a[3]==experimental_layout::command_tag?experimental_layout::pool<VertexStream>().resolve(c.a[4],c.n):nullptr;
+            if(experimental_layout::mode()&&c.a[3]==experimental_layout::command_tag&&!immutable)fatal("Immutable layout handle/count invalid");
+            const uint8_t* original=blob(c.n*sizeof(VertexStream));
+            if(immutable&&experimental_layout::mode()==2){
+                if(!original||std::memcmp(original,immutable->values.data(),size_t(c.n)*sizeof(VertexStream)))fatal("Immutable layout differs from original recorded blob");
+                experimental_layout::replayed(1,immutable->id);
+            }
+            const auto* p=immutable?reinterpret_cast<const uint8_t*>(immutable->values.data()):original;
             if(c.a[7]==experimental_record::layout_oracle_marker){
                 if(!p||!c.n||c.n>32||s.streams.size()!=c.n||std::memcmp(s.streams.data(),p,c.n*sizeof(VertexStream)))fatal("Native layout memo prediction differs from live streams");
                 static uint64_t checked=0;if(++checked==1||checked%100000==0)log("Native layout replay streams: %llu duplicate values verified",(unsigned long long)checked);
             }
-            if(p&&!experimental_replay::duplicate_layout(s.streams,p,c.n,1))s.streams.assign(reinterpret_cast<const VertexStream*>(p),reinterpret_cast<const VertexStream*>(p)+c.n);
+            if(immutable)s.streams.adopt(immutable);
+            else if(p&&!experimental_replay::duplicate_layout(s.streams,p,c.n,1))s.streams.assign(reinterpret_cast<const VertexStream*>(p),reinterpret_cast<const VertexStream*>(p)+c.n);
             break;
         }
         case Cmd::BindBlendState:

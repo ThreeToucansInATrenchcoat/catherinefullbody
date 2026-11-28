@@ -11,6 +11,9 @@ extern void catherine_babel_rigid_copied(unsigned long long mesh,unsigned slot,u
 #include "catherine_resolution_live.h"
 #include "simd.h"
 #include "C:/catherine/native-gpu-experiment/Source/native_guest_matrix.h"
+#include "C:/catherine/recomp/Source/native-renderer/native_bone_palette.h"
+#include "C:/catherine/recomp/Source/native-renderer/native_state_index.h"
+#include "C:/catherine/recomp/Source/native-renderer/native_sort_plan.h"
 #include "timing_clock.h"
 #include "native_menu.h"
 #include "menu_input_scope.h"
@@ -10291,6 +10294,7 @@ L_700030e1f0:;
 
 void f_700030e200(Cpu *c) {
     FN_ENTER(0x700030e200ull);
+    native_state_index_invalidate();
     uint64_t x0 = c->x[0], x8 = c->x[8], x9 = c->x[9], x19 = c->x[19], x20 = c->x[20], x30 = c->x[30];
     { uint64_t ea = c->sp - 32; ST64(ea, x20); ST64(ea + 8, x19); c->sp = ea; }
     { uint64_t ea = c->sp + 16; ST64(ea, c->x[29]); ST64(ea + 8, x30); }
@@ -15395,6 +15399,7 @@ void f_70003128e0(Cpu *c) {
 
 void f_70003128f0(Cpu *c) {
     FN_ENTER(0x70003128f0ull);
+    native_state_index_invalidate();
     uint64_t x0 = c->x[0], x8 = c->x[8], x19 = c->x[19], x20 = c->x[20], x21 = c->x[21], sp_ = c->sp;
     { uint64_t ea = sp_ - 48; ST64(ea, x21); sp_ = ea; }
     { uint64_t ea = sp_ + 16; ST64(ea, x20); ST64(ea + 8, x19); }
@@ -15430,6 +15435,7 @@ L_700031293c:;
 
 void f_7000312960(Cpu *c) {
     FN_ENTER(0x7000312960ull);
+    native_state_index_invalidate();
     uint64_t x0 = c->x[0], x8 = c->x[8], x19 = c->x[19], x20 = c->x[20], x21 = c->x[21], sp_ = c->sp;
     { uint64_t ea = sp_ - 48; ST64(ea, x21); sp_ = ea; }
     { uint64_t ea = sp_ + 16; ST64(ea, x20); ST64(ea + 8, x19); }
@@ -15461,6 +15467,7 @@ L_70003129ac:;
 
 void f_70003129c0(Cpu *c) {
     FN_ENTER(0x70003129c0ull);
+    native_state_index_invalidate();
     uint64_t x0 = c->x[0], x8 = c->x[8], x19 = c->x[19], x20 = c->x[20], x21 = c->x[21], sp_ = c->sp;
     { uint64_t ea = sp_ - 48; ST64(ea, x21); sp_ = ea; }
     { uint64_t ea = sp_ + 16; ST64(ea, x20); ST64(ea + 8, x19); }
@@ -15496,6 +15503,7 @@ L_7000312a0c:;
 
 void f_7000312a30(Cpu *c) {
     FN_ENTER(0x7000312a30ull);
+    native_state_index_invalidate();
     uint64_t x0 = c->x[0], x8 = c->x[8], x19 = c->x[19], x20 = c->x[20], x21 = c->x[21], sp_ = c->sp;
     { uint64_t ea = sp_ - 48; ST64(ea, x21); sp_ = ea; }
     { uint64_t ea = sp_ + 16; ST64(ea, x20); ST64(ea + 8, x19); }
@@ -15527,6 +15535,7 @@ L_7000312a7c:;
 
 void f_7000312a90(Cpu *c) {
     FN_ENTER(0x7000312a90ull);
+    native_state_index_invalidate();
     uint64_t x0 = c->x[0], x8 = c->x[8], x19 = c->x[19], x20 = c->x[20], x21 = c->x[21], sp_ = c->sp;
     { uint64_t ea = sp_ - 48; ST64(ea, x21); sp_ = ea; }
     { uint64_t ea = sp_ + 16; ST64(ea, x20); ST64(ea + 8, x19); }
@@ -15562,6 +15571,7 @@ L_7000312adc:;
 
 void f_7000312b00(Cpu *c) {
     FN_ENTER(0x7000312b00ull);
+    native_state_index_invalidate();
     uint64_t x0 = c->x[0], x8 = c->x[8], x19 = c->x[19], x20 = c->x[20], x21 = c->x[21], sp_ = c->sp;
     { uint64_t ea = sp_ - 48; ST64(ea, x21); sp_ = ea; }
     { uint64_t ea = sp_ + 16; ST64(ea, x20); ST64(ea + 8, x19); }
@@ -15593,6 +15603,7 @@ L_7000312b4c:;
 
 void f_7000312b60(Cpu *c) {
     FN_ENTER(0x7000312b60ull);
+    native_state_index_invalidate();
     uint64_t x0 = c->x[0], x8 = c->x[8], x19 = c->x[19], x20 = c->x[20], x21 = c->x[21], sp_ = c->sp;
     { uint64_t ea = sp_ - 48; ST64(ea, x21); sp_ = ea; }
     { uint64_t ea = sp_ + 16; ST64(ea, x20); ST64(ea + 8, x19); }
@@ -15628,6 +15639,7 @@ L_7000312bac:;
 
 void f_7000312bd0(Cpu *c) {
     FN_ENTER(0x7000312bd0ull);
+    native_state_index_invalidate();
     uint64_t x0 = c->x[0], x8 = c->x[8], x19 = c->x[19], x20 = c->x[20], x21 = c->x[21], sp_ = c->sp;
     { uint64_t ea = sp_ - 48; ST64(ea, x21); sp_ = ea; }
     { uint64_t ea = sp_ + 16; ST64(ea, x20); ST64(ea + 8, x19); }
@@ -15659,6 +15671,7 @@ L_7000312c1c:;
 
 void f_7000312c30(Cpu *c) {
     FN_ENTER(0x7000312c30ull);
+    native_state_index_invalidate();
     uint64_t x0 = c->x[0], x8 = c->x[8], x19 = c->x[19], x20 = c->x[20], x21 = c->x[21], sp_ = c->sp;
     { uint64_t ea = sp_ - 48; ST64(ea, x21); sp_ = ea; }
     { uint64_t ea = sp_ + 16; ST64(ea, x20); ST64(ea + 8, x19); }
@@ -15694,6 +15707,7 @@ L_7000312c7c:;
 
 void f_7000312ca0(Cpu *c) {
     FN_ENTER(0x7000312ca0ull);
+    native_state_index_invalidate();
     uint64_t x0 = c->x[0], x8 = c->x[8], x19 = c->x[19], x20 = c->x[20], x21 = c->x[21], sp_ = c->sp;
     { uint64_t ea = sp_ - 48; ST64(ea, x21); sp_ = ea; }
     { uint64_t ea = sp_ + 16; ST64(ea, x20); ST64(ea + 8, x19); }
@@ -15725,6 +15739,8 @@ L_7000312cec:;
 
 void f_7000312d00(Cpu *c) {
     FN_ENTER(0x7000312d00ull);
+    NativeStateIndex native_key={0};
+    uint64_t native_prediction=0;
     Flags F = {0};
     uint64_t x0 = c->x[0], x8 = c->x[8], x17 = c->x[17], x19 = c->x[19], x20 = c->x[20], x22 = c->x[22];
     { uint64_t ea = c->sp - 48; ST64(ea, x22); ST64(ea + 8, c->x[21]); c->sp = ea; }
@@ -15748,10 +15764,14 @@ void f_7000312d00(Cpu *c) {
     { uint64_t ea = x20 + 0x12ull; uint64_t v = LD16(ea); c->x[14] = (uint64_t)(v); }
     { uint64_t ea = x20 + 0x14ull; uint64_t v = LD16(ea); c->x[15] = (uint64_t)(v); }
     { uint64_t ea = x20 + 0x16ull; uint64_t v = LD16(ea); c->x[16] = (uint64_t)(v); }
+    native_key=native_state_index_begin(0,x19,x8,(uint32_t)x0);
+    native_prediction=native_state_index_find(&native_key);
+    if(native_prediction&&native_state_index_mode()==1)x8=native_prediction;
 L_7000312d54:;
     { uint64_t ea = x8 + 0x88ull; uint64_t v = LD32(ea); x17 = (uint64_t)(v); }
     (void)(fsub32(&F, (uint32_t)x17, (uint32_t)((uint32_t)x0)));
     if (fc_sub32(&F, CC_NE)) { goto L_7000312dd8; }
+    native_state_index_observe(&native_key,x8,native_prediction);
     { uint64_t ea = x8 + 0x68ull; uint64_t v = LD16(ea); x17 = (uint64_t)(v); }
     (void)(fsub32(&F, (uint32_t)x17, (uint32_t)((uint32_t)c->x[9])));
     if (fc_sub32(&F, CC_NE)) { goto L_7000312dd8; }
@@ -15826,6 +15846,8 @@ L_7000312e54:;
 
 void f_7000312e60(Cpu *c) {
     FN_ENTER(0x7000312e60ull);
+    NativeStateIndex native_key={0};
+    uint64_t native_prediction=0;
     Flags F = {0};
     uint64_t x0 = c->x[0], x8 = c->x[8], x19 = c->x[19], x20 = c->x[20], x22 = c->x[22], sp_ = c->sp;
     { uint64_t ea = sp_ - 48; ST64(ea, x22); ST64(ea + 8, c->x[21]); sp_ = ea; }
@@ -15844,10 +15866,14 @@ void f_7000312e60(Cpu *c) {
     { uint64_t ea = x20 + 0xcull; c->v[2] = LD32(ea); }
     { uint64_t ea = x20 + 0x0ull; uint64_t v = LD16(ea); c->x[9] = (uint64_t)(v); }
     { uint64_t ea = x20 + 0x2ull; uint64_t v = LD8(ea); c->x[10] = (uint64_t)(v); }
+    native_key=native_state_index_begin(1,x19,x8,(uint32_t)x0);
+    native_prediction=native_state_index_find(&native_key);
+    if(native_prediction&&native_state_index_mode()==1)x8=native_prediction;
 L_7000312ea0:;
     { uint64_t ea = x8 + 0x68ull; uint64_t v = LD32(ea); c->x[11] = (uint64_t)(v); }
     (void)(fsub32(&F, (uint32_t)c->x[11], (uint32_t)((uint32_t)x0)));
     if (fc_sub32(&F, CC_NE)) { goto L_7000312ee8; }
+    native_state_index_observe(&native_key,x8,native_prediction);
     { uint64_t ea = x8 + 0x50ull; uint64_t v = LD16(ea); c->x[11] = (uint64_t)(v); }
     (void)(fsub32(&F, (uint32_t)c->x[11], (uint32_t)((uint32_t)c->x[9])));
     if (fc_sub32(&F, CC_NE)) { goto L_7000312ee8; }
@@ -15907,6 +15933,8 @@ L_7000312f64:;
 
 void f_7000312f70(Cpu *c) {
     FN_ENTER(0x7000312f70ull);
+    NativeStateIndex native_key={0};
+    uint64_t native_prediction=0;
     Flags F = {0};
     uint64_t x0 = c->x[0], x8 = c->x[8], x17 = c->x[17], x19 = c->x[19], x20 = c->x[20], x22 = c->x[22];
     { uint64_t ea = c->sp - 48; ST64(ea, x22); ST64(ea + 8, c->x[21]); c->sp = ea; }
@@ -15929,10 +15957,14 @@ void f_7000312f70(Cpu *c) {
     { uint64_t ea = x20 + 0x3ull; uint64_t v = LD8(ea); c->x[14] = (uint64_t)(v); }
     { uint64_t ea = x20 + 0x4ull; uint64_t v = LD8(ea); c->x[15] = (uint64_t)(v); }
     { uint64_t ea = x20 + 0x5ull; uint64_t v = LD8(ea); c->x[16] = (uint64_t)(v); }
+    native_key=native_state_index_begin(2,x19,x8,(uint32_t)x0);
+    native_prediction=native_state_index_find(&native_key);
+    if(native_prediction&&native_state_index_mode()==1)x8=native_prediction;
 L_7000312fc0:;
     { uint64_t ea = x8 + 0x60ull; uint64_t v = LD32(ea); x17 = (uint64_t)(v); }
     (void)(fsub32(&F, (uint32_t)x17, (uint32_t)((uint32_t)x0)));
     if (fc_sub32(&F, CC_NE)) { goto L_7000313030; }
+    native_state_index_observe(&native_key,x8,native_prediction);
     { uint64_t ea = x8 + 0x4eull; uint64_t v = LD8(ea); x17 = (uint64_t)(v); }
     (void)(fsub32(&F, (uint32_t)x17, (uint32_t)((uint32_t)c->x[9])));
     if (fc_sub32(&F, CC_NE)) { goto L_7000313030; }
@@ -39977,6 +40009,8 @@ void f_7000328dc0(Cpu *c) {
     uint64_t c02_palette_start=0; uint32_t c02_palette_count=0;
     FN_ENTER(0x7000328dc0ull);
     int babel_admitted=0;
+    const int native_bones=native_bone_palette_mode();
+    u128 native_bone_output[4];int native_bone_pending=0;
     Flags F = {0};
     uint64_t x0 = c->x[0], x8 = c->x[8], x9 = c->x[9], x19 = c->x[19], x20 = c->x[20], x21 = c->x[21];
     c->sp = (uint64_t)(c->sp - 0x90ull);
@@ -40309,6 +40343,19 @@ L_7000329274:;
     c->x[10] = (uint64_t)(c->x[10] + 0x40ull);
     { uint64_t ea = babel_admitted?catherine_babel_node_world(x19,c->x[11]):c->x[11]+32; u128 a = LD128(ea), b = LD128(ea + 16); c->v[2] = a; c->v[3] = b; }
     { uint64_t ea = babel_admitted?catherine_babel_node_world(x19,c->x[11])+32:c->x[11]+64; u128 a = LD128(ea), b = LD128(ea + 16); c->v[6] = a; c->v[7] = b; }
+    native_bone_pending=0;
+    if(native_bones&&(native_bones==2||x21!=0)) {
+        if(native_bone_palette(c,native_bone_output)) {
+            if(native_bones==2)native_bone_pending=1;
+            else {
+                // Next iteration reloads all eight inputs. Retain the original
+                // final iteration so every observable guest scratch stays exact.
+                ST128(x0+32,native_bone_output[2]);ST128(x0+48,native_bone_output[3]);
+                ST128(x0,native_bone_output[0]);ST128(x0+16,native_bone_output[1]);x0+=64;
+                native_bone_palette_observed(1,0);goto L_7000329274;
+            }
+        } else native_bone_palette_observed(0,0);
+    }
     SV_FOP_S(FOP_MUL, 1, 5, VREG(vf32, 3), vsplat_s(VREG(vf32, 0), 1, 1), (vf32){});
     SV_FOP_S(FOP_MUL, 1, 18, VREG(vf32, 3), vsplat_s(VREG(vf32, 1), 1, 1), (vf32){});
     SV_FOP_S(FOP_MUL, 1, 19, VREG(vf32, 6), vsplat_s(VREG(vf32, 1), 2, 1), (vf32){});
@@ -40349,6 +40396,7 @@ L_7000329274:;
     ((sa64 *)&c->v[0])[1] = ((sa64 *)&c->v[2])[0];
     { uint64_t ea = x0 + 32; ST128(ea, c->v[4]); ST128(ea + 16, c->v[5]); }
     { uint64_t ea = x0; ST128(ea, c->v[3]); ST128(ea + 16, c->v[0]); x0 = ea + 64; }
+    if(native_bone_pending)native_bone_palette_compare(x0-64,native_bone_output);
     if (fc_sub32(&F, CC_NE)) { goto L_7000329274; }
     catherine_c02_palette_copied(x19,(uint32_t)c->x[22],c02_palette_start,c02_palette_count);
 L_7000329338:;
@@ -41521,7 +41569,90 @@ L_700032a2c8:;
     c->x[0] = x0; c->x[8] = x8; c->x[9] = x9; c->x[10] = x10; c->x[11] = x11; c->x[12] = x12; rt_udf(c, 0x700032a2dcull);
 }
 
+static __attribute__((noinline)) void native_sort_body(Cpu *c,int native_sort_selected) {
+    FN_ENTER(0x700032a2e0ull);
+    const NativeSortFrame native_sort_frame=native_sort_enter(c->x[0],c->sp,native_sort_selected);
+    Flags F = {0};
+    uint64_t x0 = c->x[0], x8 = c->x[8], x9 = c->x[9], x19 = c->x[19], x20 = c->x[20], sp_ = c->sp;
+    sp_ = (uint64_t)(sp_ - 0x60ull);
+    { uint64_t ea = sp_ + 64; ST64(ea, x20); ST64(ea + 8, x19); }
+    { uint64_t ea = sp_ + 80; ST64(ea, c->x[29]); ST64(ea + 8, c->x[30]); }
+    c->x[29] = (uint64_t)(sp_ + 0x50ull);
+    if (x0 == 0) { goto L_700032a3bc; }
+    x8 = (uint64_t)(0ull | x0);
+    { uint64_t ea = x8 + 48; uint64_t v = LD64(ea); x8 = ea; x20 = (uint64_t)(v); }
+    if (x20 == 0) { goto L_700032a3bc; }
+    if(native_sort_midpoint(&native_sort_frame,&x8,&x20,&x9,native_sort_selected))goto L_700032a32c;
+    { uint64_t ea = x20 + 0x30ull; uint64_t v = LD64(ea); x9 = (uint64_t)(v); }
+    if (x9 == 0) { goto L_700032a32c; }
+L_700032a308:;
+    { uint64_t ea = x9 + 0x30ull; uint64_t v = LD64(ea); x9 = (uint64_t)(v); }
+    x8 = (uint64_t)(0ull | x20);
+    if (x9 == 0) { goto L_700032a328; }
+    { uint64_t ea = x9 + 0x30ull; uint64_t v = LD64(ea); x9 = (uint64_t)(v); }
+    { uint64_t ea = x8 + 0x30ull; uint64_t v = LD64(ea); x20 = (uint64_t)(v); }
+    if (x9 != 0) { goto L_700032a308; }
+    x8 = (uint64_t)(x8 + 0x30ull);
+    goto L_700032a32c;
+L_700032a328:;
+    { uint64_t ea = x8 + 48; uint64_t v = LD64(ea); x8 = ea; x20 = (uint64_t)(v); }
+L_700032a32c:;
+    { uint64_t ea = x8 + 0x0ull; ST64(ea, 0ull); }
+    native_sort_child(&native_sort_frame,0);
+    c->x[30] = 0x700032a334ull; c->x[8] = x8; c->x[9] = x9; c->x[20] = x20; c->sp = sp_; native_sort_body(c,native_sort_selected); x0 = c->x[0]; x8 = c->x[8]; x9 = c->x[9];
+    x19 = (uint64_t)(0ull | x0);
+    x0 = (uint64_t)(0ull | x20);
+    native_sort_child(&native_sort_frame,1);
+    c->x[30] = 0x700032a340ull; c->x[0] = x0; c->x[19] = x19; native_sort_body(c,native_sort_selected); x0 = c->x[0]; x8 = c->x[8]; x9 = c->x[9];
+    x8 = (uint64_t)(sp_ + 0x0ull);
+    if (x19 == 0) { goto L_700032a3a4; }
+    if (x0 == 0) { goto L_700032a3a4; }
+    x8 = (uint64_t)(sp_ + 0x0ull);
+L_700032a350:;
+    { uint64_t ea = x19 + 0x38ull; uint64_t v = LD64(ea); x9 = (uint64_t)(v); }
+    { uint64_t ea = x9 + 0x14ull; c->v[0] = LD32(ea); }
+    { uint64_t ea = x0 + 0x38ull; uint64_t v = LD64(ea); x9 = (uint64_t)(v); }
+    { uint64_t ea = x9 + 0x14ull; c->v[1] = LD32(ea); }
+    F.nz = cmp_s(c, VSF32(0), VSF32(1));
+    if (fc_nz(&F, CC_LS)) { goto L_700032a38c; }
+    { uint64_t ea = x8 + 0x30ull; ST64(ea, x0); }
+    { uint64_t ea = x0 + 0x30ull; uint64_t v = LD64(ea); c->x[10] = (uint64_t)(v); }
+    x9 = (uint64_t)(0ull | x19);
+    x8 = (uint64_t)(0ull | x0);
+    if (x9 == 0) { goto L_700032a3ac; }
+L_700032a37c:;
+    x0 = (uint64_t)(0ull | c->x[10]);
+    x19 = (uint64_t)(0ull | x9);
+    if (c->x[10] != 0) { goto L_700032a350; }
+    goto L_700032a3ac;
+L_700032a38c:;
+    { uint64_t ea = x8 + 0x30ull; ST64(ea, x19); }
+    { uint64_t ea = x19 + 0x30ull; uint64_t v = LD64(ea); x9 = (uint64_t)(v); }
+    c->x[10] = (uint64_t)(0ull | x0);
+    x8 = (uint64_t)(0ull | x19);
+    if (x9 != 0) { goto L_700032a37c; }
+    goto L_700032a3ac;
+L_700032a3a4:;
+    x9 = (uint64_t)(0ull | x19);
+    c->x[10] = (uint64_t)(0ull | x0);
+L_700032a3ac:;
+    (void)(fsub64(&F, x9, 0x0ull));
+    x9 = (uint64_t)((fc_sub64(&F, CC_EQ)) ? c->x[10] : (uint64_t)(x9));
+    { uint64_t ea = x8 + 0x30ull; ST64(ea, x9); }
+    { uint64_t ea = sp_ + 0x30ull; uint64_t v = LD64(ea); x0 = (uint64_t)(v); }
+L_700032a3bc:;
+    { uint64_t ea = sp_ + 80; uint64_t a = LD64(ea), b = LD64(ea + 8); c->x[29] = (uint64_t)(a); c->x[30] = (uint64_t)(b); }
+    { uint64_t ea = sp_ + 64; uint64_t a = LD64(ea), b = LD64(ea + 8); x20 = (uint64_t)(a); x19 = (uint64_t)(b); }
+    sp_ = (uint64_t)(sp_ + 0x60ull);
+    native_sort_leave(&native_sort_frame);
+    c->x[0] = x0; c->x[8] = x8; c->x[9] = x9; c->x[19] = x19; c->x[20] = x20; c->sp = sp_; return;
+    c->x[0] = x0; c->x[8] = x8; c->x[9] = x9; c->x[19] = x19; c->x[20] = x20; c->sp = sp_; rt_udf(c, 0x700032a3ccull);
+}
+
+
 void f_700032a2e0(Cpu *c) {
+    const int native_sort_selected=native_sort_mode();
+    if(__builtin_expect(native_sort_selected!=0,0)){native_sort_body(c,native_sort_selected);return;}
     FN_ENTER(0x700032a2e0ull);
     Flags F = {0};
     uint64_t x0 = c->x[0], x8 = c->x[8], x9 = c->x[9], x19 = c->x[19], x20 = c->x[20], sp_ = c->sp;

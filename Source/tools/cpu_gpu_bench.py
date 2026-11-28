@@ -20,6 +20,28 @@ def link(src, dst):
 class Util(C.Structure):
     _fields_ = [('gpu', C.c_uint), ('memory', C.c_uint)]
 
+class GuiThreadInfo(C.Structure):
+    _fields_ = [('size', C.c_uint32), ('flags', C.c_uint32),
+               ('active', C.c_void_p), ('focus', C.c_void_p), ('capture', C.c_void_p),
+               ('menu', C.c_void_p), ('move_size', C.c_void_p), ('caret', C.c_void_p),
+               ('caret_rect', C.c_long * 4)]
+
+b.u.GetGUIThreadInfo.argtypes = [C.c_uint32, C.POINTER(GuiThreadInfo)]
+b.u.GetGUIThreadInfo.restype = C.c_int
+b.u.GetWindowLongW.argtypes = [C.c_void_p, C.c_int]
+b.u.GetWindowLongW.restype = C.c_long
+
+def passive_window_status(windows):
+    result = []
+    for hwnd in windows:
+        info = GuiThreadInfo(); info.size = C.sizeof(info)
+        tid = b.u.GetWindowThreadProcessId(hwnd, None)
+        ok = b.u.GetGUIThreadInfo(tid, C.byref(info))
+        noactivate = bool(b.u.GetWindowLongW(hwnd, -20) & 0x08000000)
+        result.append(dict(hwnd=hwnd, noactivate=noactivate,
+                           thread_info_available=bool(ok), capture=info.capture if ok else None))
+    return result
+
 
 class CounterValue(C.Structure):
     _fields_ = [('status', C.c_uint32), ('value', C.c_double)]
@@ -138,24 +160,6 @@ def cpu_cycles(handle):
     return value.value
 
 
-def foreground(hwnd):
-    if b.u.GetForegroundWindow() == hwnd: return
-    tid = b.u.GetWindowThreadProcessId(b.u.GetForegroundWindow(), None)
-    me = b.k.GetCurrentThreadId()
-    attached = b.u.AttachThreadInput(me, tid, True) if tid != me else False
-    try:
-        b.u.ShowWindow(hwnd, 5)
-        b.u.BringWindowToTop(hwnd)
-        b.u.SetForegroundWindow(hwnd)
-        if b.u.GetForegroundWindow() != hwnd:
-            # Windows may deny activation until this process supplies an input event.
-            b.u.keybd_event(0x12, 0, 0, 0)
-            b.u.keybd_event(0x12, 0, 2, 0)
-            b.u.SetForegroundWindow(hwnd)
-    finally:
-        if attached: b.u.AttachThreadInput(me, tid, False)
-
-
 def prefer_fast_cpu_sets(process):
     k=C.WinDLL('kernel32',use_last_error=True)
     k.GetSystemCpuSetInformation.argtypes=[C.c_void_p,C.c_uint32,C.POINTER(C.c_uint32),C.c_void_p,C.c_uint32]
@@ -192,12 +196,15 @@ def main():
     ap.add_argument('--seconds', type=float, default=20)
     ap.add_argument('--settle', type=float, default=5)
     ap.add_argument('--profile', type=float, default=0)
+    ap.add_argument('--sampler', type=Path, default=Path('C:/catherine/old/Build/perf/harness/stacksampler.exe'))
     ap.add_argument('--capture', action='store_true')
     ap.add_argument('--fast-cores',action='store_true',help='Compare the owned game using the faster CPU-set class on hybrid processors')
     ap.add_argument('--movement', action='store_true',help='Exercise a short owned controller sequence after the FPS sample')
     ap.add_argument('--pgo', action='store_true', help='Reset/dump the isolated instrumented build profile around the sample')
     ap.add_argument('--env', action='append', default=[])
     a = ap.parse_args()
+    if not 0 < a.seconds <= 30 or not 0 <= a.profile <= 30:
+        ap.error('Benchmark and diagnostic samples must each be at most 30 seconds.')
     d = a.fixture_root or (B / 'catherine-cpu-test'); d.mkdir(parents=True,exist_ok=True)
     out = d / 'runs' / (time.strftime('%Y%m%d-%H%M%S') + '-' + a.tag)
     out.mkdir(parents=True)
@@ -212,6 +219,10 @@ def main():
         src = B / Path(a.exe).with_suffix(ext)
         dst = d / ('Catherine-' + a.tag + ext)
         link(src, dst)
+        # Tags are immutable snapshots. A reused name must never silently run
+        # an older image or probe it with the wrong symbol map.
+        assert hashlib.sha256(src.read_bytes()).digest() == hashlib.sha256(dst.read_bytes()).digest(), (
+            'Fixture tag already belongs to a different executable/map; use a new tag', str(dst))
     exe = d / ('Catherine-' + a.tag + '.exe')
     link(exe.with_suffix('.map'), out / 'exe.map')
     shutil.copyfile(B / 'save.dat', d / 'save.dat')
@@ -225,6 +236,9 @@ def main():
                CATHERINE_DEV_INFINITE_HEALTH='1', TEMP=str(d), TMP=str(d))
     for item in a.env:
         k, v = item.split('=', 1); env[k] = v
+    # Visible, non-activating test window; only the per-process QA input map is
+    # consumed. Never take the user's focus, mouse, keyboard or controller.
+    env['CATHERINE_PERF_BACKGROUND'] = '1'
     p = pad = probe = cap = memory = None
     result = dict(exe=exe.name, tag=a.tag, level=a.level, fps_cap=a.fps,
                   exe_sha256=hashlib.sha256(exe.read_bytes()).hexdigest(), env=a.env)
@@ -254,13 +268,18 @@ def main():
             else: raise TimeoutError('startup did not create BenchPad')
             pad = b.Pad(p.pid); probe = b.Probe(p.pid, exe)
             probe.floor = ((a.level - 10000) // 100, a.level % 100)
+            def active_state():
+                if a.level == 5100:
+                    ready, details = probe.bar_ready()
+                    return ready, 'bar', details
+                return probe.boss_active()
             deadline = time.monotonic() + 120
             while time.monotonic() < deadline:
                 assert p.poll() is None, ('game exited', p.returncode)
                 if memory: memory.read()
                 status = probe.loader_state()
                 if status['phase'] == 7: raise RuntimeError(status)
-                if status['phase'] == 6 and probe.boss_active()[0]: break
+                if status['phase'] == 6 and active_state()[0]: break
                 time.sleep(.15)
             else: raise TimeoutError(('level not active', status, probe.puzzle()))
             if memory:
@@ -273,8 +292,9 @@ def main():
             print('windows:',all_windows,flush=True)
             result['windows'] = all_windows
             windows = [h for h,title,cls,visible in all_windows if cls.endswith('Recomp')]
-            for h in windows:
-                foreground(h)
+            result['passive_windows'] = passive_window_status(windows)
+            assert windows and all(x['noactivate'] and x['thread_info_available'] and not x['capture']
+                                   for x in result['passive_windows']), 'Test window must not activate or capture the desktop pointer'
             time.sleep(1)
             cap = b.open_capture(p.pid)
             freq, capacity, count0 = b.header(cap[1])
@@ -288,21 +308,37 @@ def main():
             checks = []; gpu = []; foreground_checks = []; cpu_samples = []
             while time.monotonic() - start < a.seconds:
                 assert p.poll() is None, 'game exited during sample'
-                checks.append(probe.boss_active())
+                checks.append(active_state())
+                buttons, lx, ly, rx, ry = struct.unpack('<Q4i', C.string_at(pad.v + 48, 24))
+                assert (buttons, lx, ly, rx, ry) == (0, 0, 0, 0, 0), 'Physical desktop input leaked into the neutral test controller'
                 if memory: memory.read('sample')
                 gpu.append(read_gpu())
                 cpu_samples.append(counters.read())
-                if windows: foreground(windows[0])
                 foreground_checks.append(b.u.GetForegroundWindow() in windows)
+                assert all(not x['capture'] for x in passive_window_status(windows)), 'Test window captured the desktop pointer'
                 time.sleep(.5)
             elapsed = time.monotonic() - start; cpu = cpu_time(probe.m.handle) - cpu0
             cycles = cpu_cycles(probe.m.handle) - cycles0
             end = b.qpc(); _, _, count1 = b.header(cap[1]); assert count1 < capacity
+            if a.pgo:
+                pgo_sample_end=time.monotonic()
+                dump=pk.OpenEventW(2,False,f'Local\\CatherinePGODump-{p.pid}');done=pk.OpenEventW(0x100000,False,f'Local\\CatherinePGODone-{p.pid}')
+                assert dump and done,'PGO dump events missing'
+                result['pgo_dump_request_after_sample_s']=time.monotonic()-pgo_sample_end
+                pk.SetEvent(dump);assert pk.WaitForSingleObject(done,15000)==0,'PGO dump timed out'
+                pk.CloseHandle(dump);pk.CloseHandle(done);result['pgo_dumped']=True
+                result['pgo_dump_ack_after_sample_s']=time.monotonic()-pgo_sample_end
             rows = [b.ENTRY.unpack(C.string_at(cap[1] + 64 + i * 32, 32)) for i in range(count0, count1)]
             rows = [r for r in rows if begin <= r[1] < end]
             with (out / 'frames.csv').open('w', newline='') as f:
                 w = csv.writer(f); w.writerow(['seq','qpc','present','vk','tid']); w.writerows(rows)
             result.update(b.summarize(rows, freq))
+            # A stalled replay can leave the last half of the wall-clock sample
+            # empty while the interval-only average still looks plausible.
+            # Keep that evidence, but never accept it as a full sample.
+            coverage = result.get('span_s', 0) / elapsed
+            complete_sample = coverage >= .98
+            result.update(sample_coverage_fraction=coverage, complete_sample=complete_sample)
             result.update(cpu_seconds=cpu, wall_seconds=elapsed, cpu_total_percent=100*cpu/elapsed/os.cpu_count(),
                           cpu_core_equivalents=cpu/elapsed, cpu_ms_per_frame=1000*cpu/len(rows),
                           cpu_cycles=cycles, cpu_million_cycles_per_frame=cycles/len(rows)/1e6,
@@ -310,14 +346,11 @@ def main():
                           system_cpu_time_percent=sum(c['time'] for c in cpu_samples[1:] if c['time'] is not None)/max(1,len(cpu_samples)-1),
                           gpu_device_percent=sum(x for x in gpu if x is not None)/max(1,len([x for x in gpu if x is not None])),
                           gpu_samples=gpu, foreground_fraction=sum(foreground_checks)/len(foreground_checks), checks=checks,
-                          status='measured' if all(c[0] for c in checks) and all(foreground_checks) else 'invalid')
+                          passive_input=True,
+                          neutral_input_verified=True,
+                          status='measured' if complete_sample and all(c[0] for c in checks) else 'invalid')
             if memory: result.update(memory.summary())
             print(json.dumps({k:v for k,v in result.items() if k not in ['checks','gpu_samples','gpu_memory_samples']}), flush=True)
-            if a.pgo:
-                dump=pk.OpenEventW(2,False,f'Local\\CatherinePGODump-{p.pid}');done=pk.OpenEventW(0x100000,False,f'Local\\CatherinePGODone-{p.pid}')
-                assert dump and done,'PGO dump events missing'
-                pk.SetEvent(dump);assert pk.WaitForSingleObject(done,15000)==0,'PGO dump timed out'
-                pk.CloseHandle(dump);pk.CloseHandle(done);result['pgo_dumped']=True
             if a.movement:
                 motion=[]
                 def sample_motion(label):
@@ -344,7 +377,7 @@ def main():
                         break
                     time.sleep(.1)
             if a.profile:
-                q = subprocess.run(['C:/catherine/old/Build/perf/harness/stacksampler.exe', str(p.pid), str(a.profile), str(out/'stacks.csv'), '12', '2'], capture_output=True, text=True)
+                q = subprocess.run([str(a.sampler), str(p.pid), str(a.profile), str(out/'stacks.csv'), '12', '2'], capture_output=True, text=True)
                 result['profile'] = [q.returncode, q.stdout, q.stderr]
                 print('profile', result['profile'], flush=True)
     except Exception as e:

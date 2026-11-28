@@ -3,6 +3,7 @@
 #include "pose_qa_options.h"
 #include <deque>
 #include <memory>
+#include <atomic>
 #ifdef CATHERINE_POSE_DIAGNOSTICS
 #include <cstdio>
 #endif
@@ -58,7 +59,14 @@ inline void multiply_affine(const float *a, const float *b, float *out) {
 // Rigid head parts retain fixed bind transforms relative to the actual head.
 // A rigid model attached to H must render as H' * inverse(H) * model, not as
 // a separately interpolated world transform. The inverse bind cancels out.
+inline std::atomic<uint64_t> head_epoch_sequence{0};
+inline uint64_t next_head_epoch() {
+    auto value=head_epoch_sequence.load(std::memory_order_relaxed);
+    while(value!=UINT64_MAX)if(head_epoch_sequence.compare_exchange_weak(value,value+1,std::memory_order_relaxed))return value+1;
+    return 0; // Permanent exhaustion disables certificates, never reuses an ID.
+}
 class CharacterPoseCoherence {
+  uint64_t head_epoch=next_head_epoch();
   static constexpr size_t words = 103 * 16;
   static constexpr size_t head_bone = 19;
   struct SourceAlias {
@@ -134,6 +142,7 @@ class CharacterPoseCoherence {
   }
 
 public:
+  uint64_t batch_head_epoch() const {return head_epoch;}
   PoseInterpolator history;
   uint64_t shared_meshes = 0, head_models = 0, variant_palettes = 0;
   uint64_t rejected_palettes = 0, ambiguous_head_models = 0;
@@ -144,6 +153,7 @@ public:
   float variant_max_error = 0;
   const uint8_t *palette(const uint8_t *bytes, size_t size, uint64_t frame,
                          uint64_t clock, uint64_t source_key = 0) {
+    head_epoch=next_head_epoch();
     if (!bytes || size != words * 4)
       return bytes;
     if (!(clock & 0x80000000u)) {
@@ -316,7 +326,8 @@ public:
     return reinterpret_cast<const uint8_t *>(selected->rendered.data());
   }
   const uint8_t *head_model(const uint8_t *bytes, uint64_t frame,
-                            uint64_t clock, uint64_t geometry = 0) {
+                            uint64_t clock, uint64_t geometry = 0, bool* far_miss = nullptr) {
+    if(far_miss)*far_miss=false;
     if (!active || !(clock & 0x80000000u) || !bytes)
       return nullptr;
     if (frame > last_attachment_pruned + 64) {
@@ -333,24 +344,36 @@ public:
       if (!std::isfinite(model[i]))
         return nullptr;
     Actor *selected = nullptr;
+    bool nearby=false;
     float nearest = 32.f * 32.f;
     const Attachment *trusted = nullptr;
-    if (geometry) {
-      auto found = attachments.find(geometry);
-      if (found != attachments.end() && found->second.stable &&
-          frame >= found->second.frame && frame - found->second.frame <= 80)
-        trusted = &found->second;
-    }
+    static const bool deferred_lookup = [] {
+      const auto* value = std::getenv("CATHERINE_NATIVE_HEAD_LOOKUP");
+      return value && value[0] == '1';
+    }();
+    bool trusted_ready = false;
+    auto find_trusted = [&] {
+      if (geometry) {
+        auto found = attachments.find(geometry);
+        if (found != attachments.end() && found->second.stable &&
+            frame >= found->second.frame && frame - found->second.frame <= 80)
+          trusted = &found->second;
+      }
+      trusted_ready = true;
+    };
+    if (!deferred_lookup) find_trusted();
     for (auto &actor : actors) {
       if (!actor->head_valid)
         continue;
       float d = distance(actor->raw.data(), model);
       if (d >= 32.f * 32.f)
         continue;
+      nearby=true;
       if (actor->frame != frame) {
         ++near_head_stale;
         continue;
       }
+      if (!trusted_ready) find_trusted();
       // Attachment bind bases differ by over 100 degrees in real hair/face
       // draws. Use the measured head-region radius, not an orientation gate.
       if (trusted) {
@@ -372,8 +395,10 @@ public:
         selected = actor.get();
       }
     }
-    if (!selected)
+    if (!selected) {
+      if(far_miss&&!nearby)*far_miss=true;
       return nullptr;
+    }
     if (selected->ambiguous) {
       ++ambiguous_head_models;
       return nullptr;

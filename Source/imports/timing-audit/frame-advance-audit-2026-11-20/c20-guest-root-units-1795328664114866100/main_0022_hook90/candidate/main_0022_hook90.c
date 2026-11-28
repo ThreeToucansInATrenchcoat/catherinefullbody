@@ -1,3 +1,4 @@
+#include "C:/catherine/recomp/Source/native-renderer/native_node_local.h"
 #include "c03_native_api.h"
 #define WIN32_LEAN_AND_MEAN
 #ifdef _WIN32
@@ -9,6 +10,7 @@
 #include "cpu.h"
 #include "catherine_internal_resolution.h"
 #include "simd.h"
+#include "C:/catherine/recomp/Source/native-renderer/native_bounds_projection.h"
 #include "block20_owner_bridge.h"
 #include "player_input_sync.h"
 
@@ -2698,8 +2700,258 @@ void f_70002d9f30(Cpu *c) {
     c->x[8] = x8; c->x[9] = x9; return;
 }
 
+static __attribute__((noinline)) void native_bounds_projection_body(Cpu *c,int native_mode) {
+    uint64_t x0 = c->x[0], x1 = c->x[1], x2 = c->x[2];
+    { uint64_t ea = x1 + 0x0ull; c->v[1] = LD128(ea); }
+    c->v[0] = 0x3f800000ull;
+    { uint64_t ea = x2 + 0; u128 a = LD128(ea), b = LD128(ea + 16); c->v[2] = a; c->v[3] = b; }
+    ((sa32 *)&c->v[1])[3] = ((sa32 *)&c->v[0])[0];
+    { uint64_t ea = x2 + 32; u128 a = LD128(ea), b = LD128(ea + 16); c->v[4] = a; c->v[5] = b; }
+    { const int native_transform_0=native_bounds_transform(c,native_mode,1,2,3,4,5,1);
+      if(native_transform_0!=1) {
+    SV_FOP_S(FOP_MUL, 1, 2, VREG(vf32, 2), vsplat_s(VREG(vf32, 1), 0, 1), (vf32){});
+    SV_FOP_S(FOP_MUL, 1, 3, VREG(vf32, 3), vsplat_s(VREG(vf32, 1), 1, 1), (vf32){});
+    SV_FOP_S(FOP_MUL, 1, 4, VREG(vf32, 4), vsplat_s(VREG(vf32, 1), 2, 1), (vf32){});
+    SV_FOP_S(FOP_MUL, 1, 1, VREG(vf32, 5), vsplat_s(VREG(vf32, 1), 3, 1), (vf32){});
+    SV_FOP_S(FOP_ADD, 1, 2, VREG(vf32, 2), VREG(vf32, 4), (vf32){});
+    SV_FOP_S(FOP_ADD, 1, 1, VREG(vf32, 3), VREG(vf32, 1), (vf32){});
+    SV_FOP_S(FOP_ADD, 1, 1, VREG(vf32, 2), VREG(vf32, 1), (vf32){});
+        if(native_transform_0==2)native_bounds_compare(c);
+      }
+    }
+    VW(vu32, 1, 2, SHUF(VREG(vu32, 1), VREG(vu32, 1), 3, 3, 3, 3));
+    { const int native_reciprocal_0=native_bounds_reciprocal(c,native_mode,2,3,4,1,2);
+      if(native_reciprocal_0!=1) {
+    VW(vf32, 1, 3, vrecpe_s(c, VREG(vf32, 2)));
+    SV_FOP_S(FOP_RECPS, 1, 4, vneg_s(VREG(vf32, 3)), VREG(vf32, 2), (vf32){});
+    SV_FOP_S(FOP_MUL, 1, 3, VREG(vf32, 3), VREG(vf32, 4), (vf32){});
+    SV_FOP_S(FOP_RECPS, 1, 2, vneg_s(VREG(vf32, 3)), VREG(vf32, 2), (vf32){});
+    SV_FOP_S(FOP_MUL, 1, 2, VREG(vf32, 2), VREG(vf32, 3), (vf32){});
+    SV_FOP_S(FOP_MUL, 1, 2, VREG(vf32, 1), VREG(vf32, 2), (vf32){});
+        if(native_reciprocal_0==2)native_bounds_compare(c);
+      }
+    }
+    c->v[1] = 0u;
+    ((sa32 *)&c->v[2])[3] = ((sa32 *)&c->v[1])[0];
+    { uint64_t ea = x0 + 0x80ull; ST128(ea, c->v[2]); }
+    { uint64_t ea = x1 + 0x10ull; c->v[2] = LD128(ea); }
+    ((sa32 *)&c->v[2])[3] = ((sa32 *)&c->v[0])[0];
+    { uint64_t ea = x2 + 0; u128 a = LD128(ea), b = LD128(ea + 16); c->v[3] = a; c->v[4] = b; }
+    { uint64_t ea = x2 + 32; u128 a = LD128(ea), b = LD128(ea + 16); c->v[5] = a; c->v[6] = b; }
+    { const int native_transform_1=native_bounds_transform(c,native_mode,2,3,4,5,6,2);
+      if(native_transform_1!=1) {
+    SV_FOP_S(FOP_MUL, 1, 3, VREG(vf32, 3), vsplat_s(VREG(vf32, 2), 0, 1), (vf32){});
+    SV_FOP_S(FOP_MUL, 1, 4, VREG(vf32, 4), vsplat_s(VREG(vf32, 2), 1, 1), (vf32){});
+    SV_FOP_S(FOP_MUL, 1, 5, VREG(vf32, 5), vsplat_s(VREG(vf32, 2), 2, 1), (vf32){});
+    SV_FOP_S(FOP_MUL, 1, 2, VREG(vf32, 6), vsplat_s(VREG(vf32, 2), 3, 1), (vf32){});
+    SV_FOP_S(FOP_ADD, 1, 3, VREG(vf32, 3), VREG(vf32, 5), (vf32){});
+    SV_FOP_S(FOP_ADD, 1, 2, VREG(vf32, 4), VREG(vf32, 2), (vf32){});
+    SV_FOP_S(FOP_ADD, 1, 2, VREG(vf32, 3), VREG(vf32, 2), (vf32){});
+        if(native_transform_1==2)native_bounds_compare(c);
+      }
+    }
+    VW(vu32, 1, 3, SHUF(VREG(vu32, 2), VREG(vu32, 2), 3, 3, 3, 3));
+    { const int native_reciprocal_1=native_bounds_reciprocal(c,native_mode,3,4,5,2,2);
+      if(native_reciprocal_1!=1) {
+    VW(vf32, 1, 4, vrecpe_s(c, VREG(vf32, 3)));
+    SV_FOP_S(FOP_RECPS, 1, 5, vneg_s(VREG(vf32, 4)), VREG(vf32, 3), (vf32){});
+    SV_FOP_S(FOP_MUL, 1, 4, VREG(vf32, 4), VREG(vf32, 5), (vf32){});
+    SV_FOP_S(FOP_RECPS, 1, 3, vneg_s(VREG(vf32, 4)), VREG(vf32, 3), (vf32){});
+    SV_FOP_S(FOP_MUL, 1, 3, VREG(vf32, 3), VREG(vf32, 4), (vf32){});
+    SV_FOP_S(FOP_MUL, 1, 2, VREG(vf32, 2), VREG(vf32, 3), (vf32){});
+        if(native_reciprocal_1==2)native_bounds_compare(c);
+      }
+    }
+    ((sa32 *)&c->v[2])[3] = ((sa32 *)&c->v[1])[0];
+    { uint64_t ea = x0 + 0x90ull; ST128(ea, c->v[2]); }
+    { uint64_t ea = x1 + 0x20ull; c->v[2] = LD128(ea); }
+    ((sa32 *)&c->v[2])[3] = ((sa32 *)&c->v[0])[0];
+    { uint64_t ea = x2 + 0; u128 a = LD128(ea), b = LD128(ea + 16); c->v[3] = a; c->v[4] = b; }
+    { uint64_t ea = x2 + 32; u128 a = LD128(ea), b = LD128(ea + 16); c->v[5] = a; c->v[6] = b; }
+    { const int native_transform_2=native_bounds_transform(c,native_mode,2,3,4,5,6,2);
+      if(native_transform_2!=1) {
+    SV_FOP_S(FOP_MUL, 1, 3, VREG(vf32, 3), vsplat_s(VREG(vf32, 2), 0, 1), (vf32){});
+    SV_FOP_S(FOP_MUL, 1, 4, VREG(vf32, 4), vsplat_s(VREG(vf32, 2), 1, 1), (vf32){});
+    SV_FOP_S(FOP_MUL, 1, 5, VREG(vf32, 5), vsplat_s(VREG(vf32, 2), 2, 1), (vf32){});
+    SV_FOP_S(FOP_MUL, 1, 2, VREG(vf32, 6), vsplat_s(VREG(vf32, 2), 3, 1), (vf32){});
+    SV_FOP_S(FOP_ADD, 1, 3, VREG(vf32, 3), VREG(vf32, 5), (vf32){});
+    SV_FOP_S(FOP_ADD, 1, 2, VREG(vf32, 4), VREG(vf32, 2), (vf32){});
+    SV_FOP_S(FOP_ADD, 1, 2, VREG(vf32, 3), VREG(vf32, 2), (vf32){});
+        if(native_transform_2==2)native_bounds_compare(c);
+      }
+    }
+    VW(vu32, 1, 3, SHUF(VREG(vu32, 2), VREG(vu32, 2), 3, 3, 3, 3));
+    { const int native_reciprocal_2=native_bounds_reciprocal(c,native_mode,3,4,5,2,2);
+      if(native_reciprocal_2!=1) {
+    VW(vf32, 1, 4, vrecpe_s(c, VREG(vf32, 3)));
+    SV_FOP_S(FOP_RECPS, 1, 5, vneg_s(VREG(vf32, 4)), VREG(vf32, 3), (vf32){});
+    SV_FOP_S(FOP_MUL, 1, 4, VREG(vf32, 4), VREG(vf32, 5), (vf32){});
+    SV_FOP_S(FOP_RECPS, 1, 3, vneg_s(VREG(vf32, 4)), VREG(vf32, 3), (vf32){});
+    SV_FOP_S(FOP_MUL, 1, 3, VREG(vf32, 3), VREG(vf32, 4), (vf32){});
+    SV_FOP_S(FOP_MUL, 1, 2, VREG(vf32, 2), VREG(vf32, 3), (vf32){});
+        if(native_reciprocal_2==2)native_bounds_compare(c);
+      }
+    }
+    ((sa32 *)&c->v[2])[3] = ((sa32 *)&c->v[1])[0];
+    { uint64_t ea = x0 + 0xa0ull; ST128(ea, c->v[2]); }
+    { uint64_t ea = x1 + 0x30ull; c->v[2] = LD128(ea); }
+    ((sa32 *)&c->v[2])[3] = ((sa32 *)&c->v[0])[0];
+    { uint64_t ea = x2 + 0; u128 a = LD128(ea), b = LD128(ea + 16); c->v[3] = a; c->v[4] = b; }
+    { uint64_t ea = x2 + 32; u128 a = LD128(ea), b = LD128(ea + 16); c->v[5] = a; c->v[6] = b; }
+    { const int native_transform_3=native_bounds_transform(c,native_mode,2,3,4,5,6,2);
+      if(native_transform_3!=1) {
+    SV_FOP_S(FOP_MUL, 1, 3, VREG(vf32, 3), vsplat_s(VREG(vf32, 2), 0, 1), (vf32){});
+    SV_FOP_S(FOP_MUL, 1, 4, VREG(vf32, 4), vsplat_s(VREG(vf32, 2), 1, 1), (vf32){});
+    SV_FOP_S(FOP_MUL, 1, 5, VREG(vf32, 5), vsplat_s(VREG(vf32, 2), 2, 1), (vf32){});
+    SV_FOP_S(FOP_MUL, 1, 2, VREG(vf32, 6), vsplat_s(VREG(vf32, 2), 3, 1), (vf32){});
+    SV_FOP_S(FOP_ADD, 1, 3, VREG(vf32, 3), VREG(vf32, 5), (vf32){});
+    SV_FOP_S(FOP_ADD, 1, 2, VREG(vf32, 4), VREG(vf32, 2), (vf32){});
+    SV_FOP_S(FOP_ADD, 1, 2, VREG(vf32, 3), VREG(vf32, 2), (vf32){});
+        if(native_transform_3==2)native_bounds_compare(c);
+      }
+    }
+    VW(vu32, 1, 3, SHUF(VREG(vu32, 2), VREG(vu32, 2), 3, 3, 3, 3));
+    { const int native_reciprocal_3=native_bounds_reciprocal(c,native_mode,3,4,5,2,2);
+      if(native_reciprocal_3!=1) {
+    VW(vf32, 1, 4, vrecpe_s(c, VREG(vf32, 3)));
+    SV_FOP_S(FOP_RECPS, 1, 5, vneg_s(VREG(vf32, 4)), VREG(vf32, 3), (vf32){});
+    SV_FOP_S(FOP_MUL, 1, 4, VREG(vf32, 4), VREG(vf32, 5), (vf32){});
+    SV_FOP_S(FOP_RECPS, 1, 3, vneg_s(VREG(vf32, 4)), VREG(vf32, 3), (vf32){});
+    SV_FOP_S(FOP_MUL, 1, 3, VREG(vf32, 3), VREG(vf32, 4), (vf32){});
+    SV_FOP_S(FOP_MUL, 1, 2, VREG(vf32, 2), VREG(vf32, 3), (vf32){});
+        if(native_reciprocal_3==2)native_bounds_compare(c);
+      }
+    }
+    ((sa32 *)&c->v[2])[3] = ((sa32 *)&c->v[1])[0];
+    { uint64_t ea = x0 + 0xb0ull; ST128(ea, c->v[2]); }
+    { uint64_t ea = x1 + 0x40ull; c->v[2] = LD128(ea); }
+    ((sa32 *)&c->v[2])[3] = ((sa32 *)&c->v[0])[0];
+    { uint64_t ea = x2 + 0; u128 a = LD128(ea), b = LD128(ea + 16); c->v[3] = a; c->v[4] = b; }
+    { uint64_t ea = x2 + 32; u128 a = LD128(ea), b = LD128(ea + 16); c->v[5] = a; c->v[6] = b; }
+    { const int native_transform_4=native_bounds_transform(c,native_mode,2,3,4,5,6,2);
+      if(native_transform_4!=1) {
+    SV_FOP_S(FOP_MUL, 1, 3, VREG(vf32, 3), vsplat_s(VREG(vf32, 2), 0, 1), (vf32){});
+    SV_FOP_S(FOP_MUL, 1, 4, VREG(vf32, 4), vsplat_s(VREG(vf32, 2), 1, 1), (vf32){});
+    SV_FOP_S(FOP_MUL, 1, 5, VREG(vf32, 5), vsplat_s(VREG(vf32, 2), 2, 1), (vf32){});
+    SV_FOP_S(FOP_MUL, 1, 2, VREG(vf32, 6), vsplat_s(VREG(vf32, 2), 3, 1), (vf32){});
+    SV_FOP_S(FOP_ADD, 1, 3, VREG(vf32, 3), VREG(vf32, 5), (vf32){});
+    SV_FOP_S(FOP_ADD, 1, 2, VREG(vf32, 4), VREG(vf32, 2), (vf32){});
+    SV_FOP_S(FOP_ADD, 1, 2, VREG(vf32, 3), VREG(vf32, 2), (vf32){});
+        if(native_transform_4==2)native_bounds_compare(c);
+      }
+    }
+    VW(vu32, 1, 3, SHUF(VREG(vu32, 2), VREG(vu32, 2), 3, 3, 3, 3));
+    { const int native_reciprocal_4=native_bounds_reciprocal(c,native_mode,3,4,5,2,2);
+      if(native_reciprocal_4!=1) {
+    VW(vf32, 1, 4, vrecpe_s(c, VREG(vf32, 3)));
+    SV_FOP_S(FOP_RECPS, 1, 5, vneg_s(VREG(vf32, 4)), VREG(vf32, 3), (vf32){});
+    SV_FOP_S(FOP_MUL, 1, 4, VREG(vf32, 4), VREG(vf32, 5), (vf32){});
+    SV_FOP_S(FOP_RECPS, 1, 3, vneg_s(VREG(vf32, 4)), VREG(vf32, 3), (vf32){});
+    SV_FOP_S(FOP_MUL, 1, 3, VREG(vf32, 3), VREG(vf32, 4), (vf32){});
+    SV_FOP_S(FOP_MUL, 1, 2, VREG(vf32, 2), VREG(vf32, 3), (vf32){});
+        if(native_reciprocal_4==2)native_bounds_compare(c);
+      }
+    }
+    ((sa32 *)&c->v[2])[3] = ((sa32 *)&c->v[1])[0];
+    { uint64_t ea = x0 + 0xc0ull; ST128(ea, c->v[2]); }
+    { uint64_t ea = x1 + 0x50ull; c->v[2] = LD128(ea); }
+    ((sa32 *)&c->v[2])[3] = ((sa32 *)&c->v[0])[0];
+    { uint64_t ea = x2 + 0; u128 a = LD128(ea), b = LD128(ea + 16); c->v[3] = a; c->v[4] = b; }
+    { uint64_t ea = x2 + 32; u128 a = LD128(ea), b = LD128(ea + 16); c->v[5] = a; c->v[6] = b; }
+    { const int native_transform_5=native_bounds_transform(c,native_mode,2,3,4,5,6,2);
+      if(native_transform_5!=1) {
+    SV_FOP_S(FOP_MUL, 1, 3, VREG(vf32, 3), vsplat_s(VREG(vf32, 2), 0, 1), (vf32){});
+    SV_FOP_S(FOP_MUL, 1, 4, VREG(vf32, 4), vsplat_s(VREG(vf32, 2), 1, 1), (vf32){});
+    SV_FOP_S(FOP_MUL, 1, 5, VREG(vf32, 5), vsplat_s(VREG(vf32, 2), 2, 1), (vf32){});
+    SV_FOP_S(FOP_MUL, 1, 2, VREG(vf32, 6), vsplat_s(VREG(vf32, 2), 3, 1), (vf32){});
+    SV_FOP_S(FOP_ADD, 1, 3, VREG(vf32, 3), VREG(vf32, 5), (vf32){});
+    SV_FOP_S(FOP_ADD, 1, 2, VREG(vf32, 4), VREG(vf32, 2), (vf32){});
+    SV_FOP_S(FOP_ADD, 1, 2, VREG(vf32, 3), VREG(vf32, 2), (vf32){});
+        if(native_transform_5==2)native_bounds_compare(c);
+      }
+    }
+    VW(vu32, 1, 3, SHUF(VREG(vu32, 2), VREG(vu32, 2), 3, 3, 3, 3));
+    { const int native_reciprocal_5=native_bounds_reciprocal(c,native_mode,3,4,5,2,2);
+      if(native_reciprocal_5!=1) {
+    VW(vf32, 1, 4, vrecpe_s(c, VREG(vf32, 3)));
+    SV_FOP_S(FOP_RECPS, 1, 5, vneg_s(VREG(vf32, 4)), VREG(vf32, 3), (vf32){});
+    SV_FOP_S(FOP_MUL, 1, 4, VREG(vf32, 4), VREG(vf32, 5), (vf32){});
+    SV_FOP_S(FOP_RECPS, 1, 3, vneg_s(VREG(vf32, 4)), VREG(vf32, 3), (vf32){});
+    SV_FOP_S(FOP_MUL, 1, 3, VREG(vf32, 3), VREG(vf32, 4), (vf32){});
+    SV_FOP_S(FOP_MUL, 1, 2, VREG(vf32, 2), VREG(vf32, 3), (vf32){});
+        if(native_reciprocal_5==2)native_bounds_compare(c);
+      }
+    }
+    ((sa32 *)&c->v[2])[3] = ((sa32 *)&c->v[1])[0];
+    { uint64_t ea = x0 + 0xd0ull; ST128(ea, c->v[2]); }
+    { uint64_t ea = x1 + 0x60ull; c->v[2] = LD128(ea); }
+    ((sa32 *)&c->v[2])[3] = ((sa32 *)&c->v[0])[0];
+    { uint64_t ea = x2 + 0; u128 a = LD128(ea), b = LD128(ea + 16); c->v[3] = a; c->v[4] = b; }
+    { uint64_t ea = x2 + 32; u128 a = LD128(ea), b = LD128(ea + 16); c->v[5] = a; c->v[6] = b; }
+    { const int native_transform_6=native_bounds_transform(c,native_mode,2,3,4,5,6,2);
+      if(native_transform_6!=1) {
+    SV_FOP_S(FOP_MUL, 1, 3, VREG(vf32, 3), vsplat_s(VREG(vf32, 2), 0, 1), (vf32){});
+    SV_FOP_S(FOP_MUL, 1, 5, VREG(vf32, 5), vsplat_s(VREG(vf32, 2), 2, 1), (vf32){});
+    SV_FOP_S(FOP_MUL, 1, 4, VREG(vf32, 4), vsplat_s(VREG(vf32, 2), 1, 1), (vf32){});
+    SV_FOP_S(FOP_MUL, 1, 2, VREG(vf32, 6), vsplat_s(VREG(vf32, 2), 3, 1), (vf32){});
+    SV_FOP_S(FOP_ADD, 1, 3, VREG(vf32, 3), VREG(vf32, 5), (vf32){});
+    SV_FOP_S(FOP_ADD, 1, 2, VREG(vf32, 4), VREG(vf32, 2), (vf32){});
+    SV_FOP_S(FOP_ADD, 1, 2, VREG(vf32, 3), VREG(vf32, 2), (vf32){});
+        if(native_transform_6==2)native_bounds_compare(c);
+      }
+    }
+    VW(vu32, 1, 3, SHUF(VREG(vu32, 2), VREG(vu32, 2), 3, 3, 3, 3));
+    { const int native_reciprocal_6=native_bounds_reciprocal(c,native_mode,3,4,5,2,2);
+      if(native_reciprocal_6!=1) {
+    VW(vf32, 1, 4, vrecpe_s(c, VREG(vf32, 3)));
+    SV_FOP_S(FOP_RECPS, 1, 5, vneg_s(VREG(vf32, 4)), VREG(vf32, 3), (vf32){});
+    SV_FOP_S(FOP_MUL, 1, 4, VREG(vf32, 4), VREG(vf32, 5), (vf32){});
+    SV_FOP_S(FOP_RECPS, 1, 3, vneg_s(VREG(vf32, 4)), VREG(vf32, 3), (vf32){});
+    SV_FOP_S(FOP_MUL, 1, 3, VREG(vf32, 3), VREG(vf32, 4), (vf32){});
+    SV_FOP_S(FOP_MUL, 1, 2, VREG(vf32, 2), VREG(vf32, 3), (vf32){});
+        if(native_reciprocal_6==2)native_bounds_compare(c);
+      }
+    }
+    ((sa32 *)&c->v[2])[3] = ((sa32 *)&c->v[1])[0];
+    { uint64_t ea = x0 + 0xe0ull; ST128(ea, c->v[2]); }
+    { uint64_t ea = x1 + 0x70ull; c->v[2] = LD128(ea); }
+    ((sa32 *)&c->v[2])[3] = ((sa32 *)&c->v[0])[0];
+    { uint64_t ea = x2 + 0; u128 a = LD128(ea), b = LD128(ea + 16); c->v[0] = a; c->v[3] = b; }
+    { uint64_t ea = x2 + 32; u128 a = LD128(ea), b = LD128(ea + 16); c->v[4] = a; c->v[5] = b; }
+    { const int native_transform_7=native_bounds_transform(c,native_mode,2,0,3,4,5,0);
+      if(native_transform_7!=1) {
+    SV_FOP_S(FOP_MUL, 1, 0, VREG(vf32, 0), vsplat_s(VREG(vf32, 2), 0, 1), (vf32){});
+    SV_FOP_S(FOP_MUL, 1, 3, VREG(vf32, 3), vsplat_s(VREG(vf32, 2), 1, 1), (vf32){});
+    SV_FOP_S(FOP_MUL, 1, 4, VREG(vf32, 4), vsplat_s(VREG(vf32, 2), 2, 1), (vf32){});
+    SV_FOP_S(FOP_MUL, 1, 2, VREG(vf32, 5), vsplat_s(VREG(vf32, 2), 3, 1), (vf32){});
+    SV_FOP_S(FOP_ADD, 1, 0, VREG(vf32, 0), VREG(vf32, 4), (vf32){});
+    SV_FOP_S(FOP_ADD, 1, 2, VREG(vf32, 3), VREG(vf32, 2), (vf32){});
+    SV_FOP_S(FOP_ADD, 1, 0, VREG(vf32, 0), VREG(vf32, 2), (vf32){});
+        if(native_transform_7==2)native_bounds_compare(c);
+      }
+    }
+    VW(vu32, 1, 2, SHUF(VREG(vu32, 0), VREG(vu32, 0), 3, 3, 3, 3));
+    { const int native_reciprocal_7=native_bounds_reciprocal(c,native_mode,2,3,4,0,0);
+      if(native_reciprocal_7!=1) {
+    VW(vf32, 1, 3, vrecpe_s(c, VREG(vf32, 2)));
+    SV_FOP_S(FOP_RECPS, 1, 4, vneg_s(VREG(vf32, 3)), VREG(vf32, 2), (vf32){});
+    SV_FOP_S(FOP_MUL, 1, 3, VREG(vf32, 3), VREG(vf32, 4), (vf32){});
+    SV_FOP_S(FOP_RECPS, 1, 2, vneg_s(VREG(vf32, 3)), VREG(vf32, 2), (vf32){});
+    SV_FOP_S(FOP_MUL, 1, 2, VREG(vf32, 2), VREG(vf32, 3), (vf32){});
+    SV_FOP_S(FOP_MUL, 1, 0, VREG(vf32, 0), VREG(vf32, 2), (vf32){});
+        if(native_reciprocal_7==2)native_bounds_compare(c);
+      }
+    }
+    ((sa32 *)&c->v[0])[3] = ((sa32 *)&c->v[1])[0];
+    { uint64_t ea = x0 + 0xf0ull; ST128(ea, c->v[0]); }
+    return;
+    rt_udf(c, 0x70002da23cull);
+}
+
 void f_70002d9fb0(Cpu *c) {
     FN_ENTER(0x70002d9fb0ull);
+    const int native_mode=native_bounds_mode();
+    if(native_mode){native_bounds_projection_body(c,native_mode);return;}
     uint64_t x0 = c->x[0], x1 = c->x[1], x2 = c->x[2];
     { uint64_t ea = x1 + 0x0ull; c->v[1] = LD128(ea); }
     c->v[0] = 0x3f800000ull;
@@ -20721,8 +20973,16 @@ void f_70002e91f0(Cpu *c) {
 void f_70002e9200(Cpu *c) {
     FN_ENTER(0x70002e9200ull);
     Flags F = {0};
+    const int native_nodes=native_node_local_mode();
+    Cpu* native_node_expected=0;uint64_t native_node_parent=0;
     uint64_t x0 = c->x[0], x8 = c->x[8], x19 = c->x[19], x29 = c->x[29], x30 = c->x[30], sp_ = c->sp;
     { uint64_t ea = x0 + 160; u128 a = LD128(ea), b = LD128(ea + 16); c->v[0] = a; c->v[3] = b; }
+    if(native_nodes&&native_node_local_admitted(c)) {
+        if(native_nodes==2) {
+            native_node_expected=native_node_oracle_begin(c);
+            native_node_parent=native_node_local(native_node_expected,x0);
+        } else {x8=native_node_local(c,x0);native_node_observed(1,0);goto native_node_local_stores;}
+    } else if(native_nodes)native_node_observed(0,0);
     SV_FOP_S(FOP_ADD, 1, 4, VREG(vf32, 3), VREG(vf32, 3), (vf32){});
     VW(vu8, 1, 5, SHUF(VREG(vu8, 3), VREG(vu8, 3), 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19));
     VW(vu8, 1, 6, SHUF(VREG(vu8, 5), VREG(vu8, 5), 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 22, 23));
@@ -20779,6 +21039,8 @@ void f_70002e9200(Cpu *c) {
     SV_FOP_S(FOP_MUL, 1, 2, VREG(vf32, 5), vsplat_s(VREG(vf32, 3), 2, 1), (vf32){});
     SV_FOP_S(FOP_MUL, 1, 5, VREG(vf32, 6), vsplat_s(VREG(vf32, 3), 0, 1), (vf32){});
     SV_FOP_S(FOP_MUL, 1, 3, VREG(vf32, 16), vsplat_s(VREG(vf32, 3), 1, 1), (vf32){});
+    if(native_node_expected)native_node_compare(c,native_node_expected,x8,native_node_parent);
+native_node_local_stores:;
     { uint64_t ea = x0 + 128; ST128(ea, c->v[2]); ST128(ea + 16, c->v[4]); }
     { uint64_t ea = x0 + 96; ST128(ea, c->v[5]); ST128(ea + 16, c->v[3]); }
     if (x8 == 0) { goto L_70002e9368; }

@@ -13,6 +13,8 @@ extern "C" {
 int catherine_heap_watch_active(void);
 int catherine_heap_watch_begin(uint64_t address, uint64_t size, uint64_t* allocation_epoch);
 void catherine_heap_watch_end(void);
+// Caller holds a successful heap-watch pin until its final source read.
+int catherine_heap_watch_readable_held(uint64_t address, uint64_t size);
 #ifndef _WIN32
 int catherine_heap_watch_query(uint64_t address, uint64_t bytes, void **pages, size_t *count);
 #endif

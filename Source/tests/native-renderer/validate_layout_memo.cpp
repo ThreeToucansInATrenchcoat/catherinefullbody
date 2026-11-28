@@ -27,7 +27,7 @@ int main(){
  const unsigned saved=_mm_getcsr();std::mt19937 rng(0x271127);std::vector<List> lists(80);uint64_t logical=0,removed=0,observations=0;
  for(unsigned list=0;list<lists.size();++list){
   auto& a=lists[list].full;auto& b=lists[list].shorter;
-  for(unsigned k=0;k<24;++k){std::vector<uint8_t> bytes((1+k%64)*(k%2?sizeof(VertexAttrib):sizeof(VertexStream)));for(auto& x:bytes)x=uint8_t(rng());a.blobs.push_back(bytes);b.blobs.push_back(bytes);}
+  for(unsigned k=0;k<24;++k){std::vector<uint8_t> bytes((1+k%64)*(k%2?sizeof(VertexAttrib):sizeof(VertexStream)));for(auto& x:bytes)x=uint8_t(rng());a.blobs.emplace_back(bytes.begin(),bytes.end());b.blobs.emplace_back(bytes.begin(),bytes.end());}
   experimental_record::LayoutMemo<Cmd> memo;experimental_record::RawLayoutMemo<Cmd> raw;memo.reset();
   for(unsigned n=0;n<1600;++n){
    Cmd c{};const unsigned choice=rng()%20;

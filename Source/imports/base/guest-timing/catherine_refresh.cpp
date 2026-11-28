@@ -28,7 +28,7 @@
 namespace catherine {
 namespace {
 
-constexpr int kFpsLimits[] = {30, 60, 120, 240, kUnlimitedFps};
+constexpr int kFpsLimits[] = {30, 40, 60, 120, 240, kUnlimitedFps};
 
 bool valid_fps(int rate) {
     for (int limit : kFpsLimits)
@@ -126,6 +126,7 @@ std::filesystem::path settings_path() {
 
 struct Ini : std::map<std::string, std::map<std::string, std::string>> {
     bool native_gpu_hint = false;
+    bool black_bar_ultrawide_hint = false, aspect_ratio_hint = false;
 };
 
 std::string lower(std::string text) {
@@ -175,6 +176,10 @@ Ini read_ini(const std::filesystem::path& path) {
         if (line.empty()) continue;
         if (line[0] == ';' || line[0] == '#') {
             const auto hint = lower(trim(std::string_view(line).substr(1)));
+            if(section=="catherine") {
+                ini.black_bar_ultrawide_hint |= hint.starts_with("blackbarultrawide:");
+                ini.aspect_ratio_hint |= hint.starts_with("aspectratio:");
+            }
             const auto equals = hint.find('=');
             if (section == "catherine" && equals != hint.npos &&
                 trim(hint.substr(0, equals)) == "nativegpuskinning" && trim(hint.substr(equals + 1)) == "false")
@@ -313,7 +318,9 @@ HostSettings load_settings(const Ini& ini) {
     if (valid_anti_aliasing(aa)) settings.anti_aliasing = aa;
     if (valid_movie_interpolation(movie)) settings.movie_interpolation = movie;
     if (prompts >= 0 && prompts <= 4) settings.button_prompts = prompts;
-    settings.fullscreen = boolean(value("Fullscreen"), false);
+    settings.fullscreen = boolean(value("Fullscreen"), true);
+    const int aspect = number("AspectRatio", 0);
+    if (aspect >= 0 && aspect <= 3) settings.aspect_ratio = aspect;
     settings.vsync = boolean(value("VSync"), false);
     settings.triple_buffering = boolean(value("TripleBuffering"), false);
     settings.alt_build_mode = boolean(value("AltBuildMode"), false);
@@ -387,7 +394,7 @@ NativeValues load_native(const Ini& ini) {
     return values;
 }
 
-bool write_settings(const std::filesystem::path& path, const HostSettings& value, bool devmenu, const NativeValues& native, const std::array<bool, 3>& intros, bool native_gpu_skinning, int shadow_resolution) {
+bool write_settings(const std::filesystem::path& path, const HostSettings& value, bool devmenu, const NativeValues& native, const std::array<bool, 3>& intros, bool native_gpu_skinning, int shadow_resolution, bool black_bar_ultrawide) {
     if (path.empty()) return false;
     std::ostringstream out;
     out << "[Catherine]\nVersion=7\ndevmenu=" << (devmenu ? "true" : "false")
@@ -395,6 +402,13 @@ bool write_settings(const std::filesystem::path& path, const HostSettings& value
         << "\nVSync=" << (value.vsync ? "true" : "false")
         << "\nTripleBuffering=" << (value.triple_buffering ? "true" : "false")
         << "\nAltBuildMode=" << (value.alt_build_mode ? "true" : "false")
+        << "\n; BlackBarUltrawide: false (default)=expand to the window; true=center a 16:9 picture."
+        << "\n; Adds side bars on ultrawide displays. Ignored when AspectRatio is 1, 2 or 3. Restart required."
+        << "\nBlackBarUltrawide=" << (black_bar_ultrawide ? "true" : "false")
+        << "\n; AspectRatio: 0=Auto (default), 1=16:9, 2=21:9, 3=32:9. Restart required."
+        << "\n; Values 1-3 override BlackBarUltrawide; fullscreen/maximized windows fit with black bars."
+        << "\n; Windowed startup uses 75% of display width, with height from this ratio (Auto uses display)."
+        << "\nAspectRatio=" << value.aspect_ratio
         << (native_gpu_skinning
             ? "\n; Uncomment this line to disable GPU skinning (restart required):\n; NativeGpuSkinning=false"
             : "\n; Comment this line to enable GPU skinning (restart required):\nNativeGpuSkinning=false")
@@ -500,8 +514,11 @@ struct RuntimeSettings {
         for(unsigned i=0;i<kKeyboardBindings;++i){keyboard[i].store(values.keyboard[i]);player2_keyboard[i].store(values.player2.keyboard[i]);}
         if(((native_gpu_skinning && (!initial_ini(path).native_gpu_hint ||
            !field(initial_ini(path),"Catherine","NativeGpuSkinning").empty())) ||
-           field(initial_ini(path),"Catherine","ShadowResolution").empty()) &&
-           !write_settings(path,values,devmenu,native,intros,native_gpu_skinning,shadow_resolution))
+           field(initial_ini(path),"Catherine","ShadowResolution").empty() ||
+           field(initial_ini(path),"Catherine","BlackBarUltrawide").empty() ||
+           field(initial_ini(path),"Catherine","AspectRatio").empty() ||
+           !initial_ini(path).black_bar_ultrawide_hint || !initial_ini(path).aspect_ratio_hint) &&
+           !write_settings(path,values,devmenu,native,intros,native_gpu_skinning,shadow_resolution,black_bar_ultrawide))
             std::fprintf(stderr,"Could not initialize NativeGpuSkinning in catherine-settings.ini\n");
     }
     void publish_keyboard(){
@@ -525,6 +542,8 @@ struct RuntimeSettings {
     // INI-only startup choice, kept outside the shared presentation settings ABI.
     const bool native_gpu_skinning = boolean(field(initial_ini(path), "Catherine", "NativeGpuSkinning"), true);
     const int shadow_resolution = load_shadow_resolution(initial_ini(path));
+    const bool black_bar_ultrawide = boolean(field(initial_ini(path), "Catherine", "BlackBarUltrawide"), false);
+    const int aspect_ratio = values.aspect_ratio;
 
     int resolve_rate() const {
         if (debug_rate != kAutoFps) return debug_rate;
@@ -565,7 +584,7 @@ bool store_host_settings(const HostSettings& value, bool explicit_fps) {
     auto& state = runtime();
     std::lock_guard lock(state.mutex);
     // Config choices take effect for preview, but only Save Settings writes them.
-    if (!state.config_editing && !write_settings(state.path, value, state.devmenu, state.native, state.intros, state.native_gpu_skinning, state.shadow_resolution)) return false;
+    if (!state.config_editing && !write_settings(state.path, value, state.devmenu, state.native, state.intros, state.native_gpu_skinning, state.shadow_resolution, state.black_bar_ultrawide)) return false;
     if (explicit_fps || value.fps != state.values.fps) state.debug_rate = kAutoFps;
     const bool keyboard_changed=state.values.keyboard!=value.keyboard||state.values.player2.keyboard!=value.player2.keyboard;
     state.values = value;
@@ -613,7 +632,7 @@ bool save_bindings_settings() {
     // Input Apply is an independent transaction: do not persist the main Config draft.
     auto persisted=state.config_editing?state.config_original:state.values;
     input_profile(persisted,state.binding_player)=input_profile(state.bindings_draft,state.binding_player);
-    if(!write_settings(state.path, persisted, state.devmenu, state.native, state.intros, state.native_gpu_skinning, state.shadow_resolution))return false;
+    if(!write_settings(state.path, persisted, state.devmenu, state.native, state.intros, state.native_gpu_skinning, state.shadow_resolution, state.black_bar_ultrawide))return false;
     const bool keyboard_changed=state.values.keyboard!=state.bindings_draft.keyboard||state.values.player2.keyboard!=state.bindings_draft.player2.keyboard;
     input_profile(state.values,state.binding_player)=input_profile(state.bindings_draft,state.binding_player);
     if(state.config_editing)input_profile(state.config_original,state.binding_player)=input_profile(state.bindings_draft,state.binding_player);
@@ -644,7 +663,7 @@ bool save_config_settings() {
     auto& state = runtime();
     std::lock_guard lock(state.mutex);
     if (!state.config_editing) return true;
-    if (!write_settings(state.path, state.values, state.devmenu, state.native, state.intros, state.native_gpu_skinning, state.shadow_resolution)) return false;
+    if (!write_settings(state.path, state.values, state.devmenu, state.native, state.intros, state.native_gpu_skinning, state.shadow_resolution, state.black_bar_ultrawide)) return false;
     state.config_original = state.values;
     state.config_original_debug_rate = state.debug_rate;
     return true;
@@ -711,7 +730,7 @@ int step_fps_limit(int effective, int direction) {
             if (limit == kUnlimitedFps || limit > effective) return limit;
     } else if (direction < 0) {
         if (effective == kUnlimitedFps) return 240;
-        for (int index = 3; index >= 0; --index)
+        for (int index = int(std::size(kFpsLimits)) - 2; index >= 0; --index)
             if (kFpsLimits[index] < effective) return kFpsLimits[index];
         return 30;
     }
@@ -755,6 +774,15 @@ extern "C" int catherine_shadow_resolution_setting(void) {
     return catherine::runtime().shadow_resolution;
 }
 
+extern "C" double catherine_forced_aspect_ratio(void) {
+    const int mode=catherine::runtime().aspect_ratio;
+    return mode==1 ? 16.0/9.0 : mode==2 ? 21.0/9.0 : mode==3 ? 32.0/9.0 : 0.0;
+}
+extern "C" int catherine_black_bar_ultrawide_enabled(void) {
+    const auto& state=catherine::runtime();
+    return !state.aspect_ratio && state.black_bar_ultrawide;
+}
+
 extern "C" int catherine_native_gpu_skinning_enabled(void) {
     return catherine::runtime().native_gpu_skinning;
 }
@@ -774,7 +802,7 @@ extern "C" void catherine_load_native_config(unsigned char* game, int load_campa
         }
         if (i >= 2 || load_campaign_defaults) apply_native(game, option, *state.native[i]);
     }
-    if (missing && !write_settings(state.path, state.values, state.devmenu, state.native, state.intros, state.native_gpu_skinning, state.shadow_resolution))
+    if (missing && !write_settings(state.path, state.values, state.devmenu, state.native, state.intros, state.native_gpu_skinning, state.shadow_resolution, state.black_bar_ultrawide))
         std::fprintf(stderr, "Could not initialize catherine-settings.ini\n");
 }
 
@@ -788,7 +816,7 @@ extern "C" int catherine_save_native_config(const unsigned char* game, int campa
         const int value = read_native(game, native_options[i]);
         if (valid_native(native_options[i], value)) next[i] = value;
     }
-    if (!write_settings(state.path, state.values, state.devmenu, next, state.intros, state.native_gpu_skinning, state.shadow_resolution)) return 0;
+    if (!write_settings(state.path, state.values, state.devmenu, next, state.intros, state.native_gpu_skinning, state.shadow_resolution, state.black_bar_ultrawide)) return 0;
     state.native = next;
     state.config_original = state.values;
     state.config_original_debug_rate = state.debug_rate;
@@ -805,7 +833,7 @@ extern "C" int catherine_mode_intro_should_play(unsigned group, unsigned scene) 
     std::lock_guard lock(state.mutex);
     if (state.intros[mode]) return 0;
     state.intros[mode] = true;
-    if (!catherine::write_settings(state.path, state.values, state.devmenu, state.native, state.intros, state.native_gpu_skinning, state.shadow_resolution))
+    if (!catherine::write_settings(state.path, state.values, state.devmenu, state.native, state.intros, state.native_gpu_skinning, state.shadow_resolution, state.black_bar_ultrawide))
         std::fprintf(stderr, "Could not save optional-mode introduction progress.\n");
     return 1;
 }
@@ -826,6 +854,46 @@ extern "C" void catherine_menu_cursor_set(unsigned owner, int visible) {
 }
 extern "C" int catherine_menu_cursor_visible(void) {
     return catherine_menu_cursor_owners.load(std::memory_order_relaxed) != 0;
+}
+
+// Separate presentation ownership from cursor and input policy.
+static std::atomic<unsigned> catherine_ui_canvas_owners{0};
+extern "C" void catherine_ui_canvas_set(unsigned owner, int active) {
+    if (active) catherine_ui_canvas_owners.fetch_or(owner,std::memory_order_relaxed);
+    else catherine_ui_canvas_owners.fetch_and(~owner,std::memory_order_relaxed);
+}
+extern "C" int catherine_ui_canvas_centered(void) {
+    return (catherine_ui_canvas_owners.load(std::memory_order_relaxed)&~256u) != 0 ||
+           catherine_menu_cursor_visible();
+}
+extern "C" int catherine_ui_canvas_arcade(void) {
+    return (catherine_ui_canvas_owners.load(std::memory_order_relaxed)&512u)!=0;
+}
+extern "C" int catherine_ui_canvas_authored_menu(void) {
+    return (catherine_ui_canvas_owners.load(std::memory_order_relaxed)&1u)!=0;
+}
+extern "C" int catherine_ui_canvas_preserve_hud(void) {
+    // Field overlays and pre-play fades have persistent gameplay HUD groups.
+    const unsigned owners=catherine_ui_canvas_owners.load(std::memory_order_relaxed);
+    const unsigned cursors=catherine_menu_cursor_owners.load(std::memory_order_relaxed);
+    return (owners&(16u|64u))!=0 || ((owners&256u)!=0 && !(cursors&~1u));
+}
+extern "C" int catherine_ui_canvas_puzzle_hud(void) {
+    // Native pause close keeps cursor bit1 active while its HUD becomes visible.
+    // Config and other full menus use different bits and share the font atlas;
+    // their controls must remain on the authored menu canvas rather than HUD edges.
+    return (catherine_ui_canvas_owners.load(std::memory_order_relaxed)&256u)!=0 &&
+           !(catherine_menu_cursor_owners.load(std::memory_order_relaxed)&~1u);
+}
+extern "C" int catherine_ui_canvas_stage_world_hud(void) {
+    return (catherine_ui_canvas_owners.load(std::memory_order_relaxed)&64u)!=0;
+}
+extern "C" int catherine_ui_canvas_bar_hud(void) {
+    return (catherine_ui_canvas_owners.load(std::memory_order_relaxed)&128u)!=0;
+}
+extern "C" int catherine_ui_canvas_field_hud(void) {
+    return (catherine_ui_canvas_owners.load(std::memory_order_relaxed)&~(128u|8u))==16u &&
+           !catherine_menu_cursor_visible();
 }
 
 extern "C" int catherine_alt_build_mode(void) {

@@ -38,7 +38,7 @@ int context_memo_mode(){static const int value=[] {const auto*e=std::getenv("CAT
 bool ever_owned=false;
 std::atomic<bool> scope_seen{false},recorded_seen{false};
 std::unordered_set<uint64_t> owned_models;
-void leave_local_scope(){if(local_dirty){local={};local_dirty=false;}}
+void leave_local_scope(){if(local_dirty){catherine::root9::RigidTransport::leave_scope(local);local_dirty=false;}}
 bool read_bytes(uint64_t address,void* destination,size_t size){
     // The producer owns these reads. Use the existing guarded copy leaf rather
     // than querying the Windows working set for each 8/64-byte read. It catches
@@ -230,7 +230,7 @@ extern "C" void catherine_root9_job_copy_probe(uint64_t source,uint64_t destinat
 extern "C" void catherine_root9_c3_loaded(uint64_t source){
     if(!active_scope()){leave_local_scope();return;}
     const int selected=presence_mode();const bool possible=!selected||source_presence.may_have(source);
-    if(selected==1&&!possible){local.cursor={};local.latest_upload={};local.upload_owned=false;local_dirty=true;return;}
+    if(selected==1&&!possible){catherine::root9::RigidTransport::reset_transfer(local);local_dirty=true;return;}
     std::lock_guard lock(bridge_mutex);local_dirty=true;
     if(selected==2){
         bool existed=false;

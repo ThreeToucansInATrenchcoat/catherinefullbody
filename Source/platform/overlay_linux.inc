@@ -7,6 +7,7 @@
 #include <SDL2/SDL.h>
 #include "C:/catherine/recomp/Source/platform/window_linux.h"
 #include "gui.h"
+#include "catherine_refresh.h"
 #include "keyboard_mouse_policy.h"
 static bool catherine_linux_checkpoint_available() {
     std::error_code error;
@@ -82,7 +83,8 @@ void catherine_linux_overlay_startup() {
 }
 
 void catherine_linux_overlay_point(int x, int y, int width, int height) {
-    const auto point=nx::plat::content_pointer(x,y,width,height);
+    const auto point=nx::plat::content_pointer(x,y,width,height,
+        overlay_open.load()?0:catherine_forced_aspect_ratio());
     mouse[0].store(point.x);
     mouse[1].store(point.y);
     mouse[4].store(point.inside);

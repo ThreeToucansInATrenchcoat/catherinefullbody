@@ -7,6 +7,7 @@
     <ApplicationHighDpiMode>PerMonitorV2</ApplicationHighDpiMode>
     <StartupObject>Catherine.AssetSetup.EntryPoint</StartupObject>
     <AssemblyName>CatherineAssetSetup</AssemblyName>
+    <ApplicationIcon>../resources/catherine.ico</ApplicationIcon>
     <InvariantGlobalization>true</InvariantGlobalization>
     <RuntimeIdentifier>win-x64</RuntimeIdentifier>
     <SelfContained>true</SelfContained>
@@ -19,7 +20,12 @@
     <BaseOutputPath>../../Build/asset-setup/bin/</BaseOutputPath>
   </PropertyGroup>
   <ItemGroup>
+    <AssemblyAttribute Include="System.Runtime.CompilerServices.InternalsVisibleToAttribute">
+      <_Parameter1>Catherine.AssetSetup.UiTests</_Parameter1>
+    </AssemblyAttribute>
     <Reference Include="vendor/lib/*.dll" />
+    <EmbeddedResource Include="../resources/catherine-full-body-logo.png" LogicalName="Catherine.AssetSetup.Logo" />
+    <EmbeddedResource Include="../resources/catherine.ico" LogicalName="Catherine.AssetSetup.Icon" />
     <EmbeddedResource Include="vendor/tools/*.exe" LogicalName="%(Filename)%(Extension)" />
     <EmbeddedResource Include="vendor/licenses/*" LogicalName="licenses/%(Filename)%(Extension)" />
     <EmbeddedResource Include="Compatibility/main-93a79c77.xor.zlib" LogicalName="Catherine.AssetSetup.Compatibility.Main93a79c77" />

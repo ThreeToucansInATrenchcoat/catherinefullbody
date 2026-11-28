@@ -74,7 +74,11 @@ extern "C" int catherine_asset_setup_launch(const wchar_t* pack_path,const wchar
  if(game&&*game)args+=L" --scan "+setup_quote(game);
  if(update&&*update)args+=L" --scan "+setup_quote(update);
  if(prepare)args+=L" --headless --launcher-progress";
- else if(const char* hidden=getenv("NX_HEADLESS");hidden&&atoi(hidden))args+=L" --headless";
+ else {
+  const char* hidden=getenv("NX_HEADLESS");
+  const char* passive=getenv("CATHERINE_PERF_BACKGROUND");
+  if((hidden&&atoi(hidden))||(passive&&atoi(passive)))args+=L" --headless";
+ }
  return setup_run(args,prepare!=0);
 }
 extern "C" int catherine_asset_setup(const wchar_t* pack_path){return catherine_asset_setup_launch(pack_path,nullptr,nullptr,0);}

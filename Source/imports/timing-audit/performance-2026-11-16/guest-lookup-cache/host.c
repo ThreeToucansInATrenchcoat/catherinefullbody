@@ -309,6 +309,37 @@ static uint64_t heap_committed;
 static SRWLOCK heap_watch_lock = SRWLOCK_INIT;
 static uint64_t heap_watch_epoch = 1;
 static int heap_watch_enabled;
+// Default heap commits are readable. Record only permission exceptions so a
+// repeated MEM_COMMIT during growth cannot erase an existing blocked page.
+static uint64_t heap_watch_blocked[CATHERINE_HEAP_WATCH_SIZE / 4096 / 64];
+
+static void heap_watch_readability_held(uint64_t address, uint64_t bytes, int readable) {
+    const uint64_t base = CATHERINE_HEAP_WATCH_BASE, end = base + CATHERINE_HEAP_WATCH_SIZE;
+    if (!bytes || address >= end || (address < base && bytes <= base - address)) return;
+    const uint64_t first_address = address < base ? base : address;
+    const uint64_t last_address = bytes - 1 > UINT64_MAX - address ? UINT64_MAX : address + bytes - 1;
+    const uint64_t first = (first_address - base) / 4096;
+    const uint64_t last = ((last_address >= end ? end - 1 : last_address) - base) / 4096;
+    for (uint64_t word = first / 64; word <= last / 64; ++word) {
+        const uint64_t low = word == first / 64 ? UINT64_MAX << (first % 64) : UINT64_MAX;
+        const uint64_t high = word == last / 64 ? UINT64_MAX >> (63 - last % 64) : UINT64_MAX;
+        if (readable) heap_watch_blocked[word] &= ~(low & high);
+        else heap_watch_blocked[word] |= low & high;
+    }
+}
+
+int catherine_heap_watch_readable_held(uint64_t address, uint64_t bytes) {
+    if (!heap_watch_enabled || !bytes || address < CATHERINE_HEAP_WATCH_BASE) return 0;
+    const uint64_t offset = address - CATHERINE_HEAP_WATCH_BASE;
+    if (offset >= heap_committed || bytes > heap_committed - offset) return 0;
+    const uint64_t first = offset / 4096, last = (offset + bytes - 1) / 4096;
+    for (uint64_t word = first / 64; word <= last / 64; ++word) {
+        const uint64_t low = word == first / 64 ? UINT64_MAX << (first % 64) : UINT64_MAX;
+        const uint64_t high = word == last / 64 ? UINT64_MAX >> (63 - last % 64) : UINT64_MAX;
+        if (heap_watch_blocked[word] & low & high) return 0;
+    }
+    return 1;
+}
 
 static void* reserve_guest_heap(void) {
     char setting[2];
@@ -343,6 +374,22 @@ int catherine_heap_watch_begin(uint64_t address, uint64_t bytes, uint64_t* alloc
 
 void catherine_heap_watch_end(void) { ReleaseSRWLockShared(&heap_watch_lock); }
 #endif
+
+static void heap_watch_permission_begin(void) {
+#ifdef CATHERINE_HIGH_REFRESH_BUILD
+    if (heap_watch_enabled) AcquireSRWLockExclusive(&heap_watch_lock);
+#endif
+}
+static void heap_watch_permission_end(void) {
+#ifdef CATHERINE_HIGH_REFRESH_BUILD
+    if (heap_watch_enabled) ReleaseSRWLockExclusive(&heap_watch_lock);
+#endif
+}
+static void heap_watch_permission_set(uint64_t address, uint64_t bytes, int readable) {
+#ifdef CATHERINE_HIGH_REFRESH_BUILD
+    if (heap_watch_enabled) heap_watch_readability_held(address, bytes, readable);
+#endif
+}
 
 static struct {uint64_t address,size;uint32_t permission;} transfers[32];
 static LONG transfer_count;
@@ -460,11 +507,14 @@ void rt_svc(Cpu *c,uint32_t imm,uint64_t pc) {
  if(imm==0x13 && c->x[0]==301 && c->x[2]==0x40000 && c->x[3]==1 && !(c->x[1]&4095)) {
      uint64_t address=c->x[1],base=address&~0xffffull;
      size_t size=(size_t)((address-base+0x4ffff)&~0xffffull);
+     heap_watch_permission_begin();
      MEMORY_BASIC_INFORMATION info;
-     if(!VirtualQuery((void *)(uintptr_t)address,&info,sizeof info))goto unhandled;
-     if(info.State==MEM_FREE && !VirtualAlloc((void *)(uintptr_t)base,size,MEM_RESERVE,PAGE_NOACCESS))goto unhandled;
-     if(info.State!=MEM_FREE&&info.State!=MEM_RESERVE)goto unhandled;
-     if(!VirtualAlloc((void *)(uintptr_t)address,0x40000,MEM_COMMIT,PAGE_READWRITE))goto unhandled;
+     if(!VirtualQuery((void *)(uintptr_t)address,&info,sizeof info)){heap_watch_permission_end();goto unhandled;}
+     if(info.State==MEM_FREE && !VirtualAlloc((void *)(uintptr_t)base,size,MEM_RESERVE,PAGE_NOACCESS)){heap_watch_permission_end();goto unhandled;}
+     if(info.State!=MEM_FREE&&info.State!=MEM_RESERVE){heap_watch_permission_end();goto unhandled;}
+     if(!VirtualAlloc((void *)(uintptr_t)address,0x40000,MEM_COMMIT,PAGE_READWRITE)){heap_watch_permission_end();goto unhandled;}
+     heap_watch_permission_set(address,0x40000,1);
+     heap_watch_permission_end();
      unsigned char *npad=(unsigned char *)(uintptr_t)(address+0x9a00);
      for(unsigned player=0;player<2;++player){
          unsigned char *entry=npad+player*0x5000;
@@ -538,18 +588,21 @@ void rt_svc(Cpu *c,uint32_t imm,uint64_t pc) {
  }
  if(imm==0x13 && c->x[0]==300 && c->x[2]==4096 && c->x[3]==1 && !(c->x[1]&4095)) {
      uint64_t address=c->x[1],base=address&~0xffffull;
+     heap_watch_permission_begin();
      MEMORY_BASIC_INFORMATION region;
-     if(!VirtualQuery((void *)(uintptr_t)address,&region,sizeof region))goto unhandled;
+     if(!VirtualQuery((void *)(uintptr_t)address,&region,sizeof region)){heap_watch_permission_end();goto unhandled;}
      if(region.State==MEM_FREE &&
-        !VirtualAlloc((void *)(uintptr_t)base,65536,MEM_RESERVE,PAGE_NOACCESS))goto unhandled;
-     if(region.State!=MEM_FREE && region.State!=MEM_RESERVE)goto unhandled;
+        !VirtualAlloc((void *)(uintptr_t)base,65536,MEM_RESERVE,PAGE_NOACCESS)){heap_watch_permission_end();goto unhandled;}
+     if(region.State!=MEM_FREE && region.State!=MEM_RESERVE){heap_watch_permission_end();goto unhandled;}
      unsigned char *memory=VirtualAlloc((void *)(uintptr_t)address,4096,MEM_COMMIT,PAGE_READWRITE);
-     if(!memory)goto unhandled;
+     if(!memory){heap_watch_permission_end();goto unhandled;}
+     heap_watch_permission_set(address,4096,1);
      uint64_t context[4]={(uint64_t)time(NULL)-rt_ticks()/19200000,0,0,0};
      unsigned offsets[]={0x38,0x80};
      for(unsigned i=0;i<2;i++){memcpy(memory+offsets[i]+8,context,sizeof context);memcpy(memory+offsets[i]+40,context,sizeof context);}
      DWORD old;
-     if(!VirtualProtect(memory,4096,PAGE_READONLY,&old))goto unhandled;
+     if(!VirtualProtect(memory,4096,PAGE_READONLY,&old)){heap_watch_permission_end();goto unhandled;}
+     heap_watch_permission_end();
      c->x[0]=0;return;
  }
  if(imm==6 && c->x[2]>=0x3040000000ull && c->x[2]<0x7000000000ull) {
@@ -577,7 +630,11 @@ void rt_svc(Cpu *c,uint32_t imm,uint64_t pc) {
           : VirtualFree((char*)heap + size, heap_committed - size, MEM_DECOMMIT) != 0);
      if (resized) {
 #ifdef CATHERINE_HIGH_REFRESH_BUILD
-         if (heap_watch_enabled && size != heap_committed) ++heap_watch_epoch;
+         if (heap_watch_enabled && size != heap_committed) {
+             ++heap_watch_epoch;
+             if (size < heap_committed)
+                 heap_watch_readability_held((uintptr_t)heap + size, heap_committed - size, 1);
+         }
 #endif
          heap_committed = size;
      }
@@ -674,27 +731,40 @@ void rt_svc(Cpu *c,uint32_t imm,uint64_t pc) {
  if (imm == 0x19) { c->x[0] = cancel_guest_wait((uint32_t)c->x[0]); return; }
  if (imm==5) {
      uint64_t dst=c->x[0],src=c->x[1],size=c->x[2]; DWORD old;
-     if(!size || ((dst|src|size)&4095) || dst<0x3000100000ull || dst+size>0x3040000000ull) { c->x[0]=0xd401; return; }
-     if(!VirtualProtect((void *)(uintptr_t)src,size,PAGE_READWRITE,&old))goto unhandled;
+     if(!size || ((dst|src|size)&4095) || dst<0x3000100000ull || dst>=0x3040000000ull || size>0x3040000000ull-dst) { c->x[0]=0xd401; return; }
+     heap_watch_permission_begin();
+     if(!VirtualProtect((void *)(uintptr_t)src,size,PAGE_READWRITE,&old)) {
+         heap_watch_permission_end();goto unhandled;
+     }
+     // Publish readability only after restored bytes are visible to a new pin.
      memcpy((void *)(uintptr_t)src,(void *)(uintptr_t)dst,size);
-     if(!VirtualFree((void *)(uintptr_t)dst,size,MEM_DECOMMIT))goto unhandled;
+     heap_watch_permission_set(src,size,1);
+     const int freed=VirtualFree((void *)(uintptr_t)dst,size,MEM_DECOMMIT)!=0;
+     heap_watch_permission_end();
+     if(!freed)goto unhandled;
      c->x[0]=0;return;
  }
  if (imm==4) {
      uint64_t dst=c->x[0],src=c->x[1],size=c->x[2];
      MEMORY_BASIC_INFORMATION target,source;
+     heap_watch_permission_begin();
      if (!size || (dst|src|size)&4095 || dst<0x3000100000ull ||
          dst>=0x3040000000ull || size>0x3040000000ull-dst ||
          !VirtualQuery((void *)(uintptr_t)dst,&target,sizeof target) ||
          target.State!=MEM_RESERVE || target.RegionSize<size ||
          !VirtualQuery((void *)(uintptr_t)src,&source,sizeof source) ||
          source.State!=MEM_COMMIT || source.Protect!=PAGE_READWRITE ||
-         (uintptr_t)source.BaseAddress+source.RegionSize-src<size) {c->x[0]=0xd401;return;}
+         (uintptr_t)source.BaseAddress+source.RegionSize-src<size) {
+         heap_watch_permission_end();c->x[0]=0xd401;return;
+     }
      void *p=VirtualAlloc((void *)(uintptr_t)dst,size,MEM_COMMIT,PAGE_READWRITE);
      DWORD old;
-     if(!p)goto unhandled;
+     if(!p){heap_watch_permission_end();goto unhandled;}
      memcpy(p,(void *)(uintptr_t)src,size);
-     if(!VirtualProtect((void *)(uintptr_t)src,size,PAGE_NOACCESS,&old)) goto unhandled;
+     const int protection_changed=VirtualProtect((void *)(uintptr_t)src,size,PAGE_NOACCESS,&old)!=0;
+     if(protection_changed)heap_watch_permission_set(src,size,0);
+     heap_watch_permission_end();
+     if(!protection_changed)goto unhandled;
      c->x[0]=0;
      return;
  }

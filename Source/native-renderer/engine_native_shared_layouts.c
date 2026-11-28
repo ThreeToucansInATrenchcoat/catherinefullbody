@@ -10,10 +10,14 @@ void f_700032b8bc_original(Cpu*);
 static _Thread_local int layout_diagnostic;
 static int front_end_mode(void){static _Thread_local int mode=-1;if(mode<0){const char*v=getenv("CATHERINE_VULKAN_ENGINE_FRONT_END");mode=v?atoi(v):1;}return mode;}
 static int omit_preflight(void){static _Thread_local int mode=-1;if(mode<0){const char*v=getenv("CATHERINE_NATIVE_PREFLIGHT");mode=v?atoi(v):1;}return mode!=0;}
+static int packed_pool_mode(void){static _Thread_local int mode=-1;if(mode<0){const char*v=getenv("CATHERINE_NATIVE_PACKED_POOL");mode=v?atoi(v):0;}return mode;}
+static int packed_layout_mode(void){static _Thread_local int mode=-1;if(mode<0){const char*v=getenv("CATHERINE_NATIVE_PACKED_LAYOUT");mode=v?atoi(v):0;}return mode;}
 static void layout_bridge(Cpu*c){c->x[31]=c->sp;c->nzcv&=0xf0000000ull;}
 static void layout_attributes_leaf(Cpu*c){
  if(!catherine_layout_callback(0,c->pc)){catherine_native_record_scope_abandon();rt_dispatch(c);return;}
- const uint32_t count=(uint32_t)c->x[1]>32?32:(uint32_t)c->x[1];CatherineEngineAttrib values[32];
+ const uint32_t count=(uint32_t)c->x[1]>32?32:(uint32_t)c->x[1];
+ if(packed_layout_mode()||packed_pool_mode()){catherine_engine_emit_packed_layout(c->x[0],0,count,(const void*)(uintptr_t)c->x[2],layout_diagnostic);layout_bridge(c);return;}
+ CatherineEngineAttrib values[32];
  for(uint32_t k=0;k<count;++k){const uint32_t packed=LD32(c->x[2]+4ull*k);values[k]=(CatherineEngineAttrib){(packed>>21)&1023,(packed>>7)&16383,packed&31};}
  catherine_engine_emit_attributes(c->x[0],count,values,layout_diagnostic);layout_bridge(c);
 }
@@ -22,7 +26,9 @@ static void layout_streams_leaf(Cpu*c){
  catherine_native_record_scope_abandon();rt_dispatch(c);return;
 #endif
  if(!catherine_layout_callback(1,c->pc)){catherine_native_record_scope_abandon();rt_dispatch(c);return;}
- const uint32_t count=(uint32_t)c->x[1]>32?32:(uint32_t)c->x[1];CatherineEngineStream values[32];
+ const uint32_t count=(uint32_t)c->x[1]>32?32:(uint32_t)c->x[1];
+ if(packed_layout_mode()||packed_pool_mode()){catherine_engine_emit_packed_layout(c->x[0],1,count,(const void*)(uintptr_t)c->x[2],layout_diagnostic);layout_bridge(c);return;}
+ CatherineEngineStream values[32];
  for(uint32_t k=0;k<count;++k)values[k]=(CatherineEngineStream){LD32(c->x[2]+8ull*k),LD32(c->x[2]+8ull*k+4)};
  catherine_engine_emit_streams(c->x[0],count,values,layout_diagnostic);layout_bridge(c);
 }

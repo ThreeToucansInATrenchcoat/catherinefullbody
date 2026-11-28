@@ -23,6 +23,7 @@ static int dev_save_new_path(char candidate[256]) {
 /* Called before any guest thread starts. Preserve existing system options and
    direct creation/migration on first launch into the same private filesystem. */
 int catherine_dev_save_isolate_startup(void) {
+    if (!progress_commit_locked()) return -ERROR_WRITE_FAULT;
     char candidate[256];
     int result = dev_save_new_path(candidate);
     if (result != 1) return result;
@@ -98,6 +99,7 @@ int catherine_dev_save_begin_record(const char *source_utf8, unsigned slot, unsi
         result = dev_save_read_slot(input, slot, record);
     /* Keep the verified file open without write/delete sharing until CopyFile completes. */
     if (result != 1) goto finished;
+    if (!progress_commit_locked()) { result = -ERROR_WRITE_FAULT; goto finished; }
     char candidate[256];
     result = dev_save_new_path(candidate);
     if (result != 1) goto finished;

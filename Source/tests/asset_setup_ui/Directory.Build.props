@@ -1,0 +1,6 @@
+<Project>
+  <PropertyGroup>
+    <BaseOutputPath>$(MSBuildThisFileDirectory)../../../Build/asset-setup/ui-check/bin/</BaseOutputPath>
+    <BaseIntermediateOutputPath>$(MSBuildThisFileDirectory)../../../Build/asset-setup/ui-check/obj/</BaseIntermediateOutputPath>
+  </PropertyGroup>
+</Project>

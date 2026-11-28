@@ -26757,6 +26757,7 @@ L_700009d1f4:;
     c->x[20] = x20; c->x[21] = x21; c->x[30] = x30; c->sp = sp_; return;
 }
 
+extern void catherine_progress_frame(const unsigned char*);
 void f_700009d210(Cpu *c) {
     FN_ENTER(0x700009d210ull);
     Flags F = {0};
@@ -26776,6 +26777,11 @@ void f_700009d210(Cpu *c) {
     x19 = (uint64_t)(0ull | x0);
     x0 = (uint64_t)(sp_ + 0x0ull);
     x30 = 0x700009d24cull; c->x[0] = x0; c->x[19] = x19; c->x[30] = x30; f_700009dad0(c); x0 = c->x[0]; x8 = c->x[8]; x9 = c->x[9]; x30 = c->x[30];
+    const uint64_t progress_holder = LD64(0x7000cc9f60ull);
+    const uint64_t progress_game = progress_holder ? LD64(progress_holder) : 0;
+    catherine_progress_frame(progress_game ? (const unsigned char*)(uintptr_t)(progress_game + 8) : NULL);
+    // Active rich-text messages publish their canvas during this frame's draw.
+    catherine_ui_canvas_set(CATHERINE_UI_MESSAGE,0);
     if(catherine_dev_direct_tick(c,x19))goto L_700009d2ec;
     { uint64_t ea = x19 + 0x4ull; uint64_t v = (uint64_t)(int64_t)(int32_t)LD32(ea); x8 = (uint64_t)(v); }
     if (((x8 >> 31) & 1) != 0) { goto L_700009d2ec; }
@@ -26825,6 +26831,37 @@ L_700009d2e0:;
     x8 = (uint32_t)((uint32_t)x8 & 0xfffffffeull);
     { uint64_t ea = x19 + 0x0ull; ST32(ea, (uint32_t)x8); }
 L_700009d2ec:;
+    // Publish the completed native update, including transitions into play.
+    // The first visible HUD frame must use the new phase, never the previous one.
+    // Title, arcade and optional selectors use the original UI canvas. Their
+    // Babel, Colosseum and story puzzles use outward HUD anchors during play.
+    { const uint32_t ui_root=LD32(x19+4);
+      // Field interaction labels use the native projected 16:9 canvas.
+      // Their target positions must not inherit edge anchors from the HUD.
+      catherine_ui_canvas_set(CATHERINE_UI_FIELD,ui_root==22 || ui_root==23);
+      catherine_ui_canvas_set(CATHERINE_UI_BAR,ui_root==23);
+      // Pre-play presentations own character/stage selection, the map,
+      // results and the title handoff.
+      // Keep their canvas stable until phase 32 starts the playable puzzle.
+      { const uint64_t holder=LD64(0x7000ccb640ull),task=holder?LD64(holder):0;
+        const uint32_t phase=task?LD32(task+8):0;
+        // The cabinet retains its native arcade session across its script
+        // and puzzle roots, including the demo and both sets of floors.
+        // f_700023fd40 releases this object when the player leaves the cabinet.
+        const uint64_t arcade_holder=LD64(0x7000ccb288ull);
+        const int arcade=ui_root==16 || ((ui_root==3 || ui_root==5 || ui_root==12 || ui_root==17) &&
+                            arcade_holder && LD64(arcade_holder));
+        const int puzzle=(ui_root==3 || ui_root==5) && !arcade;
+        catherine_ui_canvas_set(CATHERINE_UI_ARCADE,arcade);
+        // Tutorial captions and their advance icon share the middle canvas;
+        // gameplay HUD groups retain their own anchors around that overlay.
+        catherine_ui_canvas_set(CATHERINE_UI_PUZZLE_HUD,puzzle && task && phase>=32);
+        catherine_ui_canvas_set(CATHERINE_UI_STAGE_PRESENTATION,ui_root==17 || (puzzle && task && phase<32));
+        // The HUD fades in during the world intro, before play becomes active.
+        // Its edge anchors apply from the first visible frame.
+        catherine_ui_canvas_set(CATHERINE_UI_STAGE_WORLD,puzzle && task && phase>=9 && phase<32); }
+      catherine_ui_canvas_set(CATHERINE_UI_ROOT,
+          ui_root==2 || ui_root==16 || ui_root==18 || ui_root==19); }
     { uint64_t ea = sp_ + 32; uint64_t a = LD64(ea), b = LD64(ea + 8); c->x[29] = (uint64_t)(a); x30 = (uint64_t)(b); }
     x0 = (uint64_t)(0ull | 0ull);
     { uint64_t ea = sp_ + 16; uint64_t a = LD64(ea), b = LD64(ea + 8); c->x[20] = (uint64_t)(a); x19 = (uint64_t)(b); }
@@ -26864,7 +26901,7 @@ L_700009d348:;
 
 void f_700009d360(Cpu *c) {
     FN_ENTER(0x700009d360ull);
-    if(c->x[0]==2 && catherine_dev_loader_is_bootstrapped() && catherine_dev_direct_prepare(c)){catherine_dev_direct_enqueue(c,catherine_dev_direct_target);return;}
+    if(c->x[0]==2 && !catherine_dev_direct_field_return && catherine_dev_loader_is_bootstrapped() && catherine_dev_direct_prepare(c)){catherine_dev_direct_enqueue(c,catherine_dev_direct_target);return;}
     Flags F = {0};
     uint64_t x0 = c->x[0], x8 = c->x[8], x9 = c->x[9], x23 = c->x[23], x30 = c->x[30], sp_ = c->sp;
     sp_ = (uint64_t)(sp_ - 0x110ull);

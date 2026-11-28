@@ -1562,8 +1562,8 @@ static inline void catherine_config_pc_draw(Cpu *c, uint64_t menu) {
     static const char *const display[] = {
         "Frame-rate Limit", "Display Mode", "Resolution", "Anti-aliasing", "FMV Interpolation"
     };
-    static const char *const values[][6] = {
-        {"Auto", "30 FPS", "60 FPS", "120 FPS", "240 FPS", "Unlimited"},
+    static const char *const values[][7] = {
+        {"Auto", "30 FPS", "40 FPS", "60 FPS", "120 FPS", "240 FPS", "Unlimited"},
         {"Windowed", "Fullscreen"},
         {"Auto", "720p", "1080p", "1440p", "2160p", "Desktop"},
         {"Off", "FXAA", "MSAA 2x", "MSAA 4x", "MSAA 8x"},

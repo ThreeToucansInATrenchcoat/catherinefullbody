@@ -39,6 +39,7 @@
 #ifdef CATHERINE_HIGH_REFRESH_BUILD
 #include "catherine_refresh.h"
 #include "catherine_resolution_live.h"
+#include "catherine_window_size.h"
 #include "catherine_settings_win.h"
 #include "config_pc_host.h"
 #include "keyboard_mouse_policy.h"
@@ -96,7 +97,11 @@ void start_thread(ThreadFn fn, void* arg, size_t stack_size) {
 }
 
 void exit_thread() { ExitThread(0); }
-void exit_process(int code) { ExitProcess(UINT(code)); }
+extern "C" void catherine_freeze_saves(void);
+void exit_process(int code) {
+    if (!code) catherine_freeze_saves();
+    ExitProcess(UINT(code));
+}
 void sleep_ns(int64_t ns) {
     if (ns <= 0) return;
     // Preserve the present deadline even when Windows uses its coarse scheduler tick.
@@ -226,7 +231,9 @@ static void toggle_fullscreen(HWND h) {
                      mi.rcMonitor.bottom - mi.rcMonitor.top, (SWP_FRAMECHANGED | (perf_background_window()?SWP_NOACTIVATE:0)));
     } else {
         SetWindowLongW(h, GWL_STYLE, (kWindowed & ~WS_VISIBLE) | visibility);
-        SetWindowPlacement(h, &g_placement);
+        auto placement=g_placement;
+        if(!visibility)placement.showCmd=SW_HIDE;
+        SetWindowPlacement(h, &placement);
         SetWindowPos(h, nullptr, 0, 0, 0, 0, SWP_NOMOVE | SWP_NOSIZE | SWP_NOZORDER | (SWP_FRAMECHANGED | (perf_background_window()?SWP_NOACTIVATE:0)));
     }
     g_fullscreen = !g_fullscreen;
@@ -241,6 +248,7 @@ static bool g_display_ready = false;
 static std::atomic<bool> g_block_return{false};
 static int g_window_height = 0;
 static unsigned g_render_height = 0;
+static unsigned g_render_width = 0;
 static uint64_t g_render_generation = 0;
 static std::atomic<unsigned> g_raw_pad{0};
 static std::atomic<bool> g_apply_button{false};
@@ -265,23 +273,25 @@ static int max_window_height(HWND window) {
     AdjustWindowRectExForDpi(&border, kWindowed, FALSE, 0, GetDpiForWindow(window));
     const int width = mi.rcWork.right - mi.rcWork.left - (border.right - border.left);
     const int height = mi.rcWork.bottom - mi.rcWork.top - (border.bottom - border.top);
-    return std::max(0, std::min(height, width * 9 / 16));
+    const int display_width=mi.rcMonitor.right-mi.rcMonitor.left;
+    const int display_height=mi.rcMonitor.bottom-mi.rcMonitor.top;
+    const double aspect=catherine_forced_aspect_ratio();
+    return display_width>0?std::max(0,std::min(height,aspect?int(width/aspect):int(int64_t(width)*display_height/display_width))):0;
 }
 
 static bool resize_window(HWND window, int height) {
     MONITORINFO mi{sizeof mi};
     if (!GetMonitorInfoW(MonitorFromWindow(window, MONITOR_DEFAULTTOPRIMARY), &mi)) return false;
-    RECT size{};
-    if (height) {
-        if (height > max_window_height(window)) return false;
-        size.right = height * 16 / 9;
-        size.bottom = height;
-    } else {
-        const int work_height = mi.rcWork.bottom - mi.rcWork.top;
-        const int work_width = mi.rcWork.right - mi.rcWork.left;
-        size.bottom = std::min(work_height, work_width * 9 / 16) * 8 / 10;
-        size.right = size.bottom * 16 / 9;
-    }
+    const unsigned aspect_mode=catherine::host_settings().aspect_ratio;
+    if(!aspect_mode && height && height>max_window_height(window))return false;
+    const unsigned display_width=mi.rcMonitor.right-mi.rcMonitor.left;
+    const unsigned display_height=mi.rcMonitor.bottom-mi.rcMonitor.top;
+    // An INI picture override starts windowed at 75% width with that shape.
+    // Manual resize/maximize changes the client freely; presentation keeps the picture aspect.
+    auto client=catherine::window_client_size(display_width,display_height,aspect_mode?0:unsigned(height),aspect_mode);
+    if((!height || aspect_mode) && client.height>unsigned(max_window_height(window)))
+        client=catherine::window_client_size(display_width,display_height,unsigned(max_window_height(window)),aspect_mode);
+    RECT size{0,0,LONG(client.width),LONG(client.height)};
     if (!AdjustWindowRectExForDpi(&size, kWindowed, FALSE, 0, GetDpiForWindow(window))) return false;
     const int width = size.right - size.left;
     const int outer_height = size.bottom - size.top;
@@ -294,12 +304,15 @@ static bool resize_window(HWND window, int height) {
 static void update_render_resolution(HWND window, bool retry = false) {
     const unsigned desired = catherine::display_render_height(
         MonitorFromWindow(window, MONITOR_DEFAULTTOPRIMARY), g_fullscreen, g_window_height);
-    if (desired == g_render_height &&
+    RECT client{};
+    if(!GetClientRect(window,&client) || client.right<=client.left || client.bottom<=client.top) return;
+    const unsigned width=catherine_resolution_window_width(desired,client.right-client.left,client.bottom-client.top);
+    if (desired == g_render_height && width == g_render_width &&
         !(retry && catherine_resolution_status() == CATHERINE_RESOLUTION_REJECTED)) return;
     const bool pending = g_render_generation && catherine_resolution_completed_generation() < g_render_generation;
-    g_render_height = desired;
-    if (pending || catherine_resolution_applied_height() != desired)
-        g_render_generation = catherine_resolution_request(desired);
+    g_render_height = desired; g_render_width = width;
+    if (pending || catherine_resolution_applied_height() != desired || catherine_resolution_applied_width() != width)
+        g_render_generation = catherine_resolution_request_size(width,desired);
 }
 
 static void refresh_window_monitor(HWND window, bool force = false) {
@@ -555,7 +568,7 @@ static int config_setting(unsigned field, int change) {
         }
         return index;
     };
-    constexpr int fps[] = {-1, 30, 60, 120, 240, 0};
+    constexpr int fps[] = {-1, 30, 40, 60, 120, 240, 0};
     constexpr int heights[] = {0, 720, 1080, 1440, 2160};
     constexpr int aa[] = {0, 1, 2, 4, 8};
     constexpr int movies[] = {0, 60, 120, 240, -1};
@@ -614,7 +627,8 @@ static int pointer_field(unsigned field) {
     POINT point{};RECT client{};
     ContentPointer pointer;
     if(g_window&&!IsIconic(g_window)&&GetCursorPos(&point)&&ScreenToClient(g_window,&point)&&GetClientRect(g_window,&client))
-        pointer=content_pointer(point.x,point.y,client.right-client.left,client.bottom-client.top);
+        pointer=content_pointer(point.x,point.y,client.right-client.left,client.bottom-client.top,
+            catherine_dev_gui_input_blocked()?0:catherine_forced_aspect_ratio());
     if(field==0)return pointer.x;
     if(field==1)return pointer.y;
     return field==4&&pointer.inside;
@@ -650,6 +664,7 @@ extern "C" int catherine_config_setting(unsigned field, int change) {
     if (field == PC_INPUT_LAYOUT) return int(active_input_layout());
     if (field == PC_CAMERA_INPUT_LAYOUT) return int(g_p1_camera_layout.load(std::memory_order_acquire));
     if (field == PC_CURSOR_HIDDEN) {
+        if (perf_background_window()) change = 0;
         change = change && !catherine_menu_cursor_visible();
         if(g_hide_cursor.exchange(change!=0)!=bool(change) && g_window)
             PostMessageW(g_window,kCursorPolicy,0,0);
@@ -667,7 +682,7 @@ extern "C" int catherine_config_setting(unsigned field, int change) {
     if (!change && (field <= PC_MOVIES || field == PC_PREVIEW || field == PC_APPLY)) {
         const auto config = catherine::host_settings();
         if (field == PC_PREVIEW && !g_pc_preview.load(std::memory_order_acquire)) return 0;
-        if (field == PC_FPS) return config.fps == -1 ? 0 : config.fps == 0 ? 5 : config.fps == 30 ? 1 : config.fps == 60 ? 2 : config.fps == 120 ? 3 : 4;
+        if (field == PC_FPS) return config.fps == -1 ? 0 : config.fps == 0 ? 6 : config.fps == 30 ? 1 : config.fps == 40 ? 2 : config.fps == 60 ? 3 : config.fps == 120 ? 4 : 5;
         if (field == PC_AA) return config.anti_aliasing < 2 ? config.anti_aliasing : config.anti_aliasing == 2 ? 2 : config.anti_aliasing == 4 ? 3 : 4;
         if (field == PC_MOVIES) return config.movie_interpolation == -1 ? 4 : config.movie_interpolation == 0 ? 0 : config.movie_interpolation == 60 ? 1 : config.movie_interpolation == 120 ? 2 : 3;
         const unsigned draft = g_display_draft.load(std::memory_order_acquire);
@@ -716,6 +731,7 @@ static void keyboard_activity(unsigned keycode=0){
     if(keycode&&keycode<256)g_camera_keyboard_serial.fetch_add(1,std::memory_order_release);
 }
 static bool mouse_input(HRAWINPUT input){
+    if(perf_background_window())return true;
     RAWINPUT data{};UINT size=sizeof(data);
     if(GetRawInputData(input,RID_INPUT,&data,&size,sizeof(RAWINPUTHEADER))==UINT(-1)||data.header.dwType!=RIM_TYPEMOUSE)return false;
     if(catherine_dev_gui_input_blocked()||GetForegroundWindow()!=g_window)return true;
@@ -763,6 +779,7 @@ static LRESULT CALLBACK wndproc(HWND h, UINT msg, WPARAM w, LPARAM l) {
 #ifdef CATHERINE_HIGH_REFRESH_BUILD
         case kCursorPolicy: update_mouse_cursor(h);return 0;
         case WM_MOUSEACTIVATE:
+            if(perf_background_window())return MA_NOACTIVATE;
             if(LOWORD(l)!=HTCLIENT){g_nonclient_mouse=true;update_mouse_cursor(h);}
             else if(!g_native_size_move)g_nonclient_mouse=false;
             break;  // Default activation may synchronously send WM_SETFOCUS.
@@ -775,7 +792,9 @@ static LRESULT CALLBACK wndproc(HWND h, UINT msg, WPARAM w, LPARAM l) {
         case WM_ENTERSIZEMOVE:
             g_native_size_move=true;g_nonclient_mouse=true;update_mouse_cursor(h);return 0;
         case WM_EXITSIZEMOVE:
-            g_native_size_move=false;g_nonclient_mouse=false;update_mouse_cursor(h);return 0;
+            g_native_size_move=false;g_nonclient_mouse=false;update_mouse_cursor(h);
+            if(g_display_ready) update_render_resolution(h);
+            return 0;
         case WM_SETCURSOR:
             if(LOWORD(l)!=HTCLIENT){g_nonclient_mouse=true;update_mouse_cursor(h);break;}
             if(!g_native_size_move)g_nonclient_mouse=false;
@@ -785,7 +804,7 @@ static LRESULT CALLBACK wndproc(HWND h, UINT msg, WPARAM w, LPARAM l) {
 #endif
         case WM_CLOSE:
             log("window closed");
-            ExitProcess(0);
+            exit_process(0);
         case WM_INPUT:
 #ifdef CATHERINE_HIGH_REFRESH_BUILD
             if(!mouse_input(reinterpret_cast<HRAWINPUT>(l)))
@@ -798,6 +817,7 @@ static LRESULT CALLBACK wndproc(HWND h, UINT msg, WPARAM w, LPARAM l) {
             return 0;
 #ifdef CATHERINE_HIGH_REFRESH_BUILD
         case WM_MOUSEWHEEL: {
+            if(perf_background_window())return 0;
             g_pointer_wheel_delta.fetch_add(GET_WHEEL_DELTA_WPARAM(w),std::memory_order_relaxed);
             const unsigned key=GET_WHEEL_DELTA_WPARAM(w)>0?catherine::kWheelUp:catherine::kWheelDown;
             keyboard_activity(key);g_wheel_key.store(key);g_wheel_until.store(GetTickCount64()+80);return 0;
@@ -847,6 +867,8 @@ static LRESULT CALLBACK wndproc(HWND h, UINT msg, WPARAM w, LPARAM l) {
             refresh_window_monitor(h, true);
             break;
         case WM_SIZE:
+            if(g_display_ready && !g_native_size_move && w!=SIZE_MINIMIZED) update_render_resolution(h);
+            return 0;
 #endif
         case WM_KEYDOWN: {
             const bool first_press = !(l & (1ll << 30));
@@ -896,7 +918,21 @@ static void window_thread(std::atomic<bool>* ready) {
     wc.hCursor = LoadCursor(nullptr, IDC_ARROW);
     wc.hIcon = (HICON)LoadImageW(wc.hInstance, MAKEINTRESOURCEW(101), IMAGE_ICON, GetSystemMetrics(SM_CXICON), GetSystemMetrics(SM_CYICON), LR_SHARED);
     RegisterClassW(&wc);
-    // The render resolution's aspect (NX_RESOLUTION, default 16:9), about 80% of the screen height, centred.
+    // Auto window size follows this display: 75% of its width and its own aspect.
+#ifdef CATHERINE_HIGH_REFRESH_BUILD
+    MONITORINFO launch_monitor{sizeof launch_monitor};
+    if(!GetMonitorInfoW(MonitorFromPoint(POINT{0,0},MONITOR_DEFAULTTOPRIMARY),&launch_monitor)) {
+        launch_monitor.rcMonitor={0,0,GetSystemMetrics(SM_CXSCREEN),GetSystemMetrics(SM_CYSCREEN)};
+        launch_monitor.rcWork=launch_monitor.rcMonitor;
+    }
+    const auto client=catherine::window_client_size(launch_monitor.rcMonitor.right-launch_monitor.rcMonitor.left,
+        launch_monitor.rcMonitor.bottom-launch_monitor.rcMonitor.top,0,catherine::host_settings().aspect_ratio);
+    RECT r{0,0,LONG(client.width),LONG(client.height)};
+    AdjustWindowRect(&r,WS_OVERLAPPEDWINDOW,FALSE);
+    int w=r.right-r.left,h=r.bottom-r.top;
+    int x=launch_monitor.rcWork.left+(launch_monitor.rcWork.right-launch_monitor.rcWork.left-w)/2;
+    int y=launch_monitor.rcWork.top+(launch_monitor.rcWork.bottom-launch_monitor.rcWork.top-h)/2;
+#else
     unsigned rw = 16, rh = 9;
     if (const char* r = std::getenv("NX_RESOLUTION")) std::sscanf(r, "%ux%u", &rw, &rh);
     int sh = GetSystemMetrics(SM_CYSCREEN);
@@ -905,6 +941,7 @@ static void window_thread(std::atomic<bool>* ready) {
     AdjustWindowRect(&r, WS_OVERLAPPEDWINDOW, FALSE);
     int w = r.right - r.left, h = r.bottom - r.top;
     int x = (GetSystemMetrics(SM_CXSCREEN) - w) / 2, y = (sh - h) / 2;
+#endif
     // NX_HEADLESS: created hidden (the surface still needs a window), never brought to the front.
     const DWORD style = (headless() || perf_background_window()) ? (kWindowed & ~WS_VISIBLE) : kWindowed;
     g_window = CreateWindowExW(perf_background_window()?WS_EX_NOACTIVATE:0,wc.lpszClassName, widen(nx::game::kInfo.title).c_str(), style,
@@ -923,7 +960,7 @@ static void window_thread(std::atomic<bool>* ready) {
 #ifdef CATHERINE_HIGH_REFRESH_BUILD
     const auto config = catherine::host_settings();
     if (g_window) {
-        if (config.window_height && resize_window(g_window, config.window_height))
+        if (resize_window(g_window, config.window_height))
             g_window_height = config.window_height;
         if (fullscreen ? *fullscreen == '1' : config.fullscreen) toggle_fullscreen(g_window);
         g_display_ready = true;
@@ -935,7 +972,9 @@ static void window_thread(std::atomic<bool>* ready) {
     if (!headless()) {
         if(perf_background_window()) {
             ShowWindow(g_window,SW_SHOWNOACTIVATE);
-            SetWindowPos(g_window,HWND_BOTTOM,0,0,0,0,SWP_NOMOVE|SWP_NOSIZE|SWP_NOACTIVATE);
+            // Show the passive test window once, without activating it. Do not
+            // force it behind the desktop or raise it again after user activity.
+            SetWindowPos(g_window,HWND_TOP,0,0,0,0,SWP_NOMOVE|SWP_NOSIZE|SWP_NOACTIVATE);
         } else SetForegroundWindow(g_window);
     }
     *ready = true;

@@ -24,6 +24,16 @@
 #include <unordered_map>
 #include <unordered_set>
 #include <vector>
+#include <memory>
+
+inline int native_tracker_front_mode() {
+    static const int mode=[] {const auto* e=std::getenv("CATHERINE_NATIVE_TRACKER_FRONT");return e?std::atoi(e):0;}();
+    return mode;
+}
+
+inline int native_batch_matrix_mode() {
+    static const int mode=[] {const auto* e=std::getenv("CATHERINE_NATIVE_BATCH_MATRIX");return e?std::atoi(e):0;}();return mode;
+}
 
 struct ModelKey81 {
     uint64_t mesh;
@@ -58,15 +68,124 @@ class FlatExact131 {
     static constexpr size_t kSlots=8192,kProbe=32;
     std::vector<Slot> slots=std::vector<Slot>(kSlots);
     std::vector<Entry> entries;
+    struct BatchResult {
+        std::array<uint8_t,64> bytes{};
+        uint64_t clock=0,head_epoch=0;
+        uint32_t csr=0,sectors=0;
+        bool valid=false;
+    };
+    struct Front {ModelKey81 key{};uint64_t id=0;uint32_t generation=0;BatchResult batch;};
+    std::vector<Front> front;
+    static size_t front_bucket(const ModelKey81& key) {
+        uint64_t h=key.mesh^(key.m[1]>>32)^std::rotl(key.m[3],17)^std::rotl(key.m[5],39);
+        h^=h>>29;h*=0x9e3779b97f4a7c15ull;return size_t(h>>53);
+    }
+    void remember_front(const ModelKey81& key,uint64_t id) {
+        if(front.empty())return;
+        auto& value=front[front_bucket(key)];value.key=key;value.id=id;value.generation=gen;value.batch.valid=false;
+    }
+
+    // Tags for two candidates share one cache line. Large key/result payloads
+    // are touched only after a matching current-generation tag. The exact
+    // index generation also revokes every result on dictionary clear/reuse.
+    struct CompactBatch {
+        struct Tag {uint64_t clock=0,head_epoch=0;uint32_t generation=0,csr=0,sectors=0,fingerprint=0;};
+        static_assert(sizeof(Tag)==32);
+        struct Data {ModelKey81 key;std::array<uint8_t,64> bytes;};
+        struct alignas(64) TagPair {Tag ways[2];};
+        static_assert(sizeof(TagPair)==64);
+        std::vector<TagPair> tag_pairs;
+        Tag& tag(unsigned at){return tag_pairs[at/2].ways[at&1];}
+        const Tag& tag(unsigned at)const{return tag_pairs[at/2].ways[at&1];}
+        std::vector<Data> data;
+        std::vector<uint8_t> victims;
+        unsigned shift;
+        static unsigned capacity() {
+            const char* p=std::getenv("CATHERINE_NATIVE_BATCH_MATRIX_SLOTS");
+            if(p&&!std::strcmp(p,"512"))return 512;
+            if(p&&!std::strcmp(p,"1024"))return 1024;
+            if(p&&!std::strcmp(p,"4096"))return 4096;
+            return 2048;
+        }
+        CompactBatch():tag_pairs(capacity()/2),data(tag_pairs.size()*2),victims(tag_pairs.size()),shift(64-std::countr_zero(uint64_t(tag_pairs.size()))){}
+        static uint64_t hash(const ModelKey81& key) {
+            uint64_t h=key.mesh^(key.m[1]>>32)^std::rotl(key.m[3],17)^std::rotl(key.m[5],39);
+            h^=h>>29;return h*0x9e3779b97f4a7c15ull;
+        }
+        const uint8_t* find(const ModelKey81& key,uint64_t clock,uint64_t epoch,unsigned sectors,uint32_t generation) const {
+            if(!epoch)return nullptr;
+            const uint64_t h=hash(key);const unsigned first=unsigned(h>>shift)*2;
+            for(unsigned n=0;n<2;++n) {
+                const unsigned at=first+n;const auto& entry_tag=tag(at);
+                if(entry_tag.generation!=generation||entry_tag.fingerprint!=uint32_t(h)||entry_tag.clock!=clock||entry_tag.head_epoch!=epoch||entry_tag.sectors!=sectors)continue;
+                if(!(data[at].key==key))continue;
+                const unsigned now=_mm_getcsr();
+                if((now&0x1f80u)!=0x1f80u||((now^entry_tag.csr)&~0x3fu)||(entry_tag.csr&0x3fu&~now))return nullptr;
+                return data[at].bytes.data();
+            }
+            return nullptr;
+        }
+        void remember(const ModelKey81& key,uint64_t clock,uint64_t epoch,unsigned sectors,uint32_t generation,const uint8_t* bytes) {
+            const uint64_t h=hash(key);const unsigned bucket=unsigned(h>>shift),first=bucket*2;unsigned at=unsigned(data.size());
+            for(unsigned n=0;n<2;++n)if(tag(first+n).generation==generation&&data[first+n].key==key){at=first+n;break;}
+            if(at==data.size())for(unsigned n=0;n<2;++n)if(tag(first+n).generation!=generation){at=first+n;break;}
+            if(at==data.size())at=first+(victims[bucket]++&1);
+            data[at].key=key;std::memcpy(data[at].bytes.data(),bytes,64);
+            tag(at)={clock,epoch,generation,_mm_getcsr(),sectors,uint32_t(h)};
+        }
+        void reset_generation(){for(auto& pair:tag_pairs)for(auto& tag:pair.ways)tag.generation=0;}
+    };
+    mutable std::unique_ptr<CompactBatch> compact_batch;
     uint32_t gen=1;
     bool spilled=false;
     std::unordered_map<ModelKey81,uint64_t,ModelKeyHash81> spill;
 public:
     FlatExact131(){entries.reserve(kSlots);}
     void clear() {
-        if(++gen==0){for(auto& s:slots)s.gen=0;gen=1;}
+        if(++gen==0){for(auto& s:slots)s.gen=0;for(auto& value:front)value.generation=0;if(compact_batch)compact_batch->reset_generation();gen=1;}
         entries.clear();
         if(spilled)spill.clear(),spilled=false;
+    }
+    const uint64_t* find_front(const ModelKey81& key) {
+        if(front.empty())front.resize(2048);
+        const auto& value=front[front_bucket(key)];
+        return value.generation==gen&&value.key==key?&value.id:nullptr;
+    }
+    const uint8_t* batch_result(const ModelKey81& key,uint64_t clock,uint64_t head_epoch,unsigned sectors) const {
+        const int mode=native_batch_matrix_mode();
+        if(mode==3||mode==4) {
+            // With the optional front index enabled, preserve its hit accounting
+            // too. The compact mode normally runs without allocating that index.
+            if(native_tracker_front_mode()) {
+                if(front.empty())return nullptr;
+                const auto& value=front[front_bucket(key)];
+                if(value.generation!=gen||!(value.key==key))return nullptr;
+            }
+            return compact_batch?compact_batch->find(key,clock,head_epoch,sectors,gen):nullptr;
+        }
+        if(!head_epoch||front.empty())return nullptr;
+        const auto& value=front[front_bucket(key)];const auto& result=value.batch;
+        const unsigned now=_mm_getcsr();
+        if(value.generation!=gen||!(value.key==key)||!result.valid||result.clock!=clock||
+           result.head_epoch!=head_epoch||result.sectors!=sectors||(now&0x1f80u)!=0x1f80u||
+           ((now^result.csr)&~0x3fu)||(result.csr&0x3fu&~now))return nullptr;
+        return result.bytes.data();
+    }
+    void remember_batch(const ModelKey81& key,uint64_t identity,uint64_t clock,uint64_t head_epoch,unsigned sectors,const uint8_t* bytes) {
+        const int mode=native_batch_matrix_mode();
+        if(mode==3||mode==4) {
+            if(!head_epoch||!bytes)return;
+            // Admission alone consults the original exact dictionary. A hit
+            // later names this same immutable current-generation identity.
+            const auto* id=find(key);if(!id||*id!=identity)return;
+            if(!compact_batch)compact_batch=std::make_unique<CompactBatch>();
+            compact_batch->remember(key,clock,head_epoch,sectors,gen,bytes);return;
+        }
+        if(!head_epoch||!bytes||front.empty())return;
+        auto& value=front[front_bucket(key)];
+        if(value.generation!=gen||value.id!=identity||!(value.key==key))return;
+        auto& result=value.batch;std::memcpy(result.bytes.data(),bytes,64);result.clock=clock;
+        result.head_epoch=head_epoch;result.sectors=sectors;result.csr=_mm_getcsr();result.valid=true;
     }
     const uint64_t* find(const ModelKey81& k,uint64_t hash) const {
         size_t at=size_t(hash)&(kSlots-1);
@@ -85,11 +204,11 @@ public:
             auto& s=slots[at];
             if(s.gen!=gen) {
                 const uint32_t index=uint32_t(entries.size());
-                entries.push_back({k,id});s={gen,index,hash};return;
+                entries.push_back({k,id});s={gen,index,hash};remember_front(k,id);return;
             }
-            if(s.hash==hash&&entries[s.index].key==k)return;
+            if(s.hash==hash&&entries[s.index].key==k){remember_front(k,entries[s.index].id);return;}
         }
-        spill.emplace(k,id),spilled=true;
+        auto [it,inserted]=spill.emplace(k,id);spilled=true;remember_front(k,it->second);
     }
     void emplace(const ModelKey81& k,uint64_t id){emplace(k,id,ModelKeyHash81{}(k));}
 };
@@ -245,9 +364,25 @@ class ModelInstanceTracker81 {
     }
 
 public:
-    uint64_t index_hits = 0, scans = 0, basis_hits=0, basis_compared=0;
+    uint64_t index_hits = 0, scans = 0, basis_hits=0, basis_compared=0,front_hits=0,front_compared=0;
     void clear() { meshes.clear(), exact.clear(), previous_exact.clear(), shared_basis_meshes.clear(), exact_complete = true; previous_frame=~0ull; previous_index_built=false; }
     bool ambiguous(uint64_t mesh) const { return shared_basis_meshes.contains(mesh); }
+    const uint8_t* batch_result(uint64_t mesh,const float* matrix,uint64_t frame,uint64_t clock,uint64_t head_epoch,unsigned sectors) const {
+        if((!native_tracker_front_mode()&&native_batch_matrix_mode()<3)||frame!=exact_frame)return nullptr;
+        ModelKey81 key{mesh,{}};std::memcpy(key.m.data(),matrix,64);
+        return exact.batch_result(key,clock,head_epoch,sectors);
+    }
+    void remember_batch(uint64_t mesh,const float* matrix,uint64_t frame,uint64_t identity,uint64_t clock,uint64_t head_epoch,unsigned sectors,const uint8_t* bytes) {
+        if((!native_tracker_front_mode()&&native_batch_matrix_mode()<3)||frame!=exact_frame)return;
+        ModelKey81 key{mesh,{}};std::memcpy(key.m.data(),matrix,64);
+        exact.remember_batch(key,identity,clock,head_epoch,sectors,bytes);
+    }
+    void account_batch_hit() {
+        // A batch hit names an immutable current-generation exact row. Resolve
+        // already performed this frame's prune/index maintenance at admission.
+        ++index_hits;if(native_tracker_front_mode())++front_hits;
+        if(front_hits&&front_hits%1000000==0)std::fprintf(stderr,"Native tracker front: hits %llu compared %llu\n",(unsigned long long)front_hits,(unsigned long long)front_compared);
+    }
     uint64_t resolve(uint64_t mesh, const float *matrix, uint64_t frame) {
         if (frame > last_pruned + 64) {
             last_pruned = frame;
@@ -270,9 +405,19 @@ public:
         if (frame != exact_frame) exact.clear(), exact_frame = frame, exact_complete = true;
         ModelKey81 key{mesh, {}};
         std::memcpy(key.m.data(), matrix, 64);
-        const uint64_t key_hash=ModelKeyHash81{}(key);
         const bool fast98 = on98();
         if (!fast98) (void)meshes[mesh];  // original order: the mesh entry first
+        if(native_tracker_front_mode())if(const auto* hit=exact.find_front(key)) {
+            if(native_tracker_front_mode()==2) {
+                const auto* original=exact.find(key,ModelKeyHash81{}(key));
+                if(!original||*original!=*hit){std::fprintf(stderr,"Native tracker front ID differs from original exact index\n");std::abort();}
+                ++front_compared;
+            }
+            ++index_hits;if(native_tracker_front_mode())++front_hits;
+            if(front_hits&&front_hits%1000000==0)std::fprintf(stderr,"Native tracker front: hits %llu compared %llu\n",(unsigned long long)front_hits,(unsigned long long)front_compared);
+            return *hit;
+        }
+        const uint64_t key_hash=ModelKeyHash81{}(key);
         if (const uint64_t* hit = exact.find(key,key_hash)) {
             ++index_hits;
             return *hit;

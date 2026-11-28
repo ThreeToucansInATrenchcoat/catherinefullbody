@@ -1,6 +1,8 @@
 #include "catherine_settings_win.h"
 #include "config_pc_host.h"
 #include "catherine_shadow_quality.h"
+#include "catherine_refresh_policy.h"
+#include "catherine_refresh.h"
 #include <array>
 #include <cassert>
 #include <filesystem>
@@ -9,6 +11,7 @@
 
 extern "C" int catherine_mode_intro_should_play(unsigned, unsigned);
 extern "C" int catherine_title_mouse_enabled();
+extern "C" void catherine_menu_cursor_set(unsigned, int);
 extern "C" int catherine_native_gpu_skinning_enabled();
 using namespace catherine;
 using Game = std::array<unsigned char, 0x9b60>;
@@ -38,7 +41,72 @@ int main(int argc, char** argv) {
     const std::string mode = argv[1];
     auto s = host_settings();
     auto game = native_fixture();
-    if (mode.starts_with("shadow-resolution-")) {
+    if (mode.rfind("aspect-",0)==0) {
+        const int expected=mode.back()-'0';
+        assert(s.aspect_ratio==expected);
+        const double ratios[]{0,16.0/9.0,21.0/9.0,32.0/9.0};
+        assert(catherine_forced_aspect_ratio()==ratios[expected]);
+        assert(bool(catherine_black_bar_ultrawide_enabled())==(expected==0));
+        s.button_prompts=(s.button_prompts+1)%5;assert(store_host_settings(s));
+        assert(host_settings().aspect_ratio==expected);
+        return 0;
+    }
+    if (mode == "pause-hud") {
+        catherine_ui_canvas_set(CATHERINE_UI_PUZZLE_HUD, 1);
+        for (int cursor : {0, 1, 0}) {
+            catherine_menu_cursor_set(1, cursor);
+            assert(catherine_ui_canvas_puzzle_hud() && catherine_ui_canvas_preserve_hud());
+            assert(bool(catherine_ui_canvas_centered()) == bool(cursor));
+        }
+        catherine_menu_cursor_set(8,1);
+        assert(catherine_ui_canvas_centered());
+        assert(!catherine_ui_canvas_puzzle_hud() && !catherine_ui_canvas_preserve_hud());
+        catherine_menu_cursor_set(8,0);
+        assert(catherine_ui_canvas_puzzle_hud() && catherine_ui_canvas_preserve_hud());
+        catherine_ui_canvas_set(CATHERINE_UI_PUZZLE_HUD, 0);
+        assert(!catherine_ui_canvas_puzzle_hud() && !catherine_ui_canvas_preserve_hud());
+        catherine_ui_canvas_set(CATHERINE_UI_ARCADE, 1);
+        assert(catherine_ui_canvas_arcade() && catherine_ui_canvas_centered());
+        assert(!catherine_ui_canvas_puzzle_hud() && !catherine_ui_canvas_preserve_hud());
+        catherine_menu_cursor_set(32,1);
+        assert(catherine_ui_canvas_arcade() && catherine_ui_canvas_centered());
+        catherine_menu_cursor_set(32,0);
+        catherine_ui_canvas_set(CATHERINE_UI_ARCADE, 0);
+        assert(!catherine_ui_canvas_arcade() && !catherine_ui_canvas_centered());
+        return 0;
+    }
+    if (mode == "fullscreen-0" || mode == "fullscreen-1") {
+        assert(HostSettings{}.fullscreen);
+        const bool expected=mode.back()=='1';
+        assert(s.fullscreen==expected);
+        s.fullscreen=!expected;assert(store_host_settings(s));
+        assert(host_settings().fullscreen==!expected);
+        s.fullscreen=expected;assert(store_host_settings(s));
+        assert(host_settings().fullscreen==expected);
+        return 0;
+    }
+    if (mode == "black-bars-0" || mode == "black-bars-1") {
+        const bool expected=mode.back()=='1';
+        assert(bool(catherine_black_bar_ultrawide_enabled())==expected);
+        s.button_prompts=(s.button_prompts+1)%5;
+        assert(store_host_settings(s));
+        assert(bool(catherine_black_bar_ultrawide_enabled())==expected);
+        begin_config_settings();s=host_settings();s.button_prompts=(s.button_prompts+1)%5;
+        assert(store_host_settings(s));assert(save_config_settings());assert(end_config_settings());
+        assert(bool(catherine_black_bar_ultrawide_enabled())==expected);
+        return 0;
+    }
+    if (mode == "fps-40") {
+        assert(s.fps == 40 && catherine_requested_refresh_rate() == 40);
+        assert(step_fps_limit(30, 1) == 40 && step_fps_limit(40, 1) == 60);
+        assert(step_fps_limit(60, -1) == 40 && step_fps_limit(40, -1) == 30);
+        assert(step_fps_limit(240, -1) == 120 && step_fps_limit(kUnlimitedFps, -1) == 240);
+        const auto pacing = catherine::refresh::policy(40, false);
+        assert(pacing.period == 25'000'000 && pacing.high && !pacing.unpaced);
+        assert(store_host_settings(s));
+        std::cout << "40 FPS load/save, cycling and 25 ms pacing passed\n";
+        return 0;
+    } else if (mode.starts_with("shadow-resolution-")) {
         const int expected = std::stoi(mode.substr(18));
         assert(catherine_shadow_resolution_setting() == expected);
         s.button_prompts = (s.button_prompts + 1) % 5;

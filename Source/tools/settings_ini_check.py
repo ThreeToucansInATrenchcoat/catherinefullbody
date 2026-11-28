@@ -31,6 +31,39 @@ def main():
     protected = {name: (BUILD / name).read_bytes() for name in ("save.dat", "catherine-settings.ini")
                  if (BUILD / name).is_file()}
     try:
+        INI.write_text("[Catherine]\n")
+        check("pause-hud")
+        assert load()["Catherine"].getint("AspectRatio")==0
+        assert not load()["Catherine"].getboolean("BlackBarUltrawide")
+        assert "0=Auto (default), 1=16:9, 2=21:9, 3=32:9" in INI.read_text()
+        assert "BlackBarUltrawide: false (default)" in INI.read_text()
+        # Existing keys still receive their explanations when an older INI lacks them.
+        text=INI.read_text()
+        INI.write_text("\n".join(line for line in text.splitlines() if not line.startswith(("; BlackBarUltrawide:","; AspectRatio:")))+"\n")
+        check("native-skinning-startup")
+        assert "BlackBarUltrawide: false (default)" in INI.read_text()
+        assert "AspectRatio: 0=Auto (default)" in INI.read_text()
+        for value, expected in [(None,0),("0",0),("Auto",0),("1",1),("2",2),("3",3),("4",0),("-1",0),("invalid",0)]:
+            INI.write_text("[Catherine]\nBlackBarUltrawide=true\n" + ("AspectRatio="+value+"\n" if value is not None else ""))
+            check("aspect-"+str(expected))
+            assert load()["Catherine"].getint("AspectRatio")==expected
+            assert load()["Catherine"].getboolean("BlackBarUltrawide")
+            check("aspect-"+str(expected))
+
+        for value, enabled in [(None, True), ("invalid", True), ("false", False), ("0", False), ("true", True), ("TRUE", True), ("1", True)]:
+            INI.write_text("[Catherine]\n" + ("Fullscreen=" + value + "\n" if value is not None else ""))
+            check("fullscreen-1" if enabled else "fullscreen-0")
+            assert load()["Catherine"].getboolean("Fullscreen") == enabled
+            check("fullscreen-1" if enabled else "fullscreen-0")
+        for value, enabled in [(None, False), ("invalid", False), ("false", False), ("0", False), ("true", True), ("TRUE", True), ("1", True)]:
+            INI.write_text("[Catherine]\n" + ("BlackBarUltrawide=" + value + "\n" if value is not None else ""))
+            check("black-bars-1" if enabled else "black-bars-0")
+            assert load()["Catherine"].getboolean("BlackBarUltrawide") == enabled
+            check("black-bars-1" if enabled else "black-bars-0")
+        INI.write_text("[Catherine]\nFps=40\n", encoding="utf-8")
+        check("fps-40")
+        assert load()["Catherine"]["Fps"] == "40"
+        check("fps-40")
         for value, enabled in [(None, False), ("invalid", False), ("false", False), ("0", False), ("true", True), ("TRUE", True), ("1", True)]:
             INI.write_text("[Catherine]\n" + ("devmenu=" + value + "\n" if value is not None else ""))
             check("dev-opt-in" if enabled else "dev-default-off")

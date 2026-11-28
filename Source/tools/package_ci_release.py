@@ -72,6 +72,7 @@ readme = 'Catherine: Full Body PC Port - ' + version + '\n\n'
 readme += 'Extract all files together. Supply your own decrypted Switch game and update 1.0.1.\n'
 readme += 'Setup builds assets.pak and Vulkan shaders on first launch.\n'
 readme += 'When updating, keep your existing assets.pak, save.dat and catherine-settings.ini.\n'
+readme += '60 FPS is the default. An optional 40 FPS cap is available in the Display menu.\n'
 readme += 'Developer mode is disabled by default (devmenu=false). See DEV-MODE.txt to enable it.\n'
 if platform == 'Windows':
     readme += 'Run Catherine.exe.\n'

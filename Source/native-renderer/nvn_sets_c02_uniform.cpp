@@ -702,7 +702,7 @@ bool fast89_values(std::vector<DescriptorValue>& out) {
 
 namespace materials {
 struct UniformData {const uint8_t* bytes=nullptr;const uint8_t* native=nullptr;uint64_t size=0,padding=0;bool zero=false;};
-UniformData uniform_data(const Recipe& recipe) {
+UniformData uniform_data(const Recipe& recipe,bool batch_value=false) {
     const uint64_t prelude=perf22::start();
     const ShaderInfo* s=recipe.shader;
     const bool static_sizes=static_extent_enabled();
@@ -751,7 +751,7 @@ UniformData uniform_data(const Recipe& recipe) {
                                 // World-space skin output already contains the interpolated
                                 // pose. Local morph output still needs its head-parent delta.
                                 bool skinned=false;{perf22::Scope timing(perf22::MatSkinned);skinned=offset<=mesh.size && mesh.size-offset>=12 && written_skin_output(vertices+offset,12);}
-                                if(!skinned){bool handled9=false;{perf22::Scope timing(perf22::MatRoot9);if(offset==0)p=root9_rigid_c3(p,size,vertices,mesh.size,g_state.streams[stream].stride,*s,recipe.stage,recipe.slot,r.address,handled9);}if(!handled9){if(c02_uniform_provenance::matches(recipe.stage,recipe.slot,r.address,size)&&!written_overlaps(p,size))c02_uniform_provenance::bypass();else if(c03_uniform_matches(recipe.stage,recipe.slot,r.address,p,size)&&!written_overlaps(p,size)){}else {perf22::Scope timing(perf22::MatGeneric);p=inactive_c3::transform(p,size,vertices,mesh.size,g_state.streams[stream].stride,*s);}}}
+                                if(!skinned){bool handled9=false;{perf22::Scope timing(perf22::MatRoot9);if(offset==0)p=root9_rigid_c3(p,size,vertices,mesh.size,g_state.streams[stream].stride,*s,recipe.stage,recipe.slot,r.address,handled9);}if(!handled9){if(c02_uniform_provenance::matches(recipe.stage,recipe.slot,r.address,size)&&!written_overlaps(p,size))c02_uniform_provenance::bypass();else if(c03_uniform_matches(recipe.stage,recipe.slot,r.address,p,size)&&!written_overlaps(p,size)){}else {perf22::Scope timing(perf22::MatGeneric);p=inactive_c3::transform(p,size,vertices,mesh.size,g_state.streams[stream].stride,*s,batch_value);}}}
 #ifdef CATHERINE_POSE_DIAGNOSTICS
                                 else if(size==64 && (puzzle_render_clock()&0x80000000u)){
                                     static uint64_t last=0, total=0;
@@ -778,7 +778,7 @@ VkDescriptorBufferInfo uniform_info(VkCommandBuffer cb,const Recipe& r) {
 }
 bool matrix_bytes(const Recipe& r,uint8_t* out) {
     if(!mode())return fast91_matrix_bytes(r.shader,*r.legacy,r.stage,out);
-    const auto data=uniform_data(r);if(!data.bytes||data.size!=64)return false;
+    const auto data=uniform_data(r,true);if(!data.bytes||data.size!=64)return false;
     std::memcpy(out,data.bytes,64);return true;
 }
 } // namespace materials

@@ -4,9 +4,9 @@ R=Path(__file__).resolve().parents[2]
 parser=argparse.ArgumentParser();parser.add_argument('--write',action='store_true');args=parser.parse_args()
 (R/'Build/native-shaders').mkdir(parents=True,exist_ok=True)
 arrays=['#pragma once\n#include <cstdint>\n']
-for tangent,name in [(0,'regular'),(1,'tangent')]:
+for tangent,seeded,name in [(0,0,'regular'),(1,0,'tangent'),(0,1,'seeded_regular'),(1,1,'seeded_tangent')]:
     out=R/'Build/native-shaders'/f'native_skin_{name}.spv'
-    subprocess.run(['glslc','--target-env=vulkan1.2','-O',f'-DTANGENT={tangent}',str(R/'Source/native-renderer/native_skin.comp'),'-o',str(out)],check=True)
+    subprocess.run(['glslc','--target-env=vulkan1.2','-O',f'-DTANGENT={tangent}',f'-DSEEDED_OUTPUT={seeded}',str(R/'Source/native-renderer/native_skin.comp'),'-o',str(out)],check=True)
     # Select signed-zero preservation and nearest-even rounding explicitly.
     # The shader implements FTZ/DAZ bitwise, including GPUs without FTZ controls.
     # https://registry.khronos.org/SPIR-V/specs/unified1/SPIRV.html

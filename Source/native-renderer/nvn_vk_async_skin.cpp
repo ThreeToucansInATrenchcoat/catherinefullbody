@@ -30,6 +30,8 @@
 #include "platform.h"
 #include "periodic_render_log.h"
 #include "catherine_settings_win.h"
+#include "catherine_refresh.h"
+#include "ultrawide_layout.h"
 
 #include <nx/game.h>
 
@@ -890,7 +892,24 @@ void gpu_present(uint64_t texture, const int32_t* crop) {
             crop[1] + crop[3] <= int32_t(src->height))  // nvnWindowSetCrop
             blit.srcOffsets[0] = {crop[0], crop[1], 0}, blit.srcOffsets[1] = {crop[0] + crop[2], crop[1] + crop[3], 1};
         blit.dstSubresource = {VK_IMAGE_ASPECT_COLOR_BIT, 0, 0, 1};
-        blit.dstOffsets[1] = {int32_t(g_sc_extent.width), int32_t(g_sc_extent.height), 1};
+        const auto picture=catherine::ultrawide::fit_picture(g_sc_extent.width,g_sc_extent.height,
+            unsigned(blit.srcOffsets[1].x-blit.srcOffsets[0].x),
+            unsigned(blit.srcOffsets[1].y-blit.srcOffsets[0].y));
+        if(picture.width!=g_sc_extent.width || picture.height!=g_sc_extent.height) {
+            VkClearColorValue black{{0,0,0,1}};
+            VkImageSubresourceRange range{VK_IMAGE_ASPECT_COLOR_BIT,0,1,0,1};
+            p_vkCmdClearColorImage(g_cb,dst.image,VK_IMAGE_LAYOUT_TRANSFER_DST_OPTIMAL,&black,1,&range);
+            // The clear and blit both write the swapchain image.
+            VkImageMemoryBarrier barrier{VK_STRUCTURE_TYPE_IMAGE_MEMORY_BARRIER};
+            barrier.srcAccessMask=barrier.dstAccessMask=VK_ACCESS_TRANSFER_WRITE_BIT;
+            barrier.oldLayout=barrier.newLayout=VK_IMAGE_LAYOUT_TRANSFER_DST_OPTIMAL;
+            barrier.srcQueueFamilyIndex=barrier.dstQueueFamilyIndex=VK_QUEUE_FAMILY_IGNORED;
+            barrier.image=dst.image;barrier.subresourceRange=range;
+            p_vkCmdPipelineBarrier(g_cb,VK_PIPELINE_STAGE_TRANSFER_BIT,VK_PIPELINE_STAGE_TRANSFER_BIT,
+                0,0,nullptr,0,nullptr,1,&barrier);
+        }
+        blit.dstOffsets[0]={int32_t(picture.x),int32_t(picture.y),0};
+        blit.dstOffsets[1]={int32_t(picture.x+picture.width),int32_t(picture.y+picture.height),1};
         p_vkCmdBlitImage(g_cb, src->image, VK_IMAGE_LAYOUT_TRANSFER_SRC_OPTIMAL, dst.image,
                          VK_IMAGE_LAYOUT_TRANSFER_DST_OPTIMAL, 1, &blit, VK_FILTER_LINEAR);
     }

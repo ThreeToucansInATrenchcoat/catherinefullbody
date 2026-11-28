@@ -104,7 +104,7 @@
         }
       ],
       "defaults": {
-        "Catherine/Fullscreen": "0"
+        "Catherine/Fullscreen": "1"
       }
     },
     {
@@ -116,6 +116,12 @@
           "label": "30 FPS",
           "set": {
             "Catherine/Fps": "30"
+          }
+        },
+        {
+          "label": "40 FPS",
+          "set": {
+            "Catherine/Fps": "40"
           }
         },
         {

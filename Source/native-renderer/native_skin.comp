@@ -2,6 +2,10 @@
 #extension GL_EXT_buffer_reference2 : require
 #extension GL_EXT_shader_explicit_arithmetic_types_int64 : require
 
+#ifndef SEEDED_OUTPUT
+#define SEEDED_OUTPUT 0
+#endif
+
 #ifndef TANGENT
 #define TANGENT 0
 #endif
@@ -66,13 +70,17 @@ void main() {
     } else store3(dst,weighted(joints,weights,p,true));
     args.destination.words[dst+3]=0x3f800000;
     store3(dst+4,weighted(joints,weights,n,false));
+#if !SEEDED_OUTPUT
     args.destination.words[dst+7]=args.preserved.words[vertex*(TANGENT!=0?2:1)];
+#endif
     if(TANGENT!=0) {
         bool canonical_tangent=all(equal(uvec3(args.source.words[src+8],args.source.words[src+9],args.source.words[src+10]),uvec3(0xffc00000u)));
         if(canonical_tangent) {
             args.destination.words[dst+8]=0x7fffffffu;args.destination.words[dst+9]=0x7fffffffu;args.destination.words[dst+10]=0x7fffffffu;
         } else store3(dst+8,weighted(joints,weights,input4(src+8),false));
     }
+#if !SEEDED_OUTPUT
     if(TANGENT!=0)args.destination.words[dst+11]=args.preserved.words[vertex*2+1];
-    // All produced record bytes are written; only the unused allocation tail is seeded.
+#endif
+    // Seeded-output kernels preserve normal/tangent W in the copied destination.
 }

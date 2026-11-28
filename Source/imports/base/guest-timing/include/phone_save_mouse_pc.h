@@ -11,6 +11,7 @@ extern void f_70002782c0(Cpu *);
 static struct { uint64_t panel; unsigned moves, clicks; int wheel, wheel_pending; int wheel_hover_lock, wheel_x, wheel_y; int suppress_click, list_ready; } catherine_phone_save_mouse;
 
 static inline void catherine_phone_save_begin(uint64_t panel) {
+    catherine_ui_canvas_set(CATHERINE_UI_PHONE_SAVE, 1);
     catherine_pc_save_widget = panel + 0x8b0;
     catherine_phone_save_mouse.panel = panel;
     catherine_phone_save_mouse.moves = (unsigned)catherine_pc_mouse(2);
@@ -26,6 +27,7 @@ static inline void catherine_phone_save_begin(uint64_t panel) {
 static inline void catherine_phone_save_end(uint64_t panel) {
     if (catherine_phone_save_mouse.panel != panel) return;
     catherine_phone_save_mouse.panel = 0;
+    catherine_ui_canvas_set(CATHERINE_UI_PHONE_SAVE, 0);
     catherine_pc_save_widget = 0;
     catherine_config_setting(PC_CURSOR_HIDDEN, 1);
 }

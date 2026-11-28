@@ -18066,6 +18066,8 @@ L_700003cb40:;
     c->x[0] = x0; c->x[19] = x19; c->x[29] = x29; c->x[30] = x30; c->sp = sp_; return;
 }
 
+extern void catherine_progress_prepare(unsigned char*);
+extern void catherine_progress_after_read(unsigned char*);
 void f_700003cb50(Cpu *c) {
     FN_ENTER(0x700003cb50ull);
     uint64_t x8 = c->x[8], x9 = c->x[9], x10 = c->x[10], x19 = c->x[19], x20 = c->x[20], sp_ = c->sp;
@@ -18079,6 +18081,7 @@ void f_700003cb50(Cpu *c) {
     { uint64_t ea = x20 + 0x4d0ull; uint64_t v = LD64(ea); x20 = (uint64_t)(v); }
     { uint64_t ea = x20 + 0x0ull; uint64_t v = LD64(ea); x9 = (uint64_t)(v); }
     x19 = (uint64_t)(0ull | c->x[0]);
+    catherine_progress_prepare((unsigned char*)(uintptr_t)(x9 + 0xc8000));
     c->x[0] = (uint64_t)(x9 + (x8 << 15));
     c->x[2] = (uint64_t)(((uint64_t)(-(int64_t)((c->x[2] >> 31) & 1)) & 0xffffffff00000000ull) | (c->x[2] & 0xffffffffull));
     c->x[30] = 0x700003cb84ull; c->x[8] = x8; c->x[9] = x9; c->x[19] = x19; c->x[20] = x20; c->sp = sp_; f_70005c8060(c); x8 = c->x[8]; x9 = c->x[9]; x10 = c->x[10];
@@ -18143,6 +18146,7 @@ void f_700003cc20(Cpu *c) {
 
 void f_700003cc50(Cpu *c) {
     FN_ENTER(0x700003cc50ull);
+    catherine_progress_prepare(NULL);
     uint64_t x0 = c->x[0], x8 = c->x[8], x9 = c->x[9], x10 = c->x[10], x11 = c->x[11], x12 = c->x[12];
     { uint64_t ea = c->sp - 16; ST64(ea, c->x[29]); ST64(ea + 8, c->x[30]); c->sp = ea; }
     c->x[29] = (uint64_t)(c->sp + 0x0ull);
@@ -18210,6 +18214,7 @@ void f_700003cd00(Cpu *c) {
     x1 = (uint64_t)(x8 + 0xc8000ull);
     c->x[2] = (uint32_t)(0xa000ull);
     x30 = 0x700003cd40ull; c->x[0] = x0; c->x[1] = x1; c->x[8] = x8; c->x[19] = x19; c->x[30] = x30; f_70005c8060(c); x0 = c->x[0]; x1 = c->x[1]; x8 = c->x[8]; x30 = c->x[30];
+    catherine_progress_after_read((unsigned char*)(uintptr_t)LD64(c->x[20] + 0x30));
     x0 = (uint64_t)(0x7000724000ull);
     x0 = (uint64_t)(x0 + 0x1full);
     x1 = (uint64_t)(0x700071a000ull);

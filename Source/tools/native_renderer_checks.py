@@ -14,10 +14,10 @@ includes = [a for a in recipe if a.startswith('-I')]
 source = ROOT/'Source/tests/native-renderer'
 out = ROOT/'Build/native-renderer-checks'
 out.mkdir(parents=True, exist_ok=True)
-names = ['validate_shadow_quality', 'validate_state_values', 'validate_layout_memo',
+names = ['validate_shadow_quality', 'validate_state_values', 'validate_layout_memo', 'validate_packed_layout', 'validate_palette_upload_cache',
          'validate_uniform_shapes', 'validate_record_scope', 'validate_force_snapshot']
 if args.gpu:
-    names.append('validate_kernel')
+    names += ['validate_kernel', 'validate_morph_kernel']
 for name in names:
     exe = out/(name+'.exe')
     command = [manifest['linker'], '-std=c++20', '-O2', '-march=x86-64-v3',
@@ -25,7 +25,7 @@ for name in names:
                '-I'+str(ROOT/'Source/native-renderer'), *includes,
                '-ivfsoverlay', str(ROOT/'Source/native-renderer/selected-vfs.json'),
                str(source/(name+'.cpp')), '-o', str(exe)]
-    if name == 'validate_kernel':
+    if name in ('validate_kernel', 'validate_morph_kernel'):
         vulkan = next(Path(a[2:]) for a in includes if (Path(a[2:])/'vulkan/vulkan.h').is_file())
         command.append(str(vulkan.parent/'Lib/vulkan-1.lib'))
     subprocess.run(command, cwd=ROOT, check=True)

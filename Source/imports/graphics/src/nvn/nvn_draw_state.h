@@ -6,6 +6,7 @@
 #include <vector>
 
 #include "nvn_pipeline.h"
+#include "C:/catherine/native-gpu-experiment/Source/native_immutable_layout.h"
 
 namespace nx::nvn::replay {
 
@@ -23,8 +24,8 @@ struct State {
     uint64_t textures[kStages][32] = {};  // NVN texture handles by sampler binding
     uint64_t images[kStages][16] = {};    // NVN image handles by image binding (BindImage)
     uint64_t texture_pool = 0, sampler_pool = 0;
-    std::vector<VertexAttrib> attribs;
-    std::vector<VertexStream> streams;
+    experimental_layout::Values<VertexAttrib> attribs;
+    experimental_layout::Values<VertexStream> streams;
     BlendTarget blend[8];
     ColorStateInfo color;
     ChannelMaskInfo mask;

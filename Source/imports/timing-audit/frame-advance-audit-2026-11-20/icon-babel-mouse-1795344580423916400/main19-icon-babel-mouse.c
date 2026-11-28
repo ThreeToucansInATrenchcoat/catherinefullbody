@@ -14,7 +14,9 @@ static int dev_return_to_piano;
 void catherine_dev_title_after_movie(void) { dev_return_to_piano=1; }
 int catherine_dev_title_owned(void) { return dev_title_owned; }
 int catherine_dev_title_request(Cpu *c) {
-    if (dev_title_owned && !dev_title_retiring && catherine_dev_loader_pending())
+    // A validated field load is staged while its native exit returns here.
+    // prepare also recognises that staged record after the host queue is consumed.
+    if (dev_title_owned && !dev_title_retiring)
         dev_title_retiring = catherine_dev_direct_title_prepare(c);
     return dev_title_retiring;
 }

@@ -20,11 +20,11 @@ bool canonical_affine_row(const uint8_t* bytes,uint64_t size) {
     // Typical affine matrices use signed zeros and exactly positive one.
     return ((row[0]|row[1]|row[2])&0x7fffffffu)==0&&row[3]==0x3f800000u;
 }
-const uint8_t* transform(const uint8_t* bytes,uint64_t size,const uint8_t* vertices,uint64_t vertex_size,uint32_t stride,const ShaderInfo& shader) {
+const uint8_t* transform(const uint8_t* bytes,uint64_t size,const uint8_t* vertices,uint64_t vertex_size,uint32_t stride,const ShaderInfo& shader,bool batch_value=false) {
     auto original=[&] {
         uint64_t geometry;bool rigid;unsigned sectors;
         {perf22::Scope timing(perf22::GenericGeometry);geometry=geometry_identity98(vertices,vertex_size,stride);rigid=!written_overlaps(vertices,vertex_size);sectors=rigid?catherine::visual::chain_rotation_sectors(geometry,vertices,vertex_size,stride):1;}
-        return puzzle_model_transform88(bytes,size,geometry,shader,rigid,sectors);
+        return puzzle_model_transform88(bytes,size,geometry,shader,rigid,sectors,batch_value);
     };
     const int selected=mode();if(!selected)return original();
     ++census.requests;

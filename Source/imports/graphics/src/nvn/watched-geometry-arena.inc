@@ -56,11 +56,13 @@ struct GeometryEntry {
     uint64_t generation = 0, page_epoch = 0, allocation = 0, offset = kNoOffset;
     uint64_t last_use = 0;
     unsigned stable = 0;
+    bool gpu_verified = false;
 
     void clear_candidate() {
         generation = page_epoch = allocation = 0;
         offset = kNoOffset;
         stable = 0;
+        gpu_verified = false;
     }
 };
 
@@ -69,6 +71,7 @@ struct GeometryStats {
     uint64_t queries = 0, query_ns = 0, dirty_pages = 0, software_pages = 0;
     uint64_t untracked = 0, failed = 0, invalidated = 0, new_bytes = 0, captured_dirty = 0, verified = 0;
     uint64_t prune_passes = 0, pruned_entries = 0;
+    uint64_t exact_probes=0,exact_hits=0,exact_verified=0,exact_bytes=0,exact_races=0,exact_gpu_proofs=0,exact_gpu_bytes=0,exact_unreadable=0;
 };
 
 unsigned watched_geometry_mode() {
@@ -87,6 +90,11 @@ bool watched_geometry_verify() {
         return value && value[0] == '1' && value[1] == 0;
     }();
     return verify;
+}
+
+unsigned watched_geometry_compare_mode() {
+    static const unsigned mode=[] {const char* value=std::getenv("CATHERINE_NATIVE_GEOMETRY_COMPARE");return value?unsigned(std::atoi(value)):0u;}();
+    return mode;
 }
 
 bool watched_geometry_timing() {
@@ -270,6 +278,42 @@ struct GeometryArena {
             ++stats.untracked;
             return {};
         }
+        const unsigned exact_mode=watched_geometry_compare_mode();
+        const bool check_readable = exact_mode || watched_geometry_verify();
+        const bool readable = !check_readable || catherine_heap_watch_readable_held(uintptr_t(key.p), key.size);
+        if(exact_mode&&!readable)++stats.exact_unreadable;
+        if(exact_mode&&readable&&entry.offset!=kNoOffset&&pin.allocation==entry.allocation) {
+            ++stats.exact_probes;
+            if(!std::memcmp(key.p,shadow+entry.offset,key.size)) {
+                bool matched=true;
+                if(exact_mode==2) {
+                    static thread_local std::vector<uint8_t> reference;
+                    reference.resize(size_t(key.size));std::memcpy(reference.data(),key.p,size_t(key.size));
+                    matched=std::memcmp(reference.data(),shadow+entry.offset,size_t(key.size))==0;
+                    if(matched&&!entry.gpu_verified) {
+                        if(std::memcmp(reference.data(),mapped+entry.offset,size_t(key.size)))
+                            fatal("Native resident geometry GPU bytes differ from the immutable shadow");
+                        for(uint64_t i=key.size;i<key.padded;++i)
+                            if(mapped[entry.offset+i])fatal("Native resident geometry GPU padding differs");
+                        entry.gpu_verified=true;++stats.exact_gpu_proofs;stats.exact_gpu_bytes+=key.padded;
+                        log("Native resident geometry GPU proof: offset %llu bytes %llu arena %llu",
+                            (unsigned long long)entry.offset,(unsigned long long)key.padded,(unsigned long long)arena_epoch);
+                    }
+                    if(matched)++stats.exact_verified;else ++stats.exact_races;
+                }
+                if(matched) {
+                    // This is a current, exact byte proof under the same heap
+                    // allocation pin. Keep the old page stamp: no OS query was
+                    // reset/consumed, so other ranges retain every notification.
+                    entry.generation=generation;++stats.hit[group];stats.hit_bytes[group]+=key.size;
+                    ++stats.exact_hits;stats.exact_bytes+=key.size;
+                    return {buffer,entry.offset,mapped+entry.offset};
+                }
+            }
+            // A failed live proof must never re-enter the old clean-watch hit
+            // path with the very slot that was disproved.
+            ++stats.invalidated;entry.clear_candidate();
+        }
         uint64_t before = 0;
         if (!query(span, before)) {
             if (entry.offset != kNoOffset) ++stats.invalidated;
@@ -279,7 +323,7 @@ struct GeometryArena {
         const bool unchanged = pin.allocation == entry.allocation && clean(span, entry.page_epoch);
         if (entry.offset != kNoOffset) {
             if (unchanged) {
-                if (watched_geometry_verify()) {
+                if (watched_geometry_verify() && readable) {
                     ++stats.verified;
                     if (std::memcmp(key.p, shadow + entry.offset, key.size) != 0) {
                         log("nvn: watched geometry exact verification mismatch, disabling residency (%llu bytes)",
@@ -349,6 +393,10 @@ struct GeometryArena {
                 (unsigned long long)stats.pruned_entries, (unsigned long long)arena_epoch,
                 (unsigned long long)rotations, (unsigned long long)drain_serial, (unsigned long long)drain_fallbacks);
         }
+        if(stats.exact_probes)log("Native resident geometry: probes %llu exact-hits %llu bytes %llu verified %llu raced %llu gpu_proofs %llu gpu_bytes %llu unreadable %llu",
+            (unsigned long long)stats.exact_probes,(unsigned long long)stats.exact_hits,(unsigned long long)stats.exact_bytes,
+            (unsigned long long)stats.exact_verified,(unsigned long long)stats.exact_races,
+            (unsigned long long)stats.exact_gpu_proofs,(unsigned long long)stats.exact_gpu_bytes,(unsigned long long)stats.exact_unreadable);
         stats = {};
     }
 };

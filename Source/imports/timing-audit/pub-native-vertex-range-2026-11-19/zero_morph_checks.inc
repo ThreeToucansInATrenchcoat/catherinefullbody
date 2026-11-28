@@ -16,7 +16,7 @@ bool zero_morph_source_finite(const uint8_t* source,uint32_t count){
     return finite;
 }
 bool zero_morph_base_identity(const uint8_t* base,uint32_t count,uint32_t stride){
-    if(!base||!count||(stride!=32&&stride!=64))return false;
+    if(!base||!count||(stride!=16&&stride!=32&&stride!=64))return false;
     const __m128i zero=_mm_setzero_si128(),exponent=_mm_set1_epi32(0x7f800000);
     for(uint32_t i=0;i<count;++i){
         const __m128i bits=_mm_loadu_si128(reinterpret_cast<const __m128i*>(base+uint64_t(i)*stride));

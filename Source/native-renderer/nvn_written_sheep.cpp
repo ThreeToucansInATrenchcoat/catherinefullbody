@@ -36,6 +36,8 @@
 #include "C:/catherine/native-gpu-experiment/Source/native_skin_memory.h"
 #define EXP_VK(name) nx::vk::p_##name
 #include "C:/catherine/native-gpu-experiment/Source/native_skin_pipeline.h"
+#include "C:/catherine/recomp/Source/native-renderer/native_morph_pipeline.h"
+#include "C:/catherine/recomp/Source/native-renderer/native_palette_upload_cache.h"
 #undef EXP_VK
 #include "watched-geometry.h"
 #include "C:/catherine/recomp/Source/imports/timing-audit/performance-2026-11-16/texture-watch14-integrated/shared_texture_watch.h"
@@ -73,6 +75,8 @@ inline void copy80(void* dst, const void* src, size_t size) {
 }
 
 using namespace nx::vk;
+void native_compute_flush(VkCommandBuffer cb);
+bool native_compute_bind_needed(VkCommandBuffer cb,VkPipeline pipeline);
 
 namespace {
 
@@ -107,6 +111,27 @@ void trim_async_skin_arena();
 WrittenPagePresence g_written_pages;
 VerifiedSkinOutputs g_verified_skin_outputs;
 bool g_dispatch_palette_interpolated = false, g_dispatch_world_morph_base = false;
+bool g_native_compute_pending=false;
+VkCommandBuffer g_native_compute_bound_cb=VK_NULL_HANDLE;
+VkPipeline g_native_compute_bound_pipeline=VK_NULL_HANDLE;
+uint64_t g_native_compute_bind_calls=0,g_native_compute_bind_skips=0;
+bool native_compute_bind_cache() {
+    static const bool on=[] {const auto* e=std::getenv("CATHERINE_NATIVE_COMPUTE_BIND_CACHE");return e&&!std::strcmp(e,"1");}();return on;
+}
+uint64_t g_native_compute_deferred=0,g_native_compute_batches=0,g_native_compute_group=0,g_native_compute_largest=0;
+bool native_compute_batch() {
+    static const bool on=[] {const auto* e=std::getenv("CATHERINE_NATIVE_COMPUTE_BATCH");return e&&!std::strcmp(e,"1");}();return on;
+}
+void native_compute_publish(VkCommandBuffer cb) {
+    // Native outputs own disjoint allocations and never read another pending
+    // native result. Defer their common dependency until an actual consumer.
+    if(native_compute_batch()) {
+        g_native_compute_pending=true;++g_native_compute_deferred;++g_native_compute_group;return;
+    }
+    VkMemoryBarrier after{VK_STRUCTURE_TYPE_MEMORY_BARRIER};after.srcAccessMask=VK_ACCESS_SHADER_WRITE_BIT;
+    after.dstAccessMask=VK_ACCESS_MEMORY_READ_BIT|VK_ACCESS_MEMORY_WRITE_BIT;
+    p_vkCmdPipelineBarrier(cb,VK_PIPELINE_STAGE_COMPUTE_SHADER_BIT,VK_PIPELINE_STAGE_ALL_COMMANDS_BIT,0,1,&after,0,nullptr,0,nullptr);
+}
 #include "zero_morph_core.inc"
 #include "skin_device_mirror_core.inc"
 uint64_t g_page_queries = 0, g_page_rejects = 0, g_page_tree_empty = 0, g_page_mismatches = 0;
@@ -126,6 +151,7 @@ void mark_written_region(const uint8_t* p, uint64_t size) {
 void clear_regions() {
     wait_async_skin_jobs(SkinJoinReason::Reset);
     g_skin_mirror_pending=false;
+    g_native_compute_pending=false;g_native_compute_group=0;
     g_regions.clear();
     trim_async_skin_arena();
     if (written_page_mode()) g_written_pages.clear();
@@ -135,6 +161,13 @@ bool g_graphics_storage_seen = false;  // a draw could have written an upload ou
 uint64_t g_binds = 0;  // written_bind calls, ever (nvn_frames.cpp: did a dispatch write storage after the split)
 uint64_t g_shared = 0, g_merged = 0, g_composed = 0, g_indirect = 0;  // for written_log
 uint64_t g_morph_seen = 0, g_morph_done = 0, g_morph_vertices = 0;
+uint64_t g_native_cpu_morph_seeds=0,g_native_cpu_morph_verified=0,g_native_cpu_morph_identities=0;
+int native_morph_mode() {
+    static const int mode=[] {const auto* e=std::getenv("CATHERINE_NATIVE_MORPH");return e?std::atoi(e):0;}();return mode;
+}
+bool native_morph_verify() {
+    static const bool on=[] {const auto* e=std::getenv("CATHERINE_NATIVE_MORPH_VERIFY");return e&&!std::strcmp(e,"1");}();return on;
+}
 uint64_t g_skin_seen = 0, g_skin_done = 0, g_skin_vertices = 0, g_skin_nan_vertices = 0, g_skin_nan_positions = 0;
 
 struct RegionSpan {
@@ -237,6 +270,7 @@ Region make_region(const uint8_t* p, uint64_t size, uint64_t capacity, uint64_t 
 // visible to everything after. What the dispatches recorded so far wrote is there when the copy runs: dispatch()
 // ends each one with a barrier to all later commands. Outside render passes.
 void copy_regions(VkCommandBuffer cb, RegionSpan regions, const uint8_t* p, uint64_t size, const Upload& to) {
+    native_compute_flush(cb);
     for (It it = regions.first; it != regions.last; ++it) {
         const uint8_t* lo = std::max(it->first, p);
         const uint8_t* hi = std::min(it->first + it->second.size, p + size);
@@ -443,7 +477,7 @@ bool cpu_shader_matches(const ShaderInfo& cs, CpuShaderSignature& signature) {
     return signature.matches;
 }
 
-bool cpu_kernel_bindings(const ShaderInfo& cs, int source_slot, int base_slot, uint32_t dest_binding, int dest_slot) {
+bool cpu_kernel_bindings_original(const ShaderInfo& cs, int source_slot, int base_slot, uint32_t dest_binding, int dest_slot) {
     const DescriptorBinding* constants = cs.refl.find(0, 4);
     auto storage_slot = [&](uint32_t binding, int slot) {
         const DescriptorBinding* b = cs.refl.find(1, binding);
@@ -452,6 +486,34 @@ bool cpu_kernel_bindings(const ShaderInfo& cs, int source_slot, int base_slot, u
     return constants && constants->nvn.source == NvnSource::UniformBlock && constants->nvn.index == 0 &&
            storage_slot(0, source_slot) && storage_slot(1, base_slot) && storage_slot(dest_binding, dest_slot) &&
            (written_storage_bindings(&cs) & (1ull << dest_binding));
+}
+
+int native_compute_bindings_mode() {
+    static const int mode=[] {const auto* e=std::getenv("CATHERINE_NATIVE_COMPUTE_BINDINGS");return e?std::atoi(e):0;}();return mode;
+}
+uint64_t g_native_compute_binding_hits=0,g_native_compute_binding_misses=0,g_native_compute_binding_verified=0;
+bool cpu_kernel_bindings(const ShaderInfo& cs,int source_slot,int base_slot,uint32_t dest_binding,int dest_slot) {
+    const int mode=native_compute_bindings_mode();
+    if(!mode)return cpu_kernel_bindings_original(cs,source_slot,base_slot,dest_binding,dest_slot);
+    // shader_for publishes an immutable unique_ptr per hash and never erases
+    // it. These reflection proofs contain no live descriptors or guest bytes.
+    struct Proof {const ShaderInfo* shader=nullptr;uint32_t slots=0;bool valid=false;};
+    static std::array<Proof,32> proofs;
+    const uint32_t slots=uint32_t(source_slot)|(uint32_t(base_slot)<<4)|(dest_binding<<8)|(uint32_t(dest_slot)<<16);
+    auto& proof=proofs[((reinterpret_cast<uintptr_t>(&cs)>>4)^slots^(slots>>8))&(proofs.size()-1)];
+    if(proof.shader==&cs&&proof.slots==slots) {
+        ++g_native_compute_binding_hits;
+        if(mode==2) {
+            if(proof.valid!=cpu_kernel_bindings_original(cs,source_slot,base_slot,dest_binding,dest_slot)) {
+                log("Native compute binding proof mismatch");std::abort();
+            }
+            ++g_native_compute_binding_verified;
+        }
+        return proof.valid;
+    }
+    ++g_native_compute_binding_misses;
+    const bool valid=cpu_kernel_bindings_original(cs,source_slot,base_slot,dest_binding,dest_slot);
+    proof={&cs,slots,valid};return valid;
 }
 
 struct MorphKernel {
@@ -744,6 +806,26 @@ const uint8_t* skin_readable_view(const uint8_t* p, uint64_t size) {
 
 }  // namespace
 
+// All three active compute-pipeline bind sites (generic, native skin and
+// native morph) participate. Graphics binds use a different Vulkan bind point.
+bool native_compute_bind_needed(VkCommandBuffer cb,VkPipeline pipeline) {
+    const bool needed=!native_compute_bind_cache()||cb!=g_native_compute_bound_cb||pipeline!=g_native_compute_bound_pipeline;
+    g_native_compute_bound_cb=cb;g_native_compute_bound_pipeline=pipeline;
+    if(needed)++g_native_compute_bind_calls;else ++g_native_compute_bind_skips;
+    return needed;
+}
+
+void native_compute_flush(VkCommandBuffer cb) {
+    if(!g_native_compute_pending)return;
+    g_native_compute_pending=false;
+    draw_end_rendering(cb,2);
+    VkMemoryBarrier after{VK_STRUCTURE_TYPE_MEMORY_BARRIER};after.srcAccessMask=VK_ACCESS_SHADER_WRITE_BIT;
+    after.dstAccessMask=VK_ACCESS_MEMORY_READ_BIT|VK_ACCESS_MEMORY_WRITE_BIT;
+    p_vkCmdPipelineBarrier(cb,VK_PIPELINE_STAGE_COMPUTE_SHADER_BIT,VK_PIPELINE_STAGE_ALL_COMMANDS_BIT,0,1,&after,0,nullptr,0,nullptr);
+    g_native_compute_pending=false;++g_native_compute_batches;
+    g_native_compute_largest=std::max(g_native_compute_largest,g_native_compute_group);g_native_compute_group=0;
+}
+
 // The same audited palette path when CPU skin execution is disabled/rejected.
 // Reject GPU-written source/argument aliases rather than reading stale bytes.
 const uint8_t *spike_gpu_palette(const uint8_t *palette,uint64_t size,const ShaderInfo &cs) {
@@ -868,6 +950,8 @@ bool try_cpu_morph(const ShaderInfo& cs, uint32_t x, uint32_t y, uint32_t z) {
 #if defined(__x86_64__) && (defined(_WIN32) || (defined(__linux__) && !defined(__ANDROID__)))
     static const bool enabled = cpu_compute_opt_in("NX_CPU_MORPH");
     if (!enabled) return false;
+    const int native_mode=native_morph_mode();
+    if(native_mode==1)return false; // forced-GPU diagnostic policy
     const MorphKernel* kernel = morph_kernel(cs);
     if (!kernel) return false;
     ++g_morph_seen;
@@ -891,6 +975,8 @@ bool try_cpu_morph(const ShaderInfo& cs, uint32_t x, uint32_t y, uint32_t z) {
     std::memcpy(&weight_bits, arg_bytes + 4, sizeof weight_bits);
     count = std::min(count, x * 64);
     if (!count || (weight_bits & 0x7f800000) == 0x7f800000) return false;
+    const bool zero_weight=(weight_bits&0x7fffffffu)==0;
+    if(!zero_weight&&(native_mode==2||(native_mode>=3&&count>=2048)))return false;
     float weight;
     std::memcpy(&weight, &weight_bits, sizeof weight);
     constexpr uint64_t storage_cap = 16ull << 20;
@@ -920,10 +1006,49 @@ bool try_cpu_morph(const ShaderInfo& cs, uint32_t x, uint32_t y, uint32_t z) {
     if(zero_candidate)++g_zero_morph_stats.considered;
     const bool identity=zero_candidate&&zero_morph_source_finite(src_bytes,count)&&
         zero_morph_base_certificate(existing,base,count,dest_stride,identity_count);
-    if (!identity&&!finite_morph_inputs(src_bytes, separate ? separate_base : base, count, base_stride)) return false;
+    const bool seed_identity=native_mode>=2&&separate&&zero_weight&&
+        zero_morph_source_finite(src_bytes,count)&&zero_morph_base_identity(separate_base,count,16);
+    if (!identity&&!seed_identity&&!finite_morph_inputs(src_bytes, separate ? separate_base : base, count, base_stride)) return false;
+    static const int native_zero=[] {const auto* e=std::getenv("CATHERINE_NATIVE_ZERO_MORPH");return e?std::atoi(e):(native_morph_mode()>=2?1:0);}();
+    if(native_zero&&zero_mode==1&&identity&&existing!=g_regions.end()) {
+        // find_cpu_destination already joined pending producers and excluded
+        // every GPU reader/writer. The proven identity changes no bytes: keep
+        // that version, including its device mirror and existing proof.
+        if(native_zero==2||native_morph_verify()) {
+            std::vector<uint8_t> reference(existing->second.up.ptr,existing->second.up.ptr+dst_size);
+            run_cpu_morph(reinterpret_cast<const float*>(src_bytes),reinterpret_cast<const float*>(reference.data()),
+                          reinterpret_cast<float*>(reference.data()),count,weight,dest_stride/4,base_stride/4);
+            if(std::memcmp(reference.data(),existing->second.up.ptr,dst_size)) {
+                log("Native zero morph identity mismatch");std::abort();
+            }
+            ++g_zero_morph_stats.verified;
+        }
+        auto& region=existing->second;
+        region.morph_identity_count=identity_count;region.morph_identity_stride=dest_stride;
+        ++g_native_cpu_morph_identities;
+        ++g_zero_morph_stats.skipped;++g_morph_done;g_morph_vertices+=count;
+        return true;
+    }
     const bool fresh=existing==g_regions.end();
     float* destination = ensure_cpu_destination(dst_bytes, dst_size, existing);
     const float* initial = separate ? reinterpret_cast<const float*>(separate_base) : destination;
+    if(seed_identity) {
+        std::vector<uint8_t> expected;
+        if(native_morph_verify()) {
+            expected.assign(reinterpret_cast<const uint8_t*>(destination),reinterpret_cast<const uint8_t*>(destination)+dst_size);
+            run_cpu_morph(reinterpret_cast<const float*>(src_bytes),initial,reinterpret_cast<float*>(expected.data()),
+                          count,weight,dest_stride/4,base_stride/4);
+        }
+        for(uint32_t i=0;i<count;++i)
+            std::memcpy(reinterpret_cast<uint8_t*>(destination)+uint64_t(i)*dest_stride,separate_base+uint64_t(i)*16,12);
+        if(!expected.empty()) {
+            if(std::memcmp(expected.data(),destination,dst_size)){log("Native zero seed copy mismatch");std::abort();}
+            ++g_native_cpu_morph_verified;
+        }
+        auto& region=g_regions.find(dst_bytes)->second;
+        region.morph_identity_count=count;region.morph_identity_stride=dest_stride;
+        ++g_native_cpu_morph_seeds;++g_morph_done;g_morph_vertices+=count;return true;
+    }
     bool owned_identity=identity;
     if(identity&&fresh){++g_zero_morph_stats.owned_rechecks;owned_identity=zero_morph_base_identity(reinterpret_cast<const uint8_t*>(destination),count,dest_stride);}
     if(owned_identity&&zero_mode==1)++g_zero_morph_stats.skipped;
@@ -950,6 +1075,7 @@ bool try_cpu_morph(const ShaderInfo& cs, uint32_t x, uint32_t y, uint32_t z) {
 }
 
 #include "C:/catherine/native-gpu-experiment/Source/native_skin_integration.inc"
+#include "C:/catherine/recomp/Source/native-renderer/native_morph_integration.inc"
 
 bool try_cpu_skin(const ShaderInfo& cs, uint32_t x, uint32_t y, uint32_t z) {
 #if defined(__x86_64__) && (defined(_WIN32) || (defined(__linux__) && !defined(__ANDROID__)))
@@ -1198,6 +1324,8 @@ void written_graphics_storage(const uint8_t* p, uint64_t size) {
 Upload written_bind(VkCommandBuffer cb, const uint8_t* p, uint64_t size, uint64_t padded) {
     g_binds++;
     const RegionSpan old = overlapping(p, size);
+    if(g_native_compute_pending)for(auto it=old.first;it!=old.last;++it)
+        if(it->second.gpu_written){native_compute_flush(cb);break;}
     for(auto it=old.first;it!=old.last;++it) wait_async_skin_region(it->second,SkinJoinReason::Write);
     if (It it = containing(p, size, padded, bind_align(), old); it != g_regions.end()) {
         write_after_read(cb);
@@ -1235,6 +1363,8 @@ bool written_read_impl(VkCommandBuffer cb, const uint8_t* p, uint64_t size, uint
     if (!p || !size || g_regions.empty() || written_separate()) return false;
     RegionSpan regions = overlapping(p, size);
     if (regions.empty()) return false;
+    if(g_native_compute_pending)for(auto it=regions.first;it!=regions.last;++it)
+        if(it->second.gpu_written){native_compute_flush(cb);break;}
     if (It it = containing(p, size, padded, align, regions); it != g_regions.end()) {
         if(!allow_pending) wait_async_skin_region(it->second,SkinJoinReason::Read);
         g_shared++, g_read = true;
@@ -1399,6 +1529,7 @@ void written_cpu_write(const uint8_t* p, uint64_t size) {
 void written_wait_async_skin_jobs() {wait_async_skin_jobs(SkinJoinReason::Submit);}
 
 std::vector<WriteBack> written_take() {
+    if(g_native_compute_pending)fatal("Native compute outputs sealed without a visibility dependency");
     wait_async_skin_jobs(SkinJoinReason::Seal);
     std::vector<WriteBack> v;
     v.reserve(g_regions.size());
@@ -1426,6 +1557,8 @@ std::vector<WriteBack> written_take() {
 }
 
 void written_reset() {
+    g_native_palette_cache.reset();
+    g_native_compute_bound_cb=VK_NULL_HANDLE;g_native_compute_bound_pipeline=VK_NULL_HANDLE;
     ::cmdthread86::install_on_replay_thread();
     block20_clear_replay_packet();
     clear_regions();
@@ -1438,6 +1571,15 @@ void written_log() {
     skin_repeat_joints::report();
 #endif
     native_skin_log();
+    if(native_compute_bind_cache())log("Native compute pipeline binds: issued %llu avoided %llu",
+        (unsigned long long)g_native_compute_bind_calls,(unsigned long long)g_native_compute_bind_skips);
+    native_morph_log();
+    if(native_compute_batch())log("Native compute batches: dispatches %llu consumer-barriers %llu largest-group %llu",
+        (unsigned long long)g_native_compute_deferred,(unsigned long long)g_native_compute_batches,
+        (unsigned long long)g_native_compute_largest);
+    if(native_compute_bindings_mode())log("Native compute binding proofs: hits %llu misses %llu verified %llu",
+        (unsigned long long)g_native_compute_binding_hits,(unsigned long long)g_native_compute_binding_misses,
+        (unsigned long long)g_native_compute_binding_verified);
     zero_morph_log();
     async_skin_log();
     skin_mirror_log();

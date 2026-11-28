@@ -18,6 +18,7 @@
 #include <unordered_map>
 #include <string>
 #include <vector>
+#include "C:/catherine/native-gpu-experiment/Source/native_immutable_layout.h"
 
 #include <nx/runtime.h>
 
@@ -308,6 +309,7 @@ struct Cmd {
         BindDeferred,  // mask: 0 textures, 1 images, 2 uniform buffers, 3 storage buffers; a[0] the guest array
         BindMultisampleState,  // n: alpha to coverage enabled (nvn_state.cpp)
         CopyBufferToTexture, ClearTexture,
+        BindSmallPacket, // Native captured bindings, expanded in original encounter order.
     } op;
     uint32_t n = 0, mask = 0;
     uint64_t a[9] = {};  // textures (render targets: colors then depth), handles, GPU addresses, sizes, ...
@@ -323,8 +325,9 @@ struct DeferredCapture {
 };
 struct CmdList {
     std::vector<Cmd> cmds;
+    std::vector<Cmd> small_binding_oracle; // Mode 2 only: independent original commands.
     std::vector<DeferredCapture> deferred_captures; // in command encounter order
-    std::vector<std::vector<uint8_t>> blobs;
+    std::vector<experimental_layout::Values<uint8_t>> blobs;
     uint64_t handle = 0;     // its NVNcommandHandle
     uint64_t epoch = 0;      // the texture epoch when its recording ended (nvn_incarnation.cpp): what its draws name
     uint32_t skinned = 0;    // NX_TRACE_SKINLISTS: binds of skinned programs (a vertex input at location 6) in it

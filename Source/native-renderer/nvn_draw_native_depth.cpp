@@ -12,6 +12,9 @@
 #include <string>
 #include <cstring>
 #include <set>
+#include "C:/catherine/recomp/Source/native-renderer/ultrawide_layout.h"
+#include "C:/catherine/recomp/Source/imports/base/guest-timing/include/catherine_refresh.h"
+#include "C:/catherine/recomp/Source/imports/base/guest-timing/include/catherine_resolution_live.h"
 
 #include "nvn_draw_state.h"
 #include "engine_vk_indexed.h"
@@ -35,6 +38,8 @@ namespace nx::nvn::replay { void raster_dynamic_values(VkCommandBuffer, const ui
 
 namespace nx::nvn {
 namespace replay {bool try_native_skin(VkCommandBuffer,const ShaderInfo&,uint32_t,uint32_t,uint32_t);}
+namespace replay {void native_compute_flush(VkCommandBuffer);bool native_compute_bind_needed(VkCommandBuffer,VkPipeline);}
+namespace replay {bool try_native_morph(VkCommandBuffer,const ShaderInfo&,uint32_t,uint32_t,uint32_t);}
 
 using namespace nx::vk;
 
@@ -194,6 +199,7 @@ uint32_t g_pass_written = 0;  // targets the open pass's draws wrote: bit c colo
 uint64_t g_pass_ends[8];  // passes ended, by draw_end_rendering reason
 uint64_t g_submit_ns = 0;  // when the submit being replayed started
 VkExtent2D g_pass_extent{};
+catherine::ultrawide::PresentationRect g_arcade_picture{};
 
 // What this submit's command buffer already has bound and set. Vulkan keeps the pipeline, vertex and index buffers
 // and dynamic state of a command buffer across its dynamic-rendering passes, and most draws repeated what the draw
@@ -258,6 +264,15 @@ void set_vulkan_dynamic(VkCommandBuffer cb, VkViewport vp, VkRect2D sc,
         slope *= float(image.width) / image.shadow_base_width;
         std::memcpy(state.raster + 6, &slope, sizeof slope);
     }
+    // The wide world camera already preserves the original centre view.
+    // Limit the cabinet's screen passes to the same aperture as its bezel.
+    if (g_arcade_picture.width) {
+        const int64_t left=std::max<int64_t>(sc.offset.x,g_arcade_picture.x);
+        const int64_t right=std::min<int64_t>(int64_t(sc.offset.x)+sc.extent.width,
+                                             g_arcade_picture.x+g_arcade_picture.width);
+        sc.offset.x=int32_t(left);
+        sc.extent.width=uint32_t(std::max<int64_t>(0,right-left));
+    }
     Bound& b = g_bound;
     const bool all = !b.has_dynamic;
     b.has_dynamic = true;
@@ -274,58 +289,9 @@ void set_dynamic(VkCommandBuffer cb, const VkViewport& vp, const VkRect2D& sc) {
     set_vulkan_dynamic(cb, vp, sc, vulkan_raster_state(g_state));
 }
 
-void fit_screen_gradient(DrawInputs& in, const Cmd& cmd, uint32_t mode, bool indexed,
-                         const ShaderInfo& vs, const ShaderInfo* fs, VkExtent2D extent) {
-    constexpr float width = 1920.0f, height = 1080.0f;
-    if (extent.width <= width || extent.height <= height || !indexed || mode != 5 ||
-        cmd.i[0] != 126 || cmd.i[1] != 0 || cmd.i[3] != 1 || !fs ||
-        vs.hash != "52421ce0a854d776" || fs->hash != "8b7d1022ca3c42ff")
-        return;
-    const BlendTarget& blend = g_state.blend[0];
-    if (!g_state.color.blend_enable[0] || blend.src_rgb != 5 || blend.dst_rgb != 2 ||
-        (blend.eq_rgb != 1 && blend.eq_rgb != 3) ||
-        !g_state.has_viewport || g_state.viewport[0] || g_state.viewport[1] ||
-        g_state.viewport[2] != int32_t(extent.width) || g_state.viewport[3] != int32_t(extent.height) ||
-        g_state.attribs.size() < 2)
-        return;
-    const auto& position = g_state.attribs[0];
-    const auto& color = g_state.attribs[1];
-    const uint32_t stream = position.stream;
-    struct Vertex { float x, y, z; uint32_t color; };
-    std::array<Vertex, 72> grid;
-    if (stream >= 15 || stream >= g_state.streams.size() || !(in.used & (1u << stream)) ||
-        position.format != 34 || position.offset || color.stream != stream || color.format != 37 ||
-        color.offset != 12 || g_state.streams[stream].stride != sizeof(Vertex) || g_state.streams[stream].divisor ||
-        g_state.vertex_buffers[stream].size < sizeof grid)
-        return;
-    const auto* indices = in.index.ptr ? in.index.ptr : guest_bytes(cmd.a[0]);
-    if (!indices) return;
-    const size_t index_bytes = in.index.ptr ? (in.index_type == VK_INDEX_TYPE_UINT16 ? 2 : 4) : index_size(cmd.mask);
-    for (int i = 0; i < cmd.i[0]; ++i) {
-        uint32_t index = 0;
-        std::memcpy(&index, indices + i * index_bytes, index_bytes);
-        if (index >= grid.size()) return;
-    }
-    const auto* source = in.vertex[stream].ptr;
-    if (!source) source = guest_bytes(g_state.vertex_buffers[stream].address);
-    if (!source) return;
-    std::memcpy(grid.data(), source, sizeof grid);
-    auto at = [](const Vertex& v, float x, float y) {
-        return std::abs(v.x - x) <= 0.01f && std::abs(v.y - y) <= 0.01f;
-    };
-    if (!at(grid[0], 0, 0) || !at(grid[8], width, 0) ||
-        !at(grid[63], 0, height) || !at(grid.back(), width, height))
-        return;
-    // Additive lighting and subtractive vignette meshes are authored at 1080p.
-    // Fit their geometry to the current pixel-space projection, preserving the gradient.
-    const float sx = extent.width / grid.back().x, sy = extent.height / grid.back().y;
-    for (auto& vertex : grid) {
-        vertex.x *= sx;
-        vertex.y *= sy;
-    }
-    in.vertex[stream] = upload(grid.data(), sizeof grid, 16);
-}
+#include "C:/catherine/recomp/Source/native-renderer/screen_gradient_fit.inc"
 
+#include "C:/catherine/recomp/Source/native-renderer/ultrawide_ui_raster.inc"
 
 // cmd148: lazy MSAA resolves (see build148.py).
 namespace lazy148 {
@@ -602,6 +568,33 @@ void begin_rendering(VkCommandBuffer cb, const Targets& t, bool allow_msaa = tru
     trace_pass("begin: cleared, fresh", t, cleared, fresh);
     g_pass = t;
     g_pass_extent = extent;
+    g_arcade_picture={};
+    if (t.color_count && uint64_t(extent.width)*9>uint64_t(extent.height)*16 &&
+        catherine_ui_canvas_arcade() && extent.height==catherine_resolution_applied_height() &&
+        extent.width==catherine_resolution_applied_width()) {
+        g_arcade_picture=catherine::ultrawide::widescreen_picture(extent.width,extent.height,true);
+        // Screen textures are reused, often with LOAD. Remove old pixels in the
+        // two margins while preserving every pixel inside the native cabinet.
+        const uint32_t right=g_arcade_picture.x+g_arcade_picture.width;
+        VkClearRect margins[2]{};
+        uint32_t margin_count=0;
+        if (g_arcade_picture.x)
+            margins[margin_count++]={{{0,0},{g_arcade_picture.x,extent.height}},0,1};
+        if (right<extent.width)
+            margins[margin_count++]={{{int32_t(right),0},{extent.width-right,extent.height}},0,1};
+        VkClearAttachment bars[8]{};
+        uint32_t attachment_count=0;
+        for (uint32_t k=0;k<t.color_count;++k) {
+            if (!g_pass_images[k]) continue;
+            auto& bar=bars[attachment_count++];
+            bar.aspectMask=VK_IMAGE_ASPECT_COLOR_BIT;
+            bar.colorAttachment=k;
+            bar.clearValue.color.float32[3]=1.f;
+            g_pass_written|=1u<<k;
+        }
+        if (margin_count && attachment_count)
+            p_vkCmdClearAttachments(cb,attachment_count,bars,margin_count,margins);
+    }
 }
 
 bool multisample_feedback(const Targets& t, const std::vector<const ShaderInfo*>& shaders) {
@@ -648,6 +641,7 @@ void dispatch(VkCommandBuffer cb, const Cmd& c) {
     const uint32_t pose_qa = catherine::visual::pose_qa_options(catherine::visual::pose_replay_frame());
     if (!args && !g_rendering &&
         ((!(pose_qa & catherine::visual::PoseQaNoCpuMorph) && [&]{ perf22::Scope ps(perf22::DispMorph); const bool r = try_cpu_morph(*cs, x, y, z); if (r) perf22::seq('m'); return r; }()) ||
+         replay::try_native_morph(cb,*cs,x,y,z) ||
          (!(pose_qa & catherine::visual::PoseQaNoCpuSkin) && [&]{ perf22::Scope ps(perf22::DispSkin); const bool r = try_cpu_skin(*cs, x, y, z); if (r) perf22::seq('s'); return r; }()))) {
         written_pose_dispatch_complete(*cs, x, false);
         draw_end_rendering(cb, 2);
@@ -655,6 +649,7 @@ void dispatch(VkCommandBuffer cb, const Cmd& c) {
         return;
     }
     perf22::seq('c');
+    replay::native_compute_flush(cb);
     std::vector<const ShaderInfo*> stages{cs};
     const ProgramLayout& layout = program_layout(stages);
     VkPipeline pipeline = compute_pipeline(cs, layout);
@@ -663,7 +658,7 @@ void dispatch(VkCommandBuffer cb, const Cmd& c) {
     if (lazy148::on()) lazy148::flush_all(cb, lazy148::Dispatch);
     gather_textures(stages);
     build_sets(cb, stages, layout);
-    p_vkCmdBindPipeline(cb, VK_PIPELINE_BIND_POINT_COMPUTE, pipeline);
+    if(replay::native_compute_bind_needed(cb,pipeline))p_vkCmdBindPipeline(cb, VK_PIPELINE_BIND_POINT_COMPUTE, pipeline);
     bind_sets(cb, VK_PIPELINE_BIND_POINT_COMPUTE, layout);
     if (gpu_profile_on()) gpu_profile_mark(cb, "compute " + cs->hash);
     if (!gpu_args || !written_indirect(cb, args)) p_vkCmdDispatch(cb, x, y, z);
@@ -714,10 +709,12 @@ PipelineKey compatibility_pipeline_key(const ShaderInfo* vs,const ShaderInfo* fs
     return key;
 }
 
+#include "C:/catherine/recomp/Source/native-renderer/native_raw_pipeline_memo.h"
 #include "fast89.inc"
 #include "batch91.inc"
 
 bool draw(VkCommandBuffer cb, const Targets& t, uint32_t mode, bool indexed, const Cmd& c) {
+    replay::native_compute_flush(cb);
     perf22::Scope ps_draw(perf22::Draw);
     perf22::seq('D');
     const uint64_t ps_pre = perf22::start();
@@ -897,6 +894,10 @@ bool draw(VkCommandBuffer cb, const Targets& t, uint32_t mode, bool indexed, con
         begin_rendering(cb, tt, !feedback);
     }
     fit_screen_gradient(in, c, mode, indexed, *vs, fs, g_pass_extent);
+    const auto native_raster = producer_raster::prepare(g_state,g_pass_extent);
+    VkViewport ui_viewport = native_raster.viewport;
+    VkRect2D ui_scissor = native_raster.scissor;
+    ultrawide_ui_raster(in, c, mode, indexed, *vs, ui_viewport, ui_scissor, fs);
 
     perf22::add(perf22::DrawMid2, ps_mid2);
     // Pipeline.
@@ -906,9 +907,15 @@ bool draw(VkCommandBuffer cb, const Targets& t, uint32_t mode, bool indexed, con
     const native_pipeline::Definition* definition=nullptr;
     std::optional<native_pipeline::Definition> prepared;
     std::optional<PipelineKey> key;
-    if(!native_ready||native_pipeline::comparing())key.emplace(compatibility_pipeline_key(vs,fs,mode,t,attachments));
+    const bool raw_eligible=!native_ready&&!producer_pipeline::mode()&&!producer_fixed::mode();
+    auto* raw_entry=raw_eligible?raw_pipeline_memo::find(vs,fs,layout,mode,t,attachments):nullptr;
+    if((!raw_entry&&!native_ready)||native_pipeline::comparing()||(raw_entry&&raw_pipeline_memo::mode()==2))
+        key.emplace(compatibility_pipeline_key(vs,fs,mode,t,attachments));
     VkPipeline pipeline;
-    if(native_ready) {
+    if(raw_entry) {
+        pipeline=raw_entry->pipeline;
+        if(raw_pipeline_memo::mode()==2)raw_pipeline_memo::compare(pipeline,graphics_pipeline(*key,layout));
+    } else if(native_ready) {
         ++native_pipeline::ordinary_requests;
         if(native_pipeline::memo_mode()){
             const auto selected=graphics_pipeline_current(vs,fs,c,layout,attachments.colors.data(),attachments.depth,t.color_count,attachments.ufloat,g_pass_samples,key?&*key:nullptr);
@@ -929,6 +936,8 @@ bool draw(VkCommandBuffer cb, const Targets& t, uint32_t mode, bool indexed, con
             ?graphics_pipeline_native_fixed(*key,layout,producer_pipeline::prepare(*key,c),producer_fixed::prepare(*key))
             :producer_pipeline::mode()?graphics_pipeline_native(*key,layout,producer_pipeline::prepare(*key,c)):graphics_pipeline(*key,layout);
     }
+    if(raw_eligible&&!raw_entry&&key)raw_pipeline_memo::store(*key,layout,pipeline);
+    raw_pipeline_memo::report();
     native_pipeline::report();
     perf22::add(perf22::DrawPipeline, ps_pipe);
     perf22::Scope ps_bind(perf22::DrawBind);
@@ -955,10 +964,7 @@ bool draw(VkCommandBuffer cb, const Targets& t, uint32_t mode, bool indexed, con
     perf22::add(perf22::BdVertex, ps_vx);
     const uint64_t ps_rs = perf22::start();
     // Values were converted and owned on the game producer. Pass extents stay late-bound.
-    const auto native_raster = producer_raster::prepare(g_state,g_pass_extent);
-    const VkViewport vp = native_raster.viewport;
-    const VkRect2D sc = native_raster.scissor;
-    set_vulkan_dynamic(cb,vp,sc,native_raster.dynamic);
+    set_vulkan_dynamic(cb,ui_viewport,ui_scissor,native_raster.dynamic);
 
     perf22::add(perf22::BdRaster, ps_rs);
     const uint64_t ps_cmd = perf22::start();
@@ -1036,7 +1042,7 @@ bool draw(VkCommandBuffer cb, const Targets& t, uint32_t mode, bool indexed, con
     if (batch91_block && !fast89_t) {
         perf22::Scope ps(perf22::F89Capture);
         fast89::capture(cb, t, mode, indexed, c, *shaders, vs, fs, layout, pipeline, in, gathered, quad_draw);
-        batch91::after_capture(vs, fs, layout, key?&*key:nullptr,definition,mode,indexed,c);
+        batch91::after_capture(vs, fs, layout, raw_pipeline_memo::capture_key(key?&*key:nullptr,raw_entry),definition,mode,indexed,c);
     }
     trace_draw(t, mode, indexed, c, vs, fs, g_textures.bindings, g_textures.handles);
     return true;
@@ -1060,6 +1066,7 @@ std::vector<WriteBack> draw_take_write_backs() {  // an asynchronous submit copi
 }
 
 void draw_begin_submit() {
+    raw_pipeline_memo::begin_submit();
     shadow_quality::begin_submit();
     fast89::invalidate();
     batch91::submit_tick();

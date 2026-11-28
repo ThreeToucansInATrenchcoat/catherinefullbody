@@ -14,6 +14,7 @@ extern void f_70002f38a0(Cpu *c);
 static struct {
     unsigned move_serial, click_serial, ready, right_click_serial;
 } catherine_pc_question_mouse;
+static volatile uint64_t catherine_pc_question_mouse_owner;
 
 /* A closed persistent dialog must not keep hiding the title menu cursor.
  * Relinquish its cursor ownership once, on dismissal. */
@@ -58,6 +59,35 @@ static inline int catherine_pc_question_mouse_row(uint64_t dialog, int x, int y)
     const unsigned type = LD32(dialog + 0xc);
     const int wide = LD16(0x70007a1210ull + (uint64_t)type * 0x14ull + 0xa) == 0;
     const float left = wide ? 428.f : 565.f, width = wide ? 430.f : 156.f;
+    /* A selected brush extends beyond its label's half-pitch band. Hit the
+     * actual native sprite before considering an adjacent inactive label. */
+    const unsigned selected=LD32(dialog+0xec), count=type==0x19 ? 3u : 2u;
+    if (selected<count && LD32(dialog+0xf8+selected*4)) {
+        static const float narrow_shape[][2]={
+            {155,-1},{149,28},{29,37},{1,30},{0,6},{5,2}
+        };
+        static const float wide_shape[][2]={
+            {422,11},{422,29},{419,36},{405,40},{84,40},
+            {1,36},{5,7},{11,3},{347,4},{419,6}
+        };
+        const unsigned age=LD32(dialog+0x108+selected*4);
+        const float scale=catherine_pc_question_mouse_float(0x70007a1990ull+4*(age>10 ? 10 : age));
+        if (isfinite(scale) && scale>0.f) {
+            const unsigned seed=LD32(dialog+0x118+selected*4);
+            const float origin=left+(seed<50 ? width*(1.f-scale) : 0.f);
+            const float px=(x/1.5f-origin)/scale;
+            const float py=y/1.5f-(191.f+base+23.f*selected);
+            const float (*shape)[2]=wide ? wide_shape : narrow_shape;
+            const unsigned vertices=wide ? 10 : 6;
+            unsigned i=0;
+            for (;i<vertices;++i) {
+                const unsigned j=(i+1)%vertices;
+                const float dx=shape[j][0]-shape[i][0],dy=shape[j][1]-shape[i][1];
+                if (dx*(py-shape[i][1])-dy*(px-shape[i][0]) < -hypotf(dx,dy)) break;
+            }
+            if (i==vertices) return (int)selected;
+        }
+    }
     if (x < left * 1.5f || x > (left + width) * 1.5f) return -1;
     const float first = (191.f + base + 19.f) * 1.5f;
     const float pitch = 23.f * 1.5f;
@@ -98,6 +128,7 @@ static inline void catherine_pc_question_mouse_select(Cpu *c, uint64_t dialog, u
  * Motion changes the selection once, clicks confirm their own hit row, and
  * stationary pointers leave subsequent keyboard/controller navigation alone. */
 static inline uint32_t catherine_pc_question_mouse_input(Cpu *c, uint64_t dialog, uint32_t pressed) {
+    catherine_pc_question_mouse_owner=dialog;
     if (!catherine_pc_question_mouse_eligible(LD32(dialog + 0xc))) return pressed;
     if (catherine_config_pc_is_open() || catherine_pc_question || catherine_pc_display_dialog)
         catherine_config_pc_question_pointer_consumed();

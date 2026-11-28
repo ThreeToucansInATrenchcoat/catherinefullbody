@@ -3,7 +3,7 @@
 const uint8_t *puzzle_model_transform88(const uint8_t *bytes,
                                              uint64_t size, uint64_t mesh,
                                              const ShaderInfo &shader,
-                                             bool rigid_geometry = true, unsigned rotation_sectors = 1) {
+                                             bool rigid_geometry = true, unsigned rotation_sectors = 1, bool batch_value = false) {
 #if defined(CATHERINE_HIGH_REFRESH_BUILD)
   if (!bytes || size != 64 || shader.stage != ShaderStage::Vertex) return bytes;
   {  // cmd110: world_model_shaders membership cached per shader (hash re-checked)
@@ -31,9 +31,30 @@ const uint8_t *puzzle_model_transform88(const uint8_t *bytes,
   uint64_t frame = puzzle_render_frame(),
            clock = puzzle_render_clock();
   const uint32_t qa_options = catherine::visual::pose_qa_options(frame);
+  const int batch_mode=native_batch_matrix_mode();
+  bool batch_eligible=batch_value&&batch_mode&&rigid_geometry&&!qa_options&&
+      (clock&0x80000000u)&&((uint32_t(clock)&0x7fffffffu)<=0x3f800000u)&&
+      (native_tracker_front_mode()!=0||batch_mode==3||batch_mode==4);
+#ifdef CATHERINE_POSE_DIAGNOSTICS
+  batch_eligible=false;
+#endif
+  static const bool traced=std::getenv("CATHERINE_TRACE_RIGID_MOTION")!=nullptr;
+  batch_eligible&=!traced;
+  const auto head_epoch=batch_eligible?character_poses().batch_head_epoch():0;
+  const uint8_t* predicted=batch_eligible?instances.batch_result(mesh,m,frame,clock,head_epoch,rotation_sectors):nullptr;
+  static uint64_t batch_queries=0,batch_hits=0,batch_compared=0;
+  if(batch_eligible)++batch_queries;
+  if(predicted&&((batch_mode==1&&native_tracker_front_mode()==1)||batch_mode==3)) {
+    instances.account_batch_hit();++batch_hits;
+    if(batch_hits==1||batch_hits%100000==0)log("Native batch matrices: queries %llu hits %llu verified %llu",(unsigned long long)batch_queries,(unsigned long long)batch_hits,(unsigned long long)batch_compared);
+    return predicted; // This entry point immediately copies exactly 64 bytes.
+  }
+  const unsigned batch_before=predicted?_mm_getcsr():0;
+  bool far_miss=false;
   const uint8_t* attached=nullptr;
-  {perf22::Scope timing(perf22::GenericHead);if(!(qa_options&1u))attached=character_poses().head_model(reinterpret_cast<const uint8_t*>(m),frame,clock,mesh);}
+  {perf22::Scope timing(perf22::GenericHead);if(!(qa_options&1u))attached=character_poses().head_model(reinterpret_cast<const uint8_t*>(m),frame,clock,mesh,batch_eligible?&far_miss:nullptr);}
   if(attached) {
+    if(predicted)fatal("Native batch head certificate changed without an epoch");
 #ifdef CATHERINE_POSE_DIAGNOSTICS
     static std::unordered_map<uint64_t, uint64_t> last_log;
     auto &last = last_log[mesh];
@@ -73,7 +94,19 @@ const uint8_t *puzzle_model_transform88(const uint8_t *bytes,
   }
   active = true;
   uint64_t identity;{perf22::Scope timing(perf22::GenericTracker);identity=instances.resolve(mesh,m,frame);}
-  const uint8_t* out;{perf22::Scope timing(perf22::GenericHistory);out=models.render(identity,bytes,64,frame,clock,true,rotation_sectors);}
+  bool committed=false;
+  const uint8_t* out;{perf22::Scope timing(perf22::GenericHistory);out=models.render(identity,bytes,64,frame,clock,true,rotation_sectors,batch_eligible?&committed:nullptr);}
+  if(predicted&&(batch_mode==2||batch_mode==4)) {
+    if(!far_miss||!committed||std::memcmp(predicted,out,64)||_mm_getcsr()!=batch_before)fatal("Native batch matrix differs from original bytes/FP status");
+    ++batch_compared;++batch_hits;
+    if(batch_hits==1||batch_hits%100000==0)log("Native batch matrices: queries %llu hits %llu verified %llu",(unsigned long long)batch_queries,(unsigned long long)batch_hits,(unsigned long long)batch_compared);
+  }
+  // With an unchanged head epoch and a certified far miss, the repeat does
+  // no attachment writes or counters. The current exact front row and a
+  // committed pose make history's same-frame output immutable. Its repeat
+  // performs no FP arithmetic beyond the already-certified head/clock checks.
+  if(batch_eligible&&far_miss&&committed&&head_epoch==character_poses().batch_head_epoch())
+    instances.remember_batch(mesh,m,frame,identity,clock,head_epoch,rotation_sectors,out);
   if(shader.hash=="e16573779a2ed545"||shader.hash=="5abe931033fb4344")catherine::visual::trace_rigid_motion(0,frame,clock,mesh,identity,0,bytes,out);
 #ifdef CATHERINE_POSE_DIAGNOSTICS
   if ((clock & 0x80000000u) && out != bytes &&

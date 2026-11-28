@@ -30,9 +30,11 @@ inline void swap_controller_sticks(PadState& p,bool swap) {
     if(swap){std::swap(p.lx,p.rx);std::swap(p.ly,p.ry);}
 }
 struct ContentPointer {int x=-1,y=-1;bool inside=false;};
-inline ContentPointer content_pointer(int x,int y,int width,int height) {
+inline ContentPointer content_pointer(int x,int y,int width,int height,double picture_aspect=0) {
     if(width<=0||height<=0)return {};
-    const double scale=std::min(double(width)/1920.,double(height)/1080.);
+    double picture_height=height;
+    if(picture_aspect>0)picture_height=std::min(picture_height,double(width)/picture_aspect);
+    const double scale=std::min(double(width)/1920.,picture_height/1080.);
     const double left=(width-1920.*scale)*.5,top=(height-1080.*scale)*.5;
     const double px=(x-left)/scale,py=(y-top)/scale;
     if(px<0||px>=1920||py<0||py>=1080)return {};

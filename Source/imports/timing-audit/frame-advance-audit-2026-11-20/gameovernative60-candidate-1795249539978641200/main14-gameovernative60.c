@@ -4,6 +4,8 @@
 #include "app_elapsed.h"
 #include "timing_clock.h"
 #include "game_over_visual_impl.h"
+#include "rapunzel_title_mouse.h"
+#include "rapunzel_pause_mouse.h"
 extern int catherine_dev_optional_select_rapunzel(Cpu *cpu,uint64_t title);
 extern int catherine_dev_loader_skip_puzzle_intro(void);
 
@@ -5262,7 +5264,7 @@ L_70001ee7c4:;
     { uint64_t ea = x0 + 0x0ull; ST32(ea, (uint32_t)c->x[14]); }
     { uint64_t ea = c->x[11] + 0x70ull; uint64_t v = LD64(ea); c->x[11] = (uint64_t)(v); }
     c->x[12] = (uint64_t)(c->x[11] + x10 * x8);
-    { uint64_t ea = c->x[12] + 20; uint64_t v = LD32(ea); c->x[12] = ea; x15 = (uint64_t)(v); }
+    { uint64_t ea = c->x[12] + 20; uint64_t v = LD32(ea); c->x[12] = ea; x15 = catherine_rap_stage_direction(x0, (uint32_t)v); }
     { uint64_t ea = x0 + 0x1cull; uint64_t v = LD32(ea); x8 = (uint64_t)(v); }
     (void)(flogic32(&F, (uint32_t)((uint32_t)x8 & (uint32_t)x15)));
     if (fc_logic32(&F, CC_EQ)) { goto L_70001ee840; }
@@ -12968,6 +12970,7 @@ void f_70001f52d0(Cpu *c) {
     { uint64_t ea = sp_ + 0x10ull; ST64(ea, x8); }
     x30 = 0x70001f5308ull; c->x[0] = x0; c->x[8] = x8; c->x[30] = x30; c->sp = sp_; f_700009eeb0(c); x0 = c->x[0]; x8 = c->x[8]; x9 = c->x[9]; x30 = c->x[30];
     x19 = (uint64_t)(0ull | x0);
+    catherine_rapunzel_pause_watch(x19, C_RAP_CONTINUE);
     x0 = (uint64_t)(sp_ + 0x8ull);
     x30 = 0x70001f5314ull; c->x[0] = x0; c->x[19] = x19; c->x[30] = x30; f_700009dad0(c); x0 = c->x[0]; x8 = c->x[8]; x9 = c->x[9]; x30 = c->x[30];
     x30 = 0x70001f5318ull; c->x[30] = x30; f_700009c1a0(c); x0 = c->x[0]; x8 = c->x[8]; x9 = c->x[9]; x30 = c->x[30];
@@ -13048,6 +13051,7 @@ L_70001f5420:;
     x8 = (uint64_t)(0x7000cc9000ull);
     { uint64_t ea = x8 + 0x70ull; uint64_t v = LD64(ea); x8 = (uint64_t)(v); }
     { uint64_t ea = x8 + 0x5ull; uint64_t v = LD8(ea); x8 = (uint64_t)(v); }
+    x8 = catherine_rapunzel_pause_input(c, x19, C_RAP_CONTINUE, (uint32_t)x8 << 8) >> 8;
     if (((x8 >> 5) & 1) != 0) { goto L_70001f54d8; }
     x0 = (uint64_t)(x19 + 0x4ull);
     x30 = 0x70001f5438ull; c->x[0] = x0; c->x[8] = x8; c->x[9] = x9; c->x[30] = x30; f_70001ee7b0(c); x0 = c->x[0]; x8 = c->x[8]; x9 = c->x[9]; x30 = c->x[30];
@@ -13621,6 +13625,7 @@ void f_70001f5bc0(Cpu *c) {
     { uint64_t ea = sp_ + 0x10ull; ST64(ea, x8); }
     x30 = 0x70001f5bf8ull; c->x[0] = x0; c->x[8] = x8; c->x[30] = x30; c->sp = sp_; f_700009eeb0(c); x0 = c->x[0]; x8 = c->x[8]; x9 = c->x[9]; x30 = c->x[30];
     x19 = (uint64_t)(0ull | x0);
+    catherine_rapunzel_pause_watch(x19, C_RAP_PAUSE);
     x0 = (uint64_t)(sp_ + 0x8ull);
     x30 = 0x70001f5c04ull; c->x[0] = x0; c->x[19] = x19; c->x[30] = x30; f_700009dad0(c); x0 = c->x[0]; x8 = c->x[8]; x9 = c->x[9]; x30 = c->x[30];
     { uint64_t ea = x19 + 0x30ull; uint64_t v = LD32(ea); x8 = (uint64_t)(v); }
@@ -13682,6 +13687,7 @@ L_70001f5cd4:;
     x8 = (uint64_t)(0x7000cc9000ull);
     { uint64_t ea = x8 + 0x70ull; uint64_t v = LD64(ea); x8 = (uint64_t)(v); }
     { uint64_t ea = x8 + 0x4ull; uint64_t v = LD32(ea); x8 = (uint64_t)(v); }
+    x8 = catherine_rapunzel_pause_input(c, x19, C_RAP_PAUSE, (uint32_t)x8);
     if (((x8 >> 13) & 1) != 0) { goto L_70001f5d54; }
     x0 = (uint64_t)(x19 + 0x4ull);
     if (((x8 >> 14) & 1) != 0) { goto L_70001f5d9c; }
@@ -16093,6 +16099,7 @@ void f_70001f7de0(Cpu *c) {
     { uint64_t ea = x19 + 0x364ull; c->v[1] = LD32(ea); }
     fp_op_s(c, FOP_ADD, 8, 0, 1);
     { uint64_t ea = x19 + 0x364ull; ST32(ea, VS32(8)); }
+    catherine_rap_title_update(x19, LD32(x19 + 0x1c));
     c->x[23] = (uint64_t)(0ull | x19);
     { uint64_t ea = c->x[23] + 28; uint64_t v = LD32(ea); c->x[23] = ea; x8 = (uint64_t)(v); }
     (void)(fsub32(&F, (uint32_t)x8, 0x18ull));
@@ -16288,6 +16295,7 @@ L_70001f80ec:;
     c->x[20] = (uint64_t)(0x7000cc9000ull);
     { uint64_t ea = c->x[20] + 0x70ull; uint64_t v = LD64(ea); c->x[20] = (uint64_t)(v); }
     { uint64_t ea = c->x[20] + 0x4ull; uint64_t v = LD32(ea); x8 = (uint64_t)(v); }
+    x8 = catherine_rap_title_input(x19, (uint32_t)x8);
     if (((x8 >> 13) & 1) != 0) { goto L_70001f84a0; }
     if (((x8 >> 14) & 1) != 0) { goto L_70001f8484; }
     x30 = 0x70001f8104ull; c->x[8] = x8; c->x[9] = x9; c->x[30] = x30; f_700009bed0(c); x0 = c->x[0]; x8 = c->x[8]; x9 = c->x[9]; x30 = c->x[30];
@@ -16361,6 +16369,7 @@ L_70001f8200:;
     x8 = (uint64_t)(0x7000cc9000ull);
     { uint64_t ea = x8 + 0x70ull; uint64_t v = LD64(ea); x8 = (uint64_t)(v); }
     { uint64_t ea = x8 + 0x4ull; uint64_t v = LD32(ea); x8 = (uint64_t)(v); }
+    x8 = catherine_rap_title_input(x19, (uint32_t)x8);
     if (((x8 >> 12) & 1) != 0) { goto L_70001f825c; }
     if (((x8 >> 14) & 1) != 0) { goto L_70001f8484; }
     x0 = (uint64_t)(c->sp + 0x50ull);
@@ -16467,6 +16476,7 @@ L_70001f8394:;
     x8 = (uint64_t)(0x7000cc9000ull);
     { uint64_t ea = x8 + 0x70ull; uint64_t v = LD64(ea); x8 = (uint64_t)(v); }
     { uint64_t ea = x8 + 0x4ull; uint64_t v = LD32(ea); x8 = (uint64_t)(v); }
+    x8 = catherine_rap_title_input(x19, (uint32_t)x8);
     if (((x8 >> 13) & 1) != 0) { goto L_70001f84b8; }
     if (((x8 >> 14) & 1) != 0) { goto L_70001f8560; }
     x0 = (uint64_t)(x19 + 0x330ull);
@@ -17561,8 +17571,10 @@ L_70001f935c:;
     c->x[2] = (uint32_t)(0u | (uint32_t)x21);
     x30 = 0x70001f9394ull; c->x[0] = x0; c->x[8] = x8; c->x[9] = x9; c->x[30] = x30; f_700008fd00(c); x0 = c->x[0]; x8 = c->x[8]; x9 = c->x[9]; x30 = c->x[30];
 L_70001f9394:;
+    catherine_rap_title_mark(c, x19);
     x0 = (uint64_t)(0ull | 0ull);
 L_70001f9398:;
+    if (x0 == UINT64_MAX) catherine_rap_title_update(0, 0);
     { uint64_t ea = c->sp + 240; u128 a = LD64(ea), b = LD64(ea + 8); c->v[9] = a; c->v[8] = b; }
     { uint64_t ea = c->sp + 224; u128 a = LD64(ea), b = LD64(ea + 8); c->v[11] = a; c->v[10] = b; }
     { uint64_t ea = c->sp + 208; u128 a = LD64(ea), b = LD64(ea + 8); c->v[13] = a; c->v[12] = b; }

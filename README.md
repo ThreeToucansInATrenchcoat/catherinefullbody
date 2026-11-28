@@ -7,12 +7,19 @@ I will say this has been a way more complicated port than anything else I've rel
 ## Features
 
 - Native Windows and Linux support.
-- 60 FPS by default, with an uncapped option. Code patches and interpolation enable higher frame rates, You'd be surprised just how many things broke when you go over 30 fps, most have been fixed but there may be minor things left that still run at the wrong speed.
+- 60 FPS by default, with an optional 40 FPS cap and an uncapped option. Code patches and interpolation enable higher frame rates, You'd be surprised just how many things broke when you go over 30 fps, most have been fixed but there may be minor things left that still run at the wrong speed.
 - Full keyboard and mouse support.
+- Native 21:9 and 32:9 ultrawide support, with proportioned gameplay, HUD, menus, dialogue, tutorials and cutscenes. Rapunzel retains its centred cabinet layout.
 - Button prompts switch automatically between keyboard and mouse icons and the active controller’s icons.
 - Updated Menus, Xbox controllers and more now have updated tutorials.
 - Real game configuration options that are inside of the game like a real PC game. Includes things like MSAA anti-aliasing and FMV smoothing.
 - Local co-op. Online play had to be removed. Babel Pair and Colosseum automatically use local co-op and stay greyed out until two distinct input devices are connected and assigned.
+
+Changes in the 1.0.1 prerelease are listed in the [release notes](.github/1.0.1-notes.md).
+
+Fullscreen is the default; windowed mode remains available in Config or with F11. Automatic window sizing uses 75% of display width, and manual resizing remains unrestricted. Internal resolution preferences are preserved.
+
+For a fixed picture shape, set `AspectRatio` under `[Catherine]` in `catherine-settings.ini` to `0` for Auto, `1` for 16:9, `2` for 21:9, or `3` for 32:9, then restart. Values 1–3 override `BlackBarUltrawide` and fit the picture with black bars where needed. In Auto, `BlackBarUltrawide=true` keeps a centred 16:9 picture on wide displays; its default is false.
 
 ## Screenshots
 

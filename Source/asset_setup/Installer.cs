@@ -19,6 +19,7 @@ sealed class Installer {
  public void Scan(string folder){
   if(!Directory.Exists(folder))return;folder=Path.GetFullPath(folder);sourceFolders.Add(folder);File.WriteAllText(Path.Combine(root,"assets-sources.json"),JsonSerializer.Serialize(sourceFolders.Order(StringComparer.OrdinalIgnoreCase)));var byName=missing.Values.GroupBy(f=>Path.GetFileName(f.Path),StringComparer.OrdinalIgnoreCase).ToDictionary(g=>g.Key,g=>g.ToList(),StringComparer.OrdinalIgnoreCase);
   foreach(string path in Walk(folder)){
+   Report("Scanning files",Path.GetRelativePath(folder,path),(manifest.Files.Count-missing.Count)/(double)manifest.Files.Count);
    if(!byName.TryGetValue(Path.GetFileName(path),out var candidates))continue;long size=new FileInfo(path).Length;
    foreach(var f in candidates){if(!missing.ContainsKey(f.Path)||!f.AcceptsSize(size))continue;Report("Checking game files",f.Path,(manifest.Files.Count-missing.Count)/(double)manifest.Files.Count);
     if(!Matches(path,f))continue;locations[f.Path]=Path.GetFullPath(path);missing.Remove(f.Path);
@@ -47,7 +48,8 @@ sealed class Installer {
    while(missing.Count>0){
     bool update=missing.Values.All(f=>f.Kind=="update");string message=update?"Update files are required. Please select the folder containing your extracted update files.":"Game files are required. Please select the folder containing your extracted game files.";
     File.WriteAllText(Path.Combine(root,"assets-missing.txt"),message+Environment.NewLine+$"Missing {missing.Count} of {manifest.Files.Count} required files."+Environment.NewLine+string.Join(Environment.NewLine,missing.Keys.Order(StringComparer.Ordinal)));
-    if(headless||scanOnly)throw new FileNotFoundException(message+" See assets-missing.txt.");warn(message);string? selected=select(update);if(selected==null)throw new OperationCanceledException();Scan(selected);
+    if(headless||scanOnly)throw new FileNotFoundException(message+" See assets-missing.txt.");warn(message);string? selected=select(update);if(selected==null)throw new OperationCanceledException();
+    try{Scan(selected);}catch(Exception e)when(e is IOException or UnauthorizedAccessException){warn("Could not scan the selected folder. "+e.Message);}
    }
    string report=Path.Combine(root,"assets-missing.txt");if(File.Exists(report))File.Delete(report);if(scanOnly)return;
    if(folderMode){folder.InstallSources(locations);return;}

@@ -1,3 +1,4 @@
+#include "C:/catherine/native-gpu-experiment/Source/native_packed_pool.h"
 #include "C:/catherine/native-gpu-experiment/Source/native_state_values.h"
 #include <type_traits>
 #include <cstddef>
@@ -516,6 +517,58 @@ extern "C" void catherine_engine_emit_polygon_option(uint64_t command,uint32_t k
  if(diagnostic){static std::atomic<uint64_t>requests[4];const auto n=requests[kind].fetch_add(1,std::memory_order_relaxed)+1;if(n==1||n%10000==0)nx::log("Native engine polygon option %u requests: %llu",kind,(unsigned long long)n);}
 }
 
+
+extern "C" int catherine_native_packed_layout_skip(uint64_t,unsigned,uint32_t,const void*);
+extern "C" void catherine_native_packed_layout_learn(uint64_t,unsigned,uint32_t,const void*);
+extern "C" void catherine_engine_emit_packed_layout(uint64_t command,uint32_t kind,uint32_t count,const void* packed,int diagnostic){
+    using namespace nx::nvn;
+    if(kind>=2||count>32)nx::fatal("Packed native layout count/kind out of bounds");
+    alignas(16) uint8_t owned_packed[256];
+    if(count&&packed){std::memcpy(owned_packed,packed,size_t(count)*(kind?8:4));packed=owned_packed;}
+    if(!diagnostic&&catherine_native_packed_layout_skip(command,kind,count,packed))return;
+    const int packed_pool=experimental_layout::packed_mode();
+    if(packed_pool&&experimental_layout::mode()&&!diagnostic&&count&&packed){
+        const auto* snapshot=static_cast<const uint8_t*>(packed);
+        Cmd cmd{kind?Cmd::BindVertexStreams:Cmd::BindVertexAttribs};cmd.n=count;
+        bool accepted=false,hit=false;
+        if(kind==0){
+            static thread_local experimental_layout::PackedFront<VertexAttrib,4> front;
+            const auto* row=front.find(count,snapshot);hit=row!=nullptr;
+            if(!row||packed_pool==2){
+                VertexAttrib decoded[32];
+                for(uint32_t k=0;k<count;++k){uint32_t bits;std::memcpy(&bits,snapshot+4ull*k,4);decoded[k]={(bits>>21)&1023,(bits>>7)&16383,bits&31};}
+                if(row){if(std::memcmp(decoded,row->values.data(),size_t(count)*sizeof(VertexAttrib)))nx::fatal("Immutable packed attributes differ from original decoder");}
+                else {row=experimental_layout::pool<VertexAttrib>().intern(count,decoded);if(row)front.learn(count,snapshot,row);}
+            }
+            if(row){cmd.a[3]=experimental_layout::command_tag;cmd.a[4]=row->id;record(command,cmd,row->values.data(),size_t(count)*sizeof(VertexAttrib));accepted=true;}
+        }else{
+            static thread_local experimental_layout::PackedFront<VertexStream,8> front;
+            const auto* row=front.find(count,snapshot);hit=row!=nullptr;
+            if(!row||packed_pool==2){
+                VertexStream decoded[32];std::memcpy(decoded,snapshot,size_t(count)*sizeof(VertexStream));
+                if(row){if(std::memcmp(decoded,row->values.data(),size_t(count)*sizeof(VertexStream)))nx::fatal("Immutable packed streams differ from original decoder");}
+                else {row=experimental_layout::pool<VertexStream>().intern(count,decoded);if(row)front.learn(count,snapshot,row);}
+            }
+            if(row){cmd.a[3]=experimental_layout::command_tag;cmd.a[4]=row->id;record(command,cmd,row->values.data(),size_t(count)*sizeof(VertexStream));accepted=true;}
+        }
+        if(packed_pool==2){static thread_local uint64_t queries=0,hits=0;hits+=hit;if(++queries==1||queries%100000==0)nx::log("Native packed pool: queries %llu hits %llu",(unsigned long long)queries,(unsigned long long)hits);}
+        if(accepted){catherine_native_packed_layout_learn(command,kind,count,snapshot);return;}
+    }
+    if(kind==0){
+        VertexAttrib values[32];
+        for(uint32_t k=0;k<count;++k){uint32_t bits;std::memcpy(&bits,static_cast<const uint8_t*>(packed)+4ull*k,4);values[k]={(bits>>21)&1023,(bits>>7)&16383,bits&31};}
+        if(diagnostic){
+            for(uint32_t k=0;k<count;++k){uint32_t bits;std::memcpy(&bits,static_cast<const uint8_t*>(packed)+4ull*k,4);CatherineEngineAttrib expected{(bits>>21)&1023,(bits>>7)&16383,bits&31};
+                if(std::memcmp(values+k,&expected,sizeof expected))nx::fatal("Direct packed attributes differ from original decoder");}
+        }
+        Cmd cmd{Cmd::BindVertexAttribs};cmd.n=count;record(command,cmd,values,size_t(count)*sizeof(VertexAttrib));
+    }else{
+        VertexStream values[32];
+        if(count)std::memcpy(values,packed,size_t(count)*sizeof(VertexStream));
+        Cmd cmd{Cmd::BindVertexStreams};cmd.n=count;record(command,cmd,values,size_t(count)*sizeof(VertexStream));
+    }
+    if(!diagnostic)catherine_native_packed_layout_learn(command,kind,count,packed);
+}
 
 extern "C" void catherine_engine_emit_attributes(uint64_t command,uint32_t count,const CatherineEngineAttrib*values,int diagnostic){
  using namespace nx::nvn;if(count>32)nx::fatal("Typed vertex attribute count out of bounds");static_assert(sizeof(VertexAttrib)==sizeof(CatherineEngineAttrib)&&offsetof(VertexAttrib,format)==offsetof(CatherineEngineAttrib,format)&&offsetof(VertexAttrib,offset)==offsetof(CatherineEngineAttrib,offset)&&offsetof(VertexAttrib,stream)==offsetof(CatherineEngineAttrib,stream));

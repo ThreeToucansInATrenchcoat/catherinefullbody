@@ -6,7 +6,8 @@
 #include "C:/catherine/native-gpu-experiment/Source/native_byte_equal.h"
 namespace experimental_replay {
 inline int layout_mode(){static const int mode=[] {const auto* e=std::getenv("CATHERINE_NATIVE_REPLAY_LAYOUT");return e?std::atoi(e):0;}();return mode;}
-template<class Value>bool duplicate_layout(const std::vector<Value>& current,const void* bytes,uint32_t count,unsigned kind){
+template<class Container>bool duplicate_layout(const Container& current,const void* bytes,uint32_t count,unsigned kind){
+ using Value=typename Container::value_type;
  static_assert(std::is_trivially_copyable_v<Value>);
  const int mode=layout_mode();if(!mode)return false;
  const bool same=count<=32&&current.size()==count&&experimental_bytes::native(current.data(),bytes,size_t(count)*sizeof(Value));

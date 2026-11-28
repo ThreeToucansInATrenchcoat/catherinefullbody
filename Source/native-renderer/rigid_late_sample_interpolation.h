@@ -41,7 +41,8 @@ public:
   void clear() { invalidate_hot();poses.clear(); }
   const uint8_t *render(uint64_t identity, const uint8_t *input, size_t bytes,
                         uint64_t frame, uint64_t clock,
-                        bool model_transform = false, unsigned rotation_sectors = 1) {
+                        bool model_transform = false, unsigned rotation_sectors = 1, bool* committed = nullptr) {
+    if(committed)*committed=false;
     // The 103-bone nightwear rig is Vincent's puzzle model. Other rigs are
     // untouched.
     if (!input || !model_transform || bytes != 64) return input;
@@ -59,6 +60,10 @@ public:
       }
     }
     auto &p = pose(identity);
+    auto finish=[&](const uint8_t* result) {
+      if(committed)*committed=p.has_current&&p.frame==frame;
+      return result;
+    };
     uint32_t fraction_bits = uint32_t(clock) & 0x7fffffffu,
              tick = uint32_t(clock >> 32);
     float t;
@@ -80,18 +85,18 @@ public:
     if (!enabled) {
       p.frame = ~0ull;
       p.has_current=false;
-      return input;
+      return finish(input);
     }
     if (!p.has_current || frame > p.frame + 80 || frame < p.frame) {
       reset();
-      return input;
+      return finish(input);
     }
     if (p.frame == frame) {
       // Shared geometry can be drawn by two players. Never borrow another
       // instance's pose.
-      return std::memcmp(input, p.frame_input.data(), bytes) == 0
+      return finish(std::memcmp(input, p.frame_input.data(), bytes) == 0
                  ? reinterpret_cast<const uint8_t *>(p.output.data())
-                 : input;
+                 : input);
     }
     float distance = 0;
     for (unsigned i : {3u, 7u, 11u}) {
@@ -101,7 +106,7 @@ public:
     if (!std::isfinite(distance) || distance > 200.f * 200.f ||
         uint32_t(tick - p.tick) > 1) {
       reset();
-      return input;
+      return finish(input);
     }
     p.frame = frame;
     std::memcpy(p.frame_input.data(),values,64);
@@ -123,18 +128,18 @@ public:
     }
     if (!p.ready) {
       std::memcpy(p.output.data(),values,64);
-      return input;
+      return finish(input);
     }
     // Most puzzle blocks are stationary. Preserve their exact authored
     // transform and avoid decomposing hundreds of identical matrices every
     // render frame.
     if (std::memcmp(p.previous.data(), p.current.data(), bytes) == 0) {
       p.output = p.current;
-      return reinterpret_cast<const uint8_t *>(p.output.data());
+      return finish(reinterpret_cast<const uint8_t *>(p.output.data()));
     }
     blend_cyclic_z(p.previous.data(), p.current.data(), t, p.output.data(),rotation_sectors);
     ++interpolated;
-    return reinterpret_cast<const uint8_t *>(p.output.data());
+    return finish(reinterpret_cast<const uint8_t *>(p.output.data()));
   }
 };
 }

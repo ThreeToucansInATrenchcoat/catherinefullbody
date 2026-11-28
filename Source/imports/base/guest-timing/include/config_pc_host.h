@@ -51,3 +51,16 @@ int catherine_save_native_config(const unsigned char *game, int campaign_options
 #ifdef __cplusplus
 }
 #endif
+
+/* Native UI groups share one canvas; they never inherit gameplay HUD anchors. */
+enum { CATHERINE_UI_ROOT=1u, CATHERINE_UI_SAVE=2u, CATHERINE_UI_PHONE_SAVE=4u,
+       CATHERINE_UI_MESSAGE=8u, CATHERINE_UI_FIELD=16u,
+       CATHERINE_UI_STAGE_PRESENTATION=32u, CATHERINE_UI_STAGE_WORLD=64u, CATHERINE_UI_BAR=128u, CATHERINE_UI_PUZZLE_HUD=256u, CATHERINE_UI_ARCADE=512u };
+#ifdef __cplusplus
+extern "C" {
+#endif
+void catherine_ui_canvas_set(unsigned owner, int active);
+int catherine_ui_canvas_centered(void);
+#ifdef __cplusplus
+}
+#endif

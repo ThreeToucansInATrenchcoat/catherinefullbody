@@ -577,6 +577,16 @@
       "type": "file",
       "name": "C:/catherine/native-gpu-experiment/Source/skin_device_mirror_alloc.inc",
       "external-contents": "C:/catherine/recomp/Source/native-renderer/skin_device_mirror_alloc.inc"
+    },
+    {
+      "type": "file",
+      "name": "C:/catherine/native-gpu-experiment/Source/native_immutable_layout.h",
+      "external-contents": "C:/catherine/recomp/Source/native-renderer/native_immutable_layout.h"
+    },
+    {
+      "type": "file",
+      "name": "C:/catherine/native-gpu-experiment/Source/native_packed_pool.h",
+      "external-contents": "C:/catherine/recomp/Source/native-renderer/native_packed_pool.h"
     }
   ]
 }

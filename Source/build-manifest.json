@@ -413,7 +413,9 @@
         "C:/catherine/recomp/Source/imports/timing-audit/frame-advance-audit-2026-11-20/mf14-guest-root-units-1795326299055484900/main2-dialogstandard/candidate/main2-dialogstandard.c",
         "C:/catherine/recomp/Source/imports/timing-audit/frame-advance-audit-2026-11-20/mf14-guest-root-units-1795326299055484900/main2-dialogstandard/candidate/source-vfs.json",
         "C:/catherine/recomp/Source/native-renderer/release.profdata",
-        "C:/catherine/recomp/Source/native-renderer/selected-vfs.json"
+        "C:/catherine/recomp/Source/native-renderer/selected-vfs.json",
+        "C:/catherine/recomp/Source/imports/base/guest-timing/include/catherine_camera_aspect.h",
+        "C:/catherine/recomp/Source/imports/base/guest-timing/include/catherine_resolution_live.h"
       ]
     },
     {
@@ -1181,6 +1183,10 @@
         "C:/catherine/recomp/Source/imports/base/guest-timing/include/game_over_rng.h",
         "C:/catherine/recomp/Source/imports/base/guest-timing/include/game_over_visual.h",
         "C:/catherine/recomp/Source/imports/base/guest-timing/include/game_over_visual_impl.h",
+        "C:/catherine/recomp/Source/imports/base/guest-timing/include/config_pc_host.h",
+        "C:/catherine/recomp/Source/imports/base/guest-timing/include/menu_mouse_pc.h",
+        "C:/catherine/recomp/Source/imports/base/guest-timing/include/rapunzel_pause_mouse.h",
+        "C:/catherine/recomp/Source/imports/base/guest-timing/include/rapunzel_title_mouse.h",
         "C:/catherine/recomp/Source/imports/base/guest-timing/include/timing_clock.h",
         "C:/catherine/recomp/Source/imports/reference/runtime/simd_fp.h",
         "C:/catherine/recomp/Source/imports/timing-audit/frame-advance-audit-2026-11-20/gameovernative60-candidate-1795249539978641200/main14-gameovernative60.c",
@@ -1583,7 +1589,9 @@
         "C:/catherine/recomp/Source/imports/timing-audit/frame-advance-audit-2026-11-20/c20-guest-root-units-1795328664114866100/main_0021/candidate/main_0021.c",
         "C:/catherine/recomp/Source/imports/timing-audit/frame-advance-audit-2026-11-20/c20-guest-root-units-1795328664114866100/main_0021/candidate/guest-vfs.json",
         "C:/catherine/recomp/Source/native-renderer/release.profdata",
-        "C:/catherine/recomp/Source/native-renderer/selected-vfs.json"
+        "C:/catherine/recomp/Source/native-renderer/selected-vfs.json",
+        "C:/catherine/recomp/Source/imports/base/guest-timing/include/catherine_camera_aspect.h",
+        "C:/catherine/recomp/Source/imports/base/guest-timing/include/catherine_resolution_live.h"
       ]
     },
     {
@@ -1640,7 +1648,10 @@
         "C:/catherine/recomp/Source/imports/timing-audit/frame-advance-audit-2026-11-20/c20-guest-root-units-1795328664114866100/main_0022_hook90/candidate/main_0022_hook90.c",
         "C:/catherine/recomp/Source/imports/timing-audit/frame-advance-audit-2026-11-20/c20-guest-root-units-1795328664114866100/main_0022_hook90/candidate/guest-vfs.json",
         "C:/catherine/recomp/Source/native-renderer/release.profdata",
-        "C:/catherine/recomp/Source/native-renderer/selected-vfs.json"
+        "C:/catherine/recomp/Source/native-renderer/selected-vfs.json",
+        "C:/catherine/recomp/Source/native-renderer/native_bone_palette.h",
+        "C:/catherine/recomp/Source/native-renderer/native_node_local.h",
+        "C:/catherine/recomp/Source/native-renderer/native_bounds_projection.h"
       ]
     },
     {
@@ -1747,7 +1758,8 @@
         "-Wno-profile-instr-unprofiled",
         "-Wno-profile-instr-missing",
         "-flto=thin",
-        "-O3"
+        "-O3",
+        "-fasync-exceptions"
       ],
       "previous_object": "C:/catherine/recomp/Old/timing-audit/frame-advance-audit-2026-11-20/c03-canonical-native-identities-1795318236126137500/candidate/main23_c02_render_copies_v2.obj",
       "recipe_origin": "recorded",
@@ -1768,7 +1780,12 @@
         "C:/catherine/recomp/Source/native-renderer/native_guest_matrix.h",
         "C:/catherine/recomp/Source/native-renderer/native_uniform_scope.h",
         "C:/catherine/recomp/Source/native-renderer/release.profdata",
-        "C:/catherine/recomp/Source/native-renderer/selected-vfs.json"
+        "C:/catherine/recomp/Source/native-renderer/selected-vfs.json",
+        "C:/catherine/recomp/Source/native-renderer/native_bone_palette.h",
+        "C:/catherine/recomp/Source/native-renderer/native_state_index.h",
+        "C:/catherine/recomp/Source/native-renderer/native_sort_plan.h",
+        "C:/catherine/recomp/Source/platform/guest_host.h",
+        "C:/catherine/recomp/Source/platform/host_memory.h"
       ]
     },
     {
@@ -7955,7 +7972,8 @@
         "C:/catherine/recomp/Source/imports/graphics/src/vk_bridge.h",
         "C:/catherine/recomp/Source/imports/graphics/src/vk_gen.h",
         "C:/catherine/recomp/Source/native-renderer/release.profdata",
-        "C:/catherine/recomp/Source/native-renderer/selected-vfs.json"
+        "C:/catherine/recomp/Source/native-renderer/selected-vfs.json",
+        "C:/catherine/recomp/Source/native-renderer/native_immutable_layout.h"
       ]
     },
     {
@@ -8040,7 +8058,8 @@
         "C:/catherine/recomp/Source/native-renderer/root9_rigid_transport.h",
         "C:/catherine/recomp/Source/imports/timing-audit/frame-advance-audit-2026-11-20/safety-root-candidate-1795300767913069600/candidate-B-vfs.json",
         "C:/catherine/recomp/Source/native-renderer/release.profdata",
-        "C:/catherine/recomp/Source/native-renderer/selected-vfs.json"
+        "C:/catherine/recomp/Source/native-renderer/selected-vfs.json",
+        "C:/catherine/recomp/Source/native-renderer/native_immutable_layout.h"
       ]
     },
     {
@@ -8091,7 +8110,8 @@
         "C:/catherine/recomp/Source/imports/graphics/src/vk_bridge.h",
         "C:/catherine/recomp/Source/imports/graphics/src/vk_gen.h",
         "C:/catherine/recomp/Source/native-renderer/release.profdata",
-        "C:/catherine/recomp/Source/native-renderer/selected-vfs.json"
+        "C:/catherine/recomp/Source/native-renderer/selected-vfs.json",
+        "C:/catherine/recomp/Source/native-renderer/native_immutable_layout.h"
       ]
     },
     {
@@ -8148,7 +8168,8 @@
         "C:/catherine/recomp/Source/imports/timing-audit/vulkan-producer-clears-2026-11-18/nvn_clears_native.cpp",
         "C:/catherine/recomp/Source/imports/timing-audit/vulkan-producer-clears-2026-11-18/producer_clears.h",
         "C:/catherine/recomp/Source/native-renderer/release.profdata",
-        "C:/catherine/recomp/Source/native-renderer/selected-vfs.json"
+        "C:/catherine/recomp/Source/native-renderer/selected-vfs.json",
+        "C:/catherine/recomp/Source/native-renderer/native_immutable_layout.h"
       ]
     },
     {
@@ -8157,6 +8178,7 @@
       "object": "C:/catherine/recomp/Build/obj/168-nvn_cmd_native_targets.obj",
       "command": [
         "C:/Program Files/Microsoft Visual Studio/18/Community/VC/Tools/Llvm/x64/bin/clang++.exe",
+        "-IC:/catherine/recomp/Source/native-renderer",
         "-iquote",
         "C:/catherine/recomp/Source/imports/timing-audit/frame-advance-audit-2026-11-20/c03-private-lifecycle-units-1795315537442639800/include",
         "-IC:/catherine/recomp/Source/imports/timing-audit/vulkan-native-target-producer-2026-11-19-1795088129382436700",
@@ -8245,7 +8267,10 @@
         "C:/catherine/recomp/Source/native-renderer/nvn_cmd_native_targets.cpp",
         "C:/catherine/recomp/Source/imports/timing-audit/frame-advance-audit-2026-11-20/c03-private-lifecycle-units-1795315537442639800/nvn_cmd_native_targets/candidate/source-vfs.json",
         "C:/catherine/recomp/Source/native-renderer/release.profdata",
-        "C:/catherine/recomp/Source/native-renderer/selected-vfs.json"
+        "C:/catherine/recomp/Source/native-renderer/selected-vfs.json",
+        "C:/catherine/recomp/Source/native-renderer/native_immutable_layout.h",
+        "C:/catherine/recomp/Source/native-renderer/native_packed_pool.h",
+        "C:/catherine/recomp/Source/native-renderer/native_small_bindings.h"
       ]
     },
     {
@@ -8329,7 +8354,8 @@
         "C:/catherine/recomp/Source/native-renderer/shadow_quality.h",
         "C:/catherine/recomp/Source/native-renderer/shadow_transfer_gpu.inc",
         "C:/catherine/recomp/Source/native-renderer/release.profdata",
-        "C:/catherine/recomp/Source/native-renderer/selected-vfs.json"
+        "C:/catherine/recomp/Source/native-renderer/selected-vfs.json",
+        "C:/catherine/recomp/Source/native-renderer/native_immutable_layout.h"
       ]
     },
     {
@@ -8381,7 +8407,8 @@
         "C:/catherine/recomp/Source/imports/graphics/src/vk_bridge.h",
         "C:/catherine/recomp/Source/imports/graphics/src/vk_gen.h",
         "C:/catherine/recomp/Source/native-renderer/release.profdata",
-        "C:/catherine/recomp/Source/native-renderer/selected-vfs.json"
+        "C:/catherine/recomp/Source/native-renderer/selected-vfs.json",
+        "C:/catherine/recomp/Source/native-renderer/native_immutable_layout.h"
       ]
     },
     {
@@ -8448,7 +8475,8 @@
         "C:/catherine/recomp/Source/imports/timing-audit/vulkan-descriptor-set2-reuse-2026-11-18/nvn_descriptor_set2_reuse.cpp",
         "C:/catherine/recomp/Source/imports/timing-audit/vulkan-descriptor-set2-reuse-2026-11-18/set2_reuse.inc",
         "C:/catherine/recomp/Source/native-renderer/release.profdata",
-        "C:/catherine/recomp/Source/native-renderer/selected-vfs.json"
+        "C:/catherine/recomp/Source/native-renderer/selected-vfs.json",
+        "C:/catherine/recomp/Source/native-renderer/native_immutable_layout.h"
       ]
     },
     {
@@ -8503,6 +8531,7 @@
       "object": "C:/catherine/recomp/Build/obj/173-nvn_draw_state_c02_uniform_v4.obj",
       "command": [
         "C:/Program Files/Microsoft Visual Studio/18/Community/VC/Tools/Llvm/x64/bin/clang++.exe",
+        "-IC:/catherine/recomp/Source/native-renderer",
         "-iquote",
         "C:/catherine/recomp/Source/imports/timing-audit/frame-advance-audit-2026-11-20/c03-private-host-units-1795315441832896200/include",
         "-ivfsoverlay",
@@ -8597,7 +8626,9 @@
         "C:/catherine/recomp/Source/imports/timing-audit/frame-advance-audit-2026-11-20/c03-private-host-units-1795315441832896200/nvn_draw_state_c02_uniform_v4/candidate/source-vfs.json",
         "C:/catherine/recomp/Source/imports/timing-audit/frame-advance-audit-2026-11-20/safety-root-candidate-1795300767913069600/candidate-B-vfs.json",
         "C:/catherine/recomp/Source/native-renderer/release.profdata",
-        "C:/catherine/recomp/Source/native-renderer/selected-vfs.json"
+        "C:/catherine/recomp/Source/native-renderer/selected-vfs.json",
+        "C:/catherine/recomp/Source/native-renderer/native_immutable_layout.h",
+        "C:/catherine/recomp/Source/native-renderer/native_small_bindings.h"
       ]
     },
     {
@@ -8651,7 +8682,8 @@
         "C:/catherine/recomp/Source/imports/graphics/src/vk_bridge.h",
         "C:/catherine/recomp/Source/imports/graphics/src/vk_gen.h",
         "C:/catherine/recomp/Source/native-renderer/release.profdata",
-        "C:/catherine/recomp/Source/native-renderer/selected-vfs.json"
+        "C:/catherine/recomp/Source/native-renderer/selected-vfs.json",
+        "C:/catherine/recomp/Source/native-renderer/native_immutable_layout.h"
       ]
     },
     {
@@ -8715,6 +8747,7 @@
       "previous_object": "C:/catherine/recomp/Old/timing-audit/vulkan-native-draw-depth-2026-11-19-1795089013572113700/nvn_draw_native_depth.obj",
       "recipe_origin": "recorded",
       "dependencies": [
+        "C:/catherine/recomp/Source/imports/base/guest-timing/include/catherine_refresh.h",
         "C:/catherine/recomp/Source/imports/base/guest-timing/include/catherine_shadow_quality.h",
         "C:/catherine/recomp/Source/imports/graphics/include/nx/cpu.h",
         "C:/catherine/recomp/Source/imports/graphics/include/nx/module.h",
@@ -8743,13 +8776,18 @@
         "C:/catherine/recomp/Source/native-renderer/batch91.inc",
         "C:/catherine/recomp/Source/native-renderer/fast89.inc",
         "C:/catherine/recomp/Source/native-renderer/native_byte_equal.h",
+        "C:/catherine/recomp/Source/native-renderer/native_immutable_layout.h",
+        "C:/catherine/recomp/Source/native-renderer/native_raw_pipeline_memo.h",
         "C:/catherine/recomp/Source/native-renderer/native_template_directory.h",
         "C:/catherine/recomp/Source/native-renderer/native_uniform_shapes.h",
         "C:/catherine/recomp/Source/native-renderer/nvn_draw_native_depth.cpp",
         "C:/catherine/recomp/Source/native-renderer/phase_timer.h",
-        "C:/catherine/recomp/Source/native-renderer/shadow_quality.h",
         "C:/catherine/recomp/Source/native-renderer/release.profdata",
-        "C:/catherine/recomp/Source/native-renderer/selected-vfs.json"
+        "C:/catherine/recomp/Source/native-renderer/screen_gradient_fit.inc",
+        "C:/catherine/recomp/Source/native-renderer/selected-vfs.json",
+        "C:/catherine/recomp/Source/native-renderer/shadow_quality.h",
+        "C:/catherine/recomp/Source/native-renderer/ultrawide_layout.h",
+        "C:/catherine/recomp/Source/native-renderer/ultrawide_ui_raster.inc"
       ]
     },
     {
@@ -8819,7 +8857,8 @@
         "C:/catherine/recomp/Source/imports/timing-audit/vulkan-native-image-materials-2026-11-18/native_image_contract.h",
         "C:/catherine/recomp/Source/imports/timing-audit/vulkan-native-image-materials-2026-11-18/nvn_dummy_image_material.cpp",
         "C:/catherine/recomp/Source/native-renderer/release.profdata",
-        "C:/catherine/recomp/Source/native-renderer/selected-vfs.json"
+        "C:/catherine/recomp/Source/native-renderer/selected-vfs.json",
+        "C:/catherine/recomp/Source/native-renderer/native_immutable_layout.h"
       ]
     },
     {
@@ -8868,7 +8907,8 @@
         "C:/catherine/recomp/Source/imports/graphics/src/platform.h",
         "C:/catherine/recomp/Source/imports/graphics/src/vk_bridge.h",
         "C:/catherine/recomp/Source/native-renderer/release.profdata",
-        "C:/catherine/recomp/Source/native-renderer/selected-vfs.json"
+        "C:/catherine/recomp/Source/native-renderer/selected-vfs.json",
+        "C:/catherine/recomp/Source/native-renderer/native_immutable_layout.h"
       ]
     },
     {
@@ -8917,7 +8957,8 @@
         "C:/catherine/recomp/Source/imports/graphics/src/platform.h",
         "C:/catherine/recomp/Source/imports/graphics/src/vk_bridge.h",
         "C:/catherine/recomp/Source/native-renderer/release.profdata",
-        "C:/catherine/recomp/Source/native-renderer/selected-vfs.json"
+        "C:/catherine/recomp/Source/native-renderer/selected-vfs.json",
+        "C:/catherine/recomp/Source/native-renderer/native_immutable_layout.h"
       ]
     },
     {
@@ -8990,7 +9031,8 @@
         "C:/catherine/recomp/Source/native-renderer/phase_timer.h",
         "C:/catherine/recomp/Source/native-renderer/skin_device_mirror_alloc.inc",
         "C:/catherine/recomp/Source/native-renderer/release.profdata",
-        "C:/catherine/recomp/Source/native-renderer/selected-vfs.json"
+        "C:/catherine/recomp/Source/native-renderer/selected-vfs.json",
+        "C:/catherine/recomp/Source/native-renderer/native_immutable_layout.h"
       ]
     },
     {
@@ -9041,7 +9083,8 @@
         "C:/catherine/recomp/Source/imports/graphics/src/vk_bridge.h",
         "C:/catherine/recomp/Source/imports/graphics/src/vk_gen.h",
         "C:/catherine/recomp/Source/native-renderer/release.profdata",
-        "C:/catherine/recomp/Source/native-renderer/selected-vfs.json"
+        "C:/catherine/recomp/Source/native-renderer/selected-vfs.json",
+        "C:/catherine/recomp/Source/native-renderer/native_immutable_layout.h"
       ]
     },
     {
@@ -9093,7 +9136,8 @@
         "C:/catherine/recomp/Source/imports/graphics/src/vk_bridge.h",
         "C:/catherine/recomp/Source/imports/graphics/src/vk_gen.h",
         "C:/catherine/recomp/Source/native-renderer/release.profdata",
-        "C:/catherine/recomp/Source/native-renderer/selected-vfs.json"
+        "C:/catherine/recomp/Source/native-renderer/selected-vfs.json",
+        "C:/catherine/recomp/Source/native-renderer/native_immutable_layout.h"
       ]
     },
     {
@@ -9166,7 +9210,8 @@
         "C:/catherine/recomp/Source/native-renderer/nvn_image_shadow_quality.cpp",
         "C:/catherine/recomp/Source/native-renderer/shadow_quality.h",
         "C:/catherine/recomp/Source/native-renderer/release.profdata",
-        "C:/catherine/recomp/Source/native-renderer/selected-vfs.json"
+        "C:/catherine/recomp/Source/native-renderer/selected-vfs.json",
+        "C:/catherine/recomp/Source/native-renderer/native_immutable_layout.h"
       ]
     },
     {
@@ -9227,7 +9272,8 @@
         "C:/catherine/recomp/Source/imports/graphics/src/vk_bridge.h",
         "C:/catherine/recomp/Source/imports/timing-audit/vulkan-native-submit-resources-2026-11-18/nvn_incarnation_native_resources.cpp",
         "C:/catherine/recomp/Source/native-renderer/release.profdata",
-        "C:/catherine/recomp/Source/native-renderer/selected-vfs.json"
+        "C:/catherine/recomp/Source/native-renderer/selected-vfs.json",
+        "C:/catherine/recomp/Source/native-renderer/native_immutable_layout.h"
       ]
     },
     {
@@ -9278,7 +9324,8 @@
         "C:/catherine/recomp/Source/imports/graphics/src/vk_bridge.h",
         "C:/catherine/recomp/Source/imports/graphics/src/vk_gen.h",
         "C:/catherine/recomp/Source/native-renderer/release.profdata",
-        "C:/catherine/recomp/Source/native-renderer/selected-vfs.json"
+        "C:/catherine/recomp/Source/native-renderer/selected-vfs.json",
+        "C:/catherine/recomp/Source/native-renderer/native_immutable_layout.h"
       ]
     },
     {
@@ -9331,7 +9378,8 @@
         "C:/catherine/recomp/Source/imports/graphics/src/vk_bridge.h",
         "C:/catherine/recomp/Source/imports/graphics/src/vk_gen.h",
         "C:/catherine/recomp/Source/native-renderer/release.profdata",
-        "C:/catherine/recomp/Source/native-renderer/selected-vfs.json"
+        "C:/catherine/recomp/Source/native-renderer/selected-vfs.json",
+        "C:/catherine/recomp/Source/native-renderer/native_immutable_layout.h"
       ]
     },
     {
@@ -9383,7 +9431,8 @@
         "C:/catherine/recomp/Source/imports/graphics/src/vk_bridge.h",
         "C:/catherine/recomp/Source/imports/graphics/src/vk_gen.h",
         "C:/catherine/recomp/Source/native-renderer/release.profdata",
-        "C:/catherine/recomp/Source/native-renderer/selected-vfs.json"
+        "C:/catherine/recomp/Source/native-renderer/selected-vfs.json",
+        "C:/catherine/recomp/Source/native-renderer/native_immutable_layout.h"
       ]
     },
     {
@@ -9443,7 +9492,8 @@
         "C:/catherine/recomp/Source/imports/graphics/src/vk_gen.h",
         "C:/catherine/recomp/Source/imports/timing-audit/performance-2026-11-16/quality19/nvn_msaa.cpp",
         "C:/catherine/recomp/Source/native-renderer/release.profdata",
-        "C:/catherine/recomp/Source/native-renderer/selected-vfs.json"
+        "C:/catherine/recomp/Source/native-renderer/selected-vfs.json",
+        "C:/catherine/recomp/Source/native-renderer/native_immutable_layout.h"
       ]
     },
     {
@@ -9517,7 +9567,8 @@
         "C:/catherine/recomp/Source/imports/timing-audit/vulkan-native-pool-publisher-2026-11-18/native_pool_publisher.h",
         "C:/catherine/recomp/Source/imports/timing-audit/frame-advance-audit-2026-11-20/c03-private-lifecycle-units-1795315537442639800/nvn_objects_compound_views/candidate/source-vfs.json",
         "C:/catherine/recomp/Source/native-renderer/release.profdata",
-        "C:/catherine/recomp/Source/native-renderer/selected-vfs.json"
+        "C:/catherine/recomp/Source/native-renderer/selected-vfs.json",
+        "C:/catherine/recomp/Source/native-renderer/native_immutable_layout.h"
       ]
     },
     {
@@ -9568,7 +9619,8 @@
         "C:/catherine/recomp/Source/imports/graphics/src/vk_bridge.h",
         "C:/catherine/recomp/Source/imports/graphics/src/vk_gen.h",
         "C:/catherine/recomp/Source/native-renderer/release.profdata",
-        "C:/catherine/recomp/Source/native-renderer/selected-vfs.json"
+        "C:/catherine/recomp/Source/native-renderer/selected-vfs.json",
+        "C:/catherine/recomp/Source/native-renderer/native_immutable_layout.h"
       ]
     },
     {
@@ -9660,7 +9712,8 @@
         "C:/catherine/recomp/Source/imports/timing-audit/vulkan-selective-dynamic-ubo-2026-11-19/selective_dynamic_ubo.inc",
         "C:/catherine/recomp/Source/imports/timing-audit/vulkan-selective-dynamic-ubo-2026-11-19/tower_shader_projection.inc",
         "C:/catherine/recomp/Source/native-renderer/release.profdata",
-        "C:/catherine/recomp/Source/native-renderer/selected-vfs.json"
+        "C:/catherine/recomp/Source/native-renderer/selected-vfs.json",
+        "C:/catherine/recomp/Source/native-renderer/native_immutable_layout.h"
       ]
     },
     {
@@ -9718,7 +9771,9 @@
         "C:/catherine/recomp/Source/imports/graphics/src/vk_bridge.h",
         "C:/catherine/recomp/Source/imports/graphics/src/vk_gen.h",
         "C:/catherine/recomp/Source/native-renderer/release.profdata",
-        "C:/catherine/recomp/Source/native-renderer/selected-vfs.json"
+        "C:/catherine/recomp/Source/native-renderer/selected-vfs.json",
+        "C:/catherine/recomp/Source/native-renderer/native_immutable_layout.h",
+        "C:/catherine/recomp/Source/imports/base/guest-timing/include/catherine_refresh.h"
       ]
     },
     {
@@ -9768,7 +9823,8 @@
         "C:/catherine/recomp/Source/imports/graphics/src/platform.h",
         "C:/catherine/recomp/Source/imports/graphics/src/vk_bridge.h",
         "C:/catherine/recomp/Source/native-renderer/release.profdata",
-        "C:/catherine/recomp/Source/native-renderer/selected-vfs.json"
+        "C:/catherine/recomp/Source/native-renderer/selected-vfs.json",
+        "C:/catherine/recomp/Source/native-renderer/native_immutable_layout.h"
       ]
     },
     {
@@ -9837,7 +9893,8 @@
         "C:/catherine/recomp/Source/imports/timing-audit/vulkan-native-window-builders-2026-11-19-1795086233861753300/native_window_builder_policy.inc",
         "C:/catherine/recomp/Source/imports/timing-audit/vulkan-native-window-builders-2026-11-19-1795086233861753300/nvn_queue_native_window_builders.cpp",
         "C:/catherine/recomp/Source/native-renderer/release.profdata",
-        "C:/catherine/recomp/Source/native-renderer/selected-vfs.json"
+        "C:/catherine/recomp/Source/native-renderer/selected-vfs.json",
+        "C:/catherine/recomp/Source/native-renderer/native_immutable_layout.h"
       ]
     },
     {
@@ -9899,7 +9956,8 @@
         "C:/catherine/recomp/Source/imports/graphics/src/vk_bridge.h",
         "C:/catherine/recomp/Source/imports/graphics/src/vk_gen.h",
         "C:/catherine/recomp/Source/native-renderer/release.profdata",
-        "C:/catherine/recomp/Source/native-renderer/selected-vfs.json"
+        "C:/catherine/recomp/Source/native-renderer/selected-vfs.json",
+        "C:/catherine/recomp/Source/native-renderer/native_immutable_layout.h"
       ]
     },
     {
@@ -9908,6 +9966,7 @@
       "object": "C:/catherine/recomp/Build/obj/195-replay.obj",
       "command": [
         "C:/Program Files/Microsoft Visual Studio/18/Community/VC/Tools/Llvm/x64/bin/clang++.exe",
+        "-IC:/catherine/recomp/Source/native-renderer",
         "-ivfsoverlay",
         "C:/catherine/recomp/Source/imports/timing-audit/frame-advance-audit-2026-11-20/root9-index-release178-vfs-1795273636446245000/candidate-vfs.json",
         "-iquote",
@@ -9997,7 +10056,9 @@
         "C:/catherine/recomp/Source/native-renderer/phase_timer.h",
         "C:/catherine/recomp/Source/imports/timing-audit/frame-advance-audit-2026-11-20/root9-index-release178-vfs-1795273636446245000/candidate-vfs.json",
         "C:/catherine/recomp/Source/native-renderer/release.profdata",
-        "C:/catherine/recomp/Source/native-renderer/selected-vfs.json"
+        "C:/catherine/recomp/Source/native-renderer/selected-vfs.json",
+        "C:/catherine/recomp/Source/native-renderer/native_immutable_layout.h",
+        "C:/catherine/recomp/Source/native-renderer/native_small_bindings.h"
       ]
     },
     {
@@ -10057,7 +10118,8 @@
         "C:/catherine/recomp/Source/imports/timing-audit/vulkan-native-window-builders-2026-11-19-1795086233861753300/native_sampler_builder_policy.inc",
         "C:/catherine/recomp/Source/imports/timing-audit/vulkan-native-window-builders-2026-11-19-1795086233861753300/nvn_sampler_objects_native_builders.cpp",
         "C:/catherine/recomp/Source/native-renderer/release.profdata",
-        "C:/catherine/recomp/Source/native-renderer/selected-vfs.json"
+        "C:/catherine/recomp/Source/native-renderer/selected-vfs.json",
+        "C:/catherine/recomp/Source/native-renderer/native_immutable_layout.h"
       ]
     },
     {
@@ -10126,7 +10188,8 @@
         "C:/catherine/recomp/Source/imports/timing-audit/vulkan-native-pool-publisher-2026-11-18/native_pool_publisher.h",
         "C:/catherine/recomp/Source/imports/timing-audit/vulkan-native-pool-publisher-2026-11-18/nvn_sampler_publisher.cpp",
         "C:/catherine/recomp/Source/native-renderer/release.profdata",
-        "C:/catherine/recomp/Source/native-renderer/selected-vfs.json"
+        "C:/catherine/recomp/Source/native-renderer/selected-vfs.json",
+        "C:/catherine/recomp/Source/native-renderer/native_immutable_layout.h"
       ]
     },
     {
@@ -10267,7 +10330,8 @@
         "C:/catherine/recomp/Source/imports/timing-audit/frame-advance-audit-2026-11-20/c03-private-host-units-1795315441832896200/nvn_sets_c02_uniform/candidate/source-vfs.json",
         "C:/catherine/recomp/Source/imports/timing-audit/frame-advance-audit-2026-11-20/safety-root-candidate-1795300767913069600/candidate-P-vfs.json",
         "C:/catherine/recomp/Source/native-renderer/release.profdata",
-        "C:/catherine/recomp/Source/native-renderer/selected-vfs.json"
+        "C:/catherine/recomp/Source/native-renderer/selected-vfs.json",
+        "C:/catherine/recomp/Source/native-renderer/native_immutable_layout.h"
       ]
     },
     {
@@ -10371,7 +10435,8 @@
         "C:/catherine/recomp/Source/imports/graphics/src/vk_bridge.h",
         "C:/catherine/recomp/Source/imports/graphics/src/vk_gen.h",
         "C:/catherine/recomp/Source/native-renderer/release.profdata",
-        "C:/catherine/recomp/Source/native-renderer/selected-vfs.json"
+        "C:/catherine/recomp/Source/native-renderer/selected-vfs.json",
+        "C:/catherine/recomp/Source/native-renderer/native_immutable_layout.h"
       ]
     },
     {
@@ -10424,7 +10489,8 @@
         "C:/catherine/recomp/Source/imports/graphics/src/vk_bridge.h",
         "C:/catherine/recomp/Source/imports/graphics/src/vk_gen.h",
         "C:/catherine/recomp/Source/native-renderer/release.profdata",
-        "C:/catherine/recomp/Source/native-renderer/selected-vfs.json"
+        "C:/catherine/recomp/Source/native-renderer/selected-vfs.json",
+        "C:/catherine/recomp/Source/native-renderer/native_immutable_layout.h"
       ]
     },
     {
@@ -10597,7 +10663,9 @@
         "C:/catherine/recomp/Source/imports/timing-audit/frame-advance-audit-2026-11-20/c03-private-host-units-1795315441832896200/nvn_state_native_packed/candidate/source-vfs.json",
         "C:/catherine/recomp/Source/imports/timing-audit/frame-advance-audit-2026-11-20/safety-root-candidate-1795300767913069600/candidate-B-vfs.json",
         "C:/catherine/recomp/Source/native-renderer/release.profdata",
-        "C:/catherine/recomp/Source/native-renderer/selected-vfs.json"
+        "C:/catherine/recomp/Source/native-renderer/selected-vfs.json",
+        "C:/catherine/recomp/Source/native-renderer/native_immutable_layout.h",
+        "C:/catherine/recomp/Source/native-renderer/native_packed_pool.h"
       ]
     },
     {
@@ -10662,7 +10730,8 @@
         "C:/catherine/recomp/Source/imports/timing-audit/vulkan-native-window-builders-2026-11-19-1795086233861753300/native_texture_builder_policy.inc",
         "C:/catherine/recomp/Source/imports/timing-audit/vulkan-native-window-builders-2026-11-19-1795086233861753300/nvn_texture_layout_native_builder.cpp",
         "C:/catherine/recomp/Source/native-renderer/release.profdata",
-        "C:/catherine/recomp/Source/native-renderer/selected-vfs.json"
+        "C:/catherine/recomp/Source/native-renderer/selected-vfs.json",
+        "C:/catherine/recomp/Source/native-renderer/native_immutable_layout.h"
       ]
     },
     {
@@ -10764,7 +10833,8 @@
         "C:/catherine/recomp/Source/imports/timing-audit/vulkan-native-pool-publisher-2026-11-18/native_pool_publisher.h",
         "C:/catherine/recomp/Source/imports/timing-audit/vulkan-native-pool-publisher-2026-11-18/nvn_trace_publisher.cpp",
         "C:/catherine/recomp/Source/native-renderer/release.profdata",
-        "C:/catherine/recomp/Source/native-renderer/selected-vfs.json"
+        "C:/catherine/recomp/Source/native-renderer/selected-vfs.json",
+        "C:/catherine/recomp/Source/native-renderer/native_immutable_layout.h"
       ]
     },
     {
@@ -10833,7 +10903,8 @@
         "C:/catherine/recomp/Source/native-renderer/nvn_upload_shadow_quality.cpp",
         "C:/catherine/recomp/Source/native-renderer/shadow_quality.h",
         "C:/catherine/recomp/Source/native-renderer/release.profdata",
-        "C:/catherine/recomp/Source/native-renderer/selected-vfs.json"
+        "C:/catherine/recomp/Source/native-renderer/selected-vfs.json",
+        "C:/catherine/recomp/Source/native-renderer/native_immutable_layout.h"
       ]
     },
     {
@@ -10842,6 +10913,7 @@
       "object": "C:/catherine/recomp/Build/obj/208-nvn_vk_async_skin.obj",
       "command": [
         "C:/Program Files/Microsoft Visual Studio/18/Community/VC/Tools/Llvm/x64/bin/clang++.exe",
+        "-IC:/catherine/recomp/Source/native-renderer",
         "-IC:/catherine/recomp/Source/imports/timing-audit/vulkan-native-texture-bindings-2026-11-18",
         "-IC:/catherine/recomp/Source/imports/timing-audit/vulkan-native-submit-resources-2026-11-18",
         "-iquote",
@@ -10909,7 +10981,10 @@
         "C:/catherine/recomp/Source/native-renderer/nvn_vk_async_skin.cpp",
         "C:/catherine/recomp/Source/native-renderer/phase_timer.h",
         "C:/catherine/recomp/Source/native-renderer/release.profdata",
-        "C:/catherine/recomp/Source/native-renderer/selected-vfs.json"
+        "C:/catherine/recomp/Source/native-renderer/selected-vfs.json",
+        "C:/catherine/recomp/Source/native-renderer/native_immutable_layout.h",
+        "C:/catherine/recomp/Source/imports/base/guest-timing/include/catherine_refresh.h",
+        "C:/catherine/recomp/Source/native-renderer/ultrawide_layout.h"
       ]
     },
     {
@@ -10969,7 +11044,8 @@
         "C:/catherine/recomp/Source/imports/graphics/src/platform.h",
         "C:/catherine/recomp/Source/imports/graphics/src/vk_bridge.h",
         "C:/catherine/recomp/Source/native-renderer/release.profdata",
-        "C:/catherine/recomp/Source/native-renderer/selected-vfs.json"
+        "C:/catherine/recomp/Source/native-renderer/selected-vfs.json",
+        "C:/catherine/recomp/Source/native-renderer/native_immutable_layout.h"
       ]
     },
     {
@@ -11103,7 +11179,12 @@
         "C:/catherine/recomp/Source/native-renderer/root9_translation.h",
         "C:/catherine/recomp/Source/imports/timing-audit/frame-advance-audit-2026-11-20/sheep-question-1795346029478118600/candidate-vfs.json",
         "C:/catherine/recomp/Source/native-renderer/release.profdata",
-        "C:/catherine/recomp/Source/native-renderer/selected-vfs.json"
+        "C:/catherine/recomp/Source/native-renderer/selected-vfs.json",
+        "C:/catherine/recomp/Source/native-renderer/native_morph_pipeline.h",
+        "C:/catherine/recomp/Source/native-renderer/native_morph_spirv.h",
+        "C:/catherine/recomp/Source/native-renderer/native_morph_integration.inc",
+        "C:/catherine/recomp/Source/native-renderer/native_palette_upload_cache.h",
+        "C:/catherine/recomp/Source/native-renderer/native_immutable_layout.h"
       ]
     },
     {
@@ -11238,7 +11319,8 @@
         "C:/catherine/recomp/Source/imports/timing-audit/window-area-title-2026-11-18/window_area_title.h",
         "C:/catherine/recomp/Source/native-renderer/release.profdata",
         "C:/catherine/recomp/Source/native-renderer/selected-vfs.json",
-        "C:/catherine/recomp/Source/platform/launcher_paths.h"
+        "C:/catherine/recomp/Source/platform/launcher_paths.h",
+        "C:/catherine/recomp/Source/imports/base/guest-timing/include/catherine_window_size.h"
       ]
     },
     {
@@ -13238,7 +13320,8 @@
         "C:/catherine/recomp/Source/imports/base/guest-timing/catherine_resolution_live.cpp",
         "C:/catherine/recomp/Source/imports/base/guest-timing/include/catherine_resolution_live.h",
         "C:/catherine/recomp/Source/native-renderer/release.profdata",
-        "C:/catherine/recomp/Source/native-renderer/selected-vfs.json"
+        "C:/catherine/recomp/Source/native-renderer/selected-vfs.json",
+        "C:/catherine/recomp/Source/imports/base/guest-timing/include/catherine_refresh.h"
       ]
     },
     {
@@ -13383,7 +13466,8 @@
         "C:/catherine/recomp/Source/imports/graphics/src/vk_bridge.h",
         "C:/catherine/recomp/Source/imports/graphics/src/vk_gen.h",
         "C:/catherine/recomp/Source/native-renderer/release.profdata",
-        "C:/catherine/recomp/Source/native-renderer/selected-vfs.json"
+        "C:/catherine/recomp/Source/native-renderer/selected-vfs.json",
+        "C:/catherine/recomp/Source/native-renderer/native_immutable_layout.h"
       ]
     },
     {
@@ -13457,7 +13541,8 @@
         "C:/catherine/recomp/Source/imports/timing-audit/performance-2026-11-16/sets87/nvn_dedup.cpp",
         "C:/catherine/recomp/Source/imports/timing-audit/performance-2026-11-16/texture-watch14-integrated/shared_texture_watch.h",
         "C:/catherine/recomp/Source/native-renderer/release.profdata",
-        "C:/catherine/recomp/Source/native-renderer/selected-vfs.json"
+        "C:/catherine/recomp/Source/native-renderer/selected-vfs.json",
+        "C:/catherine/recomp/Source/native-renderer/native_immutable_layout.h"
       ]
     },
     {
@@ -13520,7 +13605,8 @@
         "C:/catherine/recomp/Source/imports/graphics/src/vk_gen.h",
         "C:/catherine/recomp/Source/imports/timing-audit/vulkan-tower-packet-2026-11-18/combined/nvn_raster.cpp",
         "C:/catherine/recomp/Source/native-renderer/release.profdata",
-        "C:/catherine/recomp/Source/native-renderer/selected-vfs.json"
+        "C:/catherine/recomp/Source/native-renderer/selected-vfs.json",
+        "C:/catherine/recomp/Source/native-renderer/native_immutable_layout.h"
       ]
     },
     {
@@ -13733,9 +13819,20 @@
   },
   "native_release": {
     "reference_exe_sha256": "3cf438e47cdb9d83f06876d8be9d136a370f900331e68c355ec8903e7ff9f424",
-    "profile_sha256": "b94313f15a84b91b8ce3cf6799ff13a8880f35e5212a6818075b503887e94ddb",
+    "profile_sha256": "5ccf00e0e31b68c4d614c59f084789988103c1b25a9dba26b52c8cbe8e38687f",
     "pe_timestamp": 1795780842,
     "overlay": "Source/native-renderer/selected-vfs.json",
-    "description": "Selected native GPU renderer, CPU fallback, high-resolution shadows, and sheep-push stack fix. Private names are virtual include identities backed entirely by repository files."
+    "description": "Selected native GPU renderer with measured transport/layout/recording defaults and refreshed PGO; 40 FPS option; CPU skinning fallback retained.",
+    "selected_native_experiment": "042-pgo-bindings",
+    "selected_optimization_defaults": {
+      "CATHERINE_NATIVE_OWNED_TRANSFER": "1",
+      "CATHERINE_NATIVE_GATHER": "4",
+      "CATHERINE_NATIVE_UNOWNED_PENDING": "1",
+      "CATHERINE_NATIVE_CPU_TAG_FILTER": "1",
+      "CATHERINE_NATIVE_TRANSPORT_TLS_FLAGS": "1",
+      "CATHERINE_NATIVE_LAYOUT_POOL": "1",
+      "CATHERINE_NATIVE_BINDING_RECORD": "1"
+    },
+    "native_command_stream_default": false
   }
 }

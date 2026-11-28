@@ -14,8 +14,12 @@ prepares that folder for direct loading. An existing valid assets.pak is
 converted to that folder and deleted only after verification. The INI options
 below describe switching between the two storage modes.
 
-If files are still missing, select the folder containing your already
-extracted game files. Setup does not accept encrypted game containers and
+If files are still missing, click Open Folder in the centered Catherine Full
+Body Setup window and select your extracted game files. Prepare the game and
+update files together. The button changes to Cancel while setup is working,
+and returns to Open Folder if another folder is needed. The progress bar is
+visible throughout; the current scan stage and filename appear above it.
+Setup does not accept encrypted game containers and
 does not perform decryption. assets-missing.txt lists the outstanding paths.
 When only update inputs remain, setup asks for the extracted update files.
 
@@ -83,7 +87,7 @@ generated INI to use CPU skinning instead; restart after changing it.
 ShadowResolution=Auto uses 4096 shadow maps at 720p/1080p and 8192 at
 1440p/4K. Fixed values 2048 (original), 4096 and 8192 are also supported.
 Restart after editing ShadowResolution. Auto follows internal resolution changes.
-Fps accepts -1 (display rate), 0 (unlimited), 30, 60, 120 or 240.
+Fps accepts -1 (display rate), 0 (unlimited), 30, 40, 60, 120 or 240.
 VSync, TripleBuffering and AltBuildMode are experimental and default to false.
 InternalUpscaling defaults to 1 (Auto). 0=Off (1280x720), 2=1920x1080,
 3=2560x1440, 4=3840x2160. Auto chooses the highest supported resolution

@@ -30,6 +30,7 @@ static int dev_save_copy(const char *source, int checkpoint, unsigned slot, unsi
                 result = -EINVAL;
         }
     }
+    if (result == 1 && !progress_commit_locked()) result = -EIO;
     char directory[] = "CatherineDev-XXXXXX";
     if (result == 1) {
         if (!mkdtemp(directory)) result = -errno;

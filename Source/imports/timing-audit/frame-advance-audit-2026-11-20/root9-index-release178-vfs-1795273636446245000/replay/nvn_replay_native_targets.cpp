@@ -3,6 +3,7 @@
 // The replay of recorded NVN command lists into a Vulkan command buffer (split from nvn_vk.cpp): render targets,
 // clears, calls into other lists, copies; draws and state go to nvn_draw.cpp.
 #include <cstdio>
+#include "native_small_bindings.h"
 #include <cstdlib>
 #include <cstring>
 #include <unordered_map>
@@ -18,6 +19,7 @@
 #include "producer_targets.h"
 
 namespace nx::nvn {
+void draw_small_binding_packet(const Cmd&,const CmdList&);
 void fast89_flush_invalidate(VkCommandBuffer cb);  // batch91 (nvn_draw.cpp)
 void fast89_flush_invalidate_clear155(VkCommandBuffer cb, const Targets& st, const Cmd& c);  // cmd155
 void fast89_flush_invalidate_copy159(VkCommandBuffer cb, const Cmd& c);  // cmd159
@@ -53,6 +55,12 @@ void replay_list(VkCommandBuffer cb, Targets& st, const CmdList& list, int depth
     catherine::root9::ReplayScope root9_scope;
     if (skin_lists_on()) skin_list_replayed(list, depth);
     for (const Cmd& c : list.cmds) {
+        if(c.op==Cmd::BindSmallPacket){
+            // No draw/pass/producer state changes between these captured binds.
+            // The first original command owns the possible chunk boundary.
+            cb=frame_chunk(cb,replay::g_stats.done,pass_open());
+            draw_small_binding_packet(c,list);continue;
+        }
         producer_raster::apply(c,list);
         producer_pipeline::apply(c,list);
         producer_fixed::apply(c,list);

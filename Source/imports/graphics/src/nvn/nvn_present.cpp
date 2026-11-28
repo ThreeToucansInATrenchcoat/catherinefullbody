@@ -16,6 +16,7 @@
 #include "nvn_descriptor_bytes.h"
 #include "platform.h"
 #include "dev_overlay_raster.h"
+#include "catherine_refresh.h"
 
 namespace nx::nvn {
 
@@ -243,7 +244,8 @@ bool present_pass_wanted() {
     }();
 #ifdef CATHERINE_HIGH_REFRESH_BUILD
     // Runtime selection: Off and MSAA keep the original blit; FXAA draws once.
-    return dev_overlay_raster::refresh() || on || plat::anti_aliasing() == 1;
+    return dev_overlay_raster::refresh() || on || plat::anti_aliasing() == 1 ||
+           catherine_black_bar_ultrawide_enabled() || catherine_forced_aspect_ratio()>0;
 #else
     return on;
 #endif

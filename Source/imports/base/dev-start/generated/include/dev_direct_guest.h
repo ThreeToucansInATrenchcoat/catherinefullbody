@@ -11,6 +11,7 @@
 void f_700009d360(Cpu*); void f_700009bed0(Cpu*);
 void f_700009c1a0(Cpu*); void f_7000026530(Cpu*);
 void f_700009a380(Cpu*); void f_70005c8060(Cpu*);
+void f_70000a50c0(Cpu*);
 void f_700009eba0(Cpu*); void f_700009dad0(Cpu*); void f_700009ec00(Cpu*);
 /* One guest scheduler thread owns this transaction. Read and validate before
    retiring the old root; apply only after its destructor has finished. */
@@ -19,6 +20,7 @@ extern int catherine_dev_title_owned(void);
 extern int catherine_dev_sleep_active(void);
 static unsigned char catherine_dev_direct_record[0x8000];
 static int catherine_dev_direct_staged;
+static int catherine_dev_direct_field_return;
 static uint32_t catherine_dev_direct_target;
 static int catherine_dev_direct_waiting;
 static unsigned catherine_dev_direct_ticks;
@@ -45,14 +47,9 @@ static int catherine_dev_direct_prepare(Cpu *cpu) {
  }
  catherine_dev_direct_staged=1;return 1;
 }
-static void catherine_dev_direct_commit(Cpu *cpu) {
- if(!catherine_dev_direct_staged && !dev_standalone_retire_story)return;
- const int applying=catherine_dev_direct_staged;
- catherine_dev_direct_staged=0;
- dev_standalone_retire_story=0;
+static void catherine_dev_direct_retire_story(Cpu *cpu) {
  Cpu scratch=*cpu;Cpu *c=&scratch;
- const uint64_t buffer=(c->sp-0x9000ull)&~15ull;
- c->sp=buffer-0x100;
+ const uint64_t buffer=(c->sp-0x9000ull)&~15ull;c->sp=buffer-0x100;
  /* A puzzle/field root owns its scene, while the story VM remains suspended
     independently at d01060. Retire that native task too: otherwise the engine
     deliberately resumes it when the next destination uses the same BF file. */
@@ -64,6 +61,17 @@ static void catherine_dev_direct_commit(Cpu *cpu) {
   if(c->x[0]&1){c->x[0]=pair;f_700009eba0(c);}
   c->x[0]=pair;f_700009dad0(c);
  }
+}
+static void catherine_dev_direct_commit(Cpu *cpu) {
+ if(catherine_dev_direct_field_return){fprintf(stderr,"[dev-direct] field exited; retaining staged record for title\n");return;}
+ if(!catherine_dev_direct_staged && !dev_standalone_retire_story)return;
+ const int applying=catherine_dev_direct_staged;
+ catherine_dev_direct_staged=0;
+ dev_standalone_retire_story=0;
+ catherine_dev_direct_retire_story(cpu);
+ Cpu scratch=*cpu;Cpu *c=&scratch;
+ const uint64_t buffer=(c->sp-0x9000ull)&~15ull;
+ c->sp=buffer-0x100;
  if(!applying)return;
  f_700009bed0(c);const uint64_t config=c->x[0];
  catherine_dev_direct_waiting=0;
@@ -121,12 +129,30 @@ static int catherine_dev_direct_tick(Cpu *cpu,uint64_t root) {
  if(dev_standalone_tick(cpu,root))return 1;
  catherine_dev_optional_tick(cpu,root);
  catherine_dev_direct_ready(root);
- if(!catherine_dev_loader_is_bootstrapped()||!catherine_dev_loader_pending()||(LD8(root)&1))return 0;
+ if(!catherine_dev_loader_is_bootstrapped()||(!catherine_dev_direct_staged&&!catherine_dev_loader_pending())||(LD8(root)&1))return 0;
  /* Movie shutdown must finish through the native decoder/task owner. */
  const int32_t current=(int32_t)LD32(root+4);
  if(current==1||current==13||catherine_dev_movie_active()||catherine_dev_sleep_active())return 0;
+ if(catherine_dev_direct_field_return && current!=22 && current!=23)return 0;
  if(current==2&&catherine_dev_title_owned())return 0;
  if(!catherine_dev_direct_prepare(cpu))return 0;
+ if(current==22 || current==23) {
+  if(!catherine_dev_direct_field_return) {
+   const uint64_t handle=LD64(0x7000cca0d8ull),owner=handle?LD64(handle):0;
+   const uint64_t flow=owner?LD64(owner+8):0;
+   const uint64_t holder=LD64(current==22?0x7000cca408ull:0x7000cca2c8ull);
+   const uint64_t field=holder?LD64(holder):0;
+   if(!field || !flow || !LD64(flow+8))return 0;
+   // Use the field's own final state and ordinary Return Title result. Its
+   // exit releases child views, scene resources and flags in native order.
+   ST32(field+(current==22?0x20:0x40),2);
+   catherine_dev_direct_field_return=1;
+   Cpu leave=*cpu;leave.x[0]=flow;leave.x[1]=current==22?10:6;f_70000a50c0(&leave);
+   catherine_dev_loader_progress(CATHERINE_DEV_WAIT_SAFE,"Closing the current scene through its native exit.");
+   fprintf(stderr,"[dev-direct] native field exit root=%d\n",current);
+  }
+  return 0;
+ }
  Cpu scratch=*cpu;
  fprintf(stderr,"[dev-direct] leaving root %d for game sequence\n",current);
  catherine_dev_direct_enqueue(&scratch,catherine_dev_direct_target);return 1;
@@ -142,5 +168,7 @@ int catherine_dev_direct_title_prepare(Cpu *c){
 }
 int catherine_dev_direct_title_dispatch(Cpu *c){
  if(!catherine_dev_direct_staged)return 0;
+ if(catherine_dev_direct_field_return)fprintf(stderr,"[dev-direct] dispatching staged field load from title\n");
+ catherine_dev_direct_field_return=0;
  catherine_dev_direct_enqueue(c,catherine_dev_direct_target);return 1;
 }

@@ -1,6 +1,8 @@
 #pragma once
 
 #include "config_pc_host.h"
+#include <math.h>
+#include <string.h>
 
 extern void f_700001fd20(Cpu *c);
 extern void f_700026e8c0(Cpu *c);
@@ -17,6 +19,7 @@ static struct {
 } catherine_save_mouse;
 
 static inline void catherine_save_mouse_begin(uint64_t menu) {
+    catherine_ui_canvas_set(CATHERINE_UI_SAVE, 1);
     catherine_save_mouse.menu = menu;
     catherine_pc_save_widget = menu + 0xad0;
     catherine_save_mouse.moves = (unsigned)catherine_pc_mouse(2);
@@ -29,18 +32,34 @@ static inline void catherine_save_mouse_begin(uint64_t menu) {
 }
 
 static inline void catherine_save_mouse_end(uint64_t menu) {
-    if (catherine_pc_save_widget == menu + 0xad0) catherine_pc_save_widget = 0;
+    if (catherine_pc_save_widget == menu + 0xad0) {
+        catherine_pc_save_widget = 0;
+        catherine_ui_canvas_set(CATHERINE_UI_SAVE, 0);
+    }
     catherine_config_setting(PC_CURSOR_HIDDEN, 1);
 }
 
-/* The five native cards are on the same 1920x1080 canvas at every entry point.
- * Gaps and the scrollbar are excluded so a click cannot activate a stale card. */
-static inline int catherine_save_mouse_row(int x, int y) {
-    static const int top[5] = {170, 375, 545, 715, 885};
-    static const int bottom[5] = {350, 530, 700, 870, 1040};
-    if (x < 1040 || x > 1835) return -1;
-    for (int i = 0; i < 5; ++i)
-        if (y >= top[i] && y <= bottom[i]) return i;
+/* The five cards have different origins and animated tilt. Follow the same
+ * native transform f_70002681c0 uses to draw the colored card and its frame. */
+static inline float catherine_save_card_float(uint64_t address) {
+    const uint32_t bits = LD32(address);
+    float value;
+    memcpy(&value, &bits, sizeof(value));
+    return value;
+}
+
+static inline int catherine_save_mouse_row(uint64_t menu, int x, int y) {
+    for (unsigned row = 0; row < 5; ++row) {
+        const uint64_t card = menu + 0x608 + row * 0xa0;
+        const float cx = (catherine_save_card_float(card + 0x2c) + catherine_save_card_float(card + 0x88)) * 1.5f;
+        const float cy = (catherine_save_card_float(card + 0x30) + catherine_save_card_float(card + 0x3c)) * 1.5f;
+        const float angle = (catherine_save_card_float(card + 0x80) + catherine_save_card_float(card + 0x8c)) * .01745329252f;
+        const float cosine = cosf(angle), sine = sinf(angle);
+        const float dx = x - cx, dy = y - cy;
+        const float across = dx * cosine + dy * sine;
+        const float down = dy * cosine - dx * sine;
+        if (fabsf(across) <= 334.f && down >= -82.f && down <= 65.f) return (int)row;
+    }
     return -1;
 }
 
@@ -151,7 +170,7 @@ static inline uint32_t catherine_save_mouse_input(Cpu *c, uint64_t menu, uint32_
     if (!moved && !clicked) return pressed;
     const int inside = catherine_pc_mouse(4);
     const int x = catherine_pc_mouse(0), y = catherine_pc_mouse(1);
-    const int row = inside ? catherine_save_mouse_row(x, y) : -1;
+    const int row = inside ? catherine_save_mouse_row(menu, x, y) : -1;
     if (row >= 0) catherine_save_mouse_select(c, menu, (unsigned)row, 1);
     if (clicked) {
         catherine_save_mouse.suppress_click = 1;

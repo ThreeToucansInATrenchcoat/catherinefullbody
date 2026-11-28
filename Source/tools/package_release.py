@@ -1,32 +1,42 @@
-"""Package the active release, including all supplied PC UI assets, never game data."""
+"""Package the current Windows build and supplied UI resources, without game/user data."""
 from pathlib import Path
-import hashlib,json,time,zipfile
-ROOT=Path(__file__).resolve().parents[2];B=ROOT/'Build'
-FILES=['Catherine.exe','Catherine DEV.cmd','CatherineInterpolation.dll','open_svpflow.dll','svpflow1_vs.dll','svpflow2_vs.dll','dev-checkpoints.pak','BUILD-INFO.txt','assets-required.json','INSTALL-ASSETS.txt','ASSET-TOOLS-LICENSES.txt','CUTSCENES.txt','cutscene-catalog.json']
-def sha(data):return hashlib.sha256(data).hexdigest()
+import argparse,hashlib,json,re,time,zipfile
+ROOT=Path(__file__).resolve().parents[2]
+FILES=['Catherine.exe','Catherine DEV.cmd','CatherineInterpolation.dll','open_svpflow.dll','svpflow1_vs.dll','svpflow2_vs.dll','open-svpflow-LICENSE.txt','dev-checkpoints.pak','DEV-MODE.txt','BUILD-INFO.txt','README.txt','recomplauncher.json','assets-required.json','INSTALL-ASSETS.txt','ASSET-TOOLS-LICENSES.txt','CUTSCENES.txt','cutscene-catalog.json']
+sha=lambda b:hashlib.sha256(b).hexdigest()
 def main():
- names=FILES+(['native-verification.json'] if (B/'native-verification.json').is_file() else [])
- files=[B/n for n in names]+sorted(p for p in(B/'CathAssets').rglob('*')if p.is_file());temporary=B/'Catherine-Release.zip.building'
- with zipfile.ZipFile(temporary,'w',compression=zipfile.ZIP_DEFLATED,compresslevel=6)as z:
-  for p in files:z.write(p,p.relative_to(B).as_posix())
+ parser=argparse.ArgumentParser();parser.add_argument('--build-dir',type=Path,default=ROOT/'Build');args=parser.parse_args();build=args.build_dir.resolve()
+ names=FILES+(['native-verification.json']if(build/'native-verification.json').is_file()else[])
+ files=[build/n for n in names]+sorted(p for p in(build/'CathAssets').rglob('*')if p.is_file())
+ assert all(p.is_file()for p in files)
+ assert(build/'recomplauncher.json').read_bytes()==(ROOT/'recomplauncher.json').read_bytes()
+ for n in ['dev-checkpoints.pak','DEV-MODE.txt','CUTSCENES.txt','cutscene-catalog.json','INSTALL-ASSETS.txt']:
+  assert(build/n).read_bytes()==(ROOT/'Source/resources'/n).read_bytes(),('Stale release resource',n)
+ catalog='\n'.join(p.read_text()for p in(ROOT/'Source/imports/base/dev-start/runtime').glob('*catalog.inc'))
+ checkpoints=set(re.findall(r'"(checkpoints/[A-F0-9]{64}\.dat)","([A-F0-9]{64})"',catalog));assert len(checkpoints)==31
+ with zipfile.ZipFile(build/'dev-checkpoints.pak')as archive:
+  assert archive.testzip()is None
+  for name,expected in checkpoints:
+   data=archive.read(name);assert len(data)==0xd2000 and sha(data).upper()==expected
+ target=build/'Catherine-Release.zip';temporary=build/'Catherine-Release.zip.building'
+ with zipfile.ZipFile(temporary,'w',zipfile.ZIP_DEFLATED,compresslevel=6)as z:
+  for p in files:z.write(p,p.relative_to(build).as_posix())
  with zipfile.ZipFile(temporary)as z:
   assert z.testzip()is None
-  assert sha(z.read('Catherine.exe'))==sha((B/'Catherine.exe').read_bytes())
-  for p in (ROOT/'keysource').rglob('*'):
-   if p.is_file():assert z.read('CathAssets/Prompts/'+p.relative_to(ROOT/'keysource').as_posix())==p.read_bytes()
-  for i,n in enumerate(['1 (2).png','2 (2).png','3.png','4.png'],1):assert z.read(f'CathAssets/Tutorials/PS5/{i}.png')==(Path('C:/Users/scott/Desktop/Old')/n).read_bytes()
-  artwork=json.loads((B/'CathAssets/artwork-manifest.json').read_text())
-  for record in artwork['tutorials']:
-   source=ROOT/record['source_path'] if 'source_path'in record else Path('C:/Users/scott/Desktop')/('Old'if record['path'].startswith('Tutorials/PS5/')else'ps4-and-keyboard-mouse-tutorial-images')/record['source']
-   assert sha(z.read('CathAssets/'+record['path']))==record['sha256'] and z.read('CathAssets/'+record['path'])==source.read_bytes()
+  for p in files:assert z.read(p.relative_to(build).as_posix())==p.read_bytes()
+  for p in(ROOT/'Source/CathAssets').rglob('*'):
+   if p.is_file():assert z.read('CathAssets/'+p.relative_to(ROOT/'Source/CathAssets').as_posix())==p.read_bytes()
+  artwork=json.loads(z.read('CathAssets/artwork-manifest.json'))
+  for record in artwork['tutorials']:assert sha(z.read('CathAssets/'+record['path']))==record['sha256']
   for family in ['KeyboardMouse','Xbox','PS5','Switch','PS4']:assert len(z.read(f'CathAssets/Tutorials/{family}/tutorial.bc3'))==4*1024*1024
-  assert 'assets.pak'not in z.namelist()and 'save.dat'not in z.namelist()and 'catherine-settings.ini'not in z.namelist()
- # Windows antivirus may briefly hold the newly completed archive open.
+  assert not any(Path(n).name.lower()in {'assets.pak','save.dat','catherine-settings.ini'}for n in z.namelist())
+  assert not any('pipeline'in n.lower()and n.lower().endswith('.bin')for n in z.namelist())
  for attempt in range(10):
-  try:temporary.replace(B/'Catherine-Release.zip');break
+  try:temporary.replace(target);break
   except PermissionError:
    if attempt==9:raise
    time.sleep(.5)
- report=dict(passed=True,exe_sha256=sha((B/'Catherine.exe').read_bytes()),entries=len(files),cath_assets_files=len(files)-len(FILES),tutorial_originals_exact=20,prompt_originals_exact=sum(p.is_file()for p in(ROOT/'keysource').rglob('*')))
- (B/'asset-setup/release-validation.json').write_text(json.dumps(report,indent=2));print(json.dumps(report),flush=True)
+ digest=sha(target.read_bytes());target.with_name(target.name+'.sha256').write_text(digest+'  '+target.name+'\n')
+ report=dict(passed=True,exe_sha256=sha((build/'Catherine.exe').read_bytes()),zip_sha256=digest,entries=len(files),cath_assets_files=len(files)-len(names),repository_artwork_exact=True,developer_resources_verified=True,launcher_profile_current=True,game_and_user_data_excluded=True)
+ (build/'release-validation.json').write_text(json.dumps(report,indent=2));print(json.dumps(report),flush=True)
 if __name__=='__main__':main()

@@ -28,13 +28,14 @@
 #include "player_input_policy.h"
 #include "catherine_settings_win.h"
 #include "catherine_resolution_live.h"
+#include "catherine_window_size.h"
 #include "catherine_refresh.h"
 #include "window_area_title.h"
 #include "config_pc_host.h"
 #include "controller_tutorial_audio.h"
 #include "controller_prompt_policy.h"
 extern "C" int catherine_dev_overlay_visible();
-extern "C" void catherine_linux_freeze_saves();
+extern "C" void catherine_freeze_saves();
 
 
 namespace {
@@ -74,10 +75,15 @@ int launch_display() {
     return display>=0?display:0;
 }
 
-int auto_window_height(int display) {
+catherine::WindowClientSize window_client_size(int display,int requested_height=0) {
     SDL_Rect bounds{};
-    if (SDL_GetDisplayBounds(display,&bounds)!=0) return 720;
-    return std::min(bounds.h,bounds.w*9/16)*3/4;
+    if (SDL_GetDisplayBounds(display,&bounds)!=0) return {1280,720};
+    const unsigned aspect_mode=catherine::host_settings().aspect_ratio;
+    auto client=catherine::window_client_size(bounds.w,bounds.h,aspect_mode?0:requested_height,aspect_mode);
+    SDL_Rect usable{};
+    if (SDL_GetDisplayUsableBounds(display,&usable)==0 && client.height>unsigned(usable.h))
+        client=catherine::window_client_size(bounds.w,bounds.h,usable.h,aspect_mode);
+    return client;
 }
 
 void center_window(int display) {
@@ -117,16 +123,19 @@ bool set_window_mode(WindowMode mode,uint64_t& generation) {
     if (mode.fullscreen!=active_mode.fullscreen &&
         SDL_SetWindowFullscreen(window,mode.fullscreen?SDL_WINDOW_FULLSCREEN_DESKTOP:0)!=0) return false;
     if (!mode.fullscreen) {
-        const int height=mode.height?mode.height:auto_window_height(SDL_GetWindowDisplayIndex(window));
-        SDL_SetWindowSize(window,height*16/9,height);
+        const auto client=window_client_size(SDL_GetWindowDisplayIndex(window),mode.height);
+        SDL_SetWindowSize(window,client.width,client.height);
         if (!mode.height) center_window(SDL_GetWindowDisplayIndex(window));
     }
     active_mode=mode;
     const auto display=display_mode(SDL_GetWindowDisplayIndex(window));
     catherine::update_display_mode(display);
     const unsigned target=catherine::display_render_height(display,mode.fullscreen,mode.height);
-    if (target!=catherine_resolution_applied_height())
-        generation=catherine_resolution_request(target);
+    int client_width=0,client_height=0;
+    SDL_Vulkan_GetDrawableSize(window,&client_width,&client_height);
+    const unsigned width=catherine_resolution_window_width(target,client_width,client_height);
+    if (target!=catherine_resolution_applied_height() || width!=catherine_resolution_applied_width())
+        generation=catherine_resolution_request_size(width,target);
     return true;
 }
 
@@ -358,7 +367,7 @@ extern "C" int __llvm_profile_write_file();
 
 [[noreturn]] void close_game(int result) {
     if (window) SDL_HideWindow(window);
-    catherine_linux_freeze_saves();
+    if (!result) catherine_freeze_saves();
     // The guest owns process-lifetime render and audio threads. Running C++
     // static destructors while they still use those objects races shutdown.
 #ifdef CATHERINE_LINUX_PGO_TRAIN
@@ -390,10 +399,10 @@ extern "C" int catherine_linux_run(int (*guest)()) {
     const char* fullscreen_override=std::getenv("NX_FULLSCREEN");
     const bool fullscreen=fullscreen_override?fullscreen_override[0]=='1':config.fullscreen;
     const int display=launch_display();
-    const int height=config.window_height>0?config.window_height:auto_window_height(display);
+    const auto client=window_client_size(display,config.window_height);
     const int position=SDL_WINDOWPOS_CENTERED_DISPLAY(display);
     window=SDL_CreateWindow(nx::game::kInfo.title,position,position,
-        height*16/9,height,SDL_WINDOW_VULKAN|SDL_WINDOW_ALLOW_HIGHDPI|SDL_WINDOW_RESIZABLE|
+        client.width,client.height,SDL_WINDOW_VULKAN|SDL_WINDOW_ALLOW_HIGHDPI|SDL_WINDOW_RESIZABLE|
         (hidden?SDL_WINDOW_HIDDEN:fullscreen?SDL_WINDOW_FULLSCREEN_DESKTOP:SDL_WINDOW_SHOWN));
     if (!window) {
         std::fprintf(stderr,"SDL Vulkan window creation failed: %s\n",SDL_GetError());
@@ -421,7 +430,7 @@ extern "C" int catherine_linux_run(int (*guest)()) {
     catherine_set_window_icon(window,icon);
     cairo_surface_destroy(icon);
     std::fprintf(stderr,"Catherine startup window %dx%d on %s (%s), internal render height %u\n",
-                 height*16/9,height,SDL_GetDisplayName(initial_display),
+                 client.width,client.height,SDL_GetDisplayName(initial_display),
                  SDL_GetCurrentVideoDriver(),catherine_internal_render_height());
     update_window();
     bool text_active=false,mouse_captured=false;
@@ -481,13 +490,17 @@ extern "C" int catherine_linux_run(int (*guest)()) {
                     mouse_buttons=0;
                     wheel_until=0;
                 }
-                if (event.window.event==SDL_WINDOWEVENT_DISPLAY_CHANGED) {
+                if (event.window.event==SDL_WINDOWEVENT_DISPLAY_CHANGED ||
+                    event.window.event==SDL_WINDOWEVENT_SIZE_CHANGED) {
                     std::lock_guard lock(window_lock);
-                    const auto display=display_mode(event.window.data1);
+                    const auto display=display_mode(SDL_GetWindowDisplayIndex(window));
                     catherine::update_display_mode(display);
                     const unsigned target=catherine::display_render_height(display,active_mode.fullscreen,active_mode.height);
-                    if (!preview && target!=catherine_resolution_applied_height())
-                        catherine_resolution_request(target);
+                    int client_width=0,client_height=0;
+                    SDL_Vulkan_GetDrawableSize(window,&client_width,&client_height);
+                    const unsigned width=catherine_resolution_window_width(target,client_width,client_height);
+                    if (!preview && (target!=catherine_resolution_applied_height() || width!=catherine_resolution_applied_width()))
+                        catherine_resolution_request_size(width,target);
                 }
                 update_window();
             }
@@ -590,7 +603,7 @@ void start_thread(ThreadFn function,void* argument,size_t stack_size) {
     if (error) {delete start;std::fprintf(stderr,"Could not start host thread: %s\n",std::strerror(error));std::abort();}
 }
 void exit_thread() {pthread_exit(nullptr);}
-void exit_process(int code) {std::exit(code);}
+void exit_process(int code) {close_game(code);}
 void sleep_ns(int64_t ns) {if(ns>0)std::this_thread::sleep_for(std::chrono::nanoseconds(ns));}
 void yield() {std::this_thread::yield();}
 void set_thread_name(const char* name) {
@@ -872,9 +885,9 @@ extern "C" int catherine_config_setting(unsigned field,int change) {
     }
 
     if (field==PC_FPS) {
-        constexpr int values[]{-1,30,60,120,240,0};
+        constexpr int values[]{-1,30,40,60,120,240,0};
         if (!change) return std::find(std::begin(values),std::end(values),config.fps)-std::begin(values);
-        config.fps=change>=100?values[std::clamp(change-100,0,5)]:step_fps_limit(config.fps,change);
+        config.fps=change>=100?values[std::clamp(change-100,0,6)]:step_fps_limit(config.fps,change);
         return store_host_settings(config,true);
     }
     if (field==PC_AA || field==PC_MOVIES || field==PC_BUTTON_PROMPTS) {

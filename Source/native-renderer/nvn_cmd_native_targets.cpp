@@ -1,4 +1,7 @@
+#include "C:/catherine/native-gpu-experiment/Source/native_packed_pool.h"
+#include "C:/catherine/native-gpu-experiment/Source/native_immutable_layout.h"
 #include <mutex>
+#include "native_small_bindings.h"
 #include "C:/catherine/native-gpu-experiment/Source/native_record_scope.h"
 #include "C:/catherine/native-gpu-experiment/Source/native_layout_memo.h"
 #include "C:/catherine/native-gpu-experiment/Source/native_state_value_memo.h"
@@ -79,6 +82,7 @@ struct CommandBufferState {
     uint64_t copy_row_stride = 0, copy_image_stride = 0;
     experimental_record::LayoutMemo<Cmd> layouts;
     experimental_record::RawLayoutMemo<Cmd> raw_layouts;
+    experimental_record::PackedLayoutMemo packed_layouts;
     experimental_record::FixedValueMemo source_values;
 };
 
@@ -94,6 +98,11 @@ static int record_scope_mode(){static const int value=[] {const auto* e=std::get
 static bool record_accounting(){return layout_dedup_mode()!=0||state_values_mode()!=0;}
 struct ValueProof {CommandBufferState* state=nullptr;uint64_t guest=0,stamp=0;int key=-1;};
 thread_local ValueProof pending_value,last_value_record;
+struct PackedProof {CommandBufferState* state=nullptr;uint64_t guest=0,revision=0;unsigned kind=0;};
+thread_local PackedProof pending_packed,last_packed_record;
+static int packed_layout_mode(){static const int mode=[] {const auto* e=std::getenv("CATHERINE_NATIVE_PACKED_LAYOUT");return e?std::atoi(e):0;}();return mode;}
+static bool packed_layout_enabled(){return early_layout_on()&&record_routing_mode()==1&&producer_pipeline::mode()==0&&layout_dedup_mode()==1;}
+
 static int fixed_kind(const Cmd& c){switch(c.op){case Cmd::BindBlendState:return 0;case Cmd::BindColorState:return 1;case Cmd::BindChannelMaskState:return 2;case Cmd::SetBlendColor:return 3;case Cmd::BindDepthStencilState:return 4;case Cmd::SetStencilMask:return 5;case Cmd::SetStencilValueMask:return 6;case Cmd::SetStencilRef:return 7;case Cmd::SetDepthBounds:return 8;default:return -1;}}
 static bool value_barrier(const Cmd& c){switch(c.op){case Cmd::CallList:case Cmd::BindDeferred:case Cmd::ClearColor:case Cmd::ClearDepthStencil:case Cmd::ClearTexture:case Cmd::CopyTextureToTexture:case Cmd::CopyBufferToTexture:case Cmd::SetRenderTargets:return true;default:return false;}}
 static CommandBufferState* command_buffer_raw(uint64_t guest){
@@ -128,6 +137,30 @@ extern "C" void catherine_native_fixed_value_learn(uint64_t command,uint32_t kin
     auto* cb=command_buffer_scoped(command);
     if(cb&&native_scope.active()&&last_value_record.state==cb&&last_value_record.guest==command&&last_value_record.key==key)cb->source_values.learn(key,last_value_record.stamp,values,after);
 }
+extern "C" int catherine_native_packed_layout_skip(uint64_t command,unsigned kind,uint32_t count,const void* packed){
+    pending_packed={};
+    const int mode=packed_layout_mode();
+    if((mode!=1&&mode!=2)||!packed_layout_enabled()||!native_scope.active()||kind>=2||!packed||!count||count>32)return 0;
+    auto* cb=command_buffer_scoped(command);if(!cb||!native_scope.active())return 0;
+    const uint64_t revision=cb->raw_layouts.revision(kind);
+    const bool hit=cb->packed_layouts.matches(kind,count,packed,revision);
+    static thread_local uint64_t queries=0,hits=0;++queries;hits+=hit;
+    if(queries==1||queries%100000==0)std::fprintf(stderr,"Native packed layouts: queries %llu hits %llu mode %d\n",(unsigned long long)queries,(unsigned long long)hits,mode);
+    if(!hit)return 0;
+    if(mode==2){pending_packed={cb,command,revision,kind};return 0;}
+    // Exactly record's raw-duplicate early return, including logical accounting.
+    pending_value={};last_value_record={};last_packed_record={};
+    cb->layouts.count_record();return 1;
+}
+extern "C" void catherine_native_packed_layout_learn(uint64_t command,unsigned kind,uint32_t count,const void* packed){
+    const int mode=packed_layout_mode();
+    if((mode!=1&&mode!=2)||!packed_layout_enabled()||!native_scope.active()||kind>=2)return;
+    auto* cb=command_buffer_scoped(command);if(!cb||!native_scope.active())return;
+    const auto& proof=last_packed_record;
+    const uint64_t revision=cb->raw_layouts.revision(kind);
+    if(proof.state==cb&&proof.guest==command&&proof.kind==kind&&proof.revision==revision)
+        cb->packed_layouts.learn(kind,count,packed,revision);
+}
 extern "C" uint64_t catherine_native_record_scope_begin(void){
     if(!record_scope_mode()||t_replay_mark||t_replay_serial)return 0;
     return native_scope.begin();
@@ -151,18 +184,18 @@ bool on() {
 }
 std::mutex g_m;
 std::multimap<size_t, std::vector<Cmd>> g_cmds;                     // by capacity
-std::multimap<size_t, std::vector<std::vector<uint8_t>>> g_blobs;   // by capacity
+std::multimap<size_t, std::vector<experimental_layout::Values<uint8_t>>> g_blobs;   // by capacity
 size_t g_bytes = 0;
 uint64_t g_parked = 0, g_reused = 0;
 constexpr size_t kMaxVectors = 512, kMaxBytes = size_t(256) << 20, kMinBytes = 16 << 10;
 size_t bytes_of(const std::vector<Cmd>& v) { return v.capacity() * sizeof(Cmd); }
-size_t bytes_of(const std::vector<std::vector<uint8_t>>& v) {
-    size_t bytes = v.capacity() * sizeof(std::vector<uint8_t>);
+size_t bytes_of(const std::vector<experimental_layout::Values<uint8_t>>& v) {
+    size_t bytes = v.capacity() * sizeof(experimental_layout::Values<uint8_t>);
     for (const auto& blob : v) bytes += blob.capacity();
     return bytes;
 }
 void prepare_reuse(std::vector<Cmd>& v) { v.clear(); }
-void prepare_reuse(std::vector<std::vector<uint8_t>>&) {} // Keep private blob buffers for reassignment.
+void prepare_reuse(std::vector<experimental_layout::Values<uint8_t>>&) {} // Keep private blob buffers for reassignment.
 template <class V, class M> void park(V& v, M& m) {
     const size_t b = bytes_of(v);
     if (b < kMinBytes || g_cmds.size() + g_blobs.size() >= kMaxVectors || g_bytes + b > kMaxBytes) return;
@@ -173,7 +206,7 @@ template <class V, class M> void park(V& v, M& m) {
 void recycle(CmdList* l) {
     if (on()) {
         std::vector<Cmd> cmds;
-        std::vector<std::vector<uint8_t>> blobs;
+        std::vector<experimental_layout::Values<uint8_t>> blobs;
         cmds.swap(l->cmds);
         blobs.swap(l->blobs);
         cmds.clear();
@@ -418,7 +451,7 @@ void CommandBufferEndRecording(CPU& c) {  // NVNcommandHandle
     const uint64_t cb_guest = c.x[0];
     if (auto* cb = command_buffer_raw(c.x[0])) {
         std::lock_guard lk(cb->lock);
-        if((layout_dedup_mode()==2||state_values_mode()==2)&&layout_dedup_mode()!=1&&state_values_mode()!=1&&cb->layouts.logical_commands!=cb->recording->cmds.size())fatal("Native layout memo logical command accounting mismatch");
+        if((layout_dedup_mode()==2||state_values_mode()==2)&&layout_dedup_mode()!=1&&state_values_mode()!=1&&cb->layouts.logical_commands!=small_bindings::logical_count(cb->recording->cmds))fatal("Native layout memo logical command accounting mismatch");
         size_t n = (record_accounting()?cb->layouts.logical_commands:cb->recording->cmds.size()) + 1;  // + the end of the list, so even an empty one used something
         start = cb->command_memory + cb->command_base;
         pool = cb->command_pool;
@@ -464,7 +497,7 @@ void CommandBufferEndRecording(CPU& c) {  // NVNcommandHandle
         log("cmd161: list storage parked %llu, reused %llu, %zu KB parked now", (unsigned long long)pool161::g_parked,
             (unsigned long long)pool161::g_reused, pool161::g_bytes >> 10);
     if ((g_ends & 4095) == 0)
-        periodic_log("nvn: %llu lists ended (%llu commands), %llu CallCommands, %llu records into unknown command buffers%s",
+        periodic_log("nvn: %llu lists ended (%llu stored command entries), %llu CallCommands, %llu records into unknown command buffers%s",
             (unsigned long long)g_ends.load(), (unsigned long long)g_end_cmds.load(), (unsigned long long)g_calls.load(),
             (unsigned long long)g_no_cb.load(),
             skin_lists_on() ? (" ; skinned lists " + std::to_string(g_skin_lists.load()) + " recorded, " +
@@ -608,6 +641,7 @@ void CallCommands(CPU& c) {
 
 void record(uint64_t guest, Cmd cmd, const void* blob, size_t size) {
     const auto value_candidate=pending_value;pending_value={};last_value_record={};
+    const auto packed_candidate=pending_packed;pending_packed={};last_packed_record={};
     // Only finite, authenticated fixed/layout/uniform wrappers may retain a lock.
     // Any future unexpected operation cancels the scope before ordinary recording.
     if(native_scope.active())switch(cmd.op){
@@ -635,12 +669,59 @@ void record(uint64_t guest, Cmd cmd, const void* blob, size_t size) {
         }else if(value_barrier(cmd))cb->source_values.reset();
     }
     if(record_accounting())cb->layouts.count_record();
+    // A private layout marker is authoritative only for a canonical row
+    // supplied by the typed producer. Ordinary record callers retain fallback.
+    // Native simple bindings: all original capture/accounting above is complete.
+    // Under routed attachments, these three no-blob operations leave both
+    // layout memos, fixed-value memos and dispatch/deferred metadata unchanged.
+    if(small_bindings::record_mode() && record_routing_mode()==1 && !blob &&
+       !packed_candidate.state && small_bindings::supported(cmd.op)){
+        small_bindings::record_count(small_bindings::record_mode());
+        if(!(record_accounting() && small_bindings::mode() && small_bindings::append(cb->recording->cmds,cb->recording->small_binding_oracle,cmd,small_bindings::mode())))
+            cb->recording->cmds.push_back(cmd);
+        return;
+    }
+    auto authenticate_layout_row=[&]{
+        if((cmd.op!=Cmd::BindVertexAttribs&&cmd.op!=Cmd::BindVertexStreams)||
+           cmd.a[3]!=experimental_layout::command_tag||!experimental_layout::mode())return;
+        const void* bytes=nullptr;size_t expected=0;
+        if(cmd.op==Cmd::BindVertexAttribs){if(const auto* row=experimental_layout::pool<VertexAttrib>().resolve(cmd.a[4],cmd.n)){bytes=row->values.data();expected=size_t(row->count)*sizeof(VertexAttrib);}}
+        else {if(const auto* row=experimental_layout::pool<VertexStream>().resolve(cmd.a[4],cmd.n)){bytes=row->values.data();expected=size_t(row->count)*sizeof(VertexStream);}}
+        if(!bytes||blob!=bytes||size!=expected||cmd.a[5]||cmd.a[6]){cmd.a[3]=0;cmd.a[4]=0;}
+    };
+    authenticate_layout_row();
     const int dedup=layout_dedup_mode();
     bool raw_duplicate=false;
     if(dedup){
         const size_t stride=cmd.op==Cmd::BindVertexAttribs?sizeof(VertexAttrib):cmd.op==Cmd::BindVertexStreams?sizeof(VertexStream):0;
         const bool early=early_layout_on()&&record_routing_mode()==1&&producer_pipeline::mode()==0;
-        raw_duplicate=cb->raw_layouts.observe(cmd,blob,size,stride,early);
+        const void* canonical=nullptr;
+        const int identities=experimental_layout::identity_mode();
+        if(identities&&experimental_layout::mode()&&(cmd.op==Cmd::BindVertexAttribs||cmd.op==Cmd::BindVertexStreams)&&cmd.a[3]==experimental_layout::command_tag){
+            if(cmd.op==Cmd::BindVertexAttribs)canonical=experimental_layout::pool<VertexAttrib>().resolve(cmd.a[4],cmd.n);
+            else if(cmd.op==Cmd::BindVertexStreams)canonical=experimental_layout::pool<VertexStream>().resolve(cmd.a[4],cmd.n);
+            if(!canonical)fatal("Supplied immutable layout row invalid");
+        }
+        if(canonical&&identities==2){
+            auto expected=cb->raw_layouts;
+            const bool original=expected.observe(cmd,blob,size,stride,early);
+            raw_duplicate=cb->raw_layouts.observe_immutable(cmd,blob,size,stride,early,canonical);
+            if(original!=raw_duplicate||expected.revision(0)!=cb->raw_layouts.revision(0)||expected.revision(1)!=cb->raw_layouts.revision(1))fatal("Canonical layout identity differs from original raw bytes");
+            static thread_local uint64_t checked=0;if(++checked==1||checked%100000==0)log("Native layout identities verified: %llu",(unsigned long long)checked);
+        }else if(canonical)raw_duplicate=cb->raw_layouts.observe_immutable(cmd,blob,size,stride,early,canonical);
+        else raw_duplicate=cb->raw_layouts.observe(cmd,blob,size,stride,early);
+        if(cmd.op==Cmd::BindVertexAttribs||cmd.op==Cmd::BindVertexStreams){
+            const unsigned kind=cmd.op==Cmd::BindVertexStreams?1:0;
+            const auto revision=cb->raw_layouts.revision(kind);
+            last_packed_record={cb,guest,revision,kind};
+            if(packed_candidate.state){
+                if(packed_candidate.state!=cb||packed_candidate.guest!=guest||packed_candidate.kind!=kind||packed_candidate.revision!=revision||!raw_duplicate)
+                    fatal("Native packed layout differs from original raw duplicate decision");
+                static thread_local uint64_t checked=0;++checked;
+                if(checked==1||checked%100000==0)log("Native packed layout original duplicates verified: %llu",(unsigned long long)checked);
+            }
+        }else if(packed_candidate.state)fatal("Native packed layout proof used by unrelated command");
+
         if(dedup==1&&raw_duplicate)return;
     }
 
@@ -677,6 +758,32 @@ void record(uint64_t guest, Cmd cmd, const void* blob, size_t size) {
         if(std::memcmp(&expected,&cmd,sizeof cmd)||expected_size!=size||bool(expected_blob)!=bool(blob)||(blob&&size&&std::memcmp(expected_blob,blob,size)))fatal("Native command routing differs from original attachments");
         static std::atomic<uint64_t> checked{0};const auto n=++checked;if(n==1||n%100000==0)log("Native command routing: %llu byte comparisons passed",(unsigned long long)n);
     }else attach(cmd,blob,size,owned,routing!=0);
+    // Pool only an exact raw layout prefix. Optional native trailers retain
+    // their original blob storage and replay readers.
+    authenticate_layout_row(); // Attachments may replace the raw prefix or add a trailer.
+    bool immutable_layout=false;
+    const uint8_t* immutable_bytes=nullptr;const void* immutable_identity=nullptr;
+    const int immutable_mode=experimental_layout::mode();
+    if(immutable_mode&&(cmd.op==Cmd::BindVertexAttribs||cmd.op==Cmd::BindVertexStreams)&&
+       cmd.n&&cmd.n<=32&&blob&&((!cmd.a[3]&&!cmd.a[4])||cmd.a[3]==experimental_layout::command_tag)&&!cmd.a[5]&&!cmd.a[6]){
+        const bool attributes=cmd.op==Cmd::BindVertexAttribs;
+        const size_t expected=size_t(cmd.n)*(attributes?sizeof(VertexAttrib):sizeof(VertexStream));
+        if(size==expected){
+            uint32_t id=0;
+            if(attributes){static thread_local experimental_layout::Front<VertexAttrib> front;
+                const auto* row=cmd.a[3]==experimental_layout::command_tag?experimental_layout::pool<VertexAttrib>().resolve(cmd.a[4],cmd.n):experimental_layout::pool<VertexAttrib>().intern(cmd.n,blob,&front);
+                if(row){id=row->id;immutable_bytes=reinterpret_cast<const uint8_t*>(row->values.data());immutable_identity=row;}
+            }else {static thread_local experimental_layout::Front<VertexStream> front;
+                const auto* row=cmd.a[3]==experimental_layout::command_tag?experimental_layout::pool<VertexStream>().resolve(cmd.a[4],cmd.n):experimental_layout::pool<VertexStream>().intern(cmd.n,blob,&front);
+                if(row){id=row->id;immutable_bytes=reinterpret_cast<const uint8_t*>(row->values.data());immutable_identity=row;}
+            }
+            if(id){
+                cmd.a[3]=experimental_layout::command_tag;cmd.a[4]=id;immutable_layout=true;
+                if(immutable_mode==2)experimental_layout::recorded(attributes?0:1,id);
+                // Logical blobs/counts remain identical; only their owned storage changes.
+            }
+        }
+    }
     if (blob) {
         static const bool reuse93 = [] { const char* e = std::getenv("CATHERINE_PARALLEL93"); return !(e && e[0] == '0'); }();
         auto& blobs = cb->recording->blobs;
@@ -684,8 +791,13 @@ void record(uint64_t guest, Cmd cmd, const void* blob, size_t size) {
         const uint32_t op = uint32_t(cmd.op);
         auto append_blob = [&] {
             const uint32_t index = uint32_t(cb->blob_count++);
-            if (index < blobs.size()) blobs[index].assign(p, p + size);
-            else blobs.emplace_back(p, p + size);
+            if(immutable_layout&&immutable_mode!=2){
+                if(index>=blobs.size())blobs.emplace_back();
+                blobs[index].borrow(immutable_bytes,size,immutable_identity);
+            }else {
+                if (index < blobs.size()) blobs[index].assign(p, p + size);
+                else blobs.emplace_back(p, p + size);
+            }
             return index;
         };
         if (reuse93 && op < 64) {
@@ -720,7 +832,8 @@ void record(uint64_t guest, Cmd cmd, const void* blob, size_t size) {
     }
     if (cmd.op == Cmd::CallList || cmd.op == Cmd::BindDeferred)
         cb->recording->deferred_captures.push_back({cmd.op,cmd.n,cmd.mask,cmd.a[0]});
-    cb->recording->cmds.push_back(cmd);
+    if (!(record_accounting() && small_bindings::mode() && small_bindings::append(cb->recording->cmds,cb->recording->small_binding_oracle,cmd,small_bindings::mode())))
+        cb->recording->cmds.push_back(cmd);
     if(dispatch_metadata_mode()) {
         if(cmd.op==Cmd::DispatchCompute)++cb->recording->own_dispatches;
         else if(cmd.op==Cmd::CallList)cb->recording->calls.push_back(cmd.a[0]);

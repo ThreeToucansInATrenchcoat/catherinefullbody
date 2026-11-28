@@ -38,7 +38,7 @@ struct InputProfile {
 // Inherit P1's legacy fields so existing graphics/settings clients retain their ABI.
 struct HostSettings : InputProfile {
     int fps = 60;
-    bool fullscreen = false;
+    bool fullscreen = true;
     int window_height = 0;
     int anti_aliasing = 0;
     int movie_interpolation = 0;
@@ -50,6 +50,7 @@ struct HostSettings : InputProfile {
     bool triple_buffering = false;
     bool alt_build_mode = false;
     int internal_upscaling = 1; // Off / Auto / 1080p / 1440p / 2160p
+    int aspect_ratio = 0; // INI-only: Auto / 16:9 / 21:9 / 32:9; restart required.
 };
 inline InputProfile& input_profile(HostSettings& settings,unsigned player) {
     return player ? settings.player2 : static_cast<InputProfile&>(settings);

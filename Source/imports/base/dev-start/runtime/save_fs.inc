@@ -17,22 +17,174 @@ static struct {
     unsigned mode;
 } save_files[SAVE_FILE_COUNT];
 static SRWLOCK save_lock = SRWLOCK_INIT;
-#ifndef _WIN32
-void catherine_linux_freeze_saves(void) {
-    // Retain the lock until process exit so no guest thread can modify a
-    // save after the final flush. Other save operations use this same lock.
-    AcquireSRWLockExclusive(&save_lock);
-    for (unsigned i = 0; i < SAVE_FILE_COUNT; ++i) {
-        if (save_files[i].handle && (save_files[i].mode & 2))
-            FlushFileBuffers(save_files[i].handle);
-    }
-}
-#endif
+static int progress_commit_locked(void);
 #ifdef _WIN32
 #include "dev_save.inc"
 #else
 #include "C:/catherine/recomp/Source/platform/dev_save_linux.inc"
 #endif
+
+
+/* These are the native SaveLoad container and the Game object's shared system
+   payload. The twenty independent 0x8000-byte campaign slots precede it. */
+enum { PROGRESS_OFFSET = 0xc8000, PROGRESS_SIZE = 0x9810, SAVE_SIZE = 0xd2000 };
+static const unsigned char *progress_owner;
+static unsigned char progress_base[PROGRESS_SIZE], progress_sample[PROGRESS_SIZE];
+static int progress_dirty;
+static unsigned progress_temp_id;
+static uint64_t progress_next_try;
+
+/* PC Config owns the preference bytes game+0x2f4..0x301. Only a native system
+   save may rewrite those on disk. Capturing a settings preview must not do so. */
+static void progress_copy(unsigned char *to, const unsigned char *from) {
+    memcpy(to, from, 0x2f4 - 8);
+    memcpy(to + 0x302 - 8, from + 0x302 - 8, PROGRESS_SIZE - (0x302 - 8));
+}
+
+void catherine_progress_loaded(const unsigned char *record) {
+    AcquireSRWLockExclusive(&save_lock);
+    if (!dev_save_active && !progress_owner && record) {
+        progress_owner = record;
+        memcpy(progress_base, record, PROGRESS_SIZE);
+        memcpy(progress_sample, record, PROGRESS_SIZE);
+    }
+    ReleaseSRWLockExclusive(&save_lock);
+}
+
+static void progress_sample_locked(void) {
+    progress_copy(progress_sample, progress_owner);
+    progress_dirty = memcmp(progress_sample, progress_base, PROGRESS_SIZE) != 0;
+}
+
+/* Merge only edits earned since our last commit. Independent flags can share
+   a byte; retain other bits already set on disk by another native save. */
+static int progress_merge(unsigned char *disk) {
+    int changed = 0;
+    for (unsigned i = 0; i < PROGRESS_SIZE; ++i) {
+        unsigned char mask = progress_sample[i] ^ progress_base[i];
+        if (!mask) continue;
+        unsigned char next = i < 0x60 ?
+            (disk[i] & ~mask) | (progress_sample[i] & mask) : progress_sample[i];
+        if (disk[i] != next) {
+            disk[i] = next;
+            changed = 1;
+        }
+    }
+    return changed;
+}
+
+/* Caller holds save_lock. Replace a sibling temp only after the complete
+   original container has been read and the replacement durably flushed. */
+static int progress_commit_locked(void) {
+    if (!progress_dirty || dev_save_active) return 1;
+    for (unsigned i = 0; i < SAVE_FILE_COUNT; ++i)
+        if (save_files[i].handle) return 0;
+#ifdef _WIN32
+    DWORD share = FILE_SHARE_READ | FILE_SHARE_DELETE;
+    unsigned long pid = GetCurrentProcessId();
+#else
+    DWORD share = 0;
+    unsigned long pid = (unsigned long)getpid();
+#endif
+    HANDLE original = CreateFileA("save.dat", GENERIC_READ, share, NULL, OPEN_EXISTING,
+                                  FILE_FLAG_OPEN_REPARSE_POINT, NULL);
+    if (original == INVALID_HANDLE_VALUE) return 0;
+    unsigned char *container = NULL;
+    LARGE_INTEGER size;
+    BY_HANDLE_FILE_INFORMATION info;
+    DWORD n = 0;
+    int ok = 0;
+    if (!GetFileInformationByHandle(original, &info) ||
+        (info.dwFileAttributes & (FILE_ATTRIBUTE_DIRECTORY | FILE_ATTRIBUTE_REPARSE_POINT)) ||
+        info.nNumberOfLinks != 1 || !GetFileSizeEx(original, &size) || size.QuadPart != SAVE_SIZE)
+        goto finish;
+    container = malloc(SAVE_SIZE);
+    if (!container || !ReadFile(original, container, SAVE_SIZE, &n, NULL) || n != SAVE_SIZE)
+        goto finish;
+    if (!progress_merge(container + PROGRESS_OFFSET)) {
+        ok = 1;
+        goto finish;
+    }
+    char temporary[96];
+    snprintf(temporary, sizeof temporary, "save.dat.progress-%lu-%u.tmp", pid, ++progress_temp_id);
+    HANDLE output = CreateFileA(temporary, GENERIC_WRITE, 0, NULL, CREATE_NEW,
+                                FILE_ATTRIBUTE_NORMAL, NULL);
+    if (output == INVALID_HANDLE_VALUE) goto finish;
+    ok = WriteFile(output, container, SAVE_SIZE, &n, NULL) && n == SAVE_SIZE && FlushFileBuffers(output);
+    if (!CloseHandle(output)) ok = 0;
+    CloseHandle(original);
+    original = INVALID_HANDLE_VALUE;
+#ifdef _WIN32
+    if (ok) ok = MoveFileExA(temporary, "save.dat", MOVEFILE_REPLACE_EXISTING | MOVEFILE_WRITE_THROUGH);
+#else
+    if (ok) ok = rename(temporary, "save.dat") == 0;
+    if (ok) {
+        int directory = open(".", O_RDONLY | O_DIRECTORY | O_CLOEXEC);
+        ok = directory >= 0 && fsync(directory) == 0;
+        if (directory >= 0) close(directory);
+    }
+#endif
+    if (!ok) DeleteFileA(temporary);
+finish:
+    free(container);
+    if (original != INVALID_HANDLE_VALUE) CloseHandle(original);
+    if (ok) {
+        memcpy(progress_base, progress_sample, PROGRESS_SIZE);
+        progress_dirty = 0;
+    }
+    return ok;
+}
+
+/* Called on the guest root-update thread, after the previous update has
+   finished. The window thread only sees this completed copy on close. */
+void catherine_progress_frame(const unsigned char *record) {
+    AcquireSRWLockExclusive(&save_lock);
+    if (record && record == progress_owner && !dev_save_active) {
+        progress_sample_locked();
+        if (progress_dirty) {
+            uint64_t now = GetTickCount64();
+            if (now >= progress_next_try) {
+                progress_next_try = now + 5000;
+                progress_commit_locked();
+            }
+        }
+    }
+    ReleaseSRWLockExclusive(&save_lock);
+}
+
+/* A slot save stages an entire container. Put the current shared progress into
+   its native cache before it starts writing, even if disk was newer than the
+   cache. A system reread must likewise see changes from this very update. */
+void catherine_progress_prepare(unsigned char *slot_system) {
+    AcquireSRWLockExclusive(&save_lock);
+    if (progress_owner && !dev_save_active) {
+        progress_sample_locked();
+        if (slot_system) progress_copy(slot_system, progress_sample);
+        else progress_commit_locked();
+    }
+    ReleaseSRWLockExclusive(&save_lock);
+}
+
+/* A sharing violation or a full disk can prevent the commit before a native
+   reread. Keep pending unlocks in the returned record until a retry succeeds. */
+void catherine_progress_after_read(unsigned char *record) {
+    AcquireSRWLockExclusive(&save_lock);
+    if (progress_dirty && !dev_save_active) progress_merge(record);
+    ReleaseSRWLockExclusive(&save_lock);
+}
+
+void catherine_freeze_saves(void) {
+    AcquireSRWLockExclusive(&save_lock);
+    for (unsigned i = 0; i < SAVE_FILE_COUNT; ++i) {
+        if (save_files[i].handle) {
+            if (save_files[i].mode & 2) FlushFileBuffers(save_files[i].handle);
+            CloseHandle(save_files[i].handle);
+            save_files[i].handle = NULL;
+        }
+    }
+    if (!progress_commit_locked()) fputs("Could not save pending system progress on exit.\n", stderr);
+    /* Retain the lock until process exit, including across guest threads. */
+}
 
 static unsigned save_result(DWORD error) {
     switch (error) {
