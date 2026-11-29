@@ -64,7 +64,7 @@ Piano menu and gameplay captured at 3840×2160 with all the bells and whistles.
 
 3. Setup builds `assets.pak`, then generates the Vulkan shaders.
 
-One executable supports Western, Japanese and Chinese/Korean assets. Setup identifies extracted versions using file sizes and small content fingerprints. When several complete source sets are available, it prefers Western with update 1.0.1, then Japanese, then Chinese/Korean. Existing packages are confirmed against their manifest and a small RomFS block. Launch `Catherine Japanese.cmd` / `--profile japanese` or `Catherine Asian.cmd` / `--profile asian` to choose a secondary profile (`./catherine --profile japanese` or `--profile asian` on Linux). Profiles share the executable and bundled resources, with separate asset packages, saves and settings. `assets-packages.json` tracks each package independently.
+One executable supports Western, Japanese and Chinese/Korean assets. Setup identifies extracted versions using file sizes and small content fingerprints. 
 
 For the Western version of the game, the update must be unpacked with the main game. 
 
