@@ -268,7 +268,7 @@ void set_vulkan_dynamic(VkCommandBuffer cb, VkViewport vp, VkRect2D sc,
     if(g_pass.color_count && g_pass_images[0])
         screen_effect_quality::raster(*g_pass_images[0],vp,sc,g_state.has_viewport,g_state.has_scissor);
     // The wide world camera already preserves the original centre view.
-    // The cabinet and piano menu keep their authored 16:9 picture.
+    // Constrained authored scenes, including the cabinet, keep their 16:9 picture.
     if (g_authored_picture.width) {
         const int64_t left=std::max<int64_t>(sc.offset.x,g_authored_picture.x);
         const int64_t right=std::min<int64_t>(int64_t(sc.offset.x)+sc.extent.width,
@@ -573,8 +573,8 @@ void begin_rendering(VkCommandBuffer cb, const Targets& t, bool allow_msaa = tru
     g_pass = t;
     g_pass_extent = extent;
     g_authored_picture={};
-#if defined(__linux__) && !defined(__ANDROID__)
-    // Linux fits the selected aspect at presentation, including the piano scene.
+#if defined(_WIN32) || (defined(__linux__) && !defined(__ANDROID__))
+    // Desktop platforms fit the selected aspect at presentation, including piano.
     constexpr bool constrain_piano=false;
 #else
     const bool constrain_piano=catherine_ui_canvas_piano()!=0;
