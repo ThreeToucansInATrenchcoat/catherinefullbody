@@ -11,7 +11,7 @@ def main():
  assert all(p.is_file()for p in files)
  defaults=ROOT/'Source/resources/catherine-settings.ini'
  config=configparser.ConfigParser();config.read(defaults,encoding='utf-8')
- for key,value in dict(Fps='60',Fullscreen='1',WindowHeight='0',devmenu='false',DepthOfFieldScale='Auto',Supersampling='0',AnisotropicFiltering='1',AnisotropicFilteringLevel='16',ShadowFiltering='1',ShadowResolution='Auto').items():
+ for key,value in dict(Fps='60',Fullscreen='1',WindowHeight='0',devmenu='false',DepthOfFieldScale='Auto',Supersampling='0',AnisotropicFiltering='1',AnisotropicFilteringLevel='16',ShadowFiltering='1',ShadowResolution='Auto',DistortionFilter='1').items():
   assert config['Catherine'][key]==value,('Unexpected release default',key)
  default_names=['catherine-settings.ini','Japanese/catherine-settings.ini','Asian/catherine-settings.ini']
  default_payloads={name:defaults.read_bytes().replace(b'TextLanguage=en',b'TextLanguage=zh-TW') if name.startswith('Asian/') else defaults.read_bytes() for name in default_names}

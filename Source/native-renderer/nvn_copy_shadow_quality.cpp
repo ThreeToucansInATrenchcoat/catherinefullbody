@@ -19,6 +19,7 @@
 #include "native_transfers.h"
 #include "C:/catherine/native-gpu-experiment/Source/shadow_quality.h"
 #include "C:/catherine/recomp/Source/native-renderer/screen_effect_quality.h"
+#include "C:/catherine/recomp/Source/native-renderer/nightmare_distortion_filter.h"
 
 namespace nx::nvn {
 
@@ -163,6 +164,10 @@ void copy_buffer_to_texture(VkCommandBuffer cb, const Cmd& cmd, const CmdList& l
 
     image = ensure_contents(cb, cmd.a[1]);
     if (!image) return;
+    const bool complete_base=!level && !x && !y && !slice && depth==1 &&
+        uint32_t(width)==image->width && uint32_t(height)==image->height;
+    if(apply_nightmare_distortion_filter(*image,packed,packed_size,format,level,complete_base) && bc)
+        bc_decode(format,packed,width,height,depth,staging.ptr);
     // Complete mip writes belong to the immutable localized atlas identified
     // by level zero. Keep that identity, then refresh its complete mip chain.
     const bool localized_mip=image->controller_art_id>=0x10000u && level>0 && unsigned(level)<image->levels &&

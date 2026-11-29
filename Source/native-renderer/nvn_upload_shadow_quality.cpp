@@ -13,6 +13,7 @@
 #include "platform.h"
 #include "C:/catherine/native-gpu-experiment/Source/shadow_quality.h"
 #include "C:/catherine/recomp/Source/native-renderer/screen_effect_quality.h"
+#include "C:/catherine/recomp/Source/native-renderer/nightmare_distortion_filter.h"
 
 namespace nx::nvn {
 
@@ -202,8 +203,10 @@ void upload_texture(VkCommandBuffer cb, const Texture& t, GpuImage& img) {
         }
         r.bufferOffset = u.offset;
         if (!copies_fit(t, &r, 1, u.offset, staged, bw, bh, host_bytes)) return clear_image(cb, img);
-        if (!widen && r.bufferRowLength == img.width)
+        if (!widen && r.bufferRowLength == img.width) {
+            apply_nightmare_distortion_filter(img,u.ptr,staged,t.format);
             controller_art_identify(img, u.ptr, staged);
+        }
         transition(cb, img, VK_IMAGE_LAYOUT_TRANSFER_DST_OPTIMAL);
         p_vkCmdCopyBufferToImage(cb, u.buffer, img.image, VK_IMAGE_LAYOUT_TRANSFER_DST_OPTIMAL, 1, &r);
         return;
@@ -215,6 +218,7 @@ void upload_texture(VkCommandBuffer cb, const Texture& t, GpuImage& img) {
             (unsigned long long)t.storage_size);
         return;
     }
+    apply_nightmare_distortion_filter(img,linear.data(),linear.size(),t.format);
     if (!decode) controller_art_identify(img, linear.data(), linear.size());
     if (decode) {  // every level's blocks -> texels, tightly packed, then copied as an uncompressed image
         uint32_t tb = bc_decoded_bytes(t.format), slices = img.view_type == VK_IMAGE_VIEW_TYPE_3D ? layers : img.layers;

@@ -252,3 +252,9 @@ ShadowFiltering=1 uses the wider filter; 0 retains the original shadow filter.
 Supersampling=0 is Off by default. Set 1 to double both internal dimensions and
 downsample: 4K becomes an 8K render, with four times as many pixels. Start with
 AntiAliasing=0 when comparing this option. Per-sample shading remains disabled.
+
+
+DistortionFilter=1 keeps the original nightmare edge distortion (default).
+Set DistortionFilter=0 under [Catherine] to remove it from nightmare puzzles
+and landings. Restart after editing. This setting works with all three asset
+profiles and does not modify assets.pak or the regional asset packages.

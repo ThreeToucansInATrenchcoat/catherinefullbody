@@ -136,7 +136,7 @@ std::filesystem::path settings_path() {
 struct Ini : std::map<std::string, std::map<std::string, std::string>> {
     bool native_gpu_hint = false;
     bool black_bar_ultrawide_hint = false, aspect_ratio_hint = false;
-    bool anisotropic_hint = false, anisotropic_level_hint = false, dof_hint = false, shadow_filter_hint = false, supersampling_hint = false;
+    bool anisotropic_hint = false, anisotropic_level_hint = false, dof_hint = false, shadow_filter_hint = false, supersampling_hint = false, distortion_filter_hint = false;
 };
 
 std::string lower(std::string text) {
@@ -193,6 +193,7 @@ Ini read_ini(const std::filesystem::path& path) {
                 ini.anisotropic_level_hint |= hint.starts_with("anisotropicfilteringlevel:");
                 ini.dof_hint |= hint.starts_with("depthoffieldscale:");
                 ini.shadow_filter_hint |= hint.starts_with("shadowfiltering:");
+                ini.distortion_filter_hint |= hint.starts_with("distortionfilter:");
                 ini.supersampling_hint |= hint.starts_with("supersampling:");
             }
             const auto equals = hint.find('=');
@@ -346,6 +347,7 @@ HostSettings load_settings(const Ini& ini) {
     const int dof_scale=number("DepthOfFieldScale",0);
     if(dof_scale>=0 && dof_scale<=100)settings.depth_of_field_scale=dof_scale;
     settings.shadow_filtering=boolean(value("ShadowFiltering"),true);
+    settings.distortion_filter=boolean(value("DistortionFilter"),true);
     settings.supersampling=boolean(value("Supersampling"),false);
     if (valid_movie_interpolation(movie)) settings.movie_interpolation = movie;
     if (prompts >= 0 && prompts <= 4) settings.button_prompts = prompts;
@@ -471,6 +473,9 @@ bool write_settings(const std::filesystem::path& path, const HostSettings& value
         << "\n; ShadowFiltering: true (default) uses a wider 3x3 shadow comparison filter."
         << "\n; false uses the original shadow filter and costs less GPU time. Restart required."
         << "\nShadowFiltering=" << int(value.shadow_filtering)
+        << "\n; DistortionFilter: 1=original nightmare edge distortion (default), 0=remove it."
+        << "\n; Applies to nightmare puzzles and landings. Restart after editing this INI option."
+        << "\nDistortionFilter=" << int(value.distortion_filter)
         << "\n; Supersampling: 0=Off (default), 1=double internal width and height, then downsample."
         << "\n; Four times as many pixels: 4K becomes 8K. Uses more GPU time and memory. Restart required."
         << "\nSupersampling=" << int(value.supersampling)
@@ -560,6 +565,7 @@ struct RuntimeSettings {
     std::atomic<int> anisotropic_filtering_level{values.anisotropic_filtering_level};
     const int depth_of_field_scale=values.depth_of_field_scale;
     const bool shadow_filtering=values.shadow_filtering;
+    const bool distortion_filter=values.distortion_filter;
     const bool supersampling=values.supersampling;
     std::atomic<int> button_prompts{values.button_prompts};
     std::atomic<bool> swap_sticks{values.swap_sticks};
@@ -579,9 +585,10 @@ struct RuntimeSettings {
            field(initial_ini(path),"Catherine","AnisotropicFilteringLevel").empty() ||
            field(initial_ini(path),"Catherine","DepthOfFieldScale").empty() ||
            field(initial_ini(path),"Catherine","ShadowFiltering").empty() ||
+           field(initial_ini(path),"Catherine","DistortionFilter").empty() ||
            field(initial_ini(path),"Catherine","Supersampling").empty() ||
            !initial_ini(path).anisotropic_hint || !initial_ini(path).anisotropic_level_hint ||
-           !initial_ini(path).dof_hint || !initial_ini(path).shadow_filter_hint || !initial_ini(path).supersampling_hint ||
+           !initial_ini(path).distortion_filter_hint || !initial_ini(path).dof_hint || !initial_ini(path).shadow_filter_hint || !initial_ini(path).supersampling_hint ||
            !initial_ini(path).black_bar_ultrawide_hint || !initial_ini(path).aspect_ratio_hint) &&
            !write_settings(path,values,devmenu,native,intros,native_gpu_skinning,shadow_resolution,black_bar_ultrawide))
             std::fprintf(stderr,"Could not initialize NativeGpuSkinning in catherine-settings.ini\n");
@@ -786,6 +793,7 @@ int requested_post_anti_aliasing() {
 int requested_anisotropic_filtering() {return runtime().anisotropic_filtering.load(std::memory_order_acquire);}
 int requested_anisotropic_filtering_level() {return runtime().anisotropic_filtering_level.load(std::memory_order_acquire);}
 bool requested_shadow_filtering() {return runtime().shadow_filtering;}
+bool requested_distortion_filter() {return runtime().distortion_filter;}
 bool requested_supersampling() {return runtime().supersampling;}
 int button_prompt_style(){return runtime().button_prompts.load(std::memory_order_acquire);}
 

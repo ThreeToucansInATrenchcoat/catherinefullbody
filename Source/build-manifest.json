@@ -8389,7 +8389,10 @@
         "C:/catherine/recomp/Source/native-renderer/selected-vfs.json",
         "C:/catherine/recomp/Source/native-renderer/native_immutable_layout.h",
         "C:/catherine/recomp/Source/native-renderer/screen_effect_quality.h",
-        "C:/catherine/recomp/Source/imports/base/guest-timing/include/catherine_refresh.h"
+        "C:/catherine/recomp/Source/imports/base/guest-timing/include/catherine_refresh.h",
+        "C:/catherine/recomp/Source/native-renderer/nightmare_distortion_filter.h",
+        "C:/catherine/recomp/Source/imports/graphics/src/distortion_filter_policy.h",
+        "C:/catherine/recomp/Source/imports/base/guest-timing/include/catherine_settings_win.h"
       ]
     },
     {
@@ -10952,7 +10955,10 @@
         "C:/catherine/recomp/Source/native-renderer/selected-vfs.json",
         "C:/catherine/recomp/Source/native-renderer/native_immutable_layout.h",
         "C:/catherine/recomp/Source/native-renderer/screen_effect_quality.h",
-        "C:/catherine/recomp/Source/imports/base/guest-timing/include/catherine_refresh.h"
+        "C:/catherine/recomp/Source/imports/base/guest-timing/include/catherine_refresh.h",
+        "C:/catherine/recomp/Source/native-renderer/nightmare_distortion_filter.h",
+        "C:/catherine/recomp/Source/imports/graphics/src/distortion_filter_policy.h",
+        "C:/catherine/recomp/Source/imports/base/guest-timing/include/catherine_settings_win.h"
       ]
     },
     {

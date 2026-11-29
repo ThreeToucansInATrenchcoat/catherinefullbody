@@ -32,6 +32,13 @@ def main():
                  if (BUILD / name).is_file()}
     try:
         INI.write_text("[Catherine]\n")
+        for value,expected in [(None,1),(0,0),(1,1),("true",1),("FALSE",0),(2,1),(-1,1),("bad",1)]:
+            INI.write_text("[Catherine]\n"+("DistortionFilter="+str(value)+"\n" if value is not None else ""))
+            check("distortion-filter-"+str(expected));assert load()["Catherine"].getboolean("DistortionFilter")==bool(expected)
+            assert "DistortionFilter: 1=original nightmare edge distortion" in INI.read_text()
+            check("distortion-filter-"+str(expected))
+        text=INI.read_text();INI.write_text("\n".join(line for line in text.splitlines() if not line.startswith("; DistortionFilter:"))+"\n")
+        check("distortion-filter-1");assert "DistortionFilter:" in INI.read_text()
         for value,expected in [(None,0),(0,0),(1,1),("true",1),("false",0),(2,0),("bad",0)]:
             INI.write_text("[Catherine]\n"+("Supersampling="+str(value)+"\n" if value is not None else ""))
             check("supersampling-"+str(expected));assert load()["Catherine"].getboolean("Supersampling")==bool(expected)

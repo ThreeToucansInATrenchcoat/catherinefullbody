@@ -24,6 +24,7 @@ struct GpuImage {
     // Given texels by nvnTextureWriteTexels: those never reach guest memory here, so it is not uploaded from there
     // again (a pool flush over it wiped the light probes' direction map, docs/nvn/DEBUG.md #49).
     bool texels = false;
+    bool nightmare_distortion = false; // Recognized immutable displacement map; includes later mip writes.
     uint32_t controller_art_id = 0;  // exact immutable PC prompt/tutorial identity; zero for ordinary images
     uint64_t controller_art_version = 0;
     VkComponentMapping swizzle{};  // for sampling (attachment views stay identity)

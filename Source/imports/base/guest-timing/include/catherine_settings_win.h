@@ -55,6 +55,7 @@ struct HostSettings : InputProfile {
     int anisotropic_filtering = 1; // INI-only: Off / Auto / manual level.
     int anisotropic_filtering_level = 16;
     int depth_of_field_scale = 0; // Auto: half below 1440p, full at 1440p+; or explicit percent. Restart required.
+    bool distortion_filter = true; // Nightmare edge distortion; INI-only, restart required.
     bool shadow_filtering = true; // Wider comparison filter; restart required.
     bool supersampling = false; // Double both internal dimensions; restart required.
 };
@@ -85,6 +86,7 @@ int requested_post_anti_aliasing();
 int requested_anisotropic_filtering();
 int requested_anisotropic_filtering_level();
 bool requested_shadow_filtering();
+bool requested_distortion_filter();
 bool requested_supersampling();
 int button_prompt_style();
 bool store_host_settings(const HostSettings& value, bool explicit_fps = false);

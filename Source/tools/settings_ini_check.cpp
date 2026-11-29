@@ -62,7 +62,14 @@ int main(int argc, char** argv) {
         assert(std::string(catherine_text_language_code())=="en-US");
         return 0;
     }
-    if(mode.rfind("supersampling-",0)==0) {
+    if(mode.rfind("distortion-filter-",0)==0) {
+        const bool expected=mode.back()=='1';
+        assert(s.distortion_filter==expected && requested_distortion_filter()==expected);
+        begin_config_settings();s.distortion_filter=!expected;assert(store_host_settings(s));
+        assert(requested_distortion_filter()==expected);
+        assert(end_config_settings());assert(host_settings().distortion_filter==expected);
+        assert(store_host_settings(host_settings()));return 0;
+    } else if(mode.rfind("supersampling-",0)==0) {
         const bool expected=mode.back()=='1';
         assert(s.supersampling==expected && requested_supersampling()==expected);
         for(unsigned height:{720u,1080u,1440u,2160u})assert(supersampled_height(height,expected)==(expected?height*2:height));
