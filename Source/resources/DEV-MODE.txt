@@ -9,7 +9,7 @@ Press F8 to open or close the developer picker. You can also start with
 "Catherine DEV.cmd" on Windows or ./"Catherine DEV.sh" on Linux to open the
 picker at startup. Developer mode must be enabled in the INI first.
 
-Keep dev-checkpoints.pak beside Catherine.exe (Windows) or catherine (Linux).
+Developer checkpoints are built into the executable.
 It supplies the checkpoints required for direct puzzle, bar, landing and room
 loading. CUTSCENES.txt and cutscene-catalog.json list the available cutscenes.
 You still need assets prepared from your own game and update files.

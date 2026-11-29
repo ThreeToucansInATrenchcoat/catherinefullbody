@@ -358,6 +358,25 @@ void interpolation_to_bgra(const uint8_t* nv12, uint8_t* bgra, uint32_t width, u
     }
 }
 
+#ifndef _WIN32
+// Skip blending across large image changes so cuts retain their original timing.
+bool interpolation_can_blend(const InterpolationJob& job) {
+    const size_t luma = size_t(job.width) * job.height;
+    unsigned difference = 0;
+    unsigned samples = 0;
+    for (size_t i = 0; i < luma; i += 67, ++samples)
+        difference += std::abs(int(job.left[i]) - int(job.right[i]));
+    return difference < samples * 36;
+}
+
+void interpolation_blend(const InterpolationJob& job, unsigned phase, uint8_t* output) {
+    const unsigned right = (256 * phase + job.intervals / 2) / job.intervals;
+    const unsigned left = 256 - right;
+    for (size_t i = 0; i < job.left.size(); ++i)
+        output[i] = uint8_t((job.left[i] * left + job.right[i] * right + 128) >> 8);
+}
+#endif
+
 #ifdef _WIN32
 unsigned __stdcall
 #else
@@ -389,11 +408,9 @@ run_interpolation_worker(void* argument) {
         std::error_code path_error;
         const auto path = std::filesystem::read_symlink("/proc/self/exe", path_error).parent_path() /
                           "libCatherineInterpolation.so";
-        if (path_error) return 0;
-        void* module = dlopen(path.c_str(), RTLD_NOW | RTLD_LOCAL);
-        if (!module) return 0;
-        auto symbol = [module](const char* name) { return dlsym(module, name); };
-        auto unload = [module] { dlclose(module); };
+        void* module = path_error ? nullptr : dlopen(path.c_str(), RTLD_NOW | RTLD_LOCAL);
+        auto symbol = [module](const char* name) { return module ? dlsym(module, name) : nullptr; };
+        auto unload = [module] { if (module) dlclose(module); };
 #endif
         using Open = void* (*)();
         using Begin = int (*)(void*, const uint8_t*, const uint8_t*, uint32_t, uint32_t, unsigned);
@@ -403,19 +420,18 @@ run_interpolation_worker(void* argument) {
         auto begin = reinterpret_cast<Begin>(symbol("catherine_interpolation_begin_nv12"));
         auto frame = reinterpret_cast<Frame>(symbol("catherine_interpolation_frame_nv12"));
         auto close = reinterpret_cast<Close>(symbol("catherine_interpolation_close"));
-        if (!open || !begin || !frame || !close) {
-            std::fprintf(stderr, "Catherine interpolation backend has an incompatible interface\n");
-            unload();
-            return 0;
-        }
-        void* context = open();
+        void* context = open && begin && frame && close ? open() : nullptr;
         if (!context) {
-            std::fprintf(stderr, "Catherine interpolation backend could not initialize\n");
             unload();
+#ifdef _WIN32
+            std::fprintf(stderr, "Catherine interpolation backend could not initialize\n");
             return 0;
+#else
+            std::fprintf(stderr, "Catherine interpolation backend ready (Linux frame blending)\n");
+#endif
+        } else {
+            std::fprintf(stderr, "Catherine interpolation backend ready\n");
         }
-
-        std::fprintf(stderr, "Catherine interpolation backend ready\n");
         worker.available.store(true, std::memory_order_release);
         for (;;) {
             std::unique_ptr<InterpolationJob> job;
@@ -424,12 +440,19 @@ run_interpolation_worker(void* argument) {
                 worker.work.wait(lock, [&] { return worker.pending != nullptr; });
                 job = std::move(worker.pending);
             }
-            if (interpolation_expired(*job) || begin(context, job->left.data(), job->right.data(), job->width,
-                                                    job->height, job->intervals) != 1) continue;
+            if (interpolation_expired(*job)) continue;
+#ifndef _WIN32
+            if (!context && !interpolation_can_blend(*job)) continue;
+#endif
+            if (context && begin(context, job->left.data(), job->right.data(), job->width,
+                                 job->height, job->intervals) != 1) continue;
             try {
                 std::vector<uint8_t> nv12(job->left.size());
                 for (unsigned phase = 1; phase < job->intervals && !interpolation_expired(*job); ++phase) {
-                    if (frame(context, phase, nv12.data()) != 1 || interpolation_expired(*job)) break;
+#ifndef _WIN32
+                    if (!context) interpolation_blend(*job, phase, nv12.data());
+#endif
+                    if ((context && frame(context, phase, nv12.data()) != 1) || interpolation_expired(*job)) break;
                     // Scene cuts can return an exact endpoint. Let the native clock cut to B itself.
                     if (!std::memcmp(nv12.data(), job->left.data(), nv12.size()) ||
                         !std::memcmp(nv12.data(), job->right.data(), nv12.size())) continue;

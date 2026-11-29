@@ -2,7 +2,7 @@
 from pathlib import Path
 import argparse,configparser,hashlib,json,re,time,zipfile
 ROOT=Path(__file__).resolve().parents[2]
-FILES=['SMAA-LICENSE.txt','Catherine.exe','Catherine Japanese.cmd','Catherine Asian.cmd','assets-required-jpn.json','assets-required-asian.json','assets-profiles.json','Catherine DEV.cmd','CatherineInterpolation.dll','open_svpflow.dll','svpflow1_vs.dll','svpflow2_vs.dll','open-svpflow-LICENSE.txt','dev-checkpoints.pak','DEV-MODE.txt','BUILD-INFO.txt','README.txt','recomplauncher.json','assets-required.json','INSTALL-ASSETS.txt','ASSET-TOOLS-LICENSES.txt','CUTSCENES.txt','cutscene-catalog.json']
+FILES=['SMAA-LICENSE.txt','Catherine.exe','Catherine Japanese.cmd','Catherine Asian.cmd','assets-required-jpn.json','assets-required-asian.json','assets-profiles.json','Catherine DEV.cmd','CatherineInterpolation.dll','open_svpflow.dll','svpflow1_vs.dll','svpflow2_vs.dll','open-svpflow-LICENSE.txt','DEV-MODE.txt','BUILD-INFO.txt','README.txt','recomplauncher.json','assets-required.json','INSTALL-ASSETS.txt','ASSET-TOOLS-LICENSES.txt','CUTSCENES.txt','cutscene-catalog.json']
 sha=lambda b:hashlib.sha256(b).hexdigest()
 def main():
  parser=argparse.ArgumentParser();parser.add_argument('--build-dir',type=Path,default=ROOT/'Build');args=parser.parse_args();build=args.build_dir.resolve()
@@ -16,11 +16,11 @@ def main():
  default_names=['catherine-settings.ini','Japanese/catherine-settings.ini','Asian/catherine-settings.ini']
  default_payloads={name:defaults.read_bytes().replace(b'TextLanguage=en',b'TextLanguage=zh-TW') if name.startswith('Asian/') else defaults.read_bytes() for name in default_names}
  assert(build/'recomplauncher.json').read_bytes()==(ROOT/'recomplauncher.json').read_bytes()
- for n in ['SMAA-LICENSE.txt','Catherine Japanese.cmd','Catherine Asian.cmd','assets-required-jpn.json','assets-required-asian.json','assets-profiles.json','dev-checkpoints.pak','DEV-MODE.txt','CUTSCENES.txt','cutscene-catalog.json','INSTALL-ASSETS.txt']:
+ for n in ['SMAA-LICENSE.txt','Catherine Japanese.cmd','Catherine Asian.cmd','assets-required-jpn.json','assets-required-asian.json','assets-profiles.json','DEV-MODE.txt','CUTSCENES.txt','cutscene-catalog.json','INSTALL-ASSETS.txt']:
   assert(build/n).read_bytes()==(ROOT/'Source/resources'/n).read_bytes(),('Stale release resource',n)
  catalog='\n'.join(p.read_text()for p in(ROOT/'Source/imports/base/dev-start/runtime').glob('*catalog.inc'))
  checkpoints=set(re.findall(r'"(checkpoints/[A-F0-9]{64}\.dat)","([A-F0-9]{64})"',catalog));assert len(checkpoints)==31
- with zipfile.ZipFile(build/'dev-checkpoints.pak')as archive:
+ with zipfile.ZipFile(ROOT/'Source/resources/dev-checkpoints.pak')as archive:
   assert archive.testzip()is None
   for name,expected in checkpoints:
    data=archive.read(name);assert len(data)==0xd2000 and sha(data).upper()==expected

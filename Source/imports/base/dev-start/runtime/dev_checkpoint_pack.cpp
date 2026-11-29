@@ -7,10 +7,10 @@
 #include <cerrno>
 #include <cstdlib>
 #include <fcntl.h>
-#include <sys/stat.h>
 #include <unistd.h>
 #include <openssl/sha.h>
 #endif
+#include <cstdint>
 #include <vector>
 #include <string>
 #include <cstdio>
@@ -20,7 +20,9 @@
 #define MINIZ_NO_STDIO
 #include "third_party/miniz/miniz.h"
 #include "dev_checkpoint_pack.h"
-#include "../../../../platform/launcher_paths.h"
+#ifndef _WIN32
+extern "C" const unsigned char catherine_dev_checkpoints_start[], catherine_dev_checkpoints_end[];
+#endif
 namespace {
 #ifdef _WIN32
 std::wstring temporary;
@@ -58,51 +60,36 @@ extern "C" int catherine_dev_checkpoint_materialize(const char*entry,const char*
  (void)fallback;catherine_dev_checkpoint_release();failure.clear();
  if(!entry||!expected||!out||cap<2)return fail("Invalid checkpoint package request.");
 #ifdef _WIN32
- wchar_t exe[32768];DWORD n=GetModuleFileNameW(nullptr,exe,32768);if(!n||n>=32768)return fail("Cannot locate the executable.");
- std::wstring path(exe,n);auto at=path.find_last_of(L"\\/");if(at==std::wstring::npos)return fail("Cannot locate the executable folder.");path.resize(at+1);path+=L"dev-checkpoints.pak";
- HANDLE f=CreateFileW(path.c_str(),GENERIC_READ,FILE_SHARE_READ,nullptr,OPEN_EXISTING,FILE_FLAG_OPEN_REPARSE_POINT,nullptr);
- if(f==INVALID_HANDLE_VALUE)return fail("Place dev-checkpoints.pak beside the executable.");
- BY_HANDLE_FILE_INFORMATION info{};LARGE_INTEGER size{};
- bool valid=GetFileInformationByHandle(f,&info)&&!(info.dwFileAttributes&(FILE_ATTRIBUTE_REPARSE_POINT|FILE_ATTRIBUTE_DIRECTORY))&&GetFileSizeEx(f,&size)&&size.QuadPart>0&&size.QuadPart<=16*1024*1024;
- std::vector<unsigned char> bytes(valid?(size_t)size.QuadPart:0);DWORD got=0;
- if(valid)valid=ReadFile(f,bytes.data(),(DWORD)bytes.size(),&got,nullptr)&&got==bytes.size();CloseHandle(f);
+ const HRSRC resource=FindResourceW(nullptr,L"CATHERINE_DEV_CHECKPOINTS",MAKEINTRESOURCEW(10));
+ const DWORD size=resource?SizeofResource(nullptr,resource):0;
+ const HGLOBAL loaded=size?LoadResource(nullptr,resource):nullptr;
+ const void* bytes=loaded?LockResource(loaded):nullptr;
 #else
- const auto pack_path=catherine_executable_root()/"dev-checkpoints.pak";
- int fd=open(pack_path.c_str(),O_RDONLY|O_NOFOLLOW|O_CLOEXEC|O_NONBLOCK);
- if(fd<0)return fail("Place dev-checkpoints.pak beside the executable.");
- struct stat info{};
- bool valid=fstat(fd,&info)==0 && S_ISREG(info.st_mode) && info.st_size>0 && info.st_size<=16*1024*1024;
- std::vector<unsigned char> bytes(valid?size_t(info.st_size):0);
- size_t offset=0;
- while(valid && offset<bytes.size()){
-  ssize_t count=read(fd,bytes.data()+offset,bytes.size()-offset);
-  if(count<0 && errno==EINTR)continue;
-  if(count<=0)valid=false;
-  else offset+=count;
- }
- close(fd);
+ const void* bytes=catherine_dev_checkpoints_start;
+ const size_t size=reinterpret_cast<uintptr_t>(catherine_dev_checkpoints_end)-
+                   reinterpret_cast<uintptr_t>(catherine_dev_checkpoints_start);
 #endif
- if(!valid)return fail("Invalid or oversized checkpoint package.");
- mz_zip_archive zip{};if(!mz_zip_reader_init_mem(&zip,bytes.data(),bytes.size(),0))return fail("Cannot read checkpoint ZIP package.");
+ if(!bytes||!size||size>16*1024*1024)return fail("Invalid embedded checkpoint package.");
+ mz_zip_archive zip{};if(!mz_zip_reader_init_mem(&zip,bytes,size,0))return fail("Cannot read embedded checkpoint ZIP package.");
  int index=mz_zip_reader_locate_file(&zip,entry,nullptr,0);mz_zip_archive_file_stat stat{};
- valid=mz_zip_reader_get_num_files(&zip)<=64&&index>=0&&mz_zip_reader_file_stat(&zip,index,&stat)&&stat.m_method==8&&stat.m_uncomp_size==0xd2000&&!stat.m_is_directory&&!stat.m_is_encrypted;
+ bool valid=mz_zip_reader_get_num_files(&zip)<=64&&index>=0&&mz_zip_reader_file_stat(&zip,index,&stat)&&stat.m_method==8&&stat.m_uncomp_size==0xd2000&&!stat.m_is_directory&&!stat.m_is_encrypted;
  std::vector<unsigned char> save(valid?0xd2000:0);
  if(valid)valid=mz_zip_reader_extract_to_mem(&zip,index,save.data(),save.size(),0)!=0;mz_zip_reader_end(&zip);
  if(!valid||!sha(save,expected))return fail("Checkpoint ZIP entry, CRC, length or SHA256 validation failed.");
 #ifdef _WIN32
  wchar_t tempdir[32768],name[32768];if(!GetTempPathW(32768,tempdir)||!GetTempFileNameW(tempdir,L"CDV",0,name))return fail("Cannot create temporary checkpoint.");
- temporary=name;f=CreateFileW(name,GENERIC_WRITE,0,nullptr,TRUNCATE_EXISTING,FILE_ATTRIBUTE_TEMPORARY|FILE_FLAG_OPEN_REPARSE_POINT,nullptr);
- got=0;valid=f!=INVALID_HANDLE_VALUE&&WriteFile(f,save.data(),(DWORD)save.size(),&got,nullptr)&&got==save.size();if(f!=INVALID_HANDLE_VALUE)CloseHandle(f);
+ temporary=name;HANDLE f=CreateFileW(name,GENERIC_WRITE,0,nullptr,TRUNCATE_EXISTING,FILE_ATTRIBUTE_TEMPORARY|FILE_FLAG_OPEN_REPARSE_POINT,nullptr);
+ DWORD got=0;valid=f!=INVALID_HANDLE_VALUE&&WriteFile(f,save.data(),(DWORD)save.size(),&got,nullptr)&&got==save.size();if(f!=INVALID_HANDLE_VALUE)CloseHandle(f);
  if(!valid){catherine_dev_checkpoint_release();return fail("Cannot extract temporary checkpoint.");}
  int count=WideCharToMultiByte(CP_UTF8,WC_ERR_INVALID_CHARS,name,-1,out,(int)cap,nullptr,nullptr);
  if(!count){catherine_dev_checkpoint_release();return fail("Temporary checkpoint path is too long.");}return 1;
 #else
  char name[]="checkpoint-XXXXXX";
  if(sizeof(name)>cap)return fail("Temporary checkpoint path is too long.");
- fd=mkostemp(name,O_CLOEXEC);
+ int fd=mkostemp(name,O_CLOEXEC);
  if(fd<0)return fail("Cannot create temporary checkpoint.");
  temporary=name;
- offset=0;
+ size_t offset=0;
  while(offset<save.size()){
   ssize_t count=write(fd,save.data()+offset,save.size()-offset);
   if(count<0 && errno==EINTR)continue;

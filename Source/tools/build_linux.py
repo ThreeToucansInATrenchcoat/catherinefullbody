@@ -145,6 +145,11 @@ def build_setup_payload(root, build, objects, logs, compiler, dotnet, icon_png):
         'catherine_game_icon_start:\n'
         f'.incbin {json.dumps(icon.relative_to(root).as_posix())}\n'
         'catherine_game_icon_end:\n'
+        '.globl catherine_dev_checkpoints_start, catherine_dev_checkpoints_end\n'
+        '.hidden catherine_dev_checkpoints_start, catherine_dev_checkpoints_end\n'
+        'catherine_dev_checkpoints_start:\n'
+        '.incbin "Source/resources/dev-checkpoints.pak"\n'
+        'catherine_dev_checkpoints_end:\n'
         '.section .note.GNU-stack,"",@progbits\n'
     )
     obj = assembly.with_suffix(".o")
@@ -294,7 +299,7 @@ def run_linux(root, manifest, options):
     shutil.copytree(root / "Source" / "CathAssets", build / "CathAssets", dirs_exist_ok=True)
     shutil.copy2(root / "recomplauncher.json", build / "recomplauncher.json")
     shutil.copy2(root / "Source" / "resources" / "assets-required.json", build)
-    for name in ('SMAA-LICENSE.txt','assets-required-jpn.json','assets-required-asian.json','assets-profiles.json','dev-checkpoints.pak', 'DEV-MODE.txt', 'CUTSCENES.txt', 'cutscene-catalog.json'):
+    for name in ('SMAA-LICENSE.txt','assets-required-jpn.json','assets-required-asian.json','assets-profiles.json','DEV-MODE.txt', 'CUTSCENES.txt', 'cutscene-catalog.json'):
         shutil.copy2(root / 'Source/resources' / name, build / name)
     shutil.copy2(root / 'Source/resources/Catherine DEV.sh', build)
     (build / 'Catherine DEV.sh').chmod(0o755)

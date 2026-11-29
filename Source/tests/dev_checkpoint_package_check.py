@@ -4,7 +4,6 @@ import json
 import os
 from pathlib import Path
 import re
-import shutil
 import subprocess
 import sys
 import tempfile
@@ -25,12 +24,32 @@ windows = sys.platform == 'win32'
 manifest = json.loads((ROOT / 'Source/build-manifest.json').read_text())
 cc = manifest['compiler'] if windows else 'clang'
 cxx = manifest['linker'] if windows else 'clang++'
-with tempfile.TemporaryDirectory(prefix='dev-checkpoint-check-') as folder:
+build = ROOT / 'Build'
+build.mkdir(exist_ok=True)
+with tempfile.TemporaryDirectory(prefix='dev-checkpoint-check-', dir=build) as folder:
     install = Path(folder) / 'install'
     data = Path(folder) / 'launcher data \u03bb'
     install.mkdir()
     data.mkdir()
-    shutil.copy2(ROOT / 'Source/resources/dev-checkpoints.pak', install)
+    package = ROOT / 'Source/resources/dev-checkpoints.pak'
+    if windows:
+        resource = install / 'checkpoint.rc'
+        embedded = install / 'checkpoint.res'
+        resource.write_text(f'CATHERINE_DEV_CHECKPOINTS RCDATA "{package.as_posix()}"\n', encoding='utf-8')
+        subprocess.run([manifest['resource']['compiler'], '/fo', str(embedded), str(resource)], check=True)
+    else:
+        assembly = install / 'checkpoint.s'
+        embedded = install / 'checkpoint.o'
+        assembly.write_text(
+            '.section .rodata\n'
+            '.globl catherine_dev_checkpoints_start, catherine_dev_checkpoints_end\n'
+            'catherine_dev_checkpoints_start:\n'
+            f'.incbin "{package.as_posix()}"\n'
+            'catherine_dev_checkpoints_end:\n'
+            '.section .note.GNU-stack,"",@progbits\n',
+            encoding='utf-8',
+        )
+        subprocess.run([cc, '-c', str(assembly), '-o', str(embedded)], check=True)
     harness = install / 'check.cpp'
     harness.write_text('''#include "dev_checkpoint_pack.h"
 #include <cstdio>
@@ -54,9 +73,9 @@ int main(int argc,char**argv){
     exe = install / ('check.exe' if windows else 'check')
     subprocess.run([cxx, *common, '-std=c++20', *includes, str(harness),
                     str(BASE / 'dev-start/runtime/dev_checkpoint_pack.cpp'), *objects,
-                    '-lbcrypt' if windows else '-lcrypto', '-o', str(exe)], check=True)
+                    str(embedded), '-lbcrypt' if windows else '-lcrypto', '-o', str(exe)], check=True)
     environment = dict(os.environ, RECOMPLAUNCHER_DATA=str(data))
     for entry, expected in entries:
         subprocess.run([str(exe), entry, expected], cwd=data, env=environment, check=True)
     assert not list(data.glob('checkpoint-*'))
-print(f'All {len(entries)} developer checkpoints extracted and validated from a separate launcher data folder.')
+print(f'All {len(entries)} embedded developer checkpoints extracted and validated from a separate launcher data folder.')

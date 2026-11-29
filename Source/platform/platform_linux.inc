@@ -63,28 +63,61 @@ std::optional<WindowMode> draft_mode, queued_mode;
 std::optional<WindowPreview> preview;
 constexpr int window_heights[]{0,720,1080,1440,2160};
 
+struct OutputRefresh {
+    SDL_Rect bounds;
+    int hz;
+};
+std::vector<OutputRefresh> wayland_refresh_rates;
+
+void probe_wayland_refresh_rates() {
+    if (std::getenv("SDL_VIDEODRIVER") || !std::getenv("WAYLAND_DISPLAY") ||
+        !std::getenv("DISPLAY")) return;
+    const bool initialized=SDL_VideoInit("wayland")==0;
+    // SDL2 compatibility layers can retain the explicit driver as an override hint.
+    SDL_ResetHint(SDL_HINT_VIDEODRIVER);
+    if (!initialized) return;
+    for (int i=0;i<SDL_GetNumVideoDisplays();++i) {
+        SDL_Rect bounds{};
+        SDL_DisplayMode mode{};
+        if (SDL_GetDisplayBounds(i,&bounds)==0 && SDL_GetCurrentDisplayMode(i,&mode)==0 &&
+            mode.refresh_rate>0)
+            wayland_refresh_rates.push_back({bounds,mode.refresh_rate});
+    }
+    SDL_VideoQuit();
+}
+
 catherine::HostDisplay display_mode(int index) {
     SDL_DisplayMode mode{};
     if (SDL_GetCurrentDisplayMode(index,&mode)!=0) return {};
-    return {mode.w,mode.h,mode.refresh_rate>0?mode.refresh_rate:60};
-}
-
-int launch_display() {
-    int x=0,y=0;
-    SDL_GetGlobalMouseState(&x,&y);
-    const SDL_Point pointer{x,y};
-    const int display=SDL_GetPointDisplayIndex(&pointer);
-    return display>=0?display:0;
+    int hz=mode.refresh_rate>0?mode.refresh_rate:60;
+    SDL_Rect bounds{};
+    if (SDL_GetDisplayBounds(index,&bounds)==0) {
+        // XWayland can report a synthetic 60 Hz even on high-refresh outputs.
+        // Only substitute metadata when the output geometry matches uniquely.
+        const OutputRefresh* matched=nullptr;
+        for (const auto& output:wayland_refresh_rates) {
+            if (!SDL_RectEquals(&bounds,&output.bounds)) continue;
+            if (matched) {matched=nullptr;break;}
+            matched=&output;
+        }
+        if (matched) hz=matched->hz;
+    }
+    return {mode.w,mode.h,hz};
 }
 
 catherine::WindowClientSize window_client_size(int display,int requested_height=0) {
     SDL_Rect bounds{};
     if (SDL_GetDisplayBounds(display,&bounds)!=0) return {1280,720};
     const unsigned aspect_mode=catherine::host_settings().aspect_ratio;
-    auto client=catherine::window_client_size(bounds.w,bounds.h,aspect_mode?0:requested_height,aspect_mode);
+    const auto client=catherine::window_client_size(bounds.w,bounds.h,aspect_mode?0:requested_height,aspect_mode);
     SDL_Rect usable{};
-    if (SDL_GetDisplayUsableBounds(display,&usable)==0 && client.height>unsigned(usable.h))
-        client=catherine::window_client_size(bounds.w,bounds.h,usable.h,aspect_mode);
+    if (SDL_GetDisplayUsableBounds(display,&usable)!=0 || usable.w<=0 || usable.h<=0)
+        return client;
+    // Fit both dimensions as on Windows, preserving the requested picture shape.
+    const auto width_limited_height=uint64_t(usable.w)*client.height/client.width;
+    const unsigned maximum_height=std::min(uint64_t(usable.h),width_limited_height);
+    if (maximum_height && client.height>maximum_height)
+        return catherine::window_client_size(bounds.w,bounds.h,maximum_height,aspect_mode);
     return client;
 }
 
@@ -121,6 +154,17 @@ void update_window_title(uint64_t now) {
     SDL_SetWindowTitle(window,title);
 }
 
+uint64_t request_window_resolution(catherine::HostDisplay display,WindowMode mode) {
+    const unsigned target=catherine::display_render_height(display,mode.fullscreen,mode.height);
+    int width=0,height=0;
+    SDL_Vulkan_GetDrawableSize(window,&width,&height);
+    if (width<=0 || height<=0) return 0;
+    const unsigned render_width=catherine_resolution_window_width(target,width,height);
+    if (target==catherine_resolution_applied_height() && render_width==catherine_resolution_applied_width())
+        return 0;
+    return catherine_resolution_request_size(render_width,target);
+}
+
 bool set_window_mode(WindowMode mode,uint64_t& generation) {
     if (mode.fullscreen!=active_mode.fullscreen &&
         SDL_SetWindowFullscreen(window,mode.fullscreen?SDL_WINDOW_FULLSCREEN_DESKTOP:0)!=0) return false;
@@ -132,12 +176,7 @@ bool set_window_mode(WindowMode mode,uint64_t& generation) {
     active_mode=mode;
     const auto display=display_mode(SDL_GetWindowDisplayIndex(window));
     catherine::update_display_mode(display);
-    const unsigned target=catherine::display_render_height(display,mode.fullscreen,mode.height);
-    int client_width=0,client_height=0;
-    SDL_Vulkan_GetDrawableSize(window,&client_width,&client_height);
-    const unsigned width=catherine_resolution_window_width(target,client_width,client_height);
-    if (target!=catherine_resolution_applied_height() || width!=catherine_resolution_applied_width())
-        generation=catherine_resolution_request_size(width,target);
+    generation=request_window_resolution(display,mode);
     return true;
 }
 
@@ -407,9 +446,10 @@ void update_window() {
 }
 
 extern "C" int catherine_linux_run(int (*guest)()) {
-    // XWayland accepts initial window positions. Native Wayland leaves placement
-    // to the compositor. An explicitly selected SDL backend still takes precedence.
+    // Read output metadata before using XWayland for explicit window placement.
+    probe_wayland_refresh_rates();
     catherine_linux_video_driver();
+    SDL_SetHint("SDL_VIDEO_WAYLAND_SCALE_TO_DISPLAY","0");
     SDL_SetHint(SDL_HINT_MOUSE_AUTO_CAPTURE,"0");
     if (SDL_Init(SDL_INIT_VIDEO|SDL_INIT_GAMECONTROLLER) != 0) {
         std::fprintf(stderr,"SDL initialization failed: %s\n",SDL_GetError());
@@ -419,7 +459,8 @@ extern "C" int catherine_linux_run(int (*guest)()) {
     const auto config=catherine::host_settings();
     const char* fullscreen_override=std::getenv("NX_FULLSCREEN");
     const bool fullscreen=fullscreen_override?fullscreen_override[0]=='1':config.fullscreen;
-    const int display=launch_display();
+    // SDL lists the primary display first. Startup should not follow the mouse.
+    constexpr int display=0;
     const auto client=window_client_size(display,config.window_height);
     const int position=SDL_WINDOWPOS_CENTERED_DISPLAY(display);
     window=SDL_CreateWindow(nx::game::kInfo.title,position,position,
@@ -446,13 +487,15 @@ extern "C" int catherine_linux_run(int (*guest)()) {
     if (!hidden && !fullscreen) center_window(display);
     bool centered_after_show=hidden || fullscreen;
     const int initial_display=SDL_GetWindowDisplayIndex(window);
-    catherine::initialize_display_mode(display_mode(initial_display),fullscreen,config.window_height);
+    const auto initial_mode=display_mode(initial_display);
+    catherine::initialize_display_mode(initial_mode,fullscreen,config.window_height);
+    request_window_resolution(initial_mode,active_mode);
     cairo_surface_t* icon=catherine_game_icon_png();
     catherine_set_window_icon(window,icon);
     cairo_surface_destroy(icon);
-    std::fprintf(stderr,"Catherine startup window %dx%d on %s (%s), internal render height %u\n",
+    std::fprintf(stderr,"Catherine startup window %dx%d on %s (%s) at %d Hz, internal render height %u\n",
                  client.width,client.height,SDL_GetDisplayName(initial_display),
-                 SDL_GetCurrentVideoDriver(),catherine_internal_render_height());
+                 SDL_GetCurrentVideoDriver(),initial_mode.hz,catherine_internal_render_height());
     update_window();
     bool text_active=false,mouse_captured=false;
     const auto gameplay_hides_pointer=[] {
@@ -516,12 +559,7 @@ extern "C" int catherine_linux_run(int (*guest)()) {
                     std::lock_guard lock(window_lock);
                     const auto display=display_mode(SDL_GetWindowDisplayIndex(window));
                     catherine::update_display_mode(display);
-                    const unsigned target=catherine::display_render_height(display,active_mode.fullscreen,active_mode.height);
-                    int client_width=0,client_height=0;
-                    SDL_Vulkan_GetDrawableSize(window,&client_width,&client_height);
-                    const unsigned width=catherine_resolution_window_width(target,client_width,client_height);
-                    if (!preview && (target!=catherine_resolution_applied_height() || width!=catherine_resolution_applied_width()))
-                        catherine_resolution_request_size(width,target);
+                    if (!preview) request_window_resolution(display,active_mode);
                 }
                 update_window();
             }

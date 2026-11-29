@@ -16,6 +16,7 @@ version = os.environ.get('RELEASE_VERSION', 'development')
 platform = 'Windows' if sys.platform == 'win32' else 'Linux'
 stage = build / 'release-stage'
 stage.mkdir(exist_ok=True)
+(stage / 'dev-checkpoints.pak').unlink(missing_ok=True)
 exe = 'Catherine.exe' if platform == 'Windows' else 'catherine'
 shutil.copy2(build / exe, stage / exe)
 shutil.copytree(build / 'CathAssets', stage / 'CathAssets', dirs_exist_ok=True)
@@ -32,7 +33,7 @@ with zipfile.ZipFile(root / 'Source/resources/dev-checkpoints.pak') as archive:
     for entry, expected in checkpoints:
         data = archive.read(entry)
         assert len(data) == 0xd2000 and hashlib.sha256(data).hexdigest().upper() == expected
-for name in ('SMAA-LICENSE.txt','assets-required-jpn.json','assets-required-asian.json','assets-profiles.json','dev-checkpoints.pak', 'DEV-MODE.txt', 'CUTSCENES.txt', 'cutscene-catalog.json'):
+for name in ('SMAA-LICENSE.txt','assets-required-jpn.json','assets-required-asian.json','assets-profiles.json', 'DEV-MODE.txt', 'CUTSCENES.txt', 'cutscene-catalog.json'):
     shutil.copy2(root / 'Source/resources' / name, stage)
 dev_launcher = 'Catherine DEV.cmd' if platform == 'Windows' else 'Catherine DEV.sh'
 shutil.copy2(root / 'Source/resources' / dev_launcher, stage)

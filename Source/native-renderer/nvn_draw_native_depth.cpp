@@ -573,8 +573,14 @@ void begin_rendering(VkCommandBuffer cb, const Targets& t, bool allow_msaa = tru
     g_pass = t;
     g_pass_extent = extent;
     g_authored_picture={};
+#if defined(__linux__) && !defined(__ANDROID__)
+    // Linux fits the selected aspect at presentation, including the piano scene.
+    constexpr bool constrain_piano=false;
+#else
+    const bool constrain_piano=catherine_ui_canvas_piano()!=0;
+#endif
     if (t.color_count && uint64_t(extent.width)*9>uint64_t(extent.height)*16 &&
-        (catherine_ui_canvas_arcade() || catherine_ui_canvas_piano()) && extent.height==catherine_resolution_applied_height() &&
+        (catherine_ui_canvas_arcade() || constrain_piano) && extent.height==catherine_resolution_applied_height() &&
         extent.width==catherine_resolution_applied_width()) {
         g_authored_picture=catherine::ultrawide::widescreen_picture(extent.width,extent.height,true);
         // Screen textures are reused, often with LOAD. Remove old pixels in the
