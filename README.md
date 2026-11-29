@@ -15,13 +15,11 @@ I will say this has been a way more complicated port than anything else I've rel
 - Real game configuration options that are inside of the game like a real PC game. Includes things like MSAA anti-aliasing and FMV smoothing.
 - Local co-op. Online play had to be removed. Babel Pair and Colosseum automatically use local co-op and stay greyed out until two distinct input devices are connected and assigned.
 
-Fullscreen is the default; windowed mode remains available in Config or with F11. Automatic window sizing uses 75% of display width, and manual resizing remains unrestricted. Internal resolution preferences are preserved.
+Fullscreen is the default; windowed mode remains available in Config or with F11. Automatic window sizing uses 75% of display width.
 
-When entering a menu, return the stick to centre before navigating. A deliberate tilt past halfway starts navigation and holding it repeats. Keyboard directions and the D-pad take priority over a held stick; centre the stick again to resume analog navigation. Gameplay movement and assigned co-op devices keep their existing behavior.
+For a fixed picture shape, set `AspectRatio` under `[Catherine]` in `catherine-settings.ini` to `0` for Auto, `1` for 16:9, `2` for 21:9, or `3` for 32:9, then restart.
 
-For a fixed picture shape, set `AspectRatio` under `[Catherine]` in `catherine-settings.ini` to `0` for Auto, `1` for 16:9, `2` for 21:9, or `3` for 32:9, then restart. Values 1–3 override `BlackBarUltrawide` and fit the picture with black bars where needed. Rapunzel keeps its authored 16:9 cabinet picture.
-
-Choose Text Language beside Voice Language on the Audio page. Confirm Save Settings to apply the selected text language immediately, without restarting. You can also set `TextLanguage` under `[Catherine]` to `en` (English, default), `fr` (French), `de` (German), `it` (Italian), or `es` (Spanish). This selects the original translated game text independently of `VoiceLanguage`. Both recognised North American/European executable variants use the same multilingual game archives. The Asian profile offers `zh-TW` (Traditional Chinese) and `ko` (Korean) in the same live selector; its PC settings, keyboard bindings, confirmations and Exit Game text are translated. Its supplied voice banks are Japanese. The Japanese profile keeps Japanese text.
+Choose Text Language beside Voice Language on the Audio page. Confirm Save Settings to apply the selected text language.
 
 ## Screenshots
 
@@ -174,4 +172,4 @@ layout and verification commands.
 
 <img width="244" height="394" alt="image" src="https://github.com/user-attachments/assets/3bb8e7af-bc77-4e6d-b2b1-a63202bbcd04" />
 
-Yea.
+They better not find out that I'm really a flamingo... I mean, yes.
