@@ -164,7 +164,6 @@ layout and verification commands.
 
 ## Planned Updates in Order of Importance
 
-- Support for other versions of the game. This is HIGH priority, I will be working on this after build 2.4!
 - More configuration options like FSR and DLSS.
 - Restore the voting system. Other online features are outside my plans, but forks and pull requests are welcome.
 - A custom level editor.
