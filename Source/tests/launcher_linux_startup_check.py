@@ -38,7 +38,8 @@ void catherine_dev_loader_set_startup_menu(int waiting){}
 exe = out / 'startup-test'
 libraries = subprocess.check_output(['pkg-config', '--cflags', '--libs', 'sdl2', 'cairo'], text=True).split()
 subprocess.run(['clang', '-std=gnu17', '-O0', '-I'+str(ROOT/'Source/platform'),
-                '-I'+str(ROOT/'Source/imports/base'), str(source), str(assembly),
+                '-I'+str(ROOT/'Source/imports/base'),
+                '-I'+str(ROOT/'Source/imports/base/guest-timing/include'), str(source), str(assembly),
                 *libraries, '-o', str(exe)], check=True)
 with tempfile.TemporaryDirectory(prefix='launcher paths ', dir=out) as temporary:
     base = Path(temporary)
