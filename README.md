@@ -27,7 +27,7 @@ Choose Text Language beside Voice Language on the Audio page. Confirm Save Setti
 
 ## Screenshots
 
-Piano menu and gameplay captured at 3840×2160 on Linux with 2× supersampling per axis, MSAA 8× + SMAA, full-resolution depth of field and 16384×16384 shadow maps.
+Piano menu and gameplay captured at 3840×2160 with all the bells and whistles.
 
 ![The piano-key main menu at 4K](screenshots/piano-main-menu-4k-rc1.webp)
 
