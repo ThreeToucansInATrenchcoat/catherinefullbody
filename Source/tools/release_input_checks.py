@@ -19,3 +19,5 @@ subprocess.run(["python", str(root/"Source/tools/settings_ini_check.py")], check
 subprocess.run(["python", str(root/"Source/tools/native_renderer_checks.py")], check=True)
 
 subprocess.run(["python", str(root/"Source/tests/launcher_startup_check.py")], check=True)
+
+subprocess.run(["python", str(root/"Source/tools/inu_language_checks.py")], check=True)

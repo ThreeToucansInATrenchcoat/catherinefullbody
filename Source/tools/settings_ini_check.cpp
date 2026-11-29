@@ -123,6 +123,18 @@ int main(int argc, char** argv) {
         fixture_romfs_size=12277427361ull;
         assert(catherine_text_language_index()==s.text_language);
         return 0;
+    } else if (mode=="inu") {
+        assert(s.text_language==8 && catherine_text_language_index()==8);
+        assert(catherine_menu_language_index()==0 && catherine_inu_available());
+        assert(std::string(catherine_text_language_code())=="en-US");
+        assert(std::string(catherine_pc_localize("Text Language"))=="Text Language");
+        begin_config_settings();s.text_language=1;assert(store_host_settings(s));
+        assert(catherine_text_language_index()==8);assert(end_config_settings());
+        assert(host_settings().text_language==8 && catherine_text_language_index()==8);
+        begin_config_settings();s=host_settings();s.text_language=0;assert(store_host_settings(s));
+        assert(save_config_settings());assert(catherine_text_language_index()==0);assert(end_config_settings());
+        s=host_settings();s.text_language=8;assert(store_host_settings(s));
+        assert(catherine_text_language_index()==8);return 0;
     } else if (mode.rfind("text-language-",0)==0) {
         assert(std::string(catherine_text_language_code())==mode.substr(14));
         const int original=s.text_language;
@@ -150,7 +162,7 @@ int main(int argc, char** argv) {
         assert(catherine_text_language_index()==applied);
         s=host_settings();s.text_language=original;assert(store_host_settings(s));
         s=host_settings();s.text_language=-1;assert(!store_host_settings(s));
-        s.text_language=8;assert(!store_host_settings(s));
+        s.text_language=9;assert(!store_host_settings(s));
         s.text_language=original;s.fps=60;assert(store_host_settings(s));
         assert(std::string(catherine_text_language_code())==mode.substr(14));
         return 0;

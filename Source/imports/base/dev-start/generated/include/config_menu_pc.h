@@ -434,7 +434,7 @@ static inline void catherine_config_pc_prepare(Cpu *c, uint64_t menu) {
     catherine_menu_cursor_set(8, 1);
     catherine_config_setting(PC_CURSOR_HIDDEN, 0);
     catherine_config_pc.menu = menu;
-    pc_config_text_language=catherine_text_language_index();
+    pc_config_text_language=catherine_menu_language_index();
     if(pc_config_text_language>=5)for(unsigned mode=0;mode<7;++mode)ST8(0x70007a0448ull+0xfc+mode,2);
     catherine_config_pc.previous_tab = (unsigned)-1;
     catherine_config_pc.mouse_move = catherine_pc_mouse(2);
@@ -443,7 +443,7 @@ static inline void catherine_config_pc_prepare(Cpu *c, uint64_t menu) {
 
 static inline void catherine_config_pc_language_tick(Cpu* c,uint64_t menu) {
     if(catherine_config_pc.menu!=menu || LD32(menu)!=3)return;
-    const int language=catherine_text_language_index();
+    const int language=catherine_menu_language_index();
     if(pc_config_text_language==language)return;
     pc_config_text_language=language;
     const uint64_t asset=LD64(menu+0x180);
@@ -834,7 +834,7 @@ static inline enum CatherineConfigPointerInput pc_config_pointer_input(Cpu *c, u
                     catherine_config_setting(PC_BUTTON_PROMPTS,option<5?(int)option+100:1);
                 }
                 else if (tab == CATHERINE_CONFIG_AUDIO && row == 1) {
-                    if(catherine_text_language_index()!=5){const int asian=catherine_text_language_index()>=6;const int step=asian?420:190,count=asian?2:5;catherine_config_setting(PC_TEXT_LANGUAGE,x>=740 && x<740+step*count?100+(x-740)/step:1);}
+                    if(catherine_menu_language_index()!=5){const int asian=catherine_menu_language_index()>=6;const int step=asian?420:160,count=asian?2:(catherine_inu_available()?6:5);catherine_config_setting(PC_TEXT_LANGUAGE,x>=740 && x<740+step*count?100+(x-740)/step:1);}
                 }
                 else if (tab == CATHERINE_CONFIG_DISPLAY)
                     catherine_config_pc.notice = catherine_config_setting(row, 1) ? 0 : "This display setting could not be applied.";
@@ -1200,7 +1200,7 @@ static inline enum CatherineConfigPcInput catherine_config_pc_input(Cpu *c, uint
                 return CATHERINE_CONFIG_INPUT_HANDLED;
             } else if (left || right) {
                 if (catherine_config_pc.row) {
-                    if(catherine_text_language_index()!=5)catherine_config_setting(PC_TEXT_LANGUAGE, left ? -1 : 1);
+                    if(catherine_menu_language_index()!=5)catherine_config_setting(PC_TEXT_LANGUAGE, left ? -1 : 1);
                 } else {
                     Cpu adjust = *c;adjust.x[0] = menu;adjust.x[1] = 2;
                     adjust.x[2] = left ? 0xff : 1;f_7000034720(&adjust);
@@ -1510,7 +1510,7 @@ static inline void pc_bindings_draw(Cpu *c, uint64_t menu) {
         catherine_config_pc_footer_text_color(menu, 2, (focus->footer == 2 ? 0xff369800u : 0xffffff00u) | alpha);
     // Keep Confirm at the parent's right edge; measure the child captions so
     // longer translations leave enough room for Default Controls and Discard.
-    const uint64_t confirm_label=catherine_text_language_index()>=5 ?
+    const uint64_t confirm_label=catherine_menu_language_index()>=5 ?
         pc_bindings_footer_label(c,57,"Confirm") : LD64(menu+0x2c0);
     const uint64_t discard_label=pc_bindings_footer_label(c,54,"Discard");
     const uint64_t default_label=pc_bindings_footer_label(c,55,"Default Controls");
@@ -1651,9 +1651,9 @@ static inline void catherine_config_pc_draw(Cpu *c, uint64_t menu) {
         const float offset=catherine_config_pc_float(menu+0xe0)*1.5f;
         const float y=491.5f+offset;
         pc_draw_text(c,60,"Text Language",322.0f,y,0xffffff00u|alpha);
-        static const char*const languages[]={"English","Français","Deutsch","Italiano","Español"};
+        static const char*const languages[]={"English","Français","Deutsch","Italiano","Español","Inu"};
         const unsigned chosen=catherine_config_setting(PC_TEXT_LANGUAGE,0);
-        if(catherine_text_language_index()==5) {
+        if(catherine_menu_language_index()==5) {
             // The original Japanese atlas has four category headings.
             pc_draw_text_scaled(c,64,"Audio",546.0f,64.0f+offset,1.6f,0xffff0000u|alpha);
             pc_draw_text(c,62,"Voice Language",322.0f,351.5f+offset,0xffffff00u|alpha);
@@ -1662,7 +1662,7 @@ static inline void catherine_config_pc_draw(Cpu *c, uint64_t menu) {
             if(catherine_config_pc_selected(menu))pc_draw_text(c,16,"Text and voices are Japanese in this version.",247.f,915.f+offset,0xffffff00u|alpha);
             return;
         }
-        if(catherine_text_language_index()>=6) {
+        if(catherine_menu_language_index()>=6) {
             pc_draw_text_scaled(c,64,"Audio",546.0f,64.0f+offset,1.6f,0xffff0000u|alpha);
             pc_draw_text(c,62,"Voice Language",322.0f,351.5f+offset,0xffffff00u|alpha);
             pc_draw_text_scaled(c,63,"Japanese",740.0f,351.5f+offset,.9f,0xffffff00u|alpha);
@@ -1674,12 +1674,13 @@ static inline void catherine_config_pc_draw(Cpu *c, uint64_t menu) {
             if(catherine_config_pc_selected(menu))pc_draw_text(c,16,catherine_config_pc.row?"Applies the text language when you save settings.":"Toggle the display of subtitles.",247.f,915.f+offset,0xffffff00u|alpha);
             return;
         }
-        for(unsigned i=0;i<5;++i) {
-            const int hovered=catherine_pc_mouse(4) && catherine_pc_mouse(0)>=740+190*(int)i &&
-                catherine_pc_mouse(0)<930+190*(int)i && catherine_pc_mouse(1)>=y-8 && catherine_pc_mouse(1)<y+65;
-            pc_draw_text_scaled(c,61+i,languages[i],740.0f+190*i,y,.9f,
+        const unsigned count=catherine_inu_available()?6:5;
+        for(unsigned i=0;i<count;++i) {
+            const int hovered=catherine_pc_mouse(4) && catherine_pc_mouse(0)>=740+160*(int)i &&
+                catherine_pc_mouse(0)<900+160*(int)i && catherine_pc_mouse(1)>=y-8 && catherine_pc_mouse(1)<y+65;
+            pc_draw_text_scaled(c,61+i,languages[i],740.0f+160*i,y,.8f,
                 (i==chosen||hovered?0xff369800u:0xffffff00u)|alpha);
-            if(i<4)pc_draw_text_scaled(c,66+i,"/",905.0f+190*i,y,.9f,0xffffff00u|alpha);
+            if(i+1<count)pc_draw_text_scaled(c,67+i,"/",880.0f+160*i,y,.8f,0xffffff00u|alpha);
         }
         if (catherine_config_pc_selected(menu))
             pc_draw_text(c,16,catherine_config_pc.row ? "Applies the text language when you save settings." :

@@ -51,7 +51,7 @@ struct HostSettings : InputProfile {
     bool alt_build_mode = false;
     int internal_upscaling = 1; // Off / Auto / 1080p / 1440p / 2160p
     int aspect_ratio = 0; // INI-only: Auto / 16:9 / 21:9 / 32:9; restart required.
-    int text_language = 0; // English / French / German / Italian / Spanish; applied live.
+    int text_language = 0; // 0-4 Western, 5 Japanese, 6-7 Asian, 8 Inu; applied live.
     int anisotropic_filtering = 1; // INI-only: Off / Auto / manual level.
     int anisotropic_filtering_level = 16;
     int depth_of_field_scale = 0; // Auto: half below 1440p, full at 1440p+; or explicit percent. Restart required.

@@ -85,9 +85,9 @@ class Session:
      if page==4:
       texts=v['state']['config']['pc_text'];assert texts['60']==self.translated('Text Language'),texts
       for i in range(5):
-       self.point(760+190*i,510,True);self.send('wait',seconds=.2)
+       self.point(760+160*i,510,True);self.send('wait',seconds=.2)
        assert self.state.get('config',{}).get('row')==1,self.state
-      original=['en','fr','de','it','es'].index(self.language);self.point(760+190*original,510,True)
+      original=['en','fr','de','it','es'].index(self.language);self.point(760+160*original,510,True)
       self.cap('audio-selected'+aspect)
       self.key(37);self.key(39);self.cap('audio-keyboard'+aspect)
       # Save through the native footer, then verify the actual written preference.

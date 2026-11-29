@@ -43,6 +43,16 @@ int main(int argc,char** argv) {
             }
         }
     }
+    selected=8;unsigned inu_checks=0;
+    for(const auto& row:catherine_language_texts) {
+        const auto* input=cache.read(row.asset[0]);assert(input);
+        const auto* raw=reinterpret_cast<const uint16_t*>(input->data()+row.offset[0]);
+        const auto expected=catherine::inu::transform(raw,row.words[0]);assert(!expected.empty());
+        const auto translated=catherine_localized_message(uint64_t(uintptr_t(raw)),0);
+        assert(!std::memcmp(reinterpret_cast<const void*>(uintptr_t(translated)),expected.data(),expected.size()*2));
+        assert(catherine_localized_message(uint64_t(uintptr_t(raw)),0)==translated);++inu_checks;
+    }
+    std::printf("PASS %u Inu corpus messages and stable cached pointers\n",inu_checks);
     selected=0;
     for(const auto& spec:catherine_language_banks) {
         const auto* data=cache.read(spec.asset);assert(data);
@@ -69,6 +79,14 @@ int main(int argc,char** argv) {
                 assert(!std::memcmp(reinterpret_cast<const void*>(uintptr_t(result)),target->data()+row.offset[selected],2u*row.words[selected]));++raw_checks;
             }
         }
+    }
+    selected=8;
+    for(const auto& row:catherine_raw_texts) {
+        const auto* english=raw_cache.read(0);assert(english);
+        const auto* raw=reinterpret_cast<const uint16_t*>(english->data()+row.offset[0]);
+        const auto wanted=catherine::inu::transform(raw,row.words[0],false);
+        const auto result=catherine_language_raw_text(uint64_t(uintptr_t(raw)));assert(result);
+        assert(!std::memcmp(reinterpret_cast<const void*>(uintptr_t(result)),wanted.data(),wanted.size()*2));
     }
     assert(raw_checks>1900);
     std::printf("PASS %u native field UTF-16 translations\n",raw_checks);

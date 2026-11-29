@@ -81,6 +81,10 @@ def main():
             check("text-language-"+code)
             assert load()["Catherine"]["TextLanguage"] == ("en" if code=="en-US" else code)
             check("text-language-"+code)
+        for value in ["inu","Inu","INU"]:
+            INI.write_text("[Catherine]\nTextLanguage="+value+"\n[Game]\nVoiceLanguage=1\n")
+            check("inu");assert load()["Catherine"]["TextLanguage"]=="inu"
+            assert load()["Game"]["VoiceLanguage"]=="1"
         for value, mode in [("zh-TW","zh"),("ZH-tw","zh"),("ko","ko"),("KO","ko"),(None,"zh")]:
             INI.write_text("[Catherine]\n"+("TextLanguage="+value+"\n" if value is not None else ""))
             check("asian-profile-"+mode)

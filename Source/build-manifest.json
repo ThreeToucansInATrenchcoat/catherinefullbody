@@ -11390,7 +11390,8 @@
         "C:/catherine/recomp/Source/imports/base/guest-timing/include/asian_language_index.h",
         "C:/catherine/recomp/Source/imports/base/guest-timing/include/asian_embedded_text.h",
         "C:/catherine/recomp/Source/imports/base/guest-timing/include/asian_menu_captions.h",
-        "C:/catherine/recomp/Source/imports/graphics/src/menu_navigation_policy.h"
+        "C:/catherine/recomp/Source/imports/graphics/src/menu_navigation_policy.h",
+        "C:/catherine/recomp/Source/imports/base/guest-timing/include/inu_language.h"
       ]
     },
     {
@@ -13362,7 +13363,8 @@
         "C:/catherine/recomp/Source/platform/launcher_paths.h",
         "C:/catherine/recomp/Source/imports/base/guest-timing/include/pc_localization.h",
         "C:/catherine/recomp/Source/imports/base/guest-timing/include/pc_localization_data.h",
-        "C:/catherine/recomp/Source/imports/base/asset_pak.h"
+        "C:/catherine/recomp/Source/imports/base/asset_pak.h",
+        "C:/catherine/recomp/Source/imports/base/guest-timing/include/inu_language.h"
       ]
     },
     {

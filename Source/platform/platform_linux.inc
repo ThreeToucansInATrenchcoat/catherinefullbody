@@ -953,7 +953,14 @@ extern "C" int catherine_config_setting(unsigned field,int change) {
         config.fps=change>=100?values[std::clamp(change-100,0,6)]:step_fps_limit(config.fps,change);
         return store_host_settings(config,true);
     }
-    if(field==PC_TEXT_LANGUAGE && catherine_text_language_index()>=6){
+    if(field==PC_TEXT_LANGUAGE && catherine_menu_language_index()<5){
+        const int count=catherine_inu_available()?6:5;
+        const int selected=config.text_language==8?5:std::clamp(config.text_language,0,4);
+        if(!change)return selected;
+        const int next=change>=100?std::clamp(change-100,0,count-1):(selected+(change<0?count-1:1))%count;
+        config.text_language=next==5?8:next;return store_host_settings(config);
+    }
+    if(field==PC_TEXT_LANGUAGE && catherine_menu_language_index()>=6){
         int selected=config.text_language==7?1:0;if(!change)return selected;
         selected=change>=100?std::clamp(change-100,0,1):(selected+1)%2;
         config.text_language=6+selected;return store_host_settings(config);
@@ -1018,6 +1025,7 @@ extern "C" void catherine_tutorial_audio_header(uint64_t decoder,uint64_t a,unsi
     tutorial_audio.header(decoder,reinterpret_cast<const void*>(a),na,reinterpret_cast<const void*>(b),nb);
 }
 extern "C" unsigned catherine_tutorial_audio_pcm(uint64_t decoder,uint64_t planes,unsigned frames) {
+    if(catherine_text_language_index()==8)return frames;
     return tutorial_audio.pcm(decoder,reinterpret_cast<const void*>(planes),frames);
 }
 extern "C" uint64_t catherine_tutorial_message(uint64_t raw) {

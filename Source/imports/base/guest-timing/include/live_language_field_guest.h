@@ -23,12 +23,12 @@ static void catherine_field_language_release(Cpu* c,uint64_t owner) {
 }
 static void catherine_field_language_register(Cpu* c,uint64_t owner) {
     if(catherine_field_language.owner)catherine_field_language_release(c,catherine_field_language.owner);
-    const unsigned language=(unsigned)catherine_text_language_index();if((language>=8 || language==5))return;
+    const unsigned language=(unsigned)catherine_menu_language_index();if((language>=8 || language==5))return;
     catherine_field_language.owner=owner;catherine_field_language.language=language;
     for(unsigned i=0;i<3;++i)catherine_field_language.variants[language][i]=catherine_field_language.original[i]=LD64(owner+8*i);
 }
 static uint64_t catherine_field_language_sprite(Cpu* c,uint64_t original) {
-    const unsigned language=(unsigned)catherine_text_language_index();if((language>=8 || language==5) || !catherine_field_language.owner)return original;
+    const unsigned language=(unsigned)catherine_menu_language_index();if((language>=8 || language==5) || !catherine_field_language.owner)return original;
     for(unsigned i=0;i<3;++i)if(catherine_field_language.original[i]==original) {
         uint64_t handle=catherine_field_language.variants[language][i];
         if(!handle) {
