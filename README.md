@@ -27,9 +27,9 @@ Choose Text Language beside Voice Language on the Audio page. Confirm Save Setti
 
 ## Screenshots
 
-Piano menu and gameplay captures: 3840×2160, MSAA 8×, and 8192×8192 shadows on Windows.
+Piano menu and gameplay captured at 3840×2160 on Linux with 2× supersampling per axis, MSAA 8× + SMAA, full-resolution depth of field and 16384×16384 shadow maps.
 
-![The piano-key main menu at 4K with MSAA 8x](screenshots/piano-main-menu-4k-msaa8-alpha23.webp)
+![The piano-key main menu at 4K](screenshots/piano-main-menu-4k-rc1.webp)
 
 <details>
 <summary>Configuration and bindings (4K)</summary>
@@ -48,11 +48,11 @@ Piano menu and gameplay captures: 3840×2160, MSAA 8×, and 8192×8192 shadows o
 
 | | |
 | --- | --- |
-| ![Stage 1, Floor 1](screenshots/puzzle-stage-01-floor-01.webp)<br>Stage 1, Floor 1 | ![Stage 2, Floor 2](screenshots/puzzle-stage-02-floor-02.webp)<br>Stage 2, Floor 2 |
-| ![Stage 3, Floor 1](screenshots/puzzle-stage-03-floor-01.webp)<br>Stage 3, Floor 1 | ![Stage 5, Floor 2](screenshots/puzzle-stage-05-floor-02.webp)<br>Stage 5, Floor 2 |
-| ![Stage 6, Floor 4](screenshots/puzzle-stage-06-floor-04.webp)<br>Stage 6, Floor 4 | ![Stage 7, Floor 1](screenshots/puzzle-stage-07-floor-01.webp)<br>Stage 7, Floor 1 |
-| ![Stage 8, Floor 1](screenshots/puzzle-stage-08-floor-01.webp)<br>Stage 8, Floor 1 | ![Stage 9, Floor 6](screenshots/puzzle-stage-09-floor-06.webp)<br>Stage 9, Floor 6 |
-| ![Quadrangle landing after Stage 5, Floor 2](screenshots/landing-quadrangle-05-02.webp)<br>Quadrangle landing after Stage 5, Floor 2 | ![Day 9, fifth landing](screenshots/landing-day-09-fifth.webp)<br>Day 9, fifth landing |
+| ![Stage 1, Floor 1](screenshots/puzzle-stage-01-floor-01-rc1.webp)<br>Stage 1, Floor 1 | ![Stage 2, Floor 2](screenshots/puzzle-stage-02-floor-02-rc1.webp)<br>Stage 2, Floor 2 |
+| ![Stage 4, Floor 2](screenshots/puzzle-stage-04-floor-02-rc1.webp)<br>Stage 4, Floor 2 | ![Stage 5, Floor 3](screenshots/puzzle-stage-05-floor-03-rc1.webp)<br>Stage 5, Floor 3 |
+| ![Stage 6, Floor 4](screenshots/puzzle-stage-06-floor-04-rc1.webp)<br>Stage 6, Floor 4 | ![Stage 7, Floor 3](screenshots/puzzle-stage-07-floor-03-rc1.webp)<br>Stage 7, Floor 3 |
+| ![Stage 8, Floor 1](screenshots/puzzle-stage-08-floor-01-rc1.webp)<br>Stage 8, Floor 1 | ![Stage 9, Floor 6](screenshots/puzzle-stage-09-floor-06-rc1.webp)<br>Stage 9, Floor 6 |
+| ![Day 9, third landing](screenshots/landing-day-09-third-rc1.webp)<br>Day 9, third landing | ![Quadrangle landing after Stage 5, Floor 1](screenshots/landing-quadrangle-05-01-rc1.webp)<br>Quadrangle landing after Stage 5, Floor 1 |
 
 </details>
 
