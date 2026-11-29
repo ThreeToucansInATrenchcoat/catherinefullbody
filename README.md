@@ -15,8 +15,6 @@ I will say this has been a way more complicated port than anything else I've rel
 - Real game configuration options that are inside of the game like a real PC game. Includes things like MSAA anti-aliasing and FMV smoothing.
 - Local co-op. Online play had to be removed. Babel Pair and Colosseum automatically use local co-op and stay greyed out until two distinct input devices are connected and assigned.
 
-Changes in the 1.0.1 prerelease are listed in the [release notes](.github/1.0.1-notes.md).
-
 Fullscreen is the default; windowed mode remains available in Config or with F11. Automatic window sizing uses 75% of display width, and manual resizing remains unrestricted. Internal resolution preferences are preserved.
 
 When entering a menu, return the stick to centre before navigating. A deliberate tilt past halfway starts navigation and holding it repeats. Keyboard directions and the D-pad take priority over a held stick; centre the stick again to resume analog navigation. Gameplay movement and assigned co-op devices keep their existing behavior.
