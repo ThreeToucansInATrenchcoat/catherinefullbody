@@ -45,6 +45,7 @@
 #include "config_pc_host.h"
 #include "keyboard_mouse_policy.h"
 #include "player_input_policy.h"
+#include "menu_navigation_policy.h"
 #include "camera_input_policy.h"
 #include "gui.h"
 #include "windows_gamecontrollers.h"
@@ -435,6 +436,7 @@ static std::atomic<uint64_t> g_camera_keyboard_serial{0};
 static std::atomic<unsigned> g_p1_camera_layout{unsigned(InputLayout::KeyboardMouse)};
 static P1InputOwner g_p1_input_owner;
 static std::atomic<bool> g_input_menu_mode{true};
+static std::atomic<bool> g_menu_navigation_mode{true};
 static std::atomic<bool> g_p1_prompt_assigned{false};
 InputLayout active_input_layout() noexcept {
     // Gameplay's shared prompts belong to P1; P2 activity must not replace them.
@@ -657,6 +659,7 @@ extern "C" int catherine_dev_overlay_mouse(unsigned field) {
 extern "C" int catherine_menu_cursor_visible(void);
 extern "C" int catherine_config_setting(unsigned field, int change) {
     if(field==PC_BINDING_PLAYER){if(change==1||change==2)g_binding_player.store(unsigned(change-1));return int(g_binding_player.load());}
+    if(field==PC_MENU_NAVIGATION_MODE){if(change)g_menu_navigation_mode.store(change==2);return g_menu_navigation_mode.load();}
     if(field==PC_INPUT_MENU_MODE){if(change){g_input_menu_mode.store(change==2);if(change==2)g_keyboard_glyph_player.store(0);}return g_input_menu_mode.load();}
     if(!perf_background_window()){if(field==PC_MENU_KEYBOARD_ALLOWED)return 1;}
     if(field==PC_MENU_KEYBOARD_ALLOWED)return 1;
@@ -1158,7 +1161,10 @@ static void read_player_pads_native(PadState (&players)[2],bool (&connected)[2])
         mouse_source_generation=p1_source.generation;
     }
     std::vector<PadState> raw_controllers;for(const auto&device:controllers)raw_controllers.push_back(device.state);
-    sample_overlay_controller(catherine::menu_input_pad(PadState{},raw_controllers,config.bindings,config.swap_sticks));
+    static catherine::MenuNavigationFilter menu_filter;
+    const bool navigation=g_menu_navigation_mode.load(std::memory_order_relaxed);
+    const auto menu_sample=menu_filter.sample(menus||navigation||catherine_dev_gui_input_blocked(),keyboard[0],controllers,config.bindings,config.swap_sticks);
+    sample_overlay_controller(menu_sample.controllers);
     const unsigned raw_all=catherine::raw_capture_buttons(raw_controllers);
     g_raw_pad.store(raw_all,std::memory_order_relaxed);
     const auto mapped=[&](const ControllerSnapshot&device,unsigned player){
@@ -1175,8 +1181,18 @@ static void read_player_pads_native(PadState (&players)[2],bool (&connected)[2])
     }
     if(menus){
         // Main menus accept every source through P1's applied profile, independent of ownership.
-        players[0]=catherine::menu_input_pad(keyboard[0],raw_controllers,config.bindings,config.swap_sticks);
+        players[0]=menu_sample.combined;
         // P2's native character-select ring also uses P1 controls in menus.
+    }
+    // Pause, save and two-player selectors retain each player's assigned source.
+    static catherine::MenuNavigationFilter assigned_filters[2];
+    for(unsigned player=0;player<2;++player){
+        const auto&stored=config.input_devices[player];const auto&id=stored=="auto"?p1_source.identity:stored;
+        std::vector<catherine::MenuControllerInput> assigned;
+        for(const auto&device:controllers)if(device.identity==id)assigned.push_back({device.identity,device.state});
+        const auto&profile=catherine::input_profile(config,player);
+        const auto filtered=assigned_filters[player].sample(navigation&&!menus,id=="keyboard"?keyboard[player]:PadState{},assigned,profile.bindings,profile.swap_sticks);
+        if(navigation&&!menus)players[player]=filtered.combined;
     }
     g_p1_camera_layout.store(unsigned(p1_source.layout),std::memory_order_release);
     g_p1_prompt_assigned.store(config.input_devices[0]!="auto",std::memory_order_release);
@@ -1260,7 +1276,10 @@ void read_player_pads(PadState (&players)[2],bool (&connected)[2]) {
         mouse_source_generation=p1_source.generation;
     }
     std::vector<PadState> raw_controllers;for(const auto&device:controllers)raw_controllers.push_back(device.state);
-    sample_overlay_controller(catherine::menu_input_pad(PadState{},raw_controllers,config.bindings,config.swap_sticks));
+    static catherine::MenuNavigationFilter menu_filter;
+    const bool navigation=g_menu_navigation_mode.load(std::memory_order_relaxed);
+    const auto menu_sample=menu_filter.sample(menus||navigation||catherine_dev_gui_input_blocked(),keyboard[0],controllers,config.bindings,config.swap_sticks);
+    sample_overlay_controller(menu_sample.controllers);
     const unsigned raw_all=catherine::raw_capture_buttons(raw_controllers);
     g_raw_pad.store(raw_all,std::memory_order_relaxed);
     const auto mapped=[&](const ControllerSnapshot&device,unsigned player){
@@ -1277,8 +1296,18 @@ void read_player_pads(PadState (&players)[2],bool (&connected)[2]) {
     }
     if(menus){
         // Main menus accept every source through P1's applied profile, independent of ownership.
-        players[0]=catherine::menu_input_pad(keyboard[0],raw_controllers,config.bindings,config.swap_sticks);
+        players[0]=menu_sample.combined;
         // P2's native character-select ring also uses P1 controls in menus.
+    }
+    // Pause, save and two-player selectors retain each player's assigned source.
+    static catherine::MenuNavigationFilter assigned_filters[2];
+    for(unsigned player=0;player<2;++player){
+        const auto&stored=config.input_devices[player];const auto&id=stored=="auto"?p1_source.identity:stored;
+        std::vector<catherine::MenuControllerInput> assigned;
+        for(const auto&device:controllers)if(device.identity==id)assigned.push_back({device.identity,device.state});
+        const auto&profile=catherine::input_profile(config,player);
+        const auto filtered=assigned_filters[player].sample(navigation&&!menus,id=="keyboard"?keyboard[player]:PadState{},assigned,profile.bindings,profile.swap_sticks);
+        if(navigation&&!menus)players[player]=filtered.combined;
     }
     g_p1_camera_layout.store(unsigned(p1_source.layout),std::memory_order_release);
     g_p1_prompt_assigned.store(config.input_devices[0]!="auto",std::memory_order_release);

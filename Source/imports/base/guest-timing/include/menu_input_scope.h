@@ -69,4 +69,7 @@ static inline int catherine_input_main_menu_active(void) {
 static inline void catherine_input_menu_scope_publish(void) {
     const int menu = catherine_config_pc_is_open() || catherine_input_main_menu_active();
     catherine_config_setting(PC_INPUT_MENU_MODE, menu ? 2 : 1);
+    // Filtering menus does not merge the inputs of two-player selectors.
+    const int navigation=menu || catherine_input_two_player_selector_active() || catherine_menu_navigation_active();
+    catherine_config_setting(PC_MENU_NAVIGATION_MODE, navigation ? 2 : 1);
 }

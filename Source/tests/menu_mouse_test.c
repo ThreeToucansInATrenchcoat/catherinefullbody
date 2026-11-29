@@ -28,6 +28,8 @@ static int mouse[8],raw,owners,hidden,sounds,skip_enabled;
 static uint64_t confirmation_model, cursor_model, confirmation_brush;
 int catherine_pc_mouse(unsigned f){return f<8?mouse[f]:0;}
 int catherine_config_setting(unsigned f,int v){if(f==PC_RAW_KEY)return raw;if(f==PC_CURSOR_HIDDEN)hidden=v&&!owners;return 0;}
+static unsigned navigation_owners;
+void catherine_menu_navigation_set(unsigned o,int v){if(v)navigation_owners|=o;else navigation_owners&=~o;}
 void catherine_menu_cursor_set(unsigned o,int v){if(v)owners|=o;else owners&=~o;}
 int catherine_menu_cursor_visible(void){return owners!=0;}
 void f_7000277ff0(Cpu*c){++sounds;}
@@ -236,12 +238,13 @@ int main(void){
     mouse[0]=960;mouse[1]=350;mouse[2]++;mouse[3]++;
     catherine_puzzle_pause_update(inactive);
     assert(catherine_puzzle_pause_owner==menu && catherine_puzzle_pause_pointer.active);
+    assert(navigation_owners==1);
     assert(catherine_puzzle_pause_mouse(&c,menu,0,0)&0x2000);
     assert(LD8(menu+0x18)==1);
     catherine_puzzle_pause_hide(inactive);
     assert(catherine_puzzle_pause_pointer.active);
     catherine_puzzle_pause_hide(menu);
-    assert(!catherine_puzzle_pause_pointer.active);
+    assert(!catherine_puzzle_pause_pointer.active && !navigation_owners);
     /* Co-op rows remain interactive without any projectable model nodes. */
     catherine_puzzle_pause_view=0;
     assert(catherine_pause_mouse_row(&c,menu,1,1000,360)==0);

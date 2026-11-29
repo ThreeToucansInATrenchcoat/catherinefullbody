@@ -87,6 +87,7 @@ static void catherine_puzzle_pause_hide(uint64_t menu) {
     if (catherine_puzzle_pause_owner != menu) return;
     catherine_menu_pointer_show(&catherine_puzzle_pause_pointer, 1, 0);
     catherine_puzzle_pause_owner = 0;
+    catherine_menu_navigation_set(1, 0);
     catherine_pause_pending_owner = 0;
 }
 static void catherine_puzzle_pause_update(uint64_t menu) {
@@ -98,6 +99,7 @@ static void catherine_puzzle_pause_update(uint64_t menu) {
         catherine_pause_submenu = LD8(menu + 0x340);
     }
     catherine_menu_pointer_show(&catherine_puzzle_pause_pointer, 1, 1);
+    catherine_menu_navigation_set(1, 1);
     unsigned submenu = LD8(menu + 0x340);
     if (LD8(menu + 0x34d) != 1 || submenu != catherine_pause_submenu) {
         catherine_menu_pointer_sync(&catherine_puzzle_pause_pointer);

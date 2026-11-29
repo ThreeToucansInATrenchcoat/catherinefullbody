@@ -1012,6 +1012,19 @@ extern "C" void catherine_ui_canvas_set(unsigned owner, int active) {
     if (active) catherine_ui_canvas_owners.fetch_or(owner,std::memory_order_relaxed);
     else catherine_ui_canvas_owners.fetch_and(~owner,std::memory_order_relaxed);
 }
+static std::atomic<unsigned> catherine_menu_navigation_owners{0};
+extern "C" void catherine_menu_navigation_set(unsigned owner, int active) {
+    if(active)catherine_menu_navigation_owners.fetch_or(owner,std::memory_order_relaxed);
+    else catherine_menu_navigation_owners.fetch_and(~owner,std::memory_order_relaxed);
+}
+extern "C" int catherine_menu_navigation_active(void) {
+    const unsigned owners=catherine_ui_canvas_owners.load(std::memory_order_relaxed);
+    const unsigned cursors=catherine_menu_cursor_owners.load(std::memory_order_relaxed);
+    // Pause navigation follows its native live menu, independently of the HUD
+    // and its cursor close animation. Other pointer menus and save panels are live.
+    return catherine_menu_navigation_owners.load(std::memory_order_relaxed) ||
+           (owners&(2u|4u)) || (cursors&~1u);
+}
 extern "C" int catherine_ui_canvas_centered(void) {
     return (catherine_ui_canvas_owners.load(std::memory_order_relaxed)&~256u) != 0 ||
            catherine_menu_cursor_visible();

@@ -26,6 +26,7 @@
 #include "guest_host.h"
 #include "keyboard_mouse_policy.h"
 #include "player_input_policy.h"
+#include "menu_navigation_policy.h"
 #include "catherine_settings_win.h"
 #include "catherine_resolution_live.h"
 #include "catherine_window_size.h"
@@ -198,6 +199,7 @@ std::atomic<bool> hide_cursor{false};
 std::atomic<unsigned> binding_player{0}, input_layout{0}, raw_key{0}, keyboard_glyph_player{0};
 std::atomic<uint64_t> raw_buttons[2]{};
 std::atomic<bool> input_menu{false};
+std::atomic<bool> menu_navigation{false};
 struct ControllerIdentity {
     std::string id;
     std::string name;
@@ -326,7 +328,12 @@ void update_input() {
         previous_buttons[i]=raw[i].buttons;
     }
     if (keyboard.buttons || keyboard.rx || keyboard.ry) input_layout.store(unsigned(InputLayout::KeyboardMouse));
-    const PadState menu_pad=catherine::menu_input_pad({},live,config.bindings,config.swap_sticks);
+    std::vector<catherine::MenuControllerInput> menu_controllers;
+    for(unsigned i=0;i<2;++i)if(controllers[i])menu_controllers.push_back({controller_identity[i].id,raw[i]});
+    const bool navigation=menu_navigation.load();
+    static catherine::MenuNavigationFilter menu_filter;
+    const auto menu_sample=menu_filter.sample(menus||navigation||catherine_dev_overlay_visible(),keyboard,menu_controllers,config.bindings,config.swap_sticks);
+    const PadState menu_pad=menu_sample.controllers;
     const auto all_buttons=catherine::raw_capture_buttons(live);
     for (unsigned player=0;player<2;++player) {
         PadState& pad=pad_state[player];
@@ -347,7 +354,16 @@ void update_input() {
             }
         }
     }
-    if (menus) pad_state[0]=catherine::menu_input_pad(keyboard,live,config.bindings,config.swap_sticks);
+    if (menus) pad_state[0]=menu_sample.combined;
+    static catherine::MenuNavigationFilter assigned_filters[2];
+    for(unsigned player=0;player<2;++player){
+        std::vector<catherine::MenuControllerInput> assigned;
+        for(const auto&device:menu_controllers)if(owners[player]=="auto"||owners[player]==device.identity)assigned.push_back(device);
+        const auto&profile=catherine::input_profile(config,player);
+        const bool use_keyboard=owners[player]=="auto"||owners[player]=="keyboard";
+        const auto filtered=assigned_filters[player].sample(navigation&&!menus,use_keyboard?keyboard:PadState{},assigned,profile.bindings,profile.swap_sticks);
+        if(navigation&&!menus)pad_state[player]=filtered.combined;
+    }
     if (owners[0] == "keyboard") input_layout.store(unsigned(InputLayout::KeyboardMouse));
     else if (owners[0] != "auto") {
         for (unsigned i=0;i<2;++i) if (controller_identity[i].id==owners[0])
@@ -355,6 +371,10 @@ void update_input() {
     }
     unsigned overlay=0;
     const uint64_t buttons=menu_pad.buttons;
+    if(menu_pad.ly>kStickMax/2)overlay|=1;
+    if(menu_pad.ly < -kStickMax/2)overlay|=2;
+    if(menu_pad.lx < -kStickMax/2)overlay|=4;
+    if(menu_pad.lx>kStickMax/2)overlay|=8;
     for (auto [mask,action]:std::array<std::pair<uint64_t,unsigned>,6>{
             {{kUp,1},{kDown,2},{kLeft,4},{kRight,8},{kA,16},{kB,32}}})
         if (buttons&mask) overlay|=action;
@@ -832,6 +852,10 @@ extern "C" int catherine_config_setting(unsigned field,int change) {
     if (field==PC_BINDING_PLAYER) {
         if (change==1 || change==2) binding_player.store(change-1);
         return binding_player.load();
+    }
+    if (field==PC_MENU_NAVIGATION_MODE) {
+        if(change)menu_navigation.store(change==2);
+        return menu_navigation.load();
     }
     if (field==PC_INPUT_MENU_MODE) {
         if (change) input_menu.store(change==2);

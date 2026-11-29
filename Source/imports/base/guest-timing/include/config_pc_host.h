@@ -13,7 +13,7 @@ enum {
     PC_MOVEMENT_PRESET, PC_SWAP_STICKS, PC_BINDINGS_ACTIVE,
     PC_BINDING_PLAYER = 107, PC_PLAYER1_DEVICE, PC_PLAYER2_DEVICE, PC_INPUT_DEVICE_COUNT,
     PC_INPUT_MENU_MODE, PC_MENU_KEYBOARD_ALLOWED, PC_CONNECTED_PLAYERS,
-    PC_CAMERA_INPUT_LAYOUT, PC_BUTTON_PROMPTS, PC_TEXT_LANGUAGE
+    PC_CAMERA_INPUT_LAYOUT, PC_BUTTON_PROMPTS, PC_TEXT_LANGUAGE, PC_MENU_NAVIGATION_MODE
 };
 
 #ifdef __cplusplus
@@ -61,6 +61,8 @@ extern "C" {
 #endif
 void catherine_ui_canvas_set(unsigned owner, int active);
 int catherine_ui_canvas_centered(void);
+int catherine_menu_navigation_active(void);
+void catherine_menu_navigation_set(unsigned owner, int active);
 #ifdef __cplusplus
 }
 #endif

@@ -164,8 +164,10 @@ int main(int argc, char** argv) {
             catherine_menu_cursor_set(1, cursor);
             assert(catherine_ui_canvas_puzzle_hud() && catherine_ui_canvas_preserve_hud());
             assert(bool(catherine_ui_canvas_centered()) == bool(cursor));
+            assert(!catherine_menu_navigation_active());
         }
         catherine_menu_cursor_set(8,1);
+        assert(catherine_menu_navigation_active());
         assert(catherine_ui_canvas_centered());
         assert(!catherine_ui_canvas_puzzle_hud() && !catherine_ui_canvas_preserve_hud());
         catherine_menu_cursor_set(8,0);
@@ -178,6 +180,13 @@ int main(int argc, char** argv) {
         catherine_menu_cursor_set(32,1);
         assert(catherine_ui_canvas_arcade() && catherine_ui_canvas_centered());
         catherine_menu_cursor_set(32,0);
+        assert(!catherine_menu_navigation_active());
+        catherine_ui_canvas_set(CATHERINE_UI_SAVE,1);assert(catherine_menu_navigation_active());
+        catherine_ui_canvas_set(CATHERINE_UI_SAVE,0);
+        catherine_menu_cursor_set(1,1);assert(!catherine_menu_navigation_active());
+        catherine_menu_navigation_set(1,1);assert(catherine_menu_navigation_active());
+        catherine_menu_navigation_set(1,0);assert(!catherine_menu_navigation_active());
+        catherine_menu_cursor_set(1,0);
         catherine_ui_canvas_set(CATHERINE_UI_ARCADE, 0);
         assert(!catherine_ui_canvas_arcade() && !catherine_ui_canvas_centered());
         return 0;
