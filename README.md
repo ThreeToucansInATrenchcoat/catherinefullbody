@@ -58,7 +58,7 @@ Piano menu and gameplay captured at 3840×2160 with all the bells and whistles.
 
 ## Installation
 
-1. Decrypt and extract your own North American or European Switch copy (`0100BF00112C0000`) with update **1.0.1**, Japanese base game (`0100BAE0077E4000`, version 0), or Chinese/Korean base game (`0100BC4010896000`, version 0). Western update files can be merged with the base game or supplied separately.
+1. Decrypt and extract your own North American or European Switch copy (`0100BF00112C0000`) with update **1.0.1**, Japanese base game (`0100BAE0077E4000`, version 0), or Chinese/Korean base game (`0100BC4010896000`, version 0). Western update files should be merged with the base game when unpacking for smoothest installation.
 
 2. Launch `Catherine.exe` on Windows or `./catherine` from the extracted Linux release folder, then select the extracted folder.
 
@@ -66,7 +66,7 @@ Piano menu and gameplay captured at 3840×2160 with all the bells and whistles.
 
 One executable supports Western, Japanese and Chinese/Korean assets. Setup identifies extracted versions using file sizes and small content fingerprints. When several complete source sets are available, it prefers Western with update 1.0.1, then Japanese, then Chinese/Korean. Existing packages are confirmed against their manifest and a small RomFS block. Launch `Catherine Japanese.cmd` / `--profile japanese` or `Catherine Asian.cmd` / `--profile asian` to choose a secondary profile (`./catherine --profile japanese` or `--profile asian` on Linux). Profiles share the executable and bundled resources, with separate asset packages, saves and settings. `assets-packages.json` tracks each package independently.
 
-The update is usually unpacked with the main game. It can also be extracted separately; if so, select its folder when setup asks for the update files.
+For the Western version of the game, the update must be unpacked with the main game. 
 
 Linux setup also needs SPIRV-Tools and either KDialog or Zenity. See the [Windows setup guide](Source/resources/INSTALL-ASSETS.txt) for more details.
 
