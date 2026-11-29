@@ -174,11 +174,3 @@ layout and verification commands.
 <img width="244" height="394" alt="image" src="https://github.com/user-attachments/assets/3bb8e7af-bc77-4e6d-b2b1-a63202bbcd04" />
 
 Yea.
-
-Anti-aliasing offers FXAA, SMAA, MSAA 2x/4x/8x and MSAA 8x + SMAA. The combined option also filters edges in the finished game image. Anisotropic filtering is controlled by `[Catherine] AnisotropicFiltering`: `0` Off, `1` Auto (default, GPU maximum), or `2` manual. Manual mode uses `AnisotropicFilteringLevel` (default `16`, capped to the GPU maximum). Both INI keys are generated with comments; restart after editing. SMAA uses the pinned [reference implementation](https://github.com/iryoku/smaa) and its lookup tables.
-
-Depth of field follows the internal render resolution. `DepthOfFieldScale=Auto` is the default: half width and height below 1440p (720p/1080p), full resolution at 1440p and above. Auto follows applied internal resolution changes live. Explicit percentages override Auto: `100` is full, `50` half, and `25` quarter. Bloom retains its original proportions of the internal resolution. `ShadowResolution=Auto` selects 4096 at 720p, 8192 at 1080p/1440p, and 16384 at 2160p and above. Explicit sizes override Auto. `ShadowFiltering=1` enables the wider shadow filter; `0` retains the original filter. Ordinary MSAA does not enable per-sample shading.
-
-`DistortionFilter=1` keeps the original nightmare edge distortion (default). Set `DistortionFilter=0` under `[Catherine]` in `catherine-settings.ini` to remove it from puzzles and landings, then restart. This neutralises only the distortion texture; the original asset package stays unchanged.
-
-`Supersampling=0` is the default. Set it to `1` to double both dimensions above the selected internal resolution and downsample to the window: a 4K internal render becomes 8K, processing four times as many pixels. The presentation size remains unchanged. These options are documented in the generated INI and require a restart. Supersampling can be evaluated with anti-aliasing Off; the MSAA setting remains independent.
