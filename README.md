@@ -59,7 +59,9 @@ Piano menu and gameplay captured at 3840×2160 with all the bells and whistles.
 ## Installation
 
 1. Decrypt and extract your own North American or European Switch copy (`0100BF00112C0000`) with update **1.0.1**,
+2. 
 or Japanese base game (`0100BAE0077E4000`, version 0),
+
 or Chinese/Korean base game (`0100BC4010896000`, version 0).
 
 Western update files should be merged with the base game when unpacking for smoothest installation.
