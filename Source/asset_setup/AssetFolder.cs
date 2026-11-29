@@ -49,7 +49,7 @@ sealed class AssetFolder
     {
         DirectoryPath = Path.GetFullPath(directory ?? Path.Combine(root, "assets"));
         this.manifest = manifest; this.progress = progress; this.cancel = cancel;
-        manifestHash = Hash(Path.Combine(root, "assets-required.json"));
+        manifestHash = Hash(manifest.SourcePath.Length!=0?manifest.SourcePath:Path.Combine(root, "assets-required.json"));
         expected = manifest.Files.Where(f => f.RomfsOffset >= 0).ToDictionary(f => f.Path, f => (f.Size, f.Sha256), StringComparer.Ordinal);
         foreach (var m in manifest.Modules) expected.Add(m.Name + ".image", (m.Size, m.ImageSha256));
         foreach (var shader in manifest.Shaders) expected.Add("spirv/" + shader.Hash + ".spv", (-1, ""));
@@ -242,6 +242,7 @@ sealed class AssetFolder
     {
         Report("Preparing extracted assets", "Preparing game modules", 0);
         var modules = NsoImage.Prepare(manifest, locations);
+        byte[]? regionalText=manifest.Locale=="asian"?RegionalAssets.Create(locations["exefs/main"]):null;
         // Check the complete source set before moving any original.
         foreach (var input in manifest.Files)
         {
@@ -273,6 +274,7 @@ sealed class AssetFolder
             // the duplicate source instead of deleting an unrelated existing copy.
         }
         foreach (var module in modules) WriteAtomic(Resolve(module.Key + ".image"), module.Value);
+        if(regionalText!=null){AddExtras(new[]{RegionalAssets.Entry});WriteAtomic(Resolve(RegionalAssets.Entry),regionalText);}
         Directory.CreateDirectory(ShaderPath);
         Shaders.Generate(manifest, DirectoryPath, ShaderPath, progress, cancel);
         Finish();

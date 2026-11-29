@@ -11,7 +11,7 @@ sealed class NsoImage {
  uint U32(int o)=>BinaryPrimitives.ReadUInt32LittleEndian(Image.AsSpan(o,4));
  ulong U64(int o)=>BinaryPrimitives.ReadUInt64LittleEndian(Image.AsSpan(o,8));
  string Str(int o){int end=Array.IndexOf(Image,(byte)0,o);if(end<0)throw new InvalidDataException("Unterminated NSO symbol.");return Encoding.UTF8.GetString(Image,o,end-o);}
- public NsoImage(string path,int expectedSize){
+ public NsoImage(string path,int expectedSize,bool normalize=true){
   var raw=File.ReadAllBytes(path);
   if(raw.Length<256||!raw.AsSpan(0,4).SequenceEqual("NSO0"u8))throw new InvalidDataException("Not an extracted NSO: "+path);
   uint flags=BinaryPrimitives.ReadUInt32LittleEndian(raw.AsSpan(12,4));Image=new byte[expectedSize];
@@ -21,7 +21,7 @@ sealed class NsoImage {
    if(off<0||mem<0||length<0||off>raw.Length-compressed||mem>Image.Length-length)throw new InvalidDataException("NSO segment is outside its image.");
    if((flags&(1u<<i))!=0)Lz4(raw.AsSpan(off,compressed),Image.AsSpan(mem,length));else raw.AsSpan(off,length).CopyTo(Image.AsSpan(mem,length));
   }
-  ModuleCompatibility.Normalize(raw,Image);
+  if(normalize)ModuleCompatibility.Normalize(raw,Image);
   int mod=(int)U32(4);if(!Image.AsSpan(mod,4).SequenceEqual("MOD0"u8))throw new InvalidDataException("NSO module information is missing.");
   int dynamic=checked(mod+(int)U32(mod+4));var dyn=new Dictionary<ulong,ulong>();
   for(int at=dynamic;;at+=16){ulong tag=U64(at),value=U64(at+8);if(tag==0)break;dyn.TryAdd(tag,value);}

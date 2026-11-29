@@ -5,6 +5,66 @@ extern void f_700007ff60(Cpu *c);
 extern void f_700021a0e0(Cpu *c);
 extern void f_70001af290(Cpu *c);
 extern void f_700021a310(Cpu *c);
+#include "pc_localization.h"
+extern int catherine_config_pc_is_open(void);
+extern void f_700009ce70(Cpu*);
+extern void f_7000084c70(Cpu*);
+extern void f_70002e5360(Cpu*);
+extern void f_7000085520(Cpu*);
+extern void f_7000086110(Cpu*);
+extern void f_7000299fd0(Cpu*);
+extern void f_700009ced0(Cpu*);
+extern void f_700021a6a0(Cpu*);
+/* Localized pause models also own UV bounds and baked text geometry. Replace
+ * the complete ready model after Config closes, retaining the running level. */
+static struct { uint64_t menu,pending;int language,wanted; } catherine_pause_language;
+static void catherine_pause_language_tick(Cpu* c,uint64_t menu) {
+    const int language=catherine_text_language_index();
+    if(catherine_pause_language.menu!=menu) {
+        if(catherine_pause_language.pending) {
+            Cpu drop=*c;drop.x[0]=catherine_pause_language.pending;drop.pc=LD64(LD64(drop.x[0])+0x10);rt_dispatch(&drop);
+        }
+        catherine_pause_language.menu=menu;catherine_pause_language.language=language;
+        catherine_pause_language.wanted=language;catherine_pause_language.pending=0;return;
+    }
+    if(!LD64(menu+8) || LD8(menu+0x34c)!=3)return;
+    if(catherine_pause_language.pending && catherine_pause_language.wanted!=language) {
+        Cpu drop=*c;drop.x[0]=catherine_pause_language.pending;drop.pc=LD64(LD64(drop.x[0])+0x10);rt_dispatch(&drop);
+        catherine_pause_language.pending=0;
+    }
+    if(!catherine_pause_language.pending && catherine_pause_language.language!=language) {
+        if((unsigned)language>=8 || language==5)return;
+        Cpu load=*c;load.sp=(c->sp-0x80)&~15ull;load.x[8]=load.sp+0x10;load.x[0]=2;
+        f_7000299fd0(&load);const uint64_t path=LD64(load.sp+0x10);
+        // A running puzzle has registered only its initial locale's APK.
+        // Use the same native in-memory GMD constructor for another locale.
+        static uint64_t native_data[8];unsigned size=0;
+        const uint8_t* bytes=catherine_pause_model_data((unsigned)language,&size);
+        if(!bytes || !size)return;
+        if(!native_data[language]) {
+            Cpu allocate=*c;allocate.sp=(c->sp-0x80)&~15ull;allocate.x[0]=size;f_700009ce70(&allocate);
+            if(!allocate.x[0])return;native_data[language]=allocate.x[0];memcpy((void*)(uintptr_t)allocate.x[0],bytes,size);
+        }
+        load=*c;load.sp=(c->sp-0x80)&~15ull;load.x[0]=0x9a0;f_700009ce70(&load);
+        const uint64_t model=load.x[0];if(!model)return;
+        load=*c;load.sp=(c->sp-0x80)&~15ull;load.x[0]=model;f_7000084c70(&load);
+        load=*c;load.sp=(c->sp-0x80)&~15ull;load.x[0]=native_data[language];load.x[1]=size;f_70002e5360(&load);
+        ST64(model+0x468,load.x[0]);ST32(model+0x5ac,0);ST32(model+0x5b8,LD32(model+0x5b8)|0xc8);
+        load=*c;load.sp=(c->sp-0x80)&~15ull;load.x[0]=model;load.x[1]=path;f_7000085520(&load);
+        catherine_pause_language.pending=model;catherine_pause_language.wanted=language;
+        if(path){Cpu release=*c;release.sp=(c->sp-0x80)&~15ull;release.x[0]=path;f_700009ced0(&release);}
+
+    }
+    const uint64_t pending=catherine_pause_language.pending;
+    if(!pending || !(LD8(pending+0x5b9)&4) || catherine_config_pc_is_open())return;
+    const uint64_t previous=LD64(menu+8);
+    Cpu hide=*c;hide.x[0]=previous;f_7000086110(&hide);
+    ST64(menu+8,pending);ST64(menu+0x360,0);ST8(menu+0x35d,1);ST8(menu+0x34c,1);
+    Cpu setup=*c;setup.x[0]=menu;f_700021a6a0(&setup);
+    ST8(menu+0x34c,3);ST8(menu+0x34d,0);ST8(menu+0x34e,0xff);ST8(menu+0x34f,0xff);ST32(menu+0x358,0);
+    Cpu drop=*c;drop.x[0]=previous;drop.pc=LD64(LD64(previous)+0x10);rt_dispatch(&drop);
+    catherine_pause_language.pending=0;catherine_pause_language.language=language;
+}
 static CatherineMenuPointer catherine_puzzle_pause_pointer;
 static uint64_t catherine_puzzle_pause_view;
 static uint64_t catherine_puzzle_pause_owner;

@@ -746,7 +746,7 @@ void present_headless(uint64_t texture) {
             frame_submit(VK_NULL_HANDLE, VK_NULL_HANDLE, {}, dump);  // a dumped frame is waited for
         else
             end_and_wait(VK_NULL_HANDLE, VK_NULL_HANDLE);
-        if (dump) frame_dump_write(*shown, presents);
+        if (dump) {present_post_aa_timing();frame_dump_write(*shown, presents);debug_snapshots_write();}
     }
     debug_dump_textures(presents);
 }

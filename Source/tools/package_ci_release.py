@@ -32,12 +32,14 @@ with zipfile.ZipFile(root / 'Source/resources/dev-checkpoints.pak') as archive:
     for entry, expected in checkpoints:
         data = archive.read(entry)
         assert len(data) == 0xd2000 and hashlib.sha256(data).hexdigest().upper() == expected
-for name in ('dev-checkpoints.pak', 'DEV-MODE.txt', 'CUTSCENES.txt', 'cutscene-catalog.json'):
+for name in ('SMAA-LICENSE.txt','assets-required-jpn.json','assets-required-asian.json','assets-profiles.json','dev-checkpoints.pak', 'DEV-MODE.txt', 'CUTSCENES.txt', 'cutscene-catalog.json'):
     shutil.copy2(root / 'Source/resources' / name, stage)
 dev_launcher = 'Catherine DEV.cmd' if platform == 'Windows' else 'Catherine DEV.sh'
 shutil.copy2(root / 'Source/resources' / dev_launcher, stage)
 if platform == 'Linux':
     (stage / dev_launcher).chmod(0o755)
+else:
+    for name in ['Catherine Japanese.cmd','Catherine Asian.cmd']:shutil.copy2(root/'Source/resources'/name,stage)
 licenses = []
 for path in sorted((root / 'Source/asset_setup/vendor/licenses').glob('*')):
     licenses.append(path.name + '\n\n' + path.read_text(encoding='utf-8-sig'))
@@ -69,8 +71,10 @@ else:
 commit = subprocess.check_output(['git', 'rev-parse', 'HEAD'], cwd=root, text=True).strip()
 (stage / 'BUILD-INFO.txt').write_text(f'{version}\nCommit: {commit}\nPlatform: {platform} x86-64\nBuilt by GitHub Actions.\n')
 readme = 'Catherine: Full Body PC Port - ' + version + '\n\n'
-readme += 'Extract all files together. Supply your own decrypted Switch game and update 1.0.1.\n'
-readme += 'Setup builds assets.pak and Vulkan shaders on first launch.\n'
+readme += 'Extract all files together. Supply your own decrypted Western game with update 1.0.1, Japanese base game, or Chinese/Korean base game.\n'
+readme += 'One executable supports all three profiles. Setup identifies extracted files automatically.\n'
+readme += 'Use --profile japanese / --profile asian, or the matching Windows CMD launcher, to choose a secondary profile.\n'
+readme += 'Profiles keep separate assets, saves and settings when multiple versions are installed.\n'
 readme += 'When updating, keep your existing assets.pak, save.dat and catherine-settings.ini.\n'
 readme += '60 FPS is the default. An optional 40 FPS cap is available in the Display menu.\n'
 readme += 'Developer mode is disabled by default (devmenu=false). See DEV-MODE.txt to enable it.\n'
@@ -83,7 +87,7 @@ else:
 artwork = json.loads((stage / 'CathAssets/artwork-manifest.json').read_text())
 for record in artwork['tutorials']:
     assert hashlib.sha256((stage / 'CathAssets' / record['path']).read_bytes()).hexdigest() == record['sha256']
-for forbidden in ['assets.pak', 'save.dat', 'catherine-settings.ini']:
+for forbidden in ['assets.pak','assets-jpn.pak','assets-asian.pak', 'save.dat', 'catherine-settings.ini']:
     assert not (stage / forbidden).exists()
 out = build / 'release'
 out.mkdir(exist_ok=True)

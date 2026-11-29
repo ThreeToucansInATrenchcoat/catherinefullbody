@@ -21,6 +21,11 @@ int asset_pak_contains(const char* relative_path);
 void asset_pak_free(void* allocation);
 uint64_t asset_pak_romfs_size(void);
 int asset_pak_read_romfs(void* output, uint64_t offset, size_t size);
+// 1=file exists, 0=absent, -1=unreadable directory. Paths are relative to RomFS.
+int asset_pak_romfs_file_exists(const char* relative_path);
+// 0=ordinary movie, 1=selected regional variant, -1=unavailable; optionally log failure.
+int catherine_movie_asset_route(unsigned movie_id, int log_failure);
+void catherine_movie_log_error(unsigned movie_id, const char* reason);
 #ifdef CATHERINE_PAK_TESTING
 int asset_pak_initialize_for_test(const wchar_t* path);
 int asset_folder_initialize_for_test(const wchar_t* path);

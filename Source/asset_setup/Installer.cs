@@ -5,19 +5,33 @@ using System.Text.Json;
 namespace Catherine.AssetSetup;
 
 sealed class Installer {
- readonly string root,pending,pack;readonly AssetManifest manifest;readonly Action<ProgressState> progress;readonly CancellationToken cancel;
+ readonly string root,pending,pack;AssetManifest manifest;readonly bool profileLocked;string? detectedLocale;bool selectionLocked;readonly Action<ProgressState> progress;readonly CancellationToken cancel;
  readonly Dictionary<string,InputFile> missing;readonly bool headless;readonly Func<bool,string?> select;readonly Action<string> warn;
  readonly bool folderMode;
  readonly Dictionary<string,string> locations=new(StringComparer.OrdinalIgnoreCase);
  readonly HashSet<string> sourceFolders=new(StringComparer.OrdinalIgnoreCase);
- public Installer(string root,string pack,bool headless,Action<ProgressState> progress,Func<bool,string?> select,Action<string> warn,CancellationToken cancel,bool forcePacked=false){this.root=Path.GetFullPath(root);this.pack=Path.GetFullPath(pack);pending=Path.Combine(root,"Pending");this.headless=headless;this.progress=progress;this.select=select;this.warn=warn;this.cancel=cancel;folderMode=!forcePacked&&AssetStorageSettings.FolderMode(this.root);manifest=AssetManifest.Load(Path.Combine(root,"assets-required.json"));missing=manifest.Files.ToDictionary(x=>x.Path,StringComparer.OrdinalIgnoreCase);}
+ public Installer(string root,string pack,bool headless,Action<ProgressState> progress,Func<bool,string?> select,Action<string> warn,CancellationToken cancel,bool forcePacked=false,AssetManifest? profile=null){this.root=Path.GetFullPath(root);this.pack=Path.GetFullPath(pack);pending=Path.Combine(root,"Pending");this.headless=headless;this.progress=progress;this.select=select;this.warn=warn;this.cancel=cancel;folderMode=!forcePacked&&AssetStorageSettings.FolderMode(this.root);manifest=profile??AssetManifest.Load(AssetProfiles.ManifestPath(this.root,this.pack));profileLocked=profile!=null||File.Exists(this.pack)||(Path.GetFileName(this.pack).Equals("assets-jpn.pak",StringComparison.OrdinalIgnoreCase)||Path.GetFileName(this.pack).Equals("assets-asian.pak",StringComparison.OrdinalIgnoreCase));missing=manifest.Files.ToDictionary(x=>x.Path,StringComparer.OrdinalIgnoreCase);}
  void Report(string stage,string detail,double fraction){cancel.ThrowIfCancellationRequested();progress(new(stage,detail,Math.Clamp(fraction,0,1)));}
  static bool Matches(string path,InputFile f){using var s=File.OpenRead(path);return f.AcceptsSize(s.Length)&&f.Accepts(s.Length,Convert.ToHexString(SHA256.HashData(s)));}
  IEnumerable<string> Walk(string folder){
   var stack=new Stack<string>();stack.Push(folder);while(stack.Count>0){cancel.ThrowIfCancellationRequested();string dir=stack.Pop();string[] paths;try{paths=Directory.GetFileSystemEntries(dir);}catch(UnauthorizedAccessException){continue;}foreach(string p in paths){FileAttributes a;try{a=File.GetAttributes(p);}catch(IOException){continue;}if((a&FileAttributes.ReparsePoint)!=0)continue;if((a&FileAttributes.Directory)!=0)stack.Push(p);else yield return p;}}
  }
  public void Scan(string folder){
-  if(!Directory.Exists(folder))return;folder=Path.GetFullPath(folder);sourceFolders.Add(folder);File.WriteAllText(Path.Combine(root,"assets-sources.json"),JsonSerializer.Serialize(sourceFolders.Order(StringComparer.OrdinalIgnoreCase)));var byName=missing.Values.GroupBy(f=>Path.GetFileName(f.Path),StringComparer.OrdinalIgnoreCase).ToDictionary(g=>g.Key,g=>g.ToList(),StringComparer.OrdinalIgnoreCase);
+  if(!Directory.Exists(folder))return;folder=Path.GetFullPath(folder);
+  var detected=profileLocked||selectionLocked?null:AssetProfiles.DetectSources(root,sourceFolders.Append(folder),cancel);
+  if(detected is not null){
+   if(detected.SourceComplete)selectionLocked=true;
+   if(detectedLocale is not null&&detectedLocale!=detected.Locale&&!detected.SourceComplete)throw new InvalidDataException("The selected source folders do not form one complete game version.");
+   if(profileLocked&&detected.Locale!=manifest.Locale)throw new InvalidDataException("These files belong to another game version. Choose its profile when launching Catherine.");
+   detectedLocale=detected.Locale;
+   File.WriteAllText(Path.Combine(root,"assets-detected.json"),JsonSerializer.Serialize(new{Profile=AssetProfiles.Id(detected.Locale),Source=folder,Package=pack,Detection="small source fingerprints"}));
+   if(detected.Locale!=manifest.Locale){
+    var previous=sourceFolders.ToArray();manifest=detected;missing.Clear();locations.Clear();sourceFolders.Clear();foreach(var file in manifest.Files)missing.Add(file.Path,file);
+    Report("Detected game version",manifest.Locale=="ja"?"Japanese game files":manifest.Locale=="asian"?"Chinese / Korean game files":"North American / European game files",0);
+    foreach(string source in previous)Scan(source);
+   }
+  }
+  sourceFolders.Add(folder);File.WriteAllText(Path.Combine(root,"assets-sources.json"),JsonSerializer.Serialize(sourceFolders.Order(StringComparer.OrdinalIgnoreCase)));var byName=missing.Values.GroupBy(f=>Path.GetFileName(f.Path),StringComparer.OrdinalIgnoreCase).ToDictionary(g=>g.Key,g=>g.ToList(),StringComparer.OrdinalIgnoreCase);
   foreach(string path in Walk(folder)){
    Report("Scanning files",Path.GetRelativePath(folder,path),(manifest.Files.Count-missing.Count)/(double)manifest.Files.Count);
    if(!byName.TryGetValue(Path.GetFileName(path),out var candidates))continue;long size=new FileInfo(path).Length;
@@ -52,18 +66,22 @@ sealed class Installer {
     try{Scan(selected);}catch(Exception e)when(e is IOException or UnauthorizedAccessException){warn("Could not scan the selected folder. "+e.Message);}
    }
    string report=Path.Combine(root,"assets-missing.txt");if(File.Exists(report))File.Delete(report);if(scanOnly)return;
-   if(folderMode){folder.InstallSources(locations);return;}
+   if(folderMode){new AssetFolder(root,manifest,progress,cancel).InstallSources(locations);return;}
    Build();
   }
   if(!scanOnly)CompleteShaders();
   #if !CATHERINE_LINUX_SETUP
+  if(manifest.Locale!="western"){
+   using(var contents=new PackageContents(pack,manifest))contents.VerifyContent(cancel,progress);
+   Verify(contentVerified:true);return;
+  }
   try{Verify();}catch(IOException e){warn("assets.pak could not be fully verified and may be corrupt. The game may not function correctly. Catherine will try to launch anyway.\n\n"+e.Message);}catch(UnauthorizedAccessException e){warn("assets.pak could not be verified. Catherine will try to launch anyway.\n\n"+e.Message);}
   #endif
  }
  void BuildFromFolder(AssetFolder folder){
   string temporary=pack+".rebuilding-"+Guid.NewGuid().ToString("N");
   try{
-   var builder=new Installer(root,temporary,headless,progress,select,warn,cancel,forcePacked:true);
+   var builder=new Installer(root,temporary,headless,progress,select,warn,cancel,forcePacked:true,profile:manifest);
    foreach(var input in manifest.Files.Where(f=>f.RomfsOffset>=0))builder.locations[input.Path]=folder.Resolve(input.Path);
    builder.Build(folder);builder.CompleteShaders(folder);
    using(var rebuilt=new PackageContents(temporary,manifest)){
@@ -92,6 +110,7 @@ sealed class Installer {
     var records=new List<(string name,long size,uint crc,ushort method)>();
     void Add(string name,byte[] bytes,bool store=false){cancel.ThrowIfCancellationRequested();var e=zip.CreateEntry(name,store?CompressionLevel.NoCompression:CompressionLevel.Fastest);e.LastWriteTime=new DateTimeOffset(1980,1,1,0,0,0,TimeSpan.Zero);using(var s=e.Open())s.Write(bytes);records.Add((name,bytes.Length,Crc.Compute(bytes),(ushort)(store?0:8)));}
     foreach(var spec in manifest.Modules)Add(spec.Name+".image",modules[spec.Name]);
+    if(manifest.Locale=="asian"&&folder==null)Add(RegionalAssets.Entry,RegionalAssets.Create(locations["exefs/main"]));
     var metadata=manifest.RomfsMetadata.Concat(folder?.Padding??Enumerable.Empty<MetadataSegment>());
     var ranges=manifest.Files.Where(f=>f.RomfsOffset>=0).Select(f=>(offset:f.RomfsOffset,length:f.Size,path:locations[f.Path],data:(byte[]?)null)).Concat(metadata.Select(m=>(m.Offset,(long)Convert.FromBase64String(m.Data).Length,"",(byte[]?)Convert.FromBase64String(m.Data)))).OrderBy(r=>r.Item1).ToList();
     byte[] block=new byte[262144],copy=new byte[262144];int used=0,index=0;long position=0;

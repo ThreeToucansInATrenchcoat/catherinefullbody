@@ -32,5 +32,8 @@ int main() {
     shadow_quality::transfer(native,native,copy,blit,direct);
     assert(direct&&copy.extent.width==2048);
     assert(catherine_shadow_resolution_with_limit(8192,4096)==4096);
+    assert(catherine_shadow_resolution_with_limit(16384,8192)==8192);
+    assert(catherine_shadow_resolution_for_height(16384,720)==16384);
+    assert(shadow_quality::smaller(16384)==8192);
     std::puts("Shadow viewport, scissor, copies, downsampling and limits passed");
 }

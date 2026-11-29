@@ -31,6 +31,7 @@
 #include "dualsense_win.h"
 #include "controller_prompt_policy.h"
 #include "controller_tutorial_audio.h"
+#include "pc_live_language_assets.h"
 #include "kernel.h"
 #include "platform.h"
 #include "periodic_render_log.h"
@@ -185,10 +186,14 @@ static WINDOWPLACEMENT g_placement{sizeof(WINDOWPLACEMENT)};
 static DualSenseInput g_dualsense;
 static std::atomic<uint64_t> g_presented_frames{0};
 static constexpr UINT_PTR kFpsTimer = 1;
+static constexpr UINT kFirstFrameReady = WM_APP + 104;
 
 bool dualsense_connected() noexcept { return g_dualsense.connected(); }
 
-void frame_presented() { g_presented_frames.fetch_add(1, std::memory_order_relaxed); }
+void frame_presented() {
+    if(g_presented_frames.fetch_add(1,std::memory_order_relaxed)==0 && !headless())
+        PostMessageW(g_window,kFirstFrameReady,0,0);
+}
 
 static void update_window_fps(HWND window) {
     static uint64_t previous_time = monotonic_ns();
@@ -233,6 +238,7 @@ static void toggle_fullscreen(HWND h) {
         SetWindowLongW(h, GWL_STYLE, (kWindowed & ~WS_VISIBLE) | visibility);
         auto placement=g_placement;
         if(!visibility)placement.showCmd=SW_HIDE;
+        else if(placement.showCmd==SW_HIDE)placement.showCmd=SW_SHOWNORMAL;
         SetWindowPlacement(h, &placement);
         SetWindowPos(h, nullptr, 0, 0, 0, 0, SWP_NOMOVE | SWP_NOSIZE | SWP_NOZORDER | (SWP_FRAMECHANGED | (perf_background_window()?SWP_NOACTIVATE:0)));
     }
@@ -570,7 +576,7 @@ static int config_setting(unsigned field, int change) {
     };
     constexpr int fps[] = {-1, 30, 40, 60, 120, 240, 0};
     constexpr int heights[] = {0, 720, 1080, 1440, 2160};
-    constexpr int aa[] = {0, 1, 2, 4, 8};
+    constexpr int aa[] = {0, 1, 3, 2, 4, 8, 16};
     constexpr int movies[] = {0, 60, 120, 240, -1};
     const auto any = [](int) { return true; };
     int index = 0;
@@ -587,7 +593,7 @@ static int config_setting(unsigned field, int change) {
         config.window_height = heights[index];
         break;
     case PC_AA:
-        index = cycle(aa, config.anti_aliasing, [](int samples) { return samples < 2 || (nvn::msaa_sample_mask() & samples); });
+        index = cycle(aa, config.anti_aliasing, [](int mode) { const int samples=catherine::anti_aliasing_samples(mode); return samples < 2 || (nvn::msaa_sample_mask() & samples); });
         config.anti_aliasing = aa[index];
         break;
     case PC_MOVIES: index = cycle(movies, config.movie_interpolation, any); config.movie_interpolation = movies[index]; break;
@@ -660,6 +666,9 @@ extern "C" int catherine_config_setting(unsigned field, int change) {
     if (field == PC_APPLY_BUTTON) return !catherine_dev_gui_input_blocked() && g_apply_button.load(std::memory_order_relaxed);
     if (field == PC_RAW_PAD) return catherine_dev_gui_input_blocked()?0:g_raw_player_pad[g_binding_player.load()].load(std::memory_order_relaxed);
     if (field == PC_DUALSENSE) return prompt_input_layout()==InputLayout::PlayStation||prompt_input_layout()==InputLayout::PS4;
+    if (field == PC_TEXT_LANGUAGE) {auto config=catherine::host_settings();const bool asian=catherine_text_language_index()>=6;
+        const int count=asian?2:5,base=asian?6:0;const int selected=asian?(config.text_language==7?1:0):std::clamp(config.text_language,0,4);
+        if(change){const int next=change>=100?std::clamp(change-100,0,count-1):(selected+(change<0?count-1:1))%count;config.text_language=base+next;return catherine::store_host_settings(config);}return selected;}
     if (field == PC_BUTTON_PROMPTS) {auto config=catherine::host_settings();if(change){config.button_prompts=change>=100?std::clamp(change-100,0,4):(config.button_prompts+(change<0?4:1))%5;return catherine::store_host_settings(config);}return config.button_prompts;}
     if (field == PC_INPUT_LAYOUT) return int(active_input_layout());
     if (field == PC_CAMERA_INPUT_LAYOUT) return int(g_p1_camera_layout.load(std::memory_order_acquire));
@@ -683,7 +692,7 @@ extern "C" int catherine_config_setting(unsigned field, int change) {
         const auto config = catherine::host_settings();
         if (field == PC_PREVIEW && !g_pc_preview.load(std::memory_order_acquire)) return 0;
         if (field == PC_FPS) return config.fps == -1 ? 0 : config.fps == 0 ? 6 : config.fps == 30 ? 1 : config.fps == 40 ? 2 : config.fps == 60 ? 3 : config.fps == 120 ? 4 : 5;
-        if (field == PC_AA) return config.anti_aliasing < 2 ? config.anti_aliasing : config.anti_aliasing == 2 ? 2 : config.anti_aliasing == 4 ? 3 : 4;
+        if (field == PC_AA) { const auto& modes=catherine::kAntiAliasingModes; return int(std::find(std::begin(modes),std::end(modes),config.anti_aliasing)-std::begin(modes)); }
         if (field == PC_MOVIES) return config.movie_interpolation == -1 ? 4 : config.movie_interpolation == 0 ? 0 : config.movie_interpolation == 60 ? 1 : config.movie_interpolation == 120 ? 2 : 3;
         const unsigned draft = g_display_draft.load(std::memory_order_acquire);
         if (field == PC_APPLY) return draft != 0;
@@ -776,6 +785,20 @@ static LRESULT CALLBACK wndproc(HWND h, UINT msg, WPARAM w, LPARAM l) {
     if(catherine_dev_gui_window_message(h,msg,w,l,&dev_result))return dev_result;
 #endif
     switch (msg) {
+        case kFirstFrameReady:
+            if(!headless() && !IsWindowVisible(h)) {
+                ShowWindow(h,perf_background_window()?SW_SHOWNOACTIVATE:SW_SHOW);
+                if(perf_background_window())
+                    SetWindowPos(h,HWND_TOP,0,0,0,0,SWP_NOMOVE|SWP_NOSIZE|SWP_NOACTIVATE);
+                else SetForegroundWindow(h);
+            }
+            return 0;
+        case WM_ERASEBKGND:
+            if(!g_presented_frames.load(std::memory_order_relaxed)) {
+                RECT client;GetClientRect(h,&client);
+                FillRect(reinterpret_cast<HDC>(w),&client,static_cast<HBRUSH>(GetStockObject(BLACK_BRUSH)));
+            }
+            return 1;
 #ifdef CATHERINE_HIGH_REFRESH_BUILD
         case kCursorPolicy: update_mouse_cursor(h);return 0;
         case WM_MOUSEACTIVATE:
@@ -916,6 +939,7 @@ static void window_thread(std::atomic<bool>* ready) {
     const std::wstring cls = widen(nx::game::kInfo.title) + L"Recomp";  // tools/capture.ps1 finds the window by it
     wc.lpszClassName = cls.c_str();
     wc.hCursor = LoadCursor(nullptr, IDC_ARROW);
+    wc.hbrBackground = static_cast<HBRUSH>(GetStockObject(BLACK_BRUSH));
     wc.hIcon = (HICON)LoadImageW(wc.hInstance, MAKEINTRESOURCEW(101), IMAGE_ICON, GetSystemMetrics(SM_CXICON), GetSystemMetrics(SM_CYICON), LR_SHARED);
     RegisterClassW(&wc);
     // Auto window size follows this display: 75% of its width and its own aspect.
@@ -943,7 +967,8 @@ static void window_thread(std::atomic<bool>* ready) {
     int x = (GetSystemMetrics(SM_CXSCREEN) - w) / 2, y = (sh - h) / 2;
 #endif
     // NX_HEADLESS: created hidden (the surface still needs a window), never brought to the front.
-    const DWORD style = (headless() || perf_background_window()) ? (kWindowed & ~WS_VISIBLE) : kWindowed;
+    // Size and configure the surface while hidden; reveal it after the first present.
+    const DWORD style = kWindowed & ~WS_VISIBLE;
     g_window = CreateWindowExW(perf_background_window()?WS_EX_NOACTIVATE:0,wc.lpszClassName, widen(nx::game::kInfo.title).c_str(), style,
                              std::max(0, x), std::max(0, y), w, h, nullptr, nullptr, wc.hInstance, nullptr);
     if (g_window) {
@@ -969,14 +994,6 @@ static void window_thread(std::atomic<bool>* ready) {
 #else
     if (!headless() && fullscreen && *fullscreen == '1' && g_window) toggle_fullscreen(g_window);
 #endif
-    if (!headless()) {
-        if(perf_background_window()) {
-            ShowWindow(g_window,SW_SHOWNOACTIVATE);
-            // Show the passive test window once, without activating it. Do not
-            // force it behind the desktop or raise it again after user activity.
-            SetWindowPos(g_window,HWND_TOP,0,0,0,0,SWP_NOMOVE|SWP_NOSIZE|SWP_NOACTIVATE);
-        } else SetForegroundWindow(g_window);
-    }
     *ready = true;
     MSG m;
     while (GetMessageW(&m, nullptr, 0, 0) > 0) {

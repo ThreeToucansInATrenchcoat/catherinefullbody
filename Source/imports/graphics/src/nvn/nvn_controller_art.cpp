@@ -1,6 +1,7 @@
 // Exact texture identities select original, vector-drawn PC controller help.
 // All state is protected by the renderer's GPU mutex, like texture upload state.
 #include "nvn_controller_art.h"
+#include "pc_localization.h"
 #include "controller_art_raster.h"
 #include "controller_asset_images.h"
 #include "controller_prompt_policy.h"
@@ -288,8 +289,15 @@ void controller_art_identify(GpuImage &image, uint8_t *blocks, size_t size) {
 #ifndef CATHERINE_HIGH_REFRESH_BUILD
     return;
 #endif
-    if (!supported(image, size))
-        return;
+    if (image.layers!=1 || image.depth!=1 || image.rendered || image.storage)return;
+    if(const unsigned id=catherine_language_texture_match(blocks,unsigned(size),image.width,image.height)) {
+        unsigned bytes=0;const auto* data=catherine_language_texture_data(id,&bytes);
+        if(data && bytes>=size) {
+            std::memcpy(blocks,data,size);image.controller_art_id=0x10000u+id;
+            image.controller_art_version=uint64_t(catherine_text_language_index())+1;return;
+        }
+    }
+    if(!supported(image,size))return;
     for (unsigned i = 0; i < std::size(identities); ++i) {
         const auto &id = identities[i];
         if (image.width != id.w || image.height != id.h || quick(blocks, id) != id.quick)
@@ -313,27 +321,42 @@ void controller_art_identify(GpuImage &image, uint8_t *blocks, size_t size) {
     }
 }
 bool controller_art_changed(const GpuImage &image) {
+    if(image.controller_art_id>=0x10000u)
+        return !image.rendered && !image.storage && image.controller_art_version!=uint64_t(catherine_text_language_index())+1;
     return image.controller_art_id && !image.rendered && !image.storage &&
            image.controller_art_version != configuration().version;
 }
 void controller_art_refresh(VkCommandBuffer cb, GpuImage &image) {
     if (!controller_art_changed(image))
         return;
-    unsigned index = image.controller_art_id - 1;
-    if (index >= std::size(identities))
-        return;
-    const auto &config = configuration();
-    const auto &data = replacement(index, config);
-    Upload staging = upload(data.data(), data.size(), 16);
+    const uint8_t* bytes=nullptr;size_t size=0;uint64_t version=0;
+    if(image.controller_art_id>=0x10000u) {
+        unsigned count=0;bytes=catherine_language_texture_data(image.controller_art_id-0x10000u,&count);
+        size=count;version=uint64_t(catherine_text_language_index())+1;
+    }else {
+        const unsigned index=image.controller_art_id-1;if(index>=std::size(identities))return;
+        const auto& config=configuration();const auto& data=replacement(index,config);
+        bytes=data.data();size=data.size();version=config.version;
+    }
+    if(!bytes || !size)return;
+    const bool bc1=image.format==VK_FORMAT_BC1_RGB_UNORM_BLOCK || image.format==VK_FORMAT_BC1_RGB_SRGB_BLOCK ||
+        image.format==VK_FORMAT_BC1_RGBA_UNORM_BLOCK || image.format==VK_FORMAT_BC1_RGBA_SRGB_BLOCK;
+    const bool bc23=image.format==VK_FORMAT_BC2_UNORM_BLOCK || image.format==VK_FORMAT_BC2_SRGB_BLOCK ||
+        image.format==VK_FORMAT_BC3_UNORM_BLOCK || image.format==VK_FORMAT_BC3_SRGB_BLOCK;
+    const unsigned block=bc1?8:bc23?16:0;if(!block || !image.levels || image.levels>16)return;
+    std::vector<VkBufferImageCopy> copies;size_t total=0;
+    for(unsigned level=0;level<image.levels;++level) {
+        const unsigned width=std::max(1u,image.width>>level),height=std::max(1u,image.height>>level);
+        VkBufferImageCopy copy{};copy.bufferOffset=total;copy.imageSubresource={image.aspect,level,0,1};copy.imageExtent={width,height,1};
+        copies.push_back(copy);total+=size_t((width+3)/4)*((height+3)/4)*block;
+    }
+    if(total>size)return;
+    Upload staging=upload(bytes,total,16);for(auto& copy:copies)copy.bufferOffset+=staging.offset;
     if (image.layout == VK_IMAGE_LAYOUT_TRANSFER_DST_OPTIMAL)
         transition(cb, image, VK_IMAGE_LAYOUT_GENERAL);
     transition(cb, image, VK_IMAGE_LAYOUT_TRANSFER_DST_OPTIMAL);
-    VkBufferImageCopy copy{};
-    copy.bufferOffset = staging.offset;
-    copy.imageSubresource = {image.aspect, 0, 0, 1};
-    copy.imageExtent = {image.width, image.height, 1};
-    p_vkCmdCopyBufferToImage(cb, staging.buffer, image.image, VK_IMAGE_LAYOUT_TRANSFER_DST_OPTIMAL, 1, &copy);
-    image.controller_art_version = config.version;
+    p_vkCmdCopyBufferToImage(cb,staging.buffer,image.image,VK_IMAGE_LAYOUT_TRANSFER_DST_OPTIMAL,unsigned(copies.size()),copies.data());
+    image.controller_art_version = version;
     image.uploaded = true;
     transition(cb, image, VK_IMAGE_LAYOUT_SHADER_READ_ONLY_OPTIMAL);
 }

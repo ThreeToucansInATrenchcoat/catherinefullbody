@@ -18,6 +18,7 @@
 #include "native_upload.h"
 #include "native_transfers.h"
 #include "C:/catherine/native-gpu-experiment/Source/shadow_quality.h"
+#include "C:/catherine/recomp/Source/native-renderer/screen_effect_quality.h"
 
 namespace nx::nvn {
 
@@ -162,7 +163,13 @@ void copy_buffer_to_texture(VkCommandBuffer cb, const Cmd& cmd, const CmdList& l
 
     image = ensure_contents(cb, cmd.a[1]);
     if (!image) return;
-    image->controller_art_id = 0;
+    // Complete mip writes belong to the immutable localized atlas identified
+    // by level zero. Keep that identity, then refresh its complete mip chain.
+    const bool localized_mip=image->controller_art_id>=0x10000u && level>0 && unsigned(level)<image->levels &&
+        !x && !y && !slice && depth==1 && uint32_t(width)==std::max(1u,image->width>>level) &&
+        uint32_t(height)==std::max(1u,image->height>>level);
+    if(localized_mip)image->controller_art_version=0;
+    else image->controller_art_id = 0;
     if (!decoded_bytes && !level && !x && !y && !slice && depth == 1 &&
         uint32_t(width) == image->width && uint32_t(height) == image->height)
         controller_art_identify(*image, packed, packed_size);
@@ -312,6 +319,8 @@ void replay_copy_compat(VkCommandBuffer cb, const Cmd& c, const CmdList& list) {
     if (!src || !dst) return;
     shadow_quality::rectangle(*src, info.src);
     shadow_quality::rectangle(*dst, info.dst);
+    screen_effect_quality::rectangle(*src,info.src);
+    screen_effect_quality::rectangle(*dst,info.dst);
     bool same = src == dst;
     static const bool no_same = std::getenv("NX_COPY_NO_SAME_IMAGE") != nullptr;  // bisecting: the old way
     if (same && no_same) return;

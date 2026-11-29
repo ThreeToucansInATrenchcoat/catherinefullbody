@@ -5445,6 +5445,7 @@ L_700021a590:;
 static void catherine_pause_shake_update(Cpu*,unsigned);
 void f_700021a5c0(Cpu *c) {
     FN_ENTER(0x700021a5c0ull);
+    catherine_pause_language_tick(c,c->x[0]);
     catherine_puzzle_pause_update(c->x[0]);
     Flags F = {0};
     uint64_t x0 = c->x[0], x8 = c->x[8], x19 = c->x[19], x29 = c->x[29], x30 = c->x[30], sp_ = c->sp;

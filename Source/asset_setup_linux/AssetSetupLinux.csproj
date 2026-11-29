@@ -16,7 +16,12 @@
     <Compile Include="../asset_setup/Shaders/*.cs" />
     <Reference Include="../asset_setup/vendor/lib/*.dll" />
     <EmbeddedResource Include="../asset_setup/Compatibility/main-93a79c77.xor.zlib" LogicalName="Catherine.AssetSetup.Compatibility.Main93a79c77" />
+    <EmbeddedResource Include="../asset_setup/Compatibility/main-japanese.bsdiff.zlib" LogicalName="Catherine.AssetSetup.Compatibility.MainJapanese" />
+    <EmbeddedResource Include="../asset_setup/Compatibility/main-asian.bsdiff.zlib" LogicalName="Catherine.AssetSetup.Compatibility.MainAsian" />
     <EmbeddedResource Include="../resources/assets-required.json" LogicalName="Catherine.AssetSetup.Manifest" />
+    <EmbeddedResource Include="../resources/assets-required-jpn.json" LogicalName="Catherine.AssetSetup.JapaneseManifest" />
+    <EmbeddedResource Include="../resources/assets-required-asian.json" LogicalName="Catherine.AssetSetup.AsianManifest" />
+    <EmbeddedResource Include="../resources/assets-profiles.json" LogicalName="Catherine.AssetSetup.Profiles" />
     <EmbeddedResource Include="../resources/catherine.ico" LogicalName="Catherine.AssetSetup.GameIcon" />
     <EmbeddedResource Include="../asset_setup/vendor/licenses/*" LogicalName="licenses/%(Filename)%(Extension)" />
   </ItemGroup>

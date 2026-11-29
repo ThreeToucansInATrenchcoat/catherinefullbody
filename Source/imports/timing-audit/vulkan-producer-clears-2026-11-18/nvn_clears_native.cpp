@@ -17,6 +17,7 @@
 
 #include "nvn_draw_state.h"
 #include "producer_clears.h"
+#include "C:/catherine/recomp/Source/native-renderer/screen_effect_quality.h"
 
 namespace nx::nvn {
 // cmd124: clear a whole-image colour clear into a matching MSAA sidecar too, keeping it valid.
@@ -212,6 +213,7 @@ void clears_log() {
 // targets: most of the ~25 ms per frame of GPU time "outside passes" (docs/nvn/DEBUG.md #31). Depth and stencil
 // clears honour the call's masks.
 void draw_clear_native(VkCommandBuffer cb, const Targets& t, const producer_clears::Intent& intent) {
+    for(uint32_t i=0;i<t.color_count;++i)if(t.colors[i] && !t.views.level[i])prepare_screen_effect_texture(t.colors[i]);
     const bool color = intent.color != 0;
     const uint32_t slot = intent.attachment.colorAttachment;
     const uint64_t guest = color ? (slot < 8 ? t.colors[slot] : 0) : t.depth;
@@ -239,6 +241,7 @@ void draw_clear_native(VkCommandBuffer cb, const Targets& t, const producer_clea
         if (x1 <= x0 || y1 <= y0) return;  // nothing of the target inside the scissor
         rect = {{int32_t(x0), int32_t(y0)}, {uint32_t(x1 - x0), uint32_t(y1 - y0)}};
     }
+    if(!no_scissor && replay::g_state.has_scissor) {VkViewport unused{};screen_effect_quality::raster(*img,unused,rect,false,true);}
     bool scissored =
         rect.offset.x || rect.offset.y || rect.extent.width < full.width || rect.extent.height < full.height;
     bool masked = color && !no_mask && (uint32_t(intent.color_write_mask)) != 0xF;

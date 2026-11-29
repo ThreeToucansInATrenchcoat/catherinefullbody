@@ -99,6 +99,8 @@ static const CatherineDevPuzzleEntryProfile catherine_dev_puzzle_entry_profiles[
 {11002,10,2,33,40,43,44,3460,3700,645,880,23,144,0x50de60dae913c2a0ull,"story_day_10","6e36ce9ddcc064515c979e8b66f2bf437e3b762bdf49add107c382109f44acfb"},
 {11003,10,3,34,54,57,58,3460,3700,645,880,23,144,0x50de60dae913c2a0ull,"story_day_10","6e36ce9ddcc064515c979e8b66f2bf437e3b762bdf49add107c382109f44acfb"},
 {11004,10,4,35,68,71,72,3460,3700,645,880,23,144,0x50de60dae913c2a0ull,"story_day_10","6e36ce9ddcc064515c979e8b66f2bf437e3b762bdf49add107c382109f44acfb"},
+#include "japanese-entry-descriptors.inc"
+#include "asian-entry-descriptors.inc"
 };
 static inline uint32_t catherine_dev_puzzle_canonical_recipe(uint32_t id){return id==5000?10501:id;}
 static inline const CatherineDevPuzzleEntryProfile *catherine_dev_puzzle_first_profile(uint32_t id){

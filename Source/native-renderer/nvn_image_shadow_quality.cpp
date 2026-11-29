@@ -8,6 +8,7 @@
 #include "nvn_vk.h"
 #include "native_submit_resources.h"
 #include "native_texture_bindings.h"
+#include "C:/catherine/recomp/Source/native-renderer/screen_effect_quality.h"
 #include "C:/catherine/native-gpu-experiment/Source/shadow_quality.h"
 
 namespace nx::nvn {
@@ -80,14 +81,9 @@ struct StorageKey {
 };
 std::map<StorageKey, std::weak_ptr<GpuImage>> g_live_images;
 
-GpuImage* image_from_texture_native(uint64_t guest,Texture& texture) {
+GpuImage* image_from_texture_scaled(uint64_t guest,Texture& texture,bool effect_target,bool full_resolution=false) {
     Texture* t=&texture;
     const unsigned shadow = shadow_quality::target(*t) ? shadow_quality::requested() : 0;
-    if (t->image) {
-        if (!shadow || t->image->shadow_requested == shadow) return t->image.get();
-        native_resources::invalidate(guest);
-        retire_gpu_image(std::move(t->image));
-    }
     uint32_t swizzle = uint32_t(t->swizzle[0]) | uint32_t(t->swizzle[1]) << 8 | uint32_t(t->swizzle[2]) << 16 |
                   uint32_t(t->swizzle[3]) << 24;
     // Swizzles apply when sampling (sampled_view, #44): neither the key's nor a pool view's keeps textures from sharing.
@@ -95,13 +91,34 @@ GpuImage* image_from_texture_native(uint64_t guest,Texture& texture) {
     static const bool key_swizzle = std::getenv("NX_KEY_SWIZZLE") != nullptr;
     if (!key_swizzle) swizzle = 0;
     StorageKey key{t->memory, t->format, t->width, t->height, t->depth, t->levels, t->target, t->samples, swizzle, shadow};
+    std::shared_ptr<GpuImage> latest;
+    if(t->memory)if(auto found=g_live_images.find(key);found!=g_live_images.end())latest=found->second.lock();
+    full_resolution=full_resolution || (t->image && t->image->effect_full_resolution) || (latest && latest->effect_full_resolution);
+    const auto wanted=effect_target?screen_effect_quality::extent(*t,full_resolution):VkExtent2D{t->width,t->height};
+    if(t->image && !effect_target && latest && latest->image && latest->effect_base_width && t->image!=latest) {
+        // A different NVN alias was promoted when bound for rendering. All
+        // sampled aliases must observe that same physical allocation.
+        native_resources::invalidate(guest);retire_gpu_image(std::move(t->image));t->image=latest;
+    }
+    if(t->image) {
+        const bool effect_matches=!effect_target || (t->image->width==wanted.width && t->image->height==wanted.height);
+        if(effect_matches && (!shadow || t->image->shadow_requested==shadow)) {
+            if(effect_target){t->image->effect_base_width=t->width;t->image->effect_base_height=t->height;t->image->effect_full_resolution=full_resolution;}
+            return t->image.get();
+        }
+        // Invalidate all aliases retained in this replay scope before replacing
+        // an effect allocation. Leases keep old GPU work alive until retirement.
+        if(effect_target && native_resources::active)native_resources::active->textures.clear();
+        native_resources::invalidate(guest);retire_gpu_image(std::move(t->image));
+    } else if(effect_target && native_resources::active)native_resources::active->textures.clear();
     static const bool share = std::getenv("NX_NO_IMAGE_SHARE") == nullptr;  // bisecting
     // An R8 image widened for alpha-from-red keeps its own.
     static const bool old_rule = std::getenv("NX_SHARE_NO_POOL_SWIZZLE") != nullptr;  // bisecting
     bool widened = t->format == 0x1 && t->pool_swizzle == 0x02010101u;
     if (share && t->memory && (old_rule ? t->pool_swizzle == 0 : !widened))
         if (auto it = g_live_images.find(key); it != g_live_images.end())
-            if (auto shared = it->second.lock(); shared && shared->image && !shared->alpha_from_r) {
+            if (auto shared = it->second.lock(); shared && shared->image && !shared->alpha_from_r &&
+                (!effect_target || (shared->width==wanted.width && shared->height==wanted.height))) {
                 static uint64_t shares = 0;
                 if (++shares % 1000 == 1) log("nvn/vk: %llu textures shared an image with another", (unsigned long long)shares);
                 native_resources::invalidate(guest);
@@ -109,7 +126,8 @@ GpuImage* image_from_texture_native(uint64_t guest,Texture& texture) {
                 return shared.get();
             }
     if (auto reused = reuse_image(*t)) {
-        if (!shadow || reused->shadow_requested == shadow) {
+        if ((!shadow || reused->shadow_requested == shadow) &&
+            (!effect_target || (reused->width==wanted.width && reused->height==wanted.height))) {
             native_resources::invalidate(guest);
             t->image = std::move(reused);
             return t->image.get();
@@ -131,6 +149,10 @@ GpuImage* image_from_texture_native(uint64_t guest,Texture& texture) {
     bool one_d = vk_1d_images() && (t->target == 0 || t->target == 3);  // else 2D images of height 1 (G8)
     img->width = std::max(1u, t->width);
     img->height = (t->target == 0 || t->target == 3) && !one_d ? 1u : std::max(1u, t->height);
+    if(effect_target) {
+        img->effect_base_width=t->width;img->effect_base_height=t->height;img->effect_full_resolution=full_resolution;
+        img->width=wanted.width;img->height=wanted.height;
+    }
     if (shadow) {
         img->shadow_base_width = img->width; img->shadow_base_height = img->height;
         img->shadow_requested = shadow; img->width = img->height = shadow;
@@ -256,10 +278,30 @@ GpuImage* image_from_texture_native(uint64_t guest,Texture& texture) {
         log("nvn/vk: image %llu for texture %llx (memory %llx): %ux%u x%u layers, %u levels, target %u format %#x -> %d",
             (unsigned long long)created, (unsigned long long)guest, (unsigned long long)t->memory,
             img->width, img->height, img->layers, img->levels, t->target, t->format, int(img->format));
+    if(effect_target && screen_effect_quality::scaled(*img))
+        log("Screen effect: texture %llx authored %ux%u -> %ux%u, internal %ux%u",(unsigned long long)guest,t->width,t->height,img->width,img->height,screen_effect_quality::render_width,screen_effect_quality::render_height);
     native_resources::invalidate(guest);
     t->image = img;
     if (t->memory) g_live_images[key] = img;
     return img.get();
+}
+
+GpuImage* image_from_texture_native(uint64_t guest,Texture& texture) {
+    return image_from_texture_scaled(guest,texture,false);
+}
+
+void prepare_depth_of_field_texture(uint64_t guest) {
+    auto* texture=get<Texture>(guest);
+    if(!texture || !screen_effect_quality::candidate(*texture))return;
+    auto* image=image_from_texture_scaled(guest,*texture,true,true);
+    native_resources::retain(guest,image);
+}
+
+void prepare_screen_effect_texture(uint64_t guest) {
+    auto* texture=get<Texture>(guest);
+    if(!texture || !screen_effect_quality::candidate(*texture))return;
+    auto* image=image_from_texture_scaled(guest,*texture,true);
+    native_resources::retain(guest,image);
 }
 
 GpuImage* image_of_compat(uint64_t guest) {
@@ -284,6 +326,7 @@ GpuImage* resolve_original(const native_bindings::Binding& binding,Texture* text
 
 GpuImage* image_of_bound(const native_bindings::Binding& binding) {
     auto* texture=native_bindings::checked(binding);if(!texture)return nullptr;
+    if(screen_effect_quality::candidate(*texture))return prepared_image::resolve_original(binding,texture);
     const int mode=prepared_image::mode();
     if(mode) {
         ++prepared_image::census.requests;

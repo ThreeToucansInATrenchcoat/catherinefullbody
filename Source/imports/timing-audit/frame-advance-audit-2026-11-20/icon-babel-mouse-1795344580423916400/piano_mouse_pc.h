@@ -1,4 +1,5 @@
 #pragma once
+#include "pc_localization.h"
 
 #include <stdint.h>
 #include <uchar.h>
@@ -11,6 +12,7 @@ static inline int catherine_piano_row_disabled(unsigned rows, int row) {
     return ((rows == 6 && row == 2) || (rows == 3 && row == 1)) &&
            !catherine_multiplayer_available();
 }
+extern uint64_t catherine_localized_font(Cpu *c,uint64_t object);
 extern void f_700009c1a0(Cpu *c);
 extern void f_70002abad0(Cpu *c);
 extern void f_7000072920(Cpu *c);
@@ -201,15 +203,17 @@ static inline int catherine_piano_exit_pending(Cpu *c, uint64_t menu) {
 static inline int catherine_piano_exit_help(Cpu *c, uint64_t menu, unsigned index) {
     static uint64_t installed_menu, installed_node, installed_handle;
     static unsigned installed_generation;
+    static int installed_language=-1;
     if (index >= 64 || !menu) return 0;
     uint64_t node = LD64(menu + 0x88);
     for (unsigned i = 0; node && i < index; ++i) node = LD64(node);
     if (!node) return 0;
-    if (installed_generation == catherine_piano_mouse.generation &&
+    if (installed_language == catherine_text_language_index() &&
+        installed_generation == catherine_piano_mouse.generation &&
         installed_menu == menu && installed_node == node &&
         installed_handle && LD64(node + 0x10) == installed_handle) return 1;
 
-    static const char16_t text[] = u"Leave the game.";
+    const uint16_t* text = catherine_pc_localize_utf16("Leave the game.");
     Cpu call = *c;
     call.x[0] = (uint64_t)(uintptr_t)text;
     call.x[1] = 1;
@@ -231,6 +235,7 @@ static inline int catherine_piano_exit_help(Cpu *c, uint64_t menu, unsigned inde
     ST64(node + 0x10, replacement);
     installed_menu = menu;
     installed_generation = catherine_piano_mouse.generation;
+    installed_language = catherine_text_language_index();
     installed_node = node;
     installed_handle = replacement;
     return 1;

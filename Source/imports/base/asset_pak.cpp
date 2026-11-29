@@ -27,6 +27,9 @@
 #include <stdexcept>
 #include <string>
 #include <vector>
+#include <ctime>
+#include <iomanip>
+#include "guest-timing/include/pc_localization.h"
 #ifdef _WIN32
 #include "asset_setup_impl.h"
 #elif defined(__linux__) && !defined(__ANDROID__)
@@ -50,6 +53,8 @@ struct FolderRange { uint64_t offset=0,size=0; std::filesystem::path path; std::
 struct CachedBlock { uint64_t index=UINT64_MAX,last=0; std::vector<unsigned char> bytes; };
 struct State {
     std::once_flag initialized;
+    std::once_flag romfs_indexed;
+    std::vector<unsigned char> romfs_directories,romfs_files;
     std::mutex lock;
 #ifdef _WIN32
     HANDLE file=INVALID_HANDLE_VALUE;
@@ -282,3 +287,65 @@ extern "C" int asset_pak_read_romfs(void* output,uint64_t offset,size_t count){t
     }
     return 1;
 }catch(const std::exception& e){last_error=e.what();return 0;}}
+
+extern "C" int asset_pak_romfs_file_exists(const char* relative) {
+    try {
+        if(!relative || !*relative || std::strlen(relative)>1024)return 0;
+        std::string path(relative);if(path.front()=='/' || path.find('\\')!=std::string::npos || path.find(':')!=std::string::npos)return 0;
+        auto& s=required();
+        std::call_once(s.romfs_indexed,[&]{
+            uint64_t header[10];if(!asset_pak_read_romfs(header,0,sizeof header) || header[0]!=80)fail("Invalid RomFS directory header");
+            for(unsigned index:{3u,7u})if(header[index+1]>(64u<<20) || header[index]>s.romfs_size || header[index+1]>s.romfs_size-header[index])fail("RomFS directory outside image");
+            s.romfs_directories.resize(size_t(header[4]));s.romfs_files.resize(size_t(header[8]));
+            if(!asset_pak_read_romfs(s.romfs_directories.data(),header[3],s.romfs_directories.size()) || !asset_pak_read_romfs(s.romfs_files.data(),header[7],s.romfs_files.size()))fail("Cannot read RomFS directory");
+        });
+        const auto word=[](const auto& bytes,size_t offset){if(offset>bytes.size() || bytes.size()-offset<4)throw std::runtime_error("Invalid RomFS entry");uint32_t n;std::memcpy(&n,bytes.data()+offset,4);return n;};
+        const auto matches=[&](const auto& bytes,unsigned offset,unsigned header,const std::string& name){
+            const auto length=word(bytes,size_t(offset)+header-4);const uint64_t start=uint64_t(offset)+header;
+            if(start>bytes.size() || length>bytes.size()-start)fail("Invalid RomFS name");
+            return length==name.size() && !std::memcmp(bytes.data()+start,name.data(),length);
+        };
+        unsigned directory=0;size_t cursor=0;
+        while(cursor<path.size()){
+            const auto slash=path.find('/',cursor);const auto name=path.substr(cursor,slash==std::string::npos?slash:slash-cursor);
+            if(name.empty()||name=="."||name=="..")return 0;
+            const bool file=slash==std::string::npos;const auto& entries=file?s.romfs_files:s.romfs_directories;
+            unsigned entry=word(s.romfs_directories,size_t(directory)+(file?12:8)),visited=0;bool found=false;
+            while(entry!=UINT32_MAX){
+                if(++visited>entries.size()/4+1)fail("Cyclic RomFS directory");
+                if(matches(entries,entry,file?32:24,name)){if(file)return 1;directory=entry;found=true;break;}
+                entry=word(entries,size_t(entry)+4);
+            }
+            if(!found)return 0;cursor=slash+1;
+        }
+        return 0;
+    }catch(const std::exception& e){last_error=e.what();return -1;}
+}
+
+extern "C" void catherine_movie_log_error(unsigned id,const char* reason) {
+    static std::mutex logging;std::lock_guard guard(logging);
+    const int language=catherine_text_language_index();const char* folder=id>299?"movie2":"movie";
+    char usual[80],regional[80];std::snprintf(usual,sizeof usual,"data/%s/mov%03u.usm",folder,id);
+    std::snprintf(regional,sizeof regional,"data/%s/%s_mov%03u.usm",folder,language==7?"K":"C",id);
+    const auto now=std::time(nullptr);const auto* utc=std::gmtime(&now);
+    std::ofstream output(catherine_data_root()/"movie-errors.log",std::ios::app);
+    if(utc)output<<std::put_time(utc,"%Y-%m-%dT%H:%M:%SZ")<<' ';
+    output<<"movie="<<id<<" language="<<(language==7?"ko":language==6?"zh-TW":language==5?"ja":"western")<<" normal="<<usual;
+    if(language>=6)output<<" fallback="<<regional;
+    output<<" action=skip reason="<<(reason?reason:"unknown movie failure")<<'\n';
+    std::fprintf(stderr,"Movie %u skipped: %s (see movie-errors.log)\n",id,reason?reason:"unknown failure");
+}
+
+extern "C" int catherine_movie_asset_route(unsigned id,int report) {
+    if(!id || asset_pak_initialize()!=1)return 0;
+    const char* folder=id>299?"movie2":"movie";char path[80];
+    std::snprintf(path,sizeof path,"data/%s/mov%03u.usm",folder,id);
+    const int normal=asset_pak_romfs_file_exists(path);if(normal==1)return 0;
+    const int language=catherine_text_language_index();int fallback=0;
+    if(language==6||language==7){
+        std::snprintf(path,sizeof path,"data/%s/%c_mov%03u.usm",folder,language==7?'K':'C',id);
+        fallback=asset_pak_romfs_file_exists(path);if(fallback==1)return 1;
+    }
+    if(report)catherine_movie_log_error(id,normal<0||fallback<0?"movie directory could not be read":"normal and selected-language movie files are unavailable");
+    return -1;
+}

@@ -29,5 +29,7 @@
     <EmbeddedResource Include="vendor/tools/*.exe" LogicalName="%(Filename)%(Extension)" />
     <EmbeddedResource Include="vendor/licenses/*" LogicalName="licenses/%(Filename)%(Extension)" />
     <EmbeddedResource Include="Compatibility/main-93a79c77.xor.zlib" LogicalName="Catherine.AssetSetup.Compatibility.Main93a79c77" />
+    <EmbeddedResource Include="Compatibility/main-japanese.bsdiff.zlib" LogicalName="Catherine.AssetSetup.Compatibility.MainJapanese" />
+    <EmbeddedResource Include="Compatibility/main-asian.bsdiff.zlib" LogicalName="Catherine.AssetSetup.Compatibility.MainAsian" />
   </ItemGroup>
 </Project>

@@ -19,7 +19,9 @@ Changes in the 1.0.1 prerelease are listed in the [release notes](.github/1.0.1-
 
 Fullscreen is the default; windowed mode remains available in Config or with F11. Automatic window sizing uses 75% of display width, and manual resizing remains unrestricted. Internal resolution preferences are preserved.
 
-For a fixed picture shape, set `AspectRatio` under `[Catherine]` in `catherine-settings.ini` to `0` for Auto, `1` for 16:9, `2` for 21:9, or `3` for 32:9, then restart. Values 1–3 override `BlackBarUltrawide` and fit the picture with black bars where needed. In Auto, `BlackBarUltrawide=true` keeps a centred 16:9 picture on wide displays; its default is false.
+For a fixed picture shape, set `AspectRatio` under `[Catherine]` in `catherine-settings.ini` to `0` for Auto, `1` for 16:9, `2` for 21:9, or `3` for 32:9, then restart. Values 1–3 override `BlackBarUltrawide` and fit the picture with black bars where needed. In Auto, `BlackBarUltrawide=true` keeps a centred 16:9 picture on wide displays; its default is false. The piano menu and Rapunzel keep their authored 16:9 picture with black margins; gameplay supports the wider view.
+
+Choose Text Language beside Voice Language on the Audio page. Confirm Save Settings to apply the selected text language immediately, without restarting. You can also set `TextLanguage` under `[Catherine]` to `en` (English, default), `fr` (French), `de` (German), `it` (Italian), or `es` (Spanish). This selects the original translated game text independently of `VoiceLanguage`. Both recognised North American/European executable variants use the same multilingual game archives. The Asian profile offers `zh-TW` (Traditional Chinese) and `ko` (Korean) in the same live selector; its PC settings, keyboard bindings, confirmations and Exit Game text are translated. Its supplied voice banks are Japanese. The Japanese profile keeps Japanese text.
 
 ## Screenshots
 
@@ -54,11 +56,13 @@ Piano menu and gameplay captures: 3840×2160, MSAA 8×, and 8192×8192 shadows o
 
 ## Installation
 
-1. Decrypt and extract your own North American or European Switch copy (`0100BF00112C0000`) with update **1.0.1**, using a tool such as NSPUnpacker. You MUST unpack the update together with the base game.
+1. Decrypt and extract your own North American or European Switch copy (`0100BF00112C0000`) with update **1.0.1**, Japanese base game (`0100BAE0077E4000`, version 0), or Chinese/Korean base game (`0100BC4010896000`, version 0). Western update files can be merged with the base game or supplied separately.
 
 2. Launch `Catherine.exe` on Windows or `./catherine` from the extracted Linux release folder, then select the extracted folder.
-   
+
 3. Setup builds `assets.pak`, then generates the Vulkan shaders.
+
+One executable supports Western, Japanese and Chinese/Korean assets. Setup identifies extracted versions using file sizes and small content fingerprints. When several complete source sets are available, it prefers Western with update 1.0.1, then Japanese, then Chinese/Korean. Existing packages are confirmed against their manifest and a small RomFS block. Launch `Catherine Japanese.cmd` / `--profile japanese` or `Catherine Asian.cmd` / `--profile asian` to choose a secondary profile (`./catherine --profile japanese` or `--profile asian` on Linux). Profiles share the executable and bundled resources, with separate asset packages, saves and settings. `assets-packages.json` tracks each package independently.
 
 The update is usually unpacked with the main game. It can also be extracted separately; if so, select its folder when setup asks for the update files.
 
@@ -168,3 +172,9 @@ layout and verification commands.
 <img width="244" height="394" alt="image" src="https://github.com/user-attachments/assets/3bb8e7af-bc77-4e6d-b2b1-a63202bbcd04" />
 
 Yea.
+
+Anti-aliasing offers FXAA, SMAA, MSAA 2x/4x/8x and MSAA 8x + SMAA. The combined option also filters edges in the finished game image. Anisotropic filtering is controlled by `[Catherine] AnisotropicFiltering`: `0` Off, `1` Auto (default, GPU maximum), or `2` manual. Manual mode uses `AnisotropicFilteringLevel` (default `16`, capped to the GPU maximum). Both INI keys are generated with comments; restart after editing. SMAA uses the pinned [reference implementation](https://github.com/iryoku/smaa) and its lookup tables.
+
+Depth of field follows the internal render resolution. `DepthOfFieldScale=Auto` is the default: half width and height below 1440p (720p/1080p), full resolution at 1440p and above. Auto follows applied internal resolution changes live. Explicit percentages override Auto: `100` is full, `50` half, and `25` quarter. Bloom retains its original proportions of the internal resolution. `ShadowResolution=Auto` selects 4096 at 720p, 8192 at 1080p/1440p, and 16384 at 2160p and above. Explicit sizes override Auto. `ShadowFiltering=1` enables the wider shadow filter; `0` retains the original filter. Ordinary MSAA does not enable per-sample shading.
+
+`Supersampling=0` is the default. Set it to `1` to double both dimensions above the selected internal resolution and downsample to the window: a 4K internal render becomes 8K, processing four times as many pixels. The presentation size remains unchanged. These options are documented in the generated INI and require a restart. Supersampling can be evaluated with anti-aliasing Off; the MSAA setting remains independent.

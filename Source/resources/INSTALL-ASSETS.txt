@@ -1,6 +1,8 @@
 Catherine game asset setup
 
-Keep assets-required.json beside Catherine.exe. No game data or pretranslated
+Keep assets-required.json, assets-required-jpn.json, assets-required-asian.json
+and assets-profiles.json
+beside Catherine.exe. No game data or pretranslated
 game shaders are included in the executable or release archive.
 
 By default (AltBuildMode=false), launch Catherine.exe when assets.pak is
@@ -15,16 +17,16 @@ converted to that folder and deleted only after verification. The INI options
 below describe switching between the two storage modes.
 
 If files are still missing, click Open Folder in the centered Catherine Full
-Body Setup window and select your extracted game files. Prepare the game and
-update files together. The button changes to Cancel while setup is working,
+Body Setup window and select your extracted game files. For the Western release, prepare the game and
+update files together. The Japanese and Chinese/Korean base releases do not need an update. The button changes to Cancel while setup is working,
 and returns to Open Folder if another folder is needed. The progress bar is
 visible throughout; the current scan stage and filename appear above it.
 Setup does not accept encrypted game containers and
 does not perform decryption. assets-missing.txt lists the outstanding paths.
 When only update inputs remain, setup asks for the extracted update files.
 
-The supported inputs are 3,826 original files: four base ExeFS NSOs and 3,822
-RomFS files. The RomFS set includes the updated data/Base.cpk and
+The Western manifest requires 3,826 original files: four base ExeFS NSOs and 3,822
+RomFS files. The Japanese base manifest requires 3,614 files; Chinese/Korean requires 3,556. The RomFS set includes the updated data/Base.cpk and
 data/movie2/mov429.usm. The updated main executable, NPDM and extraction
 metadata are not port inputs. Exact sizes and hashes are in the manifest.
 
@@ -74,7 +76,8 @@ players: Cross/Circle on PlayStation and A/B on Xbox and Switch. Keyboard
 controls are unchanged. Untouched gamepad profiles from settings versions
 before 6 adopt this default; custom mappings remain intact.
 
-Game configuration is stored in catherine-settings.ini beside Catherine.exe.
+Game configuration is stored in catherine-settings.ini in the selected profile
+data folder (beside Catherine.exe for the primary profile).
 Launch once to create it or upgrade an older INI. Close the game before editing
 the file. Existing graphics and control settings are retained. During the first
 upgrade, missing global game preferences come from the loaded system save.
@@ -113,7 +116,14 @@ existing one is retained for verification. Keep the .catherine-layout.bin and
 .catherine-folder.json files in assets/: they describe and verify its contents.
 An explicit --assets-pak launch uses that package without converting or deleting it.
 Fullscreen accepts 0 or 1. WindowHeight accepts 0 (automatic), 720, 1080,
-1440 or 2160. AntiAliasing accepts 0 (off), 1 (FXAA), 2, 4 or 8 (MSAA).
+1440 or 2160. AntiAliasing accepts 0 (Off), 1 (FXAA), 3 (SMAA), 2/4/8
+(MSAA sample counts), or 16 (MSAA 8x + SMAA). SMAA filters the finished game
+image; the combined mode retains multisampled geometry and smooths final edges.
+AnisotropicFiltering accepts 0=Off, 1=Auto (default), or 2=manual.
+Auto uses the GPU's maximum supported level, including at 4K. In manual mode,
+AnisotropicFilteringLevel selects the level from 1 to the GPU maximum (usually
+16); higher requests are capped to the GPU limit. Level 1 disables anisotropy.
+Both keys are written to new INIs with comments. Restart after editing them.
 MovieInterpolation accepts -1 (match gameplay), 0 (off), 60, 120 or 240.
 ButtonPrompts accepts 0 (Auto), 1 (Xbox), 2 (Switch), 3 (PS4) or 4 (PS5).
 P1Device and P2Device hold the identity assigned in the Controls menu.
@@ -198,3 +208,47 @@ do not yet have independent playback entries.
 
 Build developers: use python build.py --pgo. The installer sources are in
 Source/asset_setup/. The canonical external manifest is in Source/resources/.
+
+ONE EXECUTABLE, MULTIPLE GAME VERSIONS
+The same Catherine.exe supports the North American / European game with update
+1.0.1 (0100BF00112C0000), Japanese base game (0100BAE0077E4000, version 0),
+and Chinese/Korean base game (0100BC4010896000, version 0).
+Run Catherine Japanese.cmd / Catherine.exe --profile japanese, or
+Catherine Asian.cmd / Catherine.exe --profile asian. On Linux use
+./catherine --profile japanese or ./catherine --profile asian.
+Each secondary profile keeps its own asset
+package, save.dat and catherine-settings.ini in its profile folder.
+
+Setup detects extracted files using sizes, small module hashes and bounded CPK
+fingerprints. If several complete versions are present, setup prefers Western
+with update 1.0.1, then Japanese, then Chinese/Korean. Incomplete files from
+different versions cannot be combined. Existing packages
+are identified first by size, then confirmed using their small manifest and one
+RomFS block fingerprint. Complete input validation still happens while building.
+
+For command-line preparation use Catherine.exe --prepare --game=FOLDER. When an
+existing default package belongs to another version, preparation keeps that package
+and places the newly detected version in its own profile folder. Optional separate
+Western update files can be supplied with --update=FOLDER.
+assets-packages.json tracks each package's profile, path and verification receipt.
+
+The Asian Audio page offers Traditional Chinese and Korean text. Confirm Save
+Settings to apply a change immediately; choosing No or discarding keeps the
+current language. TextLanguage=zh-TW (default for Asian) or ko also works in its
+INI. The supplied Asian voice banks are Japanese, so Voice Language stays Japanese.
+PC Config, bindings, confirmations and Exit Game text are translated for both.
+
+Image quality options in [Catherine] (restart after editing):
+AnisotropicFiltering=1 uses the GPU maximum by default; 0 is Off, and 2 uses
+AnisotropicFilteringLevel (default 16, capped to the GPU limit).
+DepthOfFieldScale=Auto (default) uses half width and height below 1440p
+(720p/1080p), full resolution at 1440p and above. Auto follows applied internal
+resolution changes live. Explicit 1-100 percentages override Auto: 50 is half,
+100 is full; restart after editing the INI value.
+Bloom follows its original half/quarter proportions of the internal resolution.
+ShadowResolution=Auto selects 4096 at 720p, 8192 at 1080p/1440p, and 16384 at
+2160p and above. Explicit 2048/4096/8192/16384 sizes override Auto.
+ShadowFiltering=1 uses the wider filter; 0 retains the original shadow filter.
+Supersampling=0 is Off by default. Set 1 to double both internal dimensions and
+downsample: 4K becomes an 8K render, with four times as many pixels. Start with
+AntiAliasing=0 when comparing this option. Per-sample shading remains disabled.

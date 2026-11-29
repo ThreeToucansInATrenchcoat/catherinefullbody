@@ -98,7 +98,8 @@
         "C:/catherine/recomp/Source/imports/reference/runtime/simd.h",
         "C:/catherine/recomp/Source/imports/reference/runtime/simd_fp.h",
         "C:/catherine/recomp/Source/native-renderer/release.profdata",
-        "C:/catherine/recomp/Source/native-renderer/selected-vfs.json"
+        "C:/catherine/recomp/Source/native-renderer/selected-vfs.json",
+        "C:/catherine/recomp/Source/imports/base/guest-timing/include/catherine_refresh.h"
       ]
     },
     {
@@ -142,7 +143,8 @@
         "C:/catherine/recomp/Source/imports/timing-audit/pub-geometry-repair-2026-11-19-1795084156536071500/../../../platform/renderer_defaults.h",
         "C:/catherine/recomp/Source/imports/timing-audit/pub-geometry-repair-2026-11-19-1795084156536071500/win_launch_geometry_repair.c",
         "C:/catherine/recomp/Source/native-renderer/release.profdata",
-        "C:/catherine/recomp/Source/native-renderer/selected-vfs.json"
+        "C:/catherine/recomp/Source/native-renderer/selected-vfs.json",
+        "C:/catherine/recomp/Source/imports/base/guest-timing/include/asset_pack_priority.h"
       ]
     },
     {
@@ -337,7 +339,10 @@
         "C:/catherine/recomp/Source/imports/timing-audit/astra-dialogue-generated/runtime-nofn/simd.h",
         "C:/catherine/recomp/Source/imports/timing-audit/frame-advance-audit-2026-11-20/event-movie-fade-boundary-1795293775599735300/candidate/main1-gesture-stage-skip.c",
         "C:/catherine/recomp/Source/native-renderer/release.profdata",
-        "C:/catherine/recomp/Source/native-renderer/selected-vfs.json"
+        "C:/catherine/recomp/Source/native-renderer/selected-vfs.json",
+        "C:/catherine/recomp/Source/imports/base/guest-timing/include/pc_localization.h",
+        "C:/catherine/recomp/Source/imports/base/guest-timing/include/japanese_asset_paths.h",
+        "C:/catherine/recomp/Source/imports/base/guest-timing/include/asian_asset_paths.h"
       ]
     },
     {
@@ -415,7 +420,12 @@
         "C:/catherine/recomp/Source/native-renderer/release.profdata",
         "C:/catherine/recomp/Source/native-renderer/selected-vfs.json",
         "C:/catherine/recomp/Source/imports/base/guest-timing/include/catherine_camera_aspect.h",
-        "C:/catherine/recomp/Source/imports/base/guest-timing/include/catherine_resolution_live.h"
+        "C:/catherine/recomp/Source/imports/base/guest-timing/include/catherine_resolution_live.h",
+        "C:/catherine/recomp/Source/imports/base/guest-timing/include/pc_localization.h",
+        "C:/catherine/recomp/Source/imports/base/guest-timing/include/live_language_font_guest.h",
+        "C:/catherine/recomp/Source/imports/base/guest-timing/include/japanese_messages_guest.h",
+        "C:/catherine/recomp/Source/imports/base/guest-timing/include/asian_messages_guest.h",
+        "C:/catherine/recomp/Source/imports/base/guest-timing/include/asian_font_guest.h"
       ]
     },
     {
@@ -520,7 +530,13 @@
         "C:/catherine/recomp/Source/imports/timing-audit/frame-advance-audit-2026-11-20/walknative60-candidate-1795250092504619400/qualified-source/unit3/walking_position_sample.h",
         "C:/catherine/recomp/Source/imports/timing-audit/frame-advance-audit-2026-11-20/mf14-guest-root-units-1795326299055484900/main3-walknative60/candidate/source-vfs.json",
         "C:/catherine/recomp/Source/native-renderer/release.profdata",
-        "C:/catherine/recomp/Source/native-renderer/selected-vfs.json"
+        "C:/catherine/recomp/Source/native-renderer/selected-vfs.json",
+        "C:/catherine/recomp/Source/imports/base/guest-timing/include/pc_localization.h",
+        "C:/catherine/recomp/Source/imports/base/guest-timing/include/live_language_field_guest.h",
+        "C:/catherine/recomp/Source/imports/base/guest-timing/include/japanese_asset_paths.h",
+        "C:/catherine/recomp/Source/imports/base/dev-start/generated/include/japanese-entry-descriptors.inc",
+        "C:/catherine/recomp/Source/imports/base/dev-start/generated/include/asian-entry-descriptors.inc",
+        "C:/catherine/recomp/Source/imports/base/guest-timing/include/asian_asset_paths.h"
       ]
     },
     {
@@ -680,7 +696,8 @@
         "C:/catherine/recomp/Source/imports/reference/runtime/simd_fp.h",
         "C:/catherine/recomp/Source/imports/timing-audit/frame-advance-audit-2026-11-20/sheep-question-1795346029478118600/main5-candidate.c",
         "C:/catherine/recomp/Source/native-renderer/release.profdata",
-        "C:/catherine/recomp/Source/native-renderer/selected-vfs.json"
+        "C:/catherine/recomp/Source/native-renderer/selected-vfs.json",
+        "C:/catherine/recomp/Source/imports/base/asset_pak.h"
       ]
     },
     {
@@ -1249,7 +1266,8 @@
         "C:/catherine/recomp/Source/imports/reference/runtime/simd_fp.h",
         "C:/catherine/recomp/Source/imports/timing-audit/frame-advance-audit-2026-11-20/pausedof-candidate-1795208335888898900/main15-pausedof.c",
         "C:/catherine/recomp/Source/native-renderer/release.profdata",
-        "C:/catherine/recomp/Source/native-renderer/selected-vfs.json"
+        "C:/catherine/recomp/Source/native-renderer/selected-vfs.json",
+        "C:/catherine/recomp/Source/imports/base/guest-timing/include/pc_localization.h"
       ]
     },
     {
@@ -1380,7 +1398,9 @@
         "C:/catherine/recomp/Source/imports/timing-audit/frame-advance-audit-2026-11-20/vmnative60-candidate-1795225696329143100/story_pending_wait_ticks.h",
         "C:/catherine/recomp/Source/imports/timing-audit/frame-advance-audit-2026-11-20/vmnative60-candidate-1795225696329143100/timing_clock.h",
         "C:/catherine/recomp/Source/native-renderer/release.profdata",
-        "C:/catherine/recomp/Source/native-renderer/selected-vfs.json"
+        "C:/catherine/recomp/Source/native-renderer/selected-vfs.json",
+        "C:/catherine/recomp/Source/imports/base/dev-start/generated/include/japanese-entry-descriptors.inc",
+        "C:/catherine/recomp/Source/imports/base/dev-start/generated/include/asian-entry-descriptors.inc"
       ]
     },
     {
@@ -1493,7 +1513,13 @@
         "C:/catherine/recomp/Source/imports/timing-audit/frame-advance-audit-2026-11-20/icon-babel-mouse-1795344580423916400/main19-icon-babel-mouse.c",
         "C:/catherine/recomp/Source/imports/timing-audit/frame-advance-audit-2026-11-20/icon-babel-mouse-1795344580423916400/piano_mouse_pc.h",
         "C:/catherine/recomp/Source/native-renderer/release.profdata",
-        "C:/catherine/recomp/Source/native-renderer/selected-vfs.json"
+        "C:/catherine/recomp/Source/native-renderer/selected-vfs.json",
+        "C:/catherine/recomp/Source/imports/base/guest-timing/include/pc_localization.h",
+        "C:/catherine/recomp/Source/imports/base/guest-timing/include/japanese_asset_paths.h",
+        "C:/catherine/recomp/Source/imports/base/dev-start/generated/include/japanese-entry-descriptors.inc",
+        "C:/catherine/recomp/Source/imports/base/dev-start/generated/include/asian-entry-descriptors.inc",
+        "C:/catherine/recomp/Source/imports/base/guest-timing/include/asian_asset_paths.h",
+        "C:/catherine/recomp/Source/imports/base/guest-timing/include/asian_movie_paths.h"
       ]
     },
     {
@@ -1785,7 +1811,11 @@
         "C:/catherine/recomp/Source/native-renderer/native_state_index.h",
         "C:/catherine/recomp/Source/native-renderer/native_sort_plan.h",
         "C:/catherine/recomp/Source/platform/guest_host.h",
-        "C:/catherine/recomp/Source/platform/host_memory.h"
+        "C:/catherine/recomp/Source/platform/host_memory.h",
+        "C:/catherine/recomp/Source/imports/base/guest-timing/include/catherine_refresh.h",
+        "C:/catherine/recomp/Source/imports/base/guest-timing/include/native_menu_exit_localized.h",
+        "C:/catherine/recomp/Source/imports/base/guest-timing/include/native_menu_exit_paint.h",
+        "C:/catherine/recomp/Source/imports/base/guest-timing/include/asian_menu_captions.h"
       ]
     },
     {
@@ -8169,7 +8199,9 @@
         "C:/catherine/recomp/Source/imports/timing-audit/vulkan-producer-clears-2026-11-18/producer_clears.h",
         "C:/catherine/recomp/Source/native-renderer/release.profdata",
         "C:/catherine/recomp/Source/native-renderer/selected-vfs.json",
-        "C:/catherine/recomp/Source/native-renderer/native_immutable_layout.h"
+        "C:/catherine/recomp/Source/native-renderer/native_immutable_layout.h",
+        "C:/catherine/recomp/Source/native-renderer/screen_effect_quality.h",
+        "C:/catherine/recomp/Source/imports/base/guest-timing/include/catherine_refresh.h"
       ]
     },
     {
@@ -8355,7 +8387,9 @@
         "C:/catherine/recomp/Source/native-renderer/shadow_transfer_gpu.inc",
         "C:/catherine/recomp/Source/native-renderer/release.profdata",
         "C:/catherine/recomp/Source/native-renderer/selected-vfs.json",
-        "C:/catherine/recomp/Source/native-renderer/native_immutable_layout.h"
+        "C:/catherine/recomp/Source/native-renderer/native_immutable_layout.h",
+        "C:/catherine/recomp/Source/native-renderer/screen_effect_quality.h",
+        "C:/catherine/recomp/Source/imports/base/guest-timing/include/catherine_refresh.h"
       ]
     },
     {
@@ -8787,7 +8821,8 @@
         "C:/catherine/recomp/Source/native-renderer/selected-vfs.json",
         "C:/catherine/recomp/Source/native-renderer/shadow_quality.h",
         "C:/catherine/recomp/Source/native-renderer/ultrawide_layout.h",
-        "C:/catherine/recomp/Source/native-renderer/ultrawide_ui_raster.inc"
+        "C:/catherine/recomp/Source/native-renderer/ultrawide_ui_raster.inc",
+        "C:/catherine/recomp/Source/native-renderer/screen_effect_quality.h"
       ]
     },
     {
@@ -9211,7 +9246,9 @@
         "C:/catherine/recomp/Source/native-renderer/shadow_quality.h",
         "C:/catherine/recomp/Source/native-renderer/release.profdata",
         "C:/catherine/recomp/Source/native-renderer/selected-vfs.json",
-        "C:/catherine/recomp/Source/native-renderer/native_immutable_layout.h"
+        "C:/catherine/recomp/Source/native-renderer/native_immutable_layout.h",
+        "C:/catherine/recomp/Source/native-renderer/screen_effect_quality.h",
+        "C:/catherine/recomp/Source/imports/base/guest-timing/include/catherine_refresh.h"
       ]
     },
     {
@@ -9713,7 +9750,9 @@
         "C:/catherine/recomp/Source/imports/timing-audit/vulkan-selective-dynamic-ubo-2026-11-19/tower_shader_projection.inc",
         "C:/catherine/recomp/Source/native-renderer/release.profdata",
         "C:/catherine/recomp/Source/native-renderer/selected-vfs.json",
-        "C:/catherine/recomp/Source/native-renderer/native_immutable_layout.h"
+        "C:/catherine/recomp/Source/native-renderer/native_immutable_layout.h",
+        "C:/catherine/recomp/Source/imports/graphics/src/nvn/shadow_filter_spirv.h",
+        "C:/catherine/recomp/Source/imports/base/guest-timing/include/catherine_settings_win.h"
       ]
     },
     {
@@ -9773,7 +9812,12 @@
         "C:/catherine/recomp/Source/native-renderer/release.profdata",
         "C:/catherine/recomp/Source/native-renderer/selected-vfs.json",
         "C:/catherine/recomp/Source/native-renderer/native_immutable_layout.h",
-        "C:/catherine/recomp/Source/imports/base/guest-timing/include/catherine_refresh.h"
+        "C:/catherine/recomp/Source/imports/base/guest-timing/include/catherine_refresh.h",
+        "C:/catherine/recomp/Source/imports/graphics/src/nvn/nvn_smaa.inc",
+        "C:/catherine/recomp/Source/imports/graphics/src/nvn/nvn_smaa_shaders.inc",
+        "C:/catherine/recomp/Source/imports/graphics/src/nvn/shaders/smaa/AreaTex.h",
+        "C:/catherine/recomp/Source/imports/graphics/src/nvn/shaders/smaa/SearchTex.h",
+        "C:/catherine/recomp/Source/imports/base/guest-timing/include/catherine_settings_win.h"
       ]
     },
     {
@@ -10189,7 +10233,9 @@
         "C:/catherine/recomp/Source/imports/timing-audit/vulkan-native-pool-publisher-2026-11-18/nvn_sampler_publisher.cpp",
         "C:/catherine/recomp/Source/native-renderer/release.profdata",
         "C:/catherine/recomp/Source/native-renderer/selected-vfs.json",
-        "C:/catherine/recomp/Source/native-renderer/native_immutable_layout.h"
+        "C:/catherine/recomp/Source/native-renderer/native_immutable_layout.h",
+        "C:/catherine/recomp/Source/imports/base/guest-timing/include/catherine_settings_win.h",
+        "C:/catherine/recomp/Source/imports/graphics/src/nvn/sampler_quality.h"
       ]
     },
     {
@@ -10904,7 +10950,9 @@
         "C:/catherine/recomp/Source/native-renderer/shadow_quality.h",
         "C:/catherine/recomp/Source/native-renderer/release.profdata",
         "C:/catherine/recomp/Source/native-renderer/selected-vfs.json",
-        "C:/catherine/recomp/Source/native-renderer/native_immutable_layout.h"
+        "C:/catherine/recomp/Source/native-renderer/native_immutable_layout.h",
+        "C:/catherine/recomp/Source/native-renderer/screen_effect_quality.h",
+        "C:/catherine/recomp/Source/imports/base/guest-timing/include/catherine_refresh.h"
       ]
     },
     {
@@ -11320,7 +11368,22 @@
         "C:/catherine/recomp/Source/native-renderer/release.profdata",
         "C:/catherine/recomp/Source/native-renderer/selected-vfs.json",
         "C:/catherine/recomp/Source/platform/launcher_paths.h",
-        "C:/catherine/recomp/Source/imports/base/guest-timing/include/catherine_window_size.h"
+        "C:/catherine/recomp/Source/imports/base/guest-timing/include/catherine_window_size.h",
+        "C:/catherine/recomp/Source/imports/base/guest-timing/include/pc_live_language_assets.h",
+        "C:/catherine/recomp/Source/imports/base/guest-timing/include/pc_language_index.h",
+        "C:/catherine/recomp/Source/imports/base/guest-timing/include/native_menu_exit_paint.h",
+        "C:/catherine/recomp/Source/imports/base/guest-timing/include/native_menu_exit_localized.h",
+        "C:/catherine/recomp/Source/imports/base/guest-timing/include/pc_localization.h",
+        "C:/catherine/recomp/Source/imports/base/guest-timing/include/pc_language_texture_index.h",
+        "C:/catherine/recomp/Source/imports/base/third_party/miniz/miniz_tinfl.h",
+        "C:/catherine/recomp/Source/imports/base/third_party/miniz/miniz_common.h",
+        "C:/catherine/recomp/Source/imports/base/third_party/miniz/miniz_export.h",
+        "C:/catherine/recomp/Source/imports/base/guest-timing/include/pc_language_raw_index.h",
+        "C:/catherine/recomp/Source/imports/base/guest-timing/include/pc_localization_data.h",
+        "C:/catherine/recomp/Source/imports/base/guest-timing/include/asian_live_language.h",
+        "C:/catherine/recomp/Source/imports/base/guest-timing/include/asian_language_index.h",
+        "C:/catherine/recomp/Source/imports/base/guest-timing/include/asian_embedded_text.h",
+        "C:/catherine/recomp/Source/imports/base/guest-timing/include/asian_menu_captions.h"
       ]
     },
     {
@@ -11697,7 +11760,9 @@
         "C:/catherine/recomp/Source/imports/base/dev-start/runtime/../../../../platform/host_clock.h",
         "C:/catherine/recomp/Source/imports/base/dev-start/runtime/puzzle_recipe_host.cpp",
         "C:/catherine/recomp/Source/native-renderer/release.profdata",
-        "C:/catherine/recomp/Source/native-renderer/selected-vfs.json"
+        "C:/catherine/recomp/Source/native-renderer/selected-vfs.json",
+        "C:/catherine/recomp/Source/imports/base/dev-start/generated/include/japanese-entry-descriptors.inc",
+        "C:/catherine/recomp/Source/imports/base/dev-start/generated/include/asian-entry-descriptors.inc"
       ]
     },
     {
@@ -13287,7 +13352,10 @@
         "C:/catherine/recomp/Source/imports/base/guest-timing/include/catherine_shadow_quality.h",
         "C:/catherine/recomp/Source/native-renderer/release.profdata",
         "C:/catherine/recomp/Source/native-renderer/selected-vfs.json",
-        "C:/catherine/recomp/Source/platform/launcher_paths.h"
+        "C:/catherine/recomp/Source/platform/launcher_paths.h",
+        "C:/catherine/recomp/Source/imports/base/guest-timing/include/pc_localization.h",
+        "C:/catherine/recomp/Source/imports/base/guest-timing/include/pc_localization_data.h",
+        "C:/catherine/recomp/Source/imports/base/asset_pak.h"
       ]
     },
     {
@@ -13467,7 +13535,8 @@
         "C:/catherine/recomp/Source/imports/graphics/src/vk_gen.h",
         "C:/catherine/recomp/Source/native-renderer/release.profdata",
         "C:/catherine/recomp/Source/native-renderer/selected-vfs.json",
-        "C:/catherine/recomp/Source/native-renderer/native_immutable_layout.h"
+        "C:/catherine/recomp/Source/native-renderer/native_immutable_layout.h",
+        "C:/catherine/recomp/Source/imports/base/guest-timing/include/pc_localization.h"
       ]
     },
     {

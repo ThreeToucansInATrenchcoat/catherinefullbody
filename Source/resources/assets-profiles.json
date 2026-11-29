@@ -1,0 +1,79 @@
+{
+  "version": 1,
+  "profiles": [
+    {
+      "id": "western",
+      "label": "North American / European",
+      "package": "assets.pak",
+      "manifest": "assets-required.json",
+      "languages": [
+        "en",
+        "fr",
+        "de",
+        "it",
+        "es"
+      ],
+      "packageBytes": [
+        15012369006
+      ],
+      "romfsBytes": 14940507876,
+      "romfsProbeEntry": "romfs/blocks/000000.bin",
+      "romfsProbeSha256": "222a837a18077447aed448ca73e9e32464fc42a684516cd1587be80680740d36",
+      "sourceProbes": [
+        {
+          "name": "Base.cpk",
+          "bytes": 293153784,
+          "prefixBytes": 65536,
+          "sha256": "009d6ef12d3cd4d3b2e6c9095f3d834295c20c57b476264fedd7dc9f9ddf897a"
+        }
+      ]
+    },
+    {
+      "id": "japanese",
+      "label": "Japanese",
+      "package": "assets-jpn.pak",
+      "manifest": "assets-required-jpn.json",
+      "languages": [
+        "ja"
+      ],
+      "packageBytes": [
+        12351598665
+      ],
+      "romfsBytes": 12277427360,
+      "romfsProbeEntry": "romfs/blocks/000000.bin",
+      "romfsProbeSha256": "52d05a908cf355548f3665a6d4f76612732463729addfbae42af364b9e3278a5",
+      "sourceProbes": [
+        {
+          "name": "Base.cpk",
+          "bytes": 104744884,
+          "prefixBytes": 65536,
+          "sha256": "38b3d8238b2d3b6bc42bc432290dfc56c0cebf8b9dd1886103217eae1c623564"
+        }
+      ]
+    },
+    {
+      "id": "asian",
+      "label": "Chinese / Korean",
+      "package": "assets-asian.pak",
+      "manifest": "assets-required-asian.json",
+      "languages": [
+        "zh-TW",
+        "ko"
+      ],
+      "packageBytes": [
+        13058654924
+      ],
+      "romfsBytes": 12973168572,
+      "romfsProbeEntry": "romfs/blocks/000000.bin",
+      "romfsProbeSha256": "5b419c656121f945d29212562e8b7d35bc533b714351d1fb0634bad4254e8ec6",
+      "sourceProbes": [
+        {
+          "name": "Base.cpk",
+          "bytes": 151914420,
+          "prefixBytes": 65536,
+          "sha256": "772bc61e48060bf0af561f1ab490f9334d3b888bed7a37fb8f50dad8f948821c"
+        }
+      ]
+    }
+  ]
+}

@@ -28,7 +28,7 @@ void trace(const char* event,unsigned height=0) {
         std::fprintf(stderr,"LiveResolution event=%s generation=%llu desired=%u previous=%u height=%u phase=%u attempt=%u\n",
             event,(unsigned long long)tx.generation,tx.desired,tx.previous,height,unsigned(tx.phase),tx.attempts);
 }
-bool valid(unsigned h) { return h==720 || h==1080 || h==1440 || h==2160; }
+bool valid(unsigned h) { return h==720 || h==1080 || h==1440 || h==2160 || h==2880 || h==4320; }
 bool valid_size(unsigned w,unsigned h) { return valid(h) && w*9ull>=h*16ull && w<=h*4ull; }
 unsigned scale_width(unsigned height,unsigned width,unsigned reference_height) {
     return unsigned((uint64_t(height)*width+reference_height/2)/reference_height);

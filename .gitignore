@@ -58,3 +58,6 @@ assets-missing.txt
 
 # Selected release profile is part of the reproducible default build.
 !/Source/native-renderer/release.profdata
+
+# Clean release defaults are source; personal installation INIs stay ignored.
+!/Source/resources/catherine-settings.ini

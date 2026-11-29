@@ -38,6 +38,8 @@ struct GpuImage {
     VkSampleCountFlagBits samples = VK_SAMPLE_COUNT_1_BIT;
     VkDeviceSize msaa_bytes = 0;
     bool msaa_valid = false;
+    uint32_t effect_base_width = 0, effect_base_height = 0;
+    bool effect_full_resolution = false;
     // Physical shadow maps can exceed the unchanged guest texture dimensions.
     uint32_t shadow_base_width = 0, shadow_base_height = 0, shadow_requested = 0;
 };
@@ -50,6 +52,8 @@ VkPhysicalDevice vk_physical();
 // nvn_gpu_pick.cpp: logs every device and returns the one NX_GPU asks for (default: the first discrete GPU).
 VkPhysicalDevice pick_physical_device(const std::vector<VkPhysicalDevice>& devices);
 uint32_t memory_type(uint32_t bits, VkMemoryPropertyFlags want);
+void prepare_screen_effect_texture(uint64_t texture);
+void prepare_depth_of_field_texture(uint64_t texture);
 void init_msaa_caps();
 unsigned msaa_sample_mask();
 VkSampleCountFlagBits prepare_msaa_pass(VkCommandBuffer cb, GpuImage* const (&images)[9],
@@ -72,7 +76,8 @@ bool present_pass_targets(VkFormat format, const std::vector<VkImage>& images, V
                           VkSurfaceTransformFlagBitsKHR transform);
 bool present_pass_record(VkCommandBuffer cb, GpuImage& src, const int32_t* crop, uint32_t index);
 void present_pass_release();  // its views of the swapchain images, before the swapchain is destroyed
-bool present_pass_failed();   // the pass could not be made: frames are blitted, upright
+bool present_pass_failed();
+void present_post_aa_timing();   // the pass could not be made: frames are blitted, upright
 GpuImage* present_pass_test_target();  // NX_PRESENT_TEST: an offscreen "display" for the pass (headless dumps)
 // nvn_bc.cpp: BC textures decoded on the CPU where the GPU has no textureCompressionBC (NX_FORCE_BC_DECODE=1 anyway).
 bool bc_host_decode(uint32_t nvn_format);         // a BC format this device cannot sample (BC6H excepted)

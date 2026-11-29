@@ -17,6 +17,7 @@
 #include "C:/catherine/recomp/Source/imports/base/guest-timing/include/catherine_resolution_live.h"
 
 #include "nvn_draw_state.h"
+#include "C:/catherine/recomp/Source/native-renderer/screen_effect_quality.h"
 #include "engine_vk_indexed.h"
 namespace nx::nvn::replay { void raster_dynamic_values(VkCommandBuffer, const uint32_t*); }
 #include "nvn_descriptor_bytes.h"
@@ -199,7 +200,7 @@ uint32_t g_pass_written = 0;  // targets the open pass's draws wrote: bit c colo
 uint64_t g_pass_ends[8];  // passes ended, by draw_end_rendering reason
 uint64_t g_submit_ns = 0;  // when the submit being replayed started
 VkExtent2D g_pass_extent{};
-catherine::ultrawide::PresentationRect g_arcade_picture{};
+catherine::ultrawide::PresentationRect g_authored_picture{};
 
 // What this submit's command buffer already has bound and set. Vulkan keeps the pipeline, vertex and index buffers
 // and dynamic state of a command buffer across its dynamic-rendering passes, and most draws repeated what the draw
@@ -264,12 +265,14 @@ void set_vulkan_dynamic(VkCommandBuffer cb, VkViewport vp, VkRect2D sc,
         slope *= float(image.width) / image.shadow_base_width;
         std::memcpy(state.raster + 6, &slope, sizeof slope);
     }
+    if(g_pass.color_count && g_pass_images[0])
+        screen_effect_quality::raster(*g_pass_images[0],vp,sc,g_state.has_viewport,g_state.has_scissor);
     // The wide world camera already preserves the original centre view.
-    // Limit the cabinet's screen passes to the same aperture as its bezel.
-    if (g_arcade_picture.width) {
-        const int64_t left=std::max<int64_t>(sc.offset.x,g_arcade_picture.x);
+    // The cabinet and piano menu keep their authored 16:9 picture.
+    if (g_authored_picture.width) {
+        const int64_t left=std::max<int64_t>(sc.offset.x,g_authored_picture.x);
         const int64_t right=std::min<int64_t>(int64_t(sc.offset.x)+sc.extent.width,
-                                             g_arcade_picture.x+g_arcade_picture.width);
+                                             g_authored_picture.x+g_authored_picture.width);
         sc.offset.x=int32_t(left);
         sc.extent.width=uint32_t(std::max<int64_t>(0,right-left));
     }
@@ -439,6 +442,7 @@ void after_prepare(VkCommandBuffer cb, bool multisample, GpuImage* const (&image
 }
 }  // namespace lazy148
 void begin_rendering(VkCommandBuffer cb, const Targets& t, bool allow_msaa = true) {
+    for(uint32_t i=0;i<t.color_count;++i)if(t.colors[i] && !t.views.level[i])prepare_screen_effect_texture(t.colors[i]);
     if (lazy148::on()) lazy148::at_begin(cb, t);
     if (clears_pending_other(t)) clears_flush(cb);  // other targets' clears first, in order
     g_pipeline_attachments.invalidate();
@@ -568,18 +572,18 @@ void begin_rendering(VkCommandBuffer cb, const Targets& t, bool allow_msaa = tru
     trace_pass("begin: cleared, fresh", t, cleared, fresh);
     g_pass = t;
     g_pass_extent = extent;
-    g_arcade_picture={};
+    g_authored_picture={};
     if (t.color_count && uint64_t(extent.width)*9>uint64_t(extent.height)*16 &&
-        catherine_ui_canvas_arcade() && extent.height==catherine_resolution_applied_height() &&
+        (catherine_ui_canvas_arcade() || catherine_ui_canvas_piano()) && extent.height==catherine_resolution_applied_height() &&
         extent.width==catherine_resolution_applied_width()) {
-        g_arcade_picture=catherine::ultrawide::widescreen_picture(extent.width,extent.height,true);
+        g_authored_picture=catherine::ultrawide::widescreen_picture(extent.width,extent.height,true);
         // Screen textures are reused, often with LOAD. Remove old pixels in the
-        // two margins while preserving every pixel inside the native cabinet.
-        const uint32_t right=g_arcade_picture.x+g_arcade_picture.width;
+        // two margins while preserving every pixel inside the authored picture.
+        const uint32_t right=g_authored_picture.x+g_authored_picture.width;
         VkClearRect margins[2]{};
         uint32_t margin_count=0;
-        if (g_arcade_picture.x)
-            margins[margin_count++]={{{0,0},{g_arcade_picture.x,extent.height}},0,1};
+        if (g_authored_picture.x)
+            margins[margin_count++]={{{0,0},{g_authored_picture.x,extent.height}},0,1};
         if (right<extent.width)
             margins[margin_count++]={{{int32_t(right),0},{extent.width-right,extent.height}},0,1};
         VkClearAttachment bars[8]{};
@@ -614,6 +618,26 @@ bool multisample_feedback(const Targets& t, const std::vector<const ShaderInfo*>
 }
 
 uint64_t g_dump_draws = 0, g_dump_request = 0;
+// Optional, explicitly armed captures of the post chain's inputs and outputs.
+// Captures happen after ordinary sampled-resource resolves and before the draw.
+uint32_t post_snapshot_stage(const ShaderInfo* fs) {
+    static const bool enabled=std::getenv("CATHERINE_POST_SNAP")!=nullptr;
+    static bool armed=false;
+    static uint64_t polled=~0ull;
+    static uint32_t captured=0;
+    if(!enabled || !fs)return 0;
+    if(!armed && polled!=g_frame) {
+        polled=g_frame;
+        const std::string path=plat::data_root()+"/post_snap";
+        if(FILE* file=std::fopen(path.c_str(),"rb")){std::fclose(file);armed=true;}
+    }
+    if(!armed)return 0;
+    const char* stages[]{"21f3d80fbce18c4b","3bc3359118809e08","1447c7e5578e3f17","75f79b09ad68b695","2fbbe6fa361f580e","0edf8bbc47581c06","ec2f6b8a0db5ed9f"};
+    for(unsigned i=0;i<std::size(stages);++i)if(fs->hash==stages[i] && !(captured&(1u<<i))) {
+        captured|=1u<<i;return i+1;
+    }
+    return 0;
+}
 
 // DispatchCompute: the bound program's compute stage over (x, y, z) groups, outside render passes, then a barrier
 // so what it wrote is visible to what follows.
@@ -780,6 +804,13 @@ bool draw(VkCommandBuffer cb, const Targets& t, uint32_t mode, bool indexed, con
     // Textures first: an upload or a layout change cannot happen inside the render pass.
     perf22::add(perf22::PreSnap, ps_snap);
     perf22::add(perf22::DrawPre, ps_pre);
+    // The verified CoC builder and its separable DOF blur ping-pong use the
+    // internal pixel grid. Bloom keeps its original half/quarter proportions.
+    static const bool full_dof=[] {const auto* e=std::getenv("CATHERINE_DOF_RESOLUTION");return !e || e[0]!='0';}();
+    if(full_dof && fs && (fs->hash=="21f3d80fbce18c4b" || fs->hash=="3bc3359118809e08")) {
+        draw_end_rendering(cb,7);
+        for(uint32_t i=0;i<t.color_count;++i)if(t.colors[i] && !t.views.level[i])prepare_depth_of_field_texture(t.colors[i]);
+    }
     uint32_t gathered;
     { perf22::Scope ps(perf22::DrawGather); gathered = gather_textures(*shaders); }
     const uint64_t ps_mid1 = perf22::start();
@@ -839,6 +870,20 @@ bool draw(VkCommandBuffer cb, const Targets& t, uint32_t mode, bool indexed, con
 
     perf22::add(perf22::DrawMid1, ps_mid1);
     { perf22::Scope ps(perf22::DrawSets); build_sets(cb, *shaders, layout); }
+    const uint32_t post_stage=post_snapshot_stage(fs);
+    if(post_stage) {
+        draw_end_rendering(cb,6);
+        lazy148::flush_all(cb,lazy148::Sampled);
+        unsigned index=0;
+        for(const ResolvedTexture& source:g_textures.resolved) {
+            if(index==14)break;
+            if(GpuImage* image=source.texture?image_of(source.texture):nullptr) {
+                if(image->aspect!=VK_IMAGE_ASPECT_COLOR_BIT)continue;
+                log("post-snapshot stage=%u input=%u texture=%llx size=%ux%u format=%u",post_stage,index,(unsigned long long)source.texture,image->width,image->height,unsigned(image->format));
+                debug_snapshot(cb,*image,0xd0000000ull+post_stage*16+index++);
+            }
+        }
+    }
     // Vertex and index data before the pass begins: a range a dispatch of this submit wrote may need a GPU copy
     // (nvn_written.cpp), which cannot be recorded inside a pass.
     DrawInputs in;
@@ -1002,6 +1047,42 @@ bool draw(VkCommandBuffer cb, const Targets& t, uint32_t mode, bool indexed, con
     perf22::add(perf22::BdCmd, ps_cmd);
     perf22::Scope ps_post(perf22::BdPost);
     g_stats.done++;
+    static const bool aa_trace=std::getenv("CATHERINE_AA_TRACE")!=nullptr;
+    if(aa_trace) {
+        struct AaCensus {uint64_t draws=0,vertices=0;};
+        using AaKey=std::tuple<uint32_t,uint32_t,unsigned,bool,bool,std::string>;
+        static std::map<AaKey,AaCensus> census;
+        static uint64_t last=0;
+        auto& row=census[{g_pass_extent.width,g_pass_extent.height,unsigned(g_pass_samples),bool(tt.depth),feedback,fs?fs->hash:"-"}];
+        ++row.draws;row.vertices+=uint32_t(c.i[1]);
+        const auto frame=nx::g_frame.load(std::memory_order_relaxed);
+        if(frame>=last+120) {
+            for(const auto& [key,n]:census) {
+                const auto& [w,h,samples,depth,fb,hash]=key;
+                log("aa-census frame=%llu extent=%ux%u samples=%u depth=%u feedback=%u fs=%s draws=%llu vertices=%llu",(unsigned long long)frame,w,h,samples,unsigned(depth),unsigned(fb),hash.c_str(),(unsigned long long)n.draws,(unsigned long long)n.vertices);
+            }
+            census.clear();last=frame;
+        }
+        static std::set<std::string> pass_graph;
+        if(uint32_t(c.i[indexed?0:1])==4 && fs && g_pass_images[0]) {
+            std::string signature=fs->hash+":"+std::to_string(uintptr_t(g_pass_images[0]));
+            for(const auto& texture:g_textures.resolved)if(texture.texture)signature+=":"+std::to_string(uintptr_t(image_of(texture.texture)));
+            if(pass_graph.insert(signature).second) {
+                log("aa-pass fs=%s target=%p extent=%ux%u format=%u samples=%u",fs->hash.c_str(),(void*)g_pass_images[0],g_pass_extent.width,g_pass_extent.height,unsigned(g_pass_images[0]->format),unsigned(g_pass_samples));
+                for(const auto& texture:g_textures.resolved)if(texture.texture) {
+                    const auto* src=image_of(texture.texture);if(!src)continue;
+                    log("aa-pass-input fs=%s image=%p extent=%ux%u levels=%u format=%u rendered=%u min=%u mag=%u viewlevel=%u",fs->hash.c_str(),(const void*)src,src->width,src->height,src->levels,unsigned(src->format),unsigned(src->rendered),texture.sampler.min_filter,texture.sampler.mag_filter,texture.view.base_level);
+                }
+            }
+        }
+        static std::set<std::tuple<unsigned,unsigned,unsigned,unsigned,int,int,int>> samplers;
+        if(native_draw_depth::read(g_state.depth).test)for(const auto& texture:g_textures.resolved) {
+            if(!texture.texture)continue;const auto* image=image_of(texture.texture);if(!image || image->rendered)continue;
+            const auto& a=texture.sampler;
+            const auto key=std::make_tuple(image->width,image->height,image->levels,a.min_filter,int(a.lod_bias*100),int(a.max_anisotropy*100),int(a.lod_max*100));
+            if(samplers.insert(key).second)log("aa-sampler image=%ux%u levels=%u min=%u mag=%u bias=%g aniso=%g minlod=%g maxlod=%g fs=%s",image->width,image->height,image->levels,a.min_filter,a.mag_filter,double(a.lod_bias),double(a.max_anisotropy),double(a.lod_min),double(a.lod_max),fs?fs->hash.c_str():"-");
+        }
+    }
     static unsigned msaa_reported = 0;
     if (g_pass_samples != VK_SAMPLE_COUNT_1_BIT && !(msaa_reported & g_pass_samples)) {
         msaa_reported |= g_pass_samples;
@@ -1014,6 +1095,11 @@ bool draw(VkCommandBuffer cb, const Targets& t, uint32_t mode, bool indexed, con
     // NX_SNAP_FS=<hash>,<hash>[@<first draw>]: also snapshot after draws with those fragment shaders (8 at most, or
     // NX_SNAP_FS_MAX).
     static const std::string snap_fs = std::getenv("NX_SNAP_FS") ? std::getenv("NX_SNAP_FS") : "";
+    if(post_stage && t.color_count && t.colors[0])if(GpuImage* image=image_of(t.colors[0])) {
+        draw_end_rendering(cb,6);lazy148::flush_all(cb,lazy148::Sampled);
+        debug_snapshot(cb,*image,0xd0000000ull+post_stage*16+15);
+        log("post-snapshot stage=%u output texture=%llx size=%ux%u format=%u",post_stage,(unsigned long long)t.colors[0],image->width,image->height,unsigned(image->format));
+    }
     static const uint64_t snap_from = snap_fs.find('@') != std::string::npos
                                           ? std::strtoull(snap_fs.c_str() + snap_fs.find('@') + 1, nullptr, 10) : 0;
     static int snap_count = 0;
@@ -1068,6 +1154,7 @@ std::vector<WriteBack> draw_take_write_backs() {  // an asynchronous submit copi
 void draw_begin_submit() {
     raw_pipeline_memo::begin_submit();
     shadow_quality::begin_submit();
+    screen_effect_quality::begin_submit();
     fast89::invalidate();
     batch91::submit_tick();
     if (batch91::any_pending()) {  // cannot happen (every pass end flushes); never carried into a new submit

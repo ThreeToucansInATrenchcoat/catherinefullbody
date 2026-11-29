@@ -51,6 +51,12 @@ struct HostSettings : InputProfile {
     bool alt_build_mode = false;
     int internal_upscaling = 1; // Off / Auto / 1080p / 1440p / 2160p
     int aspect_ratio = 0; // INI-only: Auto / 16:9 / 21:9 / 32:9; restart required.
+    int text_language = 0; // English / French / German / Italian / Spanish; applied live.
+    int anisotropic_filtering = 1; // INI-only: Off / Auto / manual level.
+    int anisotropic_filtering_level = 16;
+    int depth_of_field_scale = 0; // Auto: half below 1440p, full at 1440p+; or explicit percent. Restart required.
+    bool shadow_filtering = true; // Wider comparison filter; restart required.
+    bool supersampling = false; // Double both internal dimensions; restart required.
 };
 inline InputProfile& input_profile(HostSettings& settings,unsigned player) {
     return player ? settings.player2 : static_cast<InputProfile&>(settings);
@@ -71,7 +77,15 @@ bool controller_swap_sticks();
 void begin_config_settings();
 bool save_config_settings();
 bool end_config_settings();
+inline constexpr int kAntiAliasingModes[]{0,1,3,2,4,8,16};
+inline int anti_aliasing_samples(int mode) { return mode==16?8:mode==3?0:mode; }
+inline unsigned supersampled_height(unsigned base,bool enabled) { return enabled?base*2:base; }
 int requested_anti_aliasing();
+int requested_post_anti_aliasing();
+int requested_anisotropic_filtering();
+int requested_anisotropic_filtering_level();
+bool requested_shadow_filtering();
+bool requested_supersampling();
 int button_prompt_style();
 bool store_host_settings(const HostSettings& value, bool explicit_fps = false);
 inline unsigned internal_upscaling_height(int mode, int width, int height, bool fullscreen, int window_height) {

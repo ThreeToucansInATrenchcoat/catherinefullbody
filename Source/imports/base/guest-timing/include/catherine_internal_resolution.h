@@ -15,7 +15,7 @@ unsigned catherine_internal_render_height(void);
 static inline void catherine_override_render_dimensions(uint64_t* width, uint64_t* height) {
     const unsigned requested = catherine_resolution_selected_height();
     switch (requested) {
-        case 720: case 1080: case 1440: case 2160:
+        case 720: case 1080: case 1440: case 2160: case 2880: case 4320:
             *width = catherine_render_width_for_height(requested);
             *height = requested;
             break;

@@ -1,6 +1,10 @@
 // Resolve multisampled geometry into the guest's original single-sample textures.
 #include <atomic>
+#include <algorithm>
 #include <map>
+#include <set>
+#include <string>
+#include <tuple>
 
 #include "nvn_vk.h"
 
@@ -9,9 +13,24 @@ using namespace nx::vk;
 
 namespace {
 constexpr unsigned kSampleCounts = VK_SAMPLE_COUNT_2_BIT | VK_SAMPLE_COUNT_4_BIT | VK_SAMPLE_COUNT_8_BIT;
-constexpr VkDeviceSize kSidecarBudget = 2ull << 30;
 std::atomic<unsigned> g_sample_mask{0};
 VkDeviceSize g_sidecar_bytes = 0;  // protected by gpu_lock
+VkDeviceSize sidecar_budget() {
+    // Keep the existing allowance on small GPUs; allow wide targets and
+    // overlapping resize generations to use available memory on larger GPUs.
+    static const VkDeviceSize budget=[] {
+        VkPhysicalDeviceMemoryProperties memory{};
+        p_vkGetPhysicalDeviceMemoryProperties(vk_physical(),&memory);
+        VkDeviceSize local=0;
+        for(uint32_t i=0;i<memory.memoryHeapCount;++i)
+            if(memory.memoryHeaps[i].flags&VK_MEMORY_HEAP_DEVICE_LOCAL_BIT)
+                local=std::max(local,memory.memoryHeaps[i].size);
+        const auto selected=std::max(VkDeviceSize(2ull<<30),std::min(VkDeviceSize(8ull<<30),local/4));
+        log("nvn/vk: MSAA attachment budget %llu MiB, device-local heap %llu MiB",(unsigned long long)(selected>>20),(unsigned long long)(local>>20));
+        return selected;
+    }();
+    return budget;
+}
 
 bool color_resolve_supported(VkFormat format) {
     // Only ordinary color targets. Integer attachments use sample-zero, which
@@ -85,7 +104,8 @@ bool create_sidecar(GpuImage& src, VkFormat format, VkSampleCountFlagBits sample
     view.viewType = VK_IMAGE_VIEW_TYPE_2D;
     view.format = format;
     view.subresourceRange = {src.aspect, 0, 1, 0, 1};
-    if (req.size > kSidecarBudget - g_sidecar_bytes ||
+    const auto budget=sidecar_budget();
+    if (g_sidecar_bytes > budget || req.size > budget - g_sidecar_bytes ||
         p_vkAllocateMemory(device, &ai, nullptr, &image->memory) != VK_SUCCESS ||
         p_vkBindImageMemory(device, image->image, image->memory, 0) != VK_SUCCESS ||
         p_vkCreateImageView(device, &view, nullptr, &image->view) != VK_SUCCESS) {
@@ -148,7 +168,10 @@ VkSampleCountFlagBits prepare_msaa_pass(VkCommandBuffer cb, GpuImage* const (&im
                                         int requested, uint32_t count, const VkFormat* formats, VkExtent2D extent,
                                         VkRenderingAttachmentInfo* colors, VkRenderingAttachmentInfo& depth,
                                         VkRenderingAttachmentInfo& stencil) {
-    auto audit_samples=[&](VkSampleCountFlagBits actual) {
+    auto audit_samples=[&](VkSampleCountFlagBits actual,const char* reason="accepted") {
+        static const bool trace=std::getenv("CATHERINE_AA_TRACE")!=nullptr;
+        static std::set<std::tuple<std::string,unsigned,unsigned,uint64_t>> reasons;
+        if(trace && reasons.emplace(reason,extent.width,extent.height,uint64_t(g_sidecar_bytes>>24)).second)log("aa-fallback reason=%s extent=%ux%u samples=%u sidecar_bytes=%llu",reason,extent.width,extent.height,unsigned(actual),(unsigned long long)g_sidecar_bytes);
         static uint64_t one=0,multi=0,last=0;static unsigned last_request=~0u;
         actual==VK_SAMPLE_COUNT_1_BIT?++one:++multi;
         const uint64_t frame=nx::g_frame.load(std::memory_order_relaxed);
@@ -160,7 +183,7 @@ VkSampleCountFlagBits prepare_msaa_pass(VkCommandBuffer cb, GpuImage* const (&im
     };
 
     if (requested < 2 || (requested & (requested - 1)) || !(msaa_sample_mask() & unsigned(requested)))
-        return audit_samples(VK_SAMPLE_COUNT_1_BIT);
+        return audit_samples(VK_SAMPLE_COUNT_1_BIT,"unsupported_request");
     const auto samples = VkSampleCountFlagBits(requested);
     GpuImage* dimg = depth.imageView ? images[8] : nullptr;
     bool has_color = false;
@@ -171,9 +194,9 @@ VkSampleCountFlagBits prepare_msaa_pass(VkCommandBuffer cb, GpuImage* const (&im
         if (!colors[k].imageView) continue;
         const auto& src = *images[k];
         for (uint32_t prior = 0; prior < k; ++prior)
-            if (colors[prior].imageView && images[prior] == images[k]) return audit_samples(VK_SAMPLE_COUNT_1_BIT);
+            if (colors[prior].imageView && images[prior] == images[k]) return audit_samples(VK_SAMPLE_COUNT_1_BIT,"duplicate_color");
         if (!color_resolve_supported(formats[k]) || !ready(src, formats[k], samples, extent, !dimg))
-            return audit_samples(VK_SAMPLE_COUNT_1_BIT);
+            return audit_samples(VK_SAMPLE_COUNT_1_BIT,"color_format_or_state");
         has_color = true;
     }
     if (dimg) {
@@ -182,17 +205,17 @@ VkSampleCountFlagBits prepare_msaa_pass(VkCommandBuffer cb, GpuImage* const (&im
         // Catherine clears its main depth/stencil in a separate pass before
         // any geometry. This gives subsequent LOADs the exact per-sample data.
         if (!has_color && (!(dimg->aspect & VK_IMAGE_ASPECT_STENCIL_BIT) || load_depth || load_stencil))
-            return audit_samples(VK_SAMPLE_COUNT_1_BIT);
-        if (!ready(*dimg, dimg->format, samples, extent, load_depth || load_stencil)) return audit_samples(VK_SAMPLE_COUNT_1_BIT);
+            return audit_samples(VK_SAMPLE_COUNT_1_BIT,"depth_only_load");
+        if (!ready(*dimg, dimg->format, samples, extent, load_depth || load_stencil)) return audit_samples(VK_SAMPLE_COUNT_1_BIT,"depth_state");
     } else if (!has_color) {
-        return audit_samples(VK_SAMPLE_COUNT_1_BIT);
+        return audit_samples(VK_SAMPLE_COUNT_1_BIT,"no_attachments");
     }
     for (uint32_t k = 0; k < count; ++k)
         if (colors[k].imageView && !matching(*images[k], formats[k], samples) &&
             !create_sidecar(*images[k], formats[k], samples))
-            return audit_samples(VK_SAMPLE_COUNT_1_BIT);
+            return audit_samples(VK_SAMPLE_COUNT_1_BIT,"color_allocation");
     if (dimg && !matching(*dimg, dimg->format, samples) && !create_sidecar(*dimg, dimg->format, samples))
-        return audit_samples(VK_SAMPLE_COUNT_1_BIT);
+        return audit_samples(VK_SAMPLE_COUNT_1_BIT,"depth_allocation");
 
     for (uint32_t k = 0; k < count; ++k) {
         if (!colors[k].imageView) continue;
@@ -201,7 +224,7 @@ VkSampleCountFlagBits prepare_msaa_pass(VkCommandBuffer cb, GpuImage* const (&im
         transition(cb, sidecar, VK_IMAGE_LAYOUT_GENERAL);
         if (!source.msaa_valid && colors[k].loadOp == VK_ATTACHMENT_LOAD_OP_LOAD &&
             !seed_msaa_color(cb, colors[k], sidecar))
-            return audit_samples(VK_SAMPLE_COUNT_1_BIT);
+            return audit_samples(VK_SAMPLE_COUNT_1_BIT,"color_seed");
     }
     // Commit the rewritten attachment descriptors only when all loads can be preserved.
     for (uint32_t k = 0; k < count; ++k) {

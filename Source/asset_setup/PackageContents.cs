@@ -42,6 +42,8 @@ sealed class PackageContents : IDisposable
             expected.Add("catherine-pak.manifest");
             if (!expected.IsSubsetOf(entries.Keys))
                 throw new InvalidDataException("The asset package does not contain the expected game files and shaders.");
+            if(manifest.Locale=="asian"&&!entries.ContainsKey(RegionalAssets.Entry))
+                throw new InvalidDataException("The Asian package is missing its embedded text. Prepare it again from your source files.");
             ExtraEntries = entries.Keys.Where(n => !expected.Contains(n)).Order(StringComparer.Ordinal).ToArray();
             if (ExtraEntries.Any(n => n.StartsWith("romfs/blocks/", StringComparison.Ordinal) ||
                 n.StartsWith(".catherine", StringComparison.OrdinalIgnoreCase) || manifest.Files.Any(f => f.Path == n)))
@@ -160,6 +162,7 @@ sealed class PackageContents : IDisposable
 
     public void VerifyContent(CancellationToken cancel, Action<ProgressState> progress)
     {
+        if(manifest.Locale=="asian")RegionalAssets.Verify(ReadEntry(RegionalAssets.Entry));
         foreach (var module in manifest.Modules)
         {
             byte[] bytes = ReadEntry(module.Name + ".image");

@@ -4,14 +4,25 @@ import argparse,ctypes as C,json,os,queue,re,shutil,struct,subprocess,sys,thread
 from PIL import Image
 import ultrawide_game_check as q
 B=q.B
-ap=argparse.ArgumentParser();ap.add_argument('--tag',required=True);ap.add_argument('--aspect',default='21:9');ap.add_argument('--level',type=int);ap.add_argument('--p2',action='store_true');ap.add_argument('--black-bars',action='store_true');ap.add_argument('--aa',type=int,choices=range(5),default=0);ap.add_argument('--exe',default='Catherine.exe');ap.add_argument('--save-from',type=Path);ap.add_argument('--trace-gradient',action='store_true');ap.add_argument('--height',type=int,choices=[720,1080,1440,2160],default=720);ap.add_argument('--renderer-env',action='append',default=[])
-ap.add_argument("--fps",type=int,choices=[30,60,240],default=30);ap.add_argument("--auto-upscale",action="store_true");ap.add_argument("--auto-window",action="store_true");ap.add_argument("--picture-aspect",type=int,choices=range(4),default=0);ap.add_argument("--default-fullscreen",action="store_true");a=ap.parse_args()
+ap=argparse.ArgumentParser();ap.add_argument('--tag',required=True);ap.add_argument('--aspect',default='21:9');ap.add_argument('--level',type=int);ap.add_argument('--p2',action='store_true');ap.add_argument('--black-bars',action='store_true');ap.add_argument('--aa',type=int,choices=[0,1,2,3,4,8,16],default=0);ap.add_argument('--exe',default='Catherine.exe');ap.add_argument('--save-from',type=Path);ap.add_argument('--trace-gradient',action='store_true');ap.add_argument('--height',type=int,choices=[720,1080,1440,2160],default=720);ap.add_argument('--renderer-env',action='append',default=[])
+ap.add_argument("--fps",type=int,choices=[30,60,240],default=30);ap.add_argument("--auto-upscale",action="store_true");ap.add_argument("--auto-window",action="store_true");ap.add_argument("--picture-aspect",type=int,choices=range(4),default=0);ap.add_argument("--default-fullscreen",action="store_true");ap.add_argument("--text-language",choices=["en","fr","de","it","es"],default="en");
+ap.add_argument('--settings-from',type=Path);ap.add_argument('--assets-pak',type=Path);ap.add_argument('--fresh-save',action='store_true');a=ap.parse_args()
 out=B/'ultrawide'/a.tag;out.mkdir(exist_ok=False);protected={n:q.sha(B/n)for n in ('save.dat','catherine-settings.ini')}
-for n in ['assets-required.json','assets-verification.json','dev-checkpoints.pak','CatherineInterpolation.dll','open_svpflow.dll','svpflow1_vs.dll','svpflow2_vs.dll']:
+for n in ['assets-required.json','assets-required-jpn.json','assets-verification.json','dev-checkpoints.pak','CatherineInterpolation.dll','open_svpflow.dll','svpflow1_vs.dll','svpflow2_vs.dll']:
  if(B/n).is_file():q.hardlink(B/n,out/n)
+# Explicit shared package paths use package-specific receipts, including the
+# ordinary Western package when it is outside this private game directory.
+if not a.assets_pak and (B/'assets-verification.json').is_file():
+ import hashlib
+ pack=(B/'assets.pak').resolve();identity=hashlib.sha256(str(pack).upper().encode('utf8')).hexdigest()[:12]
+ shutil.copy2(B/'assets-verification.json',out/('assets-verification-assets-'+identity+'.json'))
+if a.assets_pak:
+ for receipt in a.assets_pak.resolve().parent.glob('assets-verification-*.json'):shutil.copy2(receipt,out/receipt.name)
 shutil.copytree(B/'CathAssets',out/'CathAssets',copy_function=q.hardlink)
-exe=out/'Catherine.exe';shutil.copyfile(B/a.exe,exe);shutil.copyfile((B/a.exe).with_suffix('.map'),exe.with_suffix('.map'));shutil.copyfile(a.save_from or B/'save.dat',out/'save.dat')
-(out/'catherine-settings.ini').write_text(f'[Catherine]\nVersion=7\ndevmenu=true\nFps={a.fps}\nWindowHeight={0 if a.auto_window else a.height}\nVSync=false\nTripleBuffering=false\nFullscreen=false\nInternalUpscaling={1 if a.auto_upscale else {720:0,1080:2,1440:3,2160:4}[a.height]}\nAntiAliasing={a.aa}\nBlackBarUltrawide={str(a.black_bars).lower()}\nAspectRatio={a.picture_aspect}\nMovieInterpolation=0\nP1Device=keyboard\nP2Device={"qa:controller-2" if a.p2 else "none"}\n[Game]\nPuzzleDifficulty=2\nPuzzleType=0\n')
+exe=out/'Catherine.exe';shutil.copyfile(B/a.exe,exe);shutil.copyfile((B/a.exe).with_suffix('.map'),exe.with_suffix('.map'))
+if not a.fresh_save:shutil.copyfile(a.save_from or B/'save.dat',out/'save.dat')
+(out/'catherine-settings.ini').write_text(f'[Catherine]\nVersion=7\nTextLanguage={a.text_language}\ndevmenu=true\nFps={a.fps}\nWindowHeight={0 if a.auto_window else a.height}\nVSync=false\nTripleBuffering=false\nFullscreen=false\nInternalUpscaling={1 if a.auto_upscale else {720:0,1080:2,1440:3,2160:4}[a.height]}\nAntiAliasing={a.aa}\nBlackBarUltrawide={str(a.black_bars).lower()}\nAspectRatio={a.picture_aspect}\nMovieInterpolation=0\nP1Device=keyboard\nP2Device={"qa:controller-2" if a.p2 else "none"}\n[Game]\nPuzzleDifficulty=2\nPuzzleType=0\n')
+if a.settings_from:shutil.copyfile(a.settings_from,out/'catherine-settings.ini')
 if a.default_fullscreen:
  settings=out/'catherine-settings.ini';settings.write_text(settings.read_text().replace('Fullscreen=false\n',''))
 env={k:v for k,v in os.environ.items()if not k.startswith(('NX_','CATHERINE_'))};env.update(NX_HEADLESS='1',NX_MUTE='1',CATHERINE_PERF_BACKGROUND='1',CATHERINE_DEV_INFINITE_HEALTH='1',CATHERINE_RENDER_ASPECT=a.aspect,TEMP=str(out),TMP=str(out))
@@ -34,6 +45,26 @@ def sym(fragment):
 def u32(address):return struct.unpack('<I',probe.read(address,4))[0]
 def snap():
  result={'pid':proc.pid,'loader':probe.status()}
+ try:
+  address=sym(' catherine_config_pc ');menu=probe.q(address)
+  if menu:result['config']={'menu':hex(menu),'mode':u32(menu+4),'tab':u32(menu+8),'phase':u32(menu+12),'native_row':u32(menu+16),'selected_tab':u32(address+12),'row':u32(address+16),'scroll':u32(address+20)}
+ except Exception:pass
+ try:
+  address=sym(' catherine_bindings_ui ')
+  result['bindings_ui']=list(struct.unpack('<4I',probe.read(address,16)))
+ except Exception:pass
+ try:
+  result['bindings_footer']={'left':[struct.unpack('<f',probe.read(sym(' pc_bindings_footer_left.'+str(i)+' '),4))[0]for i in range(3)],'right':[struct.unpack('<f',probe.read(sym(' pc_bindings_footer_right.'+str(i)+' '),4))[0]for i in range(3)]}
+ except Exception:pass
+ try:
+  if result.get('config'):
+   address=sym(' pc_text ');raw=probe.read(address,80*136)
+   result['config']['pc_text']={str(i):raw[i*136+8:(i+1)*136].decode('utf-16-le').split('\0')[0] for i in range(80) if struct.unpack_from('<Q',raw,i*136)[0]}
+ except Exception:pass
+ try:
+  owner=probe.q(sym(' catherine_pc_question_mouse_owner'))
+  if owner:result['question']={'owner':hex(owner),'phase':u32(owner+8),'type':u32(owner+12),'age':u32(owner+0xe8),'confirmed':u32(owner+0xf0),'selected':u32(owner+0xec),'base':struct.unpack('<f',probe.read(owner+0x5c,4))[0]}
+ except Exception:pass
  try:
   old=q.u.SetThreadDpiAwarenessContext(C.c_void_p(-4));rect=q.W.RECT();assert q.u.GetClientRect(hwnd,C.byref(rect))
   result['window']={'width':rect.right-rect.left,'height':rect.bottom-rect.top,'visible':bool(q.u.IsWindowVisible(hwnd))}
@@ -112,10 +143,11 @@ def key(value,hold=.15):
  C.memset(pad.data,0,40);C.memmove(pad.data+28,struct.pack('<I',value),4);time.sleep(min(2,float(hold)));C.memset(pad.data,0,40)
 def message_key(value):q.u.SendMessageW(hwnd,0x100,value,1);q.u.SendMessageW(hwnd,0x101,value,1)
 def capture(label):
- before={f:f.stat().st_mtime_ns for f in(out/'frames').glob('*.ppm')};(out/'dump_frames').write_text('1 1\n');deadline=time.monotonic()+15
+ before={f:f.stat().st_mtime_ns for f in(out/'frames').glob('*.ppm') if not f.name.startswith('00000_')};(out/'dump_frames').write_text('1 1\n');deadline=time.monotonic()+15
  while time.monotonic()<deadline:
   assert proc.poll()is None
   for f in(out/'frames').glob('*.ppm'):
+   if f.name.startswith('00000_'):continue
    if before.get(f)==f.stat().st_mtime_ns:continue
    try:im=Image.open(f);im.load()
    except OSError:continue
@@ -125,7 +157,7 @@ def capture(label):
  raise TimeoutError('Capture '+label)
 log=(out/'game.log').open('wb')
 try:
- command=[str(exe),'--assets-pak',str(B/'assets.pak')]
+ command=[str(exe),'--assets-pak',str(a.assets_pak.resolve() if a.assets_pak else B/'assets.pak')]
  if a.level:command+=['--dev-level',str(a.level)]
  proc=subprocess.Popen(command,cwd=out,env=env,stdout=log,stderr=log,creationflags=subprocess.CREATE_NO_WINDOW)
  probe=q.Probe(proc.pid,exe.with_suffix('.map'));pad=q.Pad(proc.pid)

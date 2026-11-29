@@ -16,6 +16,7 @@
 #include "nvn_descriptor_bytes.h"
 #include "nvn_controller_art.h"
 #include "nvn_pipeline.h"
+#include "shadow_filter_spirv.h"
 #include "producer_pipeline.h"
 #include "producer_fixed_pipeline.h"
 #include "native_pipeline_definition.h"
@@ -25,6 +26,7 @@
 #include "platform.h"
 #ifdef CATHERINE_HIGH_REFRESH_BUILD
 #include "catherine_refresh.h"
+#include "catherine_settings_win.h"
 #include "movie_interpolation.h"
 #endif
 
@@ -92,6 +94,21 @@ VkShaderModule module_of(const ShaderInfo* s, const uint8_t* kinds = nullptr, ui
         bool is_patched = false;
         const uint8_t* int_kinds = k != std::string(16, '\0') ? reinterpret_cast<const uint8_t*>(k.data()) : nullptr;
         std::vector<uint32_t> code = patched_spirv(s, int_kinds, unwritten, &is_patched);
+        static const bool filter_shadows=[] {
+            if(const char* e=std::getenv("CATHERINE_SHADOW_FILTER"))return e[0]=='1';
+#ifdef CATHERINE_HIGH_REFRESH_BUILD
+            return catherine::requested_shadow_filtering();
+#else
+            return false;
+#endif
+        }();
+        if(filter_shadows && s->stage==ShaderStage::Fragment) {
+            std::vector<uint32_t> filtered;unsigned comparisons=0;
+            if(filter_shadow_comparisons(code,filtered,comparisons)) {
+                code=std::move(filtered);
+                log("nvn/vk: shadow PCF 3x3 shader %s comparisons=%u",s->hash.c_str(),comparisons);
+            }
+        }
         if (s->stage == ShaderStage::Vertex) clip_z_module(s, code);  // NX_CLIP_Z_PATCH (nvn_spirv_clip.cpp)
         VkShaderModuleCreateInfo ci{VK_STRUCTURE_TYPE_SHADER_MODULE_CREATE_INFO};
         ci.codeSize = code.size() * 4;
@@ -439,6 +456,14 @@ VkPipeline graphics_pipeline_impl(const PipelineKey& key, const ProgramLayout& l
 
     VkPipelineMultisampleStateCreateInfo ms{VK_STRUCTURE_TYPE_PIPELINE_MULTISAMPLE_STATE_CREATE_INFO};
     ms.rasterizationSamples = key.samples;
+    static const bool sample_shading=[] {
+        if(const char* e=std::getenv("CATHERINE_SAMPLE_SHADING"))return e[0]=='1';
+        return false;
+    }();
+    ms.sampleShadingEnable=sample_shading && key.samples!=VK_SAMPLE_COUNT_1_BIT && vk_features().sampleRateShading;
+    ms.minSampleShading=ms.sampleShadingEnable?1.f:0.f;
+    if(ms.sampleShadingEnable){static bool reported=false;if(!reported){reported=true;log("nvn/vk: per-sample shading enabled at %ux",unsigned(key.samples));}}
+
     // BindMultisampleState's alpha to coverage (G7; single-sampled targets: alpha under 0.5 drops the fragment),
     // logged once per pipeline that has it. NX_NO_ALPHA_TO_COVERAGE=1: off, as when it was a stub.
     static const bool no_a2c = std::getenv("NX_NO_ALPHA_TO_COVERAGE") != nullptr;
@@ -637,6 +662,14 @@ VkPipeline create_native_pipeline(const native_pipeline::Definition& key,const P
 
     VkPipelineMultisampleStateCreateInfo ms{VK_STRUCTURE_TYPE_PIPELINE_MULTISAMPLE_STATE_CREATE_INFO};
     ms.rasterizationSamples = key.samples;
+    static const bool sample_shading=[] {
+        if(const char* e=std::getenv("CATHERINE_SAMPLE_SHADING"))return e[0]=='1';
+        return false;
+    }();
+    ms.sampleShadingEnable=sample_shading && key.samples!=VK_SAMPLE_COUNT_1_BIT && vk_features().sampleRateShading;
+    ms.minSampleShading=ms.sampleShadingEnable?1.f:0.f;
+    if(ms.sampleShadingEnable){static bool reported=false;if(!reported){reported=true;log("nvn/vk: per-sample shading enabled at %ux",unsigned(key.samples));}}
+
     // BindMultisampleState's alpha to coverage (G7; single-sampled targets: alpha under 0.5 drops the fragment),
     // logged once per pipeline that has it. NX_NO_ALPHA_TO_COVERAGE=1: off, as when it was a stub.
     static const bool no_a2c = std::getenv("NX_NO_ALPHA_TO_COVERAGE") != nullptr;

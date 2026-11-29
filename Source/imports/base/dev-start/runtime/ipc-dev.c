@@ -14,6 +14,7 @@
 #include "ipc.h"
 #include "asset_pak.h"
 #include "guest-timing/include/controller_support_policy.h"
+#include "guest-timing/include/catherine_refresh.h"
 extern unsigned graphics_connected_player_count(void);
 
 enum { SM = 2, LOG_MANAGER = 3, LOGGER = 4, APM = 5, APM_SESSION = 6, APPLET = 7, AOC = 8,
@@ -211,7 +212,7 @@ static int applet_command(uint32_t *message, unsigned object, unsigned command,
     }
     else if (object == 30 && command == 20) { value=0; size=8; }
     else if (object == 30 && command == 130) event = 102;
-    else if (object == 30 && command == 21) { memcpy(&value,"en-US",5); size=8; }
+    else if (object == 30 && command == 21) { const char* language=catherine_text_language_code(); memcpy(&value,language,strlen(language)); size=8; }
     else if (object == 30 && (command == 22 || command == 67)) { }
     else if (object == 21 && command == 0) {
         library_applet_id=payload+5<=data_end?message[payload+4]:0;
@@ -447,7 +448,7 @@ int ipc_svc(Cpu *cpu, uint32_t immediate) {
         uint64_t address=d[1]|((uint64_t)(d[2]>>28)<<32)|((uint64_t)((d[2]>>2)&0x3fffff)<<36);
         uint64_t length=d[0]|((uint64_t)((d[2]>>24)&15)<<32);
         if(!length && ((m[1]>>10)&15)) { d=m+pos+words; address=d[0]|((uint64_t)(d[1]&0xffff)<<32); length=d[1]>>16; }
-        if(length>=8) { memset((void *)(uintptr_t)address,0,(size_t)length); memcpy((void *)(uintptr_t)address,"en-US",5); }
+        if(length>=8) { memset((void *)(uintptr_t)address,0,(size_t)length); const char* language=catherine_text_language_code(); memcpy((void *)(uintptr_t)address,language,strlen(language)); }
         reply(m,0,0,1);
     } else if (handle == SETTINGS && !is_domain[session] && (command == 3 || command == 6)) {
         reply(m,0,0,1);

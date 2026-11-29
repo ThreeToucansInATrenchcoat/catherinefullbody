@@ -32,6 +32,9 @@ sealed class ShaderSource {
  public Dictionary<int,uint> Control{get;set;}=new();
 }
 sealed class AssetManifest {
+ public string Locale {get;set;}="western";
+ [System.Text.Json.Serialization.JsonIgnore]public string SourcePath {get;set;}="";
+ [System.Text.Json.Serialization.JsonIgnore]public bool SourceComplete {get;set;}
  public int Version {get;set;}
  public List<InputFile> Files {get;set;}=new();
  public List<ModuleSpec> Modules{get;set;}=new();
@@ -43,6 +46,8 @@ sealed class AssetManifest {
  public static AssetManifest Load(string path) {
   if(new FileInfo(path).Length>32*1024*1024)throw new InvalidDataException("The required-files list is too large.");
   var m=JsonSerializer.Deserialize<AssetManifest>(File.ReadAllText(path),new JsonSerializerOptions{PropertyNameCaseInsensitive=true})??throw new InvalidDataException("The required-files list is empty.");
+  m.SourcePath=System.IO.Path.GetFullPath(path);
+  if(m.Locale is not ("western" or "ja" or "asian"))throw new InvalidDataException("Unsupported asset profile.");
   if(m.Version!=1||m.Files.Count==0||m.Files.Count>100000)throw new InvalidDataException("Unsupported required-files list.");
   var seen=new HashSet<string>(StringComparer.OrdinalIgnoreCase);
   foreach(var f in m.Files){

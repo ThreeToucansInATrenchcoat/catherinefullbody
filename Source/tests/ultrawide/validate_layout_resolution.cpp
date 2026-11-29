@@ -155,6 +155,13 @@ int main() {
     }
     black_bars=false;
     assert(catherine_resolution_window_width(720,2560,720)==2560);
+    // Supersampling can cross the old 2160-line ceiling, then return through
+    // the same transaction without losing the previous picture dimensions.
+    catherine_resolution_request_size(7680,4320);event();check(7680,4320);
+    outcomes.push_back(-1);
+    catherine_resolution_request_size(10240,4320);event();check(7680,4320,CATHERINE_RESOLUTION_REJECTED);
+    catherine_resolution_request_size(5120,2880);event();check(5120,2880);
+    catherine_resolution_request_size(3840,2160);event();check(3840,2160);
     std::puts("PASS: black-bar mode forces native 16:9 at every height and fits centered; default remains ultrawide");
     std::puts("PASS: HUD edge anchoring and scale; 16:9 identity; same-height aspect changes; queued resize isolation; staged allocation and full-dimension rollback");
 }

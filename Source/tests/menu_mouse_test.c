@@ -12,7 +12,8 @@ static unsigned char memory[0x1000000];
 #define ST8(a,v) (LD8(a)=(v))
 #define ST32(a,v) (LD32(a)=(v))
 #define ST64(a,v) (LD64(a)=(v))
-typedef struct { uint64_t x[32],sp,v[32]; } Cpu;
+typedef struct { uint64_t x[32],sp,v[32],pc; } Cpu;
+static void rt_dispatch(Cpu*c){(void)c;assert(!"Unexpected native dispatch in mouse geometry test");}
 #include "puzzle_pause_mouse.h"
 #include "landing_mouse_pc.h"
 #include "rapunzel_pause_mouse.h"

@@ -46,7 +46,7 @@ command = unit['command'][:unit['command'].index('-c')]
 command = [arg for arg in command if arg not in ('-DNDEBUG', unit['source']) and not arg.startswith('-fprofile')]
 exe = out / 'startup-test.exe'
 subprocess.run(command + [str(source), '-luser32', '-lshell32', '-o', str(exe)], check=True, cwd=ROOT)
-(out / 'assets-required.json').write_text('{}', encoding='utf-8')
+for resource in ['assets-required.json','assets-required-jpn.json','assets-required-asian.json','assets-profiles.json']:(out / resource).write_text('{}', encoding='utf-8')
 with tempfile.TemporaryDirectory(prefix='launcher paths ', dir=out) as temporary:
     base = Path(temporary)
     data, game, update = (base / name for name in ('data cafÃ©', 'game extracted', 'update 1.0.1'))
@@ -59,12 +59,19 @@ with tempfile.TemporaryDirectory(prefix='launcher paths ', dir=out) as temporary
         assert (b'GUEST-STARTED' in result.stdout) == guest, result.stdout
         return result
     run(['--prepare'], 0)
+    run(['--prepare'],0,dict(env,RECOMPLAUNCHER_DATA=str(out),EXPECT_CWD=str(out)))
+    run(['--prepare','--assets-pak',str(base/'x.pak')],0)
+    run(['--prepare','--profile','japanese'],0,dict(env,EXPECT_CWD=str(data/'Japanese')))
+    run(['--profile','japanese'],77,dict(env,EXPECT_PREPARE='0',EXPECT_CWD=str(data/'Japanese')),guest=True)
+    run(['--prepare','--profile','asian'],0,dict(env,EXPECT_CWD=str(data/'Asian')))
+    run(['--profile','asian'],77,dict(env,EXPECT_PREPARE='0',EXPECT_CWD=str(data/'Asian')),guest=True)
+    run(['--profile','western'],77,dict(env,EXPECT_PREPARE='0'),guest=True)
     run(['--prepare', '--game=' + str(game), '--update=' + str(update)], 0,
         dict(env, EXPECT_GAME=str(game), EXPECT_UPDATE=str(update)))
     run(['--prepare', '--game', str(game)], 0, dict(env, EXPECT_GAME=str(game)))
     run(['--prepare'], 9, dict(env, SETUP_RESULT='9'))
     for args in (['--prepare', '--game'], ['--game=missing', '--prepare'],
-                 ['--prepare', '--dev-menu'], ['--prepare', '--assets-pak', str(base / 'x.pak')],
+                 ['--prepare', '--dev-menu'], ['--profile','unknown'],
                  ['--prepare', '--game=' + str(game), '--game=' + str(game)]):
         run(args, 2)
     run([], 77, dict(env, EXPECT_PREPARE='0'), guest=True)

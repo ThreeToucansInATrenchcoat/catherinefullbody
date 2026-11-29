@@ -17,7 +17,7 @@ inline bool target(const Texture& t) {
     return t.format == 0x32 && t.width == 2048 && t.height == 2048 &&
            t.depth <= 1 && t.levels == 1 && t.target == 1 && t.samples <= 1 && !t.stride;
 }
-inline unsigned smaller(unsigned size) { return size > 4096 ? 4096 : 2048; }
+inline unsigned smaller(unsigned size) { return size > 8192 ? 8192 : size > 4096 ? 4096 : 2048; }
 inline bool scaled(const GpuImage& img) {
     return img.shadow_base_width && img.shadow_base_height &&
            (img.width != img.shadow_base_width || img.height != img.shadow_base_height);

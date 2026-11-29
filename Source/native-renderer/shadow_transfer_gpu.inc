@@ -58,6 +58,7 @@ void execute(VkCommandBuffer cb,const Cmd& command,const Intent& intent,const Le
         if(packet.overlap) {++census.overlap;return;}
     }
     shadow_quality::transfer(*src,*dst,packet.copy,packet.blit,packet.direct);
+    screen_effect_quality::transfer(*src,*dst,packet.copy,packet.blit,packet.direct);
     static const bool trace_cubes=std::getenv("NX_TRACE_CUBES")!=nullptr;static int cube_logs=0;
     if(trace_cubes&&diagnostics&&(dst->view_type==VK_IMAGE_VIEW_TYPE_CUBE||dst->view_type==VK_IMAGE_VIEW_TYPE_CUBE_ARRAY)&&cube_logs++<400)
         log("cubes: copy %llx -> %llx level %u layer %u+%u (z %d depth %d view layer %u) %dx%d",

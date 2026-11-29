@@ -3,6 +3,7 @@
 #include "catherine_shadow_quality.h"
 #include "catherine_refresh_policy.h"
 #include "catherine_refresh.h"
+#include "pc_localization.h"
 #include <array>
 #include <cassert>
 #include <filesystem>
@@ -13,6 +14,8 @@ extern "C" int catherine_mode_intro_should_play(unsigned, unsigned);
 extern "C" int catherine_title_mouse_enabled();
 extern "C" void catherine_menu_cursor_set(unsigned, int);
 extern "C" int catherine_native_gpu_skinning_enabled();
+static uint64_t fixture_romfs_size;
+extern "C" uint64_t asset_pak_romfs_size(void) { return fixture_romfs_size; }
 using namespace catherine;
 using Game = std::array<unsigned char, 0x9b60>;
 
@@ -39,8 +42,112 @@ static void check_persisted(const HostSettings& s) {
 int main(int argc, char** argv) {
     assert(argc == 2);
     const std::string mode = argv[1];
+    if(mode=="japanese-profile")fixture_romfs_size=12277427360ull;
+    if(mode.rfind("asian-profile-",0)==0)fixture_romfs_size=12973168572ull;
     auto s = host_settings();
     auto game = native_fixture();
+    if(mode.rfind("asian-profile-",0)==0) {
+        const bool korean=mode=="asian-profile-ko";
+        const int original=korean?7:6;
+        assert(catherine_text_language_index()==original);
+        const auto label=std::string(catherine_pc_localize("Text Language"));
+        assert(label!= "Text Language" && !label.empty());
+        begin_config_settings();s.text_language=korean?6:7;assert(store_host_settings(s));
+        assert(catherine_text_language_index()==original);
+        assert(end_config_settings());assert(catherine_text_language_index()==original);
+        begin_config_settings();s=host_settings();s.text_language=korean?6:7;assert(store_host_settings(s));
+        assert(save_config_settings());assert(catherine_text_language_index()==(korean?6:7));
+        assert(std::string(catherine_pc_localize("Text Language"))!=label);
+        assert(end_config_settings());s.text_language=original;assert(store_host_settings(s));assert(catherine_text_language_index()==original);
+        assert(std::string(catherine_text_language_code())=="en-US");
+        return 0;
+    }
+    if(mode.rfind("supersampling-",0)==0) {
+        const bool expected=mode.back()=='1';
+        assert(s.supersampling==expected && requested_supersampling()==expected);
+        for(unsigned height:{720u,1080u,1440u,2160u})assert(supersampled_height(height,expected)==(expected?height*2:height));
+        const auto startup_height=catherine_internal_render_height();
+        begin_config_settings();s.supersampling=!expected;assert(store_host_settings(s));
+        assert(requested_supersampling()==expected && catherine_internal_render_height()==startup_height);
+        assert(end_config_settings());assert(host_settings().supersampling==expected);
+        assert(store_host_settings(host_settings()));return 0;
+    } else if(mode.rfind("effect-quality-",0)==0) {
+        const auto first=mode.find('-',15);
+        const int scale=std::stoi(mode.substr(15,first-15));
+        const bool shadow=std::stoi(mode.substr(first+1));
+        assert(s.depth_of_field_scale==scale && s.shadow_filtering==shadow);
+        assert(catherine_depth_of_field_scale()==unsigned(scale) && requested_shadow_filtering()==shadow);
+        begin_config_settings();s.depth_of_field_scale=25;s.shadow_filtering=!shadow;
+        assert(store_host_settings(s));
+        // INI-only choices stay fixed for this process, including Config drafts.
+        assert(catherine_depth_of_field_scale()==unsigned(scale) && requested_shadow_filtering()==shadow);
+        assert(end_config_settings());assert(host_settings().depth_of_field_scale==scale);
+        s=host_settings();s.depth_of_field_scale=-1;assert(!store_host_settings(s));
+        s.depth_of_field_scale=101;assert(!store_host_settings(s));
+        assert(store_host_settings(host_settings()));return 0;
+    } else if(mode.rfind("anisotropic-",0)==0) {
+        const auto split=mode.find('-',12);
+        const int expected_mode=std::stoi(mode.substr(12,split-12));
+        const int expected_level=std::stoi(mode.substr(split+1));
+        assert(s.anisotropic_filtering==expected_mode && s.anisotropic_filtering_level==expected_level);
+        assert(requested_anisotropic_filtering()==expected_mode && requested_anisotropic_filtering_level()==expected_level);
+        begin_config_settings();s.anisotropic_filtering=2;s.anisotropic_filtering_level=4;assert(store_host_settings(s));
+        assert(requested_anisotropic_filtering()==2 && requested_anisotropic_filtering_level()==4);
+        assert(end_config_settings());
+        assert(requested_anisotropic_filtering()==expected_mode && requested_anisotropic_filtering_level()==expected_level);
+        return 0;
+    } else if(mode.rfind("quality-aa-",0)==0) {
+        const int expected=std::stoi(mode.substr(11));assert(s.anti_aliasing==expected);
+        assert(requested_anti_aliasing()==anti_aliasing_samples(expected));
+        assert(requested_post_anti_aliasing()==(expected==1?1:(expected==3||expected==16)?2:0));
+        begin_config_settings();s.anti_aliasing=16;assert(store_host_settings(s));
+        assert(requested_anti_aliasing()==8 && requested_post_anti_aliasing()==2);
+        assert(end_config_settings());assert(host_settings().anti_aliasing==expected);
+        s.anti_aliasing=7;assert(!store_host_settings(s));return 0;
+    } else if(mode=="japanese-profile") {
+        assert(catherine_text_language_index()==5 && std::string(catherine_text_language_code())=="ja");
+        assert(std::string(catherine_pc_localize("Text Language"))=="\u8868\u793a\u8a00\u8a9e");
+        const uint16_t* japanese=catherine_pc_localize_utf16("Leave the game.");
+        assert(japanese[0]==0x30b2 && japanese[1]==0x30fc && japanese[9]==0x3002 && japanese[10]==0);
+        uint16_t bounded[3]={1,1,0x5555};
+        assert(catherine_pc_text_utf16(bounded,2,"Text Language")==1 && bounded[0]==0x8868 && bounded[1]==0 && bounded[2]==0x5555);
+        fixture_romfs_size=14940507876ull;
+        assert(catherine_text_language_index()==s.text_language);
+        fixture_romfs_size=12277427361ull;
+        assert(catherine_text_language_index()==s.text_language);
+        return 0;
+    } else if (mode.rfind("text-language-",0)==0) {
+        assert(std::string(catherine_text_language_code())==mode.substr(14));
+        const int original=s.text_language;
+        const char* labels[]={"Text Language","Langue du texte","Textsprache","Lingua del testo","Idioma del texto"};
+        assert(std::string(catherine_pc_localize("Text Language"))==labels[original]);
+        const uint16_t* accents=catherine_pc_localize_utf16("Français");
+        assert(accents[4]==0xe7 && accents[7]=='s' && !accents[8]);
+        uint16_t bounded[3]={1,1,0x5555};
+        assert(catherine_pc_text_utf16(bounded,2,"Français")==1 && bounded[1]==0 && bounded[2]==0x5555);
+        begin_config_settings();s.text_language=(original+1)%5;assert(store_host_settings(s));
+        assert(host_settings().text_language==s.text_language);
+        assert(catherine_text_language_index()==original);
+        assert(std::string(catherine_pc_localize("Text Language"))==labels[original]);
+        assert(end_config_settings());assert(host_settings().text_language==original);
+        assert(catherine_text_language_index()==original);
+        assert(std::string(catherine_pc_localize("Text Language"))==labels[original]);
+        begin_config_settings();s=host_settings();s.text_language=(original+1)%5;
+        assert(store_host_settings(s));assert(catherine_text_language_index()==original);
+        assert(save_config_settings());const int applied=s.text_language;
+        assert(catherine_text_language_index()==applied);
+        assert(std::string(catherine_pc_localize("Text Language"))==labels[applied]);
+        s.text_language=(applied+1)%5;assert(store_host_settings(s));
+        assert(catherine_text_language_index()==applied);
+        assert(end_config_settings());assert(host_settings().text_language==applied);
+        assert(catherine_text_language_index()==applied);
+        s=host_settings();s.text_language=original;assert(store_host_settings(s));
+        s=host_settings();s.text_language=-1;assert(!store_host_settings(s));
+        s.text_language=8;assert(!store_host_settings(s));
+        s.text_language=original;s.fps=60;assert(store_host_settings(s));
+        assert(std::string(catherine_text_language_code())==mode.substr(14));
+        return 0;
+    }
     if (mode.rfind("aspect-",0)==0) {
         const int expected=mode.back()-'0';
         assert(s.aspect_ratio==expected);
@@ -113,9 +220,11 @@ int main(int argc, char** argv) {
         assert(store_host_settings(s));
         assert(catherine_shadow_resolution_setting() == expected);
         assert(catherine_shadow_resolution_for_height(0, 720) == 4096);
-        assert(catherine_shadow_resolution_for_height(0, 1080) == 4096);
+        assert(catherine_shadow_resolution_for_height(0, 1080) == 8192);
         assert(catherine_shadow_resolution_for_height(0, 1440) == 8192);
-        assert(catherine_shadow_resolution_for_height(0, 2160) == 8192);
+        assert(catherine_shadow_resolution_for_height(0, 2160) == 16384);
+        assert(catherine_shadow_resolution_for_height(0, 2880) == 16384);
+        assert(catherine_shadow_resolution_for_height(0, 4320) == 16384);
         assert(catherine_shadow_resolution_for_height(2048, 2160) == 2048);
         assert(catherine_shadow_resolution_for_height(4096, 720) == 4096);
         assert(catherine_shadow_resolution_with_limit(8192, 4096) == 4096);

@@ -33,6 +33,7 @@
 #include "window_area_title.h"
 #include "config_pc_host.h"
 #include "controller_tutorial_audio.h"
+#include "pc_live_language_assets.h"
 #include "controller_prompt_policy.h"
 extern "C" int catherine_dev_overlay_visible();
 extern "C" void catherine_freeze_saves();
@@ -890,13 +891,19 @@ extern "C" int catherine_config_setting(unsigned field,int change) {
         config.fps=change>=100?values[std::clamp(change-100,0,6)]:step_fps_limit(config.fps,change);
         return store_host_settings(config,true);
     }
-    if (field==PC_AA || field==PC_MOVIES || field==PC_BUTTON_PROMPTS) {
-        constexpr int aa[]{0,1,2,4,8},movies[]{0,60,120,240,-1},prompts[]{0,1,2,3,4};
+    if(field==PC_TEXT_LANGUAGE && catherine_text_language_index()>=6){
+        int selected=config.text_language==7?1:0;if(!change)return selected;
+        selected=change>=100?std::clamp(change-100,0,1):(selected+1)%2;
+        config.text_language=6+selected;return store_host_settings(config);
+    }
+    if (field==PC_AA || field==PC_MOVIES || field==PC_BUTTON_PROMPTS || field==PC_TEXT_LANGUAGE) {
+        constexpr int aa[]{0,1,3,2,4,8,16},movies[]{0,60,120,240,-1},prompts[]{0,1,2,3,4};
         const int* values=field==PC_AA?aa:field==PC_MOVIES?movies:prompts;
-        auto& setting=field==PC_AA?config.anti_aliasing:field==PC_MOVIES?config.movie_interpolation:config.button_prompts;
-        int index=std::find(values,values+5,setting)-values;
-        if (!change) return index%5;
-        index=change>=100?std::clamp(change-100,0,4):(index+(change<0?4:1))%5;
+        auto& setting=field==PC_AA?config.anti_aliasing:field==PC_MOVIES?config.movie_interpolation:field==PC_BUTTON_PROMPTS?config.button_prompts:config.text_language;
+        const int count=field==PC_AA?7:5;
+        int index=std::find(values,values+count,setting)-values;
+        if (!change) return index%count;
+        index=change>=100?std::clamp(change-100,0,count-1):(index+(change<0?count-1:1))%count;
         setting=values[index];
         return store_host_settings(config);
     }

@@ -11,6 +11,12 @@
 #include <cstdlib>
 #include <cstring>
 #include <vector>
+#include <map>
+#include <memory>
+#include <utility>
+#ifdef CATHERINE_HIGH_REFRESH_BUILD
+#include "catherine_settings_win.h"
+#endif
 
 #include "nvn_vk.h"
 #include "nvn_descriptor_bytes.h"
@@ -233,6 +239,8 @@ bool make_pipeline(VkFormat format) {
 
 }  // namespace
 
+#include "nvn_smaa.inc"
+
 bool present_pass_wanted() {
     static const bool on = [] {
         const char* e = std::getenv("NX_PRESENT_PASS");
@@ -244,7 +252,7 @@ bool present_pass_wanted() {
     }();
 #ifdef CATHERINE_HIGH_REFRESH_BUILD
     // Runtime selection: Off and MSAA keep the original blit; FXAA draws once.
-    return dev_overlay_raster::refresh() || on || plat::anti_aliasing() == 1 ||
+    return dev_overlay_raster::refresh() || on || catherine::requested_post_anti_aliasing()!=0 ||
            catherine_black_bar_ultrawide_enabled() || catherine_forced_aspect_ratio()>0;
 #else
     return on;
@@ -253,6 +261,7 @@ bool present_pass_wanted() {
 
 void present_pass_release() { destroy_targets(); }  // before the swapchain whose images they view is destroyed
 bool present_pass_failed() { return g.failed; }
+void present_post_aa_timing() { morphological_aa::log_timing(); }
 
 bool present_pass_targets(VkFormat format, const std::vector<VkImage>& images, VkExtent2D extent,
                           VkSurfaceTransformFlagBitsKHR transform) {
@@ -301,14 +310,19 @@ bool present_pass_record(VkCommandBuffer cb, GpuImage& src, const int32_t* crop,
         src.view_type != VK_IMAGE_VIEW_TYPE_2D || !(src.aspect & VK_IMAGE_ASPECT_COLOR_BIT))
         return false;
     GpuImage* menu=overlay_texture(cb);
-    transition(cb, src, VK_IMAGE_LAYOUT_SHADER_READ_ONLY_OPTIMAL);
+    GpuImage* filtered=&src;
+#ifdef CATHERINE_HIGH_REFRESH_BUILD
+    if(catherine::requested_post_anti_aliasing()==2)
+        if(auto* result=morphological_aa::apply(cb,src))filtered=result;
+#endif
+    transition(cb, *filtered, VK_IMAGE_LAYOUT_SHADER_READ_ONLY_OPTIMAL);
     // The set and the circles' uniform data come from this submit's slot (descriptor pool and upload ring, reset when
     // the slot is retired): nothing a frame still in flight reads is written. Per swapchain image they were not safe
     // (MAILBOX can hand an image back before the frame that last drew into it finished; review of DEBUG-2.md #88).
     VkDescriptorSet set = descriptor_set(g.set_layout);
     Upload ubo = upload_alloc(sizeof(float) * 4 * kOverlayMax, 256);
     std::memset(ubo.ptr, 0, sizeof(float) * 4 * kOverlayMax);
-    VkDescriptorImageInfo ii{g.sampler, src.view, VK_IMAGE_LAYOUT_SHADER_READ_ONLY_OPTIMAL};
+    VkDescriptorImageInfo ii{g.sampler, filtered->view, VK_IMAGE_LAYOUT_SHADER_READ_ONLY_OPTIMAL};
     VkDescriptorBufferInfo bi{ubo.buffer, ubo.offset, sizeof(float) * 4 * kOverlayMax};
     VkDescriptorImageInfo menu_ii{g.sampler,menu?menu->view:src.view,VK_IMAGE_LAYOUT_SHADER_READ_ONLY_OPTIMAL};
     VkWriteDescriptorSet w[3] = {{VK_STRUCTURE_TYPE_WRITE_DESCRIPTOR_SET}, {VK_STRUCTURE_TYPE_WRITE_DESCRIPTOR_SET}, {VK_STRUCTURE_TYPE_WRITE_DESCRIPTOR_SET}};

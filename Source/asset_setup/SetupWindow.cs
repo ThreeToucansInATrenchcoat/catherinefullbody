@@ -2,7 +2,7 @@ namespace Catherine.AssetSetup;
 
 sealed class SetupWindow : Form
 {
-    internal const string GamePrompt = "Select your extracted game files, please prepare your game and update files together or it may fail.";
+    internal const string GamePrompt = "Select your extracted game files. The game version is detected automatically.";
     internal const string UpdatePrompt = "Select your extracted update files, please prepare your game and update files together or it may fail.";
 
     public int Result = 1;
@@ -29,9 +29,9 @@ sealed class SetupWindow : Form
     string? scanError;
     bool selectingUpdate, complete;
 
-    public SetupWindow(string root, string pack, List<string> sources, bool scanOnly, bool forcePacked)
+    public SetupWindow(string root, string pack, List<string> sources, bool scanOnly, bool forcePacked, AssetManifest? profile=null)
         : this(root, (report, select, warn, token, extra) =>
-            new Installer(root, pack, false, report, select, warn, token, forcePacked).Run(sources.Concat(extra), scanOnly)) { }
+            new Installer(root, pack, false, report, select, warn, token, forcePacked, profile).Run(sources.Concat(extra), scanOnly)) { }
 
     internal SetupWindow(string root,
         Action<Action<ProgressState>, Func<bool, string?>, Action<string>, CancellationToken, IReadOnlyList<string>> runSetup,

@@ -11,7 +11,8 @@ void f_7000332608(Cpu *c); void f_70003325c0(Cpu *c);
 void f_7000332dc8(Cpu *c); void f_7000332b60(Cpu *c);
 void f_700033347c(Cpu *c); void f_70003334a8(Cpu *c);
 enum { ROLE_COUNT=9 };
-enum { STOCK_RT_HEAP = 512u << 20, PC_RT_HEAP = 768u << 20, WIDE_RT_HEAP = 1024u << 20 };
+enum { STOCK_RT_HEAP = 512u << 20, PC_RT_HEAP = 768u << 20, WIDE_RT_HEAP = 1024u << 20, SUPERSAMPLE_RT_HEAP = 2u << 30 };
+extern unsigned catherine_internal_render_height(void);
 static const unsigned slots[8]={0x64b0,0x64b8,0x64c0,0x64c8,0x64d0,0x6908,0x6910,0x6538};
 typedef struct Reservation {
     uint64_t allocator,size,block,callsite,storage,alignment;
@@ -38,7 +39,7 @@ void catherine_resolution_allocate_heap(void *opaque) {
         Cpu original = *c;
         // 32:9 at a 2160-line internal target needs more backing than 768 MiB.
         // Retain the configured internal resolution and reserve that backing up front.
-        const unsigned capacity=catherine_forced_aspect_ratio()>3.0 ? WIDE_RT_HEAP : PC_RT_HEAP;
+        const unsigned capacity=catherine_internal_render_height()>2160 ? SUPERSAMPLE_RT_HEAP : catherine_forced_aspect_ratio()>3.0 ? WIDE_RT_HEAP : PC_RT_HEAP;
         c->x[0] = capacity;
         f_70002f2680(c);
         if (c->x[0]) {
@@ -86,20 +87,20 @@ static int invalid(unsigned height,unsigned line) {
 int catherine_resolution_heap_prepare(void *opaque,unsigned height) {
     Cpu *c=opaque;
     if (held.active) abort();
-    if (height!=720 && height!=1080 && height!=1440 && height!=2160) return invalid(height,__LINE__);
+    if (height!=720 && height!=1080 && height!=1440 && height!=2160 && height!=2880 && height!=4320) return invalid(height,__LINE__);
     memset(&held,0,sizeof held);
     uint64_t root=LD64(0x7000cc9498ull);
     if (!root || !(LD32(root+0x648c)&1)) return invalid(height,__LINE__);
     held.root=root; held.heap=LD64(root+0x6470); held.index_owner=LD64(root+0x6e18);
     if (!held.heap || !held.index_owner) return invalid(height,__LINE__);
     const uint64_t capacity = LD64(held.heap+8);
-    if (capacity != STOCK_RT_HEAP && capacity != PC_RT_HEAP && capacity != WIDE_RT_HEAP) return invalid(height,__LINE__);
+    if (capacity != STOCK_RT_HEAP && capacity != PC_RT_HEAP && capacity != WIDE_RT_HEAP && capacity != SUPERSAMPLE_RT_HEAP) return invalid(height,__LINE__);
     // Fixed quad indices are resolution-independent. Require the existing owner
     // before skipping the setter's constant tail, which otherwise leaks its owner.
     uint64_t index_block=LD64(held.index_owner+0x50),index_heap=LD64(root+0x6340);
     if (!index_heap || !block_valid(index_block,index_heap,0x1fffe)) return invalid(height,__LINE__);
     uint32_t old_width=LD32(root+0x6480),old_height=LD32(root+0x6484);
-    if ((old_height!=720 && old_height!=1080 && old_height!=1440 && old_height!=2160) ||
+    if ((old_height!=720 && old_height!=1080 && old_height!=1440 && old_height!=2160 && old_height!=2880 && old_height!=4320) ||
         old_width*9ull<old_height*16ull || old_width>old_height*4ull) return invalid(height,__LINE__);
     uint64_t old_blocks[ROLE_COUNT]={LD64(root+0x3658)};
     if (!block_valid(old_blocks[0],held.heap,1)) return invalid(height,__LINE__);

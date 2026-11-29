@@ -6,7 +6,7 @@
   "inputs": [
     {
       "id": "game",
-      "label": "Your extracted North American or European Switch game (0100BF00112C0000), including update 1.0.1 if merged.",
+      "label": "Your extracted North American / European Switch game (0100BF00112C0000) with update 1.0.1, or Japanese base game (0100BAE0077E4000). Files are detected automatically.",
       "formats": [
         {
           "type": "folder"
@@ -158,7 +158,7 @@
       "defaults": {
         "Catherine/Fps": "60"
       },
-      "help": "Higher frame rates use the port’s timing fixes and interpolation; 30 FPS retains the original rate."
+      "help": "Higher frame rates use the port\u00e2\u20ac\u2122s timing fixes and interpolation; 30 FPS retains the original rate."
     },
     {
       "id": "window_size",
@@ -259,6 +259,12 @@
           }
         },
         {
+          "label": "SMAA",
+          "set": {
+            "Catherine/AntiAliasing": "3"
+          }
+        },
+        {
           "label": "MSAA 2x",
           "set": {
             "Catherine/AntiAliasing": "2"
@@ -274,6 +280,12 @@
           "label": "MSAA 8x",
           "set": {
             "Catherine/AntiAliasing": "8"
+          }
+        },
+        {
+          "label": "MSAA 8x + SMAA",
+          "set": {
+            "Catherine/AntiAliasing": "16"
           }
         }
       ],

@@ -89,7 +89,9 @@ const ShaderInfo* variant_of(const ShaderInfo* vs) {
 
 bool order_free_state(const State& s) {
     const DepthStencilInfo& d = s.depth;
-    if (!d.depth_test || (d.depth_func != 2 && d.depth_func != 4)) return false;  // NVN: 2 LESS, 4 LEQUAL
+    // Read-only depth draws (including opaque UI glyphs) must follow pending
+    // world geometry; they cannot protect their pixels from a later batch.
+    if (!d.depth_test || !d.depth_write || (d.depth_func != 2 && d.depth_func != 4)) return false;  // NVN: 2 LESS, 4 LEQUAL
     for (int k = 0; k < 8; k++)
         if (s.color.blend_enable[k]) return false;
     if (s.alpha_to_coverage) return false;

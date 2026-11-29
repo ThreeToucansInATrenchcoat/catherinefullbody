@@ -32,6 +32,32 @@ def main():
                  if (BUILD / name).is_file()}
     try:
         INI.write_text("[Catherine]\n")
+        for value,expected in [(None,0),(0,0),(1,1),("true",1),("false",0),(2,0),("bad",0)]:
+            INI.write_text("[Catherine]\n"+("Supersampling="+str(value)+"\n" if value is not None else ""))
+            check("supersampling-"+str(expected));assert load()["Catherine"].getboolean("Supersampling")==bool(expected)
+            assert "Supersampling: 0=Off (default), 1=double internal width and height" in INI.read_text()
+            check("supersampling-"+str(expected))
+        for scale,shadow,expected in [(None,None,0),("Auto",1,0),("auto",1,0),(0,1,0),(25,0,25),(50,0,50),(100,1,100),(1,1,1),(-1,1,0),(101,1,0),("bad","bad",0)]:
+            INI.write_text("[Catherine]\n"+"".join(str(key)+"="+str(value)+"\n" for key,value in [("DepthOfFieldScale",scale),("ShadowFiltering",shadow)] if value is not None))
+            sf=1 if shadow is None or shadow=="bad" else shadow
+            check(f"effect-quality-{expected}-{sf}")
+            config=load()["Catherine"];assert config["DepthOfFieldScale"]==("Auto" if expected==0 else str(expected)) and config.getboolean("ShadowFiltering")==bool(sf)
+            text=INI.read_text();assert all(key+":" in text for key in ["DepthOfFieldScale","ShadowFiltering","AnisotropicFiltering","AnisotropicFilteringLevel"])
+            check(f"effect-quality-{expected}-{sf}")
+        # Upgrade a complete older INI and repair missing quality explanations.
+        text=INI.read_text();INI.write_text("\n".join(line for line in text.splitlines() if not line.startswith(("; DepthOfFieldScale:","; ShadowFiltering:","; AnisotropicFiltering:","; AnisotropicFilteringLevel:")))+"\n")
+        check("effect-quality-0-1")
+        assert all(key+":" in INI.read_text() for key in ["DepthOfFieldScale","ShadowFiltering","AnisotropicFiltering","AnisotropicFilteringLevel"])
+        for mode,level,expected_mode,expected_level in [(None,None,1,16),(0,4,0,4),(1,2,1,2),(2,1,2,1),(2,8,2,8),(2,16,2,16),(2,32,2,32),(3,0,1,16),(-1,-5,1,16),("invalid","invalid",1,16)]:
+            INI.write_text("[Catherine]\n"+("AnisotropicFiltering="+str(mode)+"\n" if mode is not None else "")+("AnisotropicFilteringLevel="+str(level)+"\n" if level is not None else ""))
+            check(f"anisotropic-{expected_mode}-{expected_level}")
+            config=load()["Catherine"];assert config.getint("AnisotropicFiltering")==expected_mode and config.getint("AnisotropicFilteringLevel")==expected_level
+            assert "0=Off, 1=Auto (default), 2=use AnisotropicFilteringLevel" in INI.read_text()
+            check(f"anisotropic-{expected_mode}-{expected_level}")
+        for mode in [0,1,2,3,4,8,16]:
+            INI.write_text("[Catherine]\nAntiAliasing="+str(mode)+"\n")
+            check("quality-aa-"+str(mode));assert load()["Catherine"].getint("AntiAliasing")==mode
+        INI.write_text("[Catherine]\n")
         check("pause-hud")
         assert load()["Catherine"].getint("AspectRatio")==0
         assert not load()["Catherine"].getboolean("BlackBarUltrawide")
@@ -43,6 +69,17 @@ def main():
         check("native-skinning-startup")
         assert "BlackBarUltrawide: false (default)" in INI.read_text()
         assert "AspectRatio: 0=Auto (default)" in INI.read_text()
+        for value, code in [(None,"en-US"),("en","en-US"),("FR","fr"),("de","de"),("it","it"),("es","es"),("invalid","en-US")]:
+            INI.write_text("[Catherine]\n" + ("TextLanguage="+value+"\n" if value is not None else ""))
+            check("text-language-"+code)
+            assert load()["Catherine"]["TextLanguage"] == ("en" if code=="en-US" else code)
+            check("text-language-"+code)
+        for value, mode in [("zh-TW","zh"),("ZH-tw","zh"),("ko","ko"),("KO","ko"),(None,"zh")]:
+            INI.write_text("[Catherine]\n"+("TextLanguage="+value+"\n" if value is not None else ""))
+            check("asian-profile-"+mode)
+            assert load()["Catherine"]["TextLanguage"] == ("ko" if mode=="ko" else "zh-TW")
+        INI.write_text("[Catherine]\nTextLanguage=en\n")
+        check("japanese-profile")
         for value, expected in [(None,0),("0",0),("Auto",0),("1",1),("2",2),("3",3),("4",0),("-1",0),("invalid",0)]:
             INI.write_text("[Catherine]\nBlackBarUltrawide=true\n" + ("AspectRatio="+value+"\n" if value is not None else ""))
             check("aspect-"+str(expected))
@@ -70,7 +107,7 @@ def main():
             assert load()["Catherine"].getboolean("devmenu") == enabled
         for value, expected in (("", 0), ("Auto", 0), ("AUTO", 0), ("0", 0),
                                 ("2048", 2048), ("4096", 4096), ("8192", 8192),
-                                ("Original", 2048), ("invalid", 0), ("16384", 0), ("-1", 0)):
+                                ("Original", 2048), ("invalid", 0), ("16384", 16384), ("-1", 0)):
             INI.write_text("[Catherine]\n" + ("ShadowResolution=" + value + "\n" if value else ""))
             check("shadow-resolution-" + str(expected))
             assert load()["Catherine"]["ShadowResolution"] == (str(expected) if expected else "Auto")

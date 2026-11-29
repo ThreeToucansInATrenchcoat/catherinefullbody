@@ -813,7 +813,20 @@ unhandled: if(imm==0x26) { uint64_t fp=c->x[29]; for(int i=0;i<16 && fp>=0x10000
 void rt_udf(Cpu *c,uint64_t pc) {(void)c;fprintf(stderr,"Guest trap %#llx\n",pc);exit(5);}
 uint64_t rt_ticks(void) { LARGE_INTEGER x,f;QueryPerformanceCounter(&x);QueryPerformanceFrequency(&f);return (x.QuadPart/f.QuadPart)*19200000ull+(x.QuadPart%f.QuadPart)*19200000ull/f.QuadPart;}
 #ifdef _WIN32
-static LONG WINAPI fault(EXCEPTION_POINTERS *e) {fprintf(stderr,"Fault %#lx at guest %#llx, address %#llx lr %#llx x0 %#llx slot %u\n",e->ExceptionRecord->ExceptionCode,last_pc,(uint64_t)e->ExceptionRecord->ExceptionInformation[1],thread_lr[thread_slot],thread_x0[thread_slot],thread_slot);return EXCEPTION_EXECUTE_HANDLER;}
+static LONG WINAPI fault(EXCEPTION_POINTERS *e) {
+    fprintf(stderr,"Fault %#lx at guest %#llx, address %#llx lr %#llx x0 %#llx slot %u\n",e->ExceptionRecord->ExceptionCode,last_pc,(uint64_t)e->ExceptionRecord->ExceptionInformation[1],thread_lr[thread_slot],thread_x0[thread_slot],thread_slot);
+    if(getenv("CATHERINE_FAULT_DIAGNOSTIC")) {
+        CONTEXT walk=*e->ContextRecord;DWORD64 image=0;void* handler=0;DWORD64 frame=0;
+        fprintf(stderr,"Fault native base=%p rip=%llx rcx=%llx rdx=%llx r8=%llx r9=%llx rdi=%llx rsi=%llx rbx=%llx\n",GetModuleHandleW(NULL),walk.Rip,walk.Rcx,walk.Rdx,walk.R8,walk.R9,walk.Rdi,walk.Rsi,walk.Rbx);
+        for(unsigned i=0;i<24&&walk.Rip;++i) {
+            fprintf(stderr,"Fault frame %u rip=%llx rsp=%llx\n",i,walk.Rip,walk.Rsp);
+            PRUNTIME_FUNCTION function=RtlLookupFunctionEntry(walk.Rip,&image,NULL);
+            if(function)RtlVirtualUnwind(UNW_FLAG_NHANDLER,image,walk.Rip,function,&walk,&handler,&frame,NULL);
+            else {MEMORY_BASIC_INFORMATION info;if(!VirtualQuery((void*)(uintptr_t)walk.Rsp,&info,sizeof info)||info.State!=MEM_COMMIT||walk.Rsp+8>(uintptr_t)info.BaseAddress+info.RegionSize)break;walk.Rip=*(DWORD64*)(uintptr_t)walk.Rsp;walk.Rsp+=8;}
+        }
+    }
+    return EXCEPTION_EXECUTE_HANDLER;
+}
 #endif
 static void load(const char *name,uint64_t base,size_t size) {
     void *p=VirtualAlloc((void *)(uintptr_t)base,size,MEM_RESERVE|MEM_COMMIT,PAGE_READWRITE);

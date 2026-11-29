@@ -49,9 +49,28 @@ static class EntryPoint
                 }
 
             var pack = requestedPack ?? Path.Combine(root, "assets.pak");
-            using var setupLock = new FileStream(pack + ".setup-lock", FileMode.OpenOrCreate, FileAccess.ReadWrite, FileShare.None);
             dialogs = new LinuxSetupDialogs(root, headless, nativeProgress, cancellation);
             InstallResource(Path.Combine(root, "assets-required.json"), "Catherine.AssetSetup.Manifest");
+            InstallResource(Path.Combine(root, "assets-required-jpn.json"), "Catherine.AssetSetup.JapaneseManifest");
+            InstallResource(Path.Combine(root, "assets-required-asian.json"), "Catherine.AssetSetup.AsianManifest");
+            InstallResource(Path.Combine(root, "assets-profiles.json"), "Catherine.AssetSetup.Profiles");
+            AssetManifest? detected = AssetProfiles.DetectSources(root,sources,cancellation.Token);
+            if (detected is not null && File.Exists(pack))
+            {
+                var existing = AssetManifest.Load(AssetProfiles.ManifestPath(root, pack));
+                if (existing.Locale != detected.Locale)
+                {
+                    if (pack != Path.Combine(root, "assets.pak"))
+                        throw new InvalidDataException("These source files belong to another game version. Use --prepare to build it separately, or launch its --profile.");
+                    string selected = Path.Combine(root, AssetProfiles.Folder(detected.Locale));
+                    Directory.CreateDirectory(selected);
+                    foreach (string resource in AssetProfiles.Manifests.Append("assets-profiles.json"))
+                        File.Copy(Path.Combine(root, resource), Path.Combine(selected, resource), true);
+                    root = selected;
+                    pack = Path.Combine(root, AssetProfiles.Package(detected.Locale));
+                }
+            }
+            using var setupLock = new FileStream(pack + ".setup-lock", FileMode.OpenOrCreate, FileAccess.ReadWrite, FileShare.None);
             string lastStage = "";
             long lastUpdate = 0;
             void Report(ProgressState progress)
@@ -69,7 +88,7 @@ static class EntryPoint
                 Console.Error.WriteLine(text);
             }
 
-            new Installer(root, pack, headless, Report, dialogs.Select, Log, cancellation.Token, packed).Run(sources, scanOnly);
+            new Installer(root, pack, headless, Report, dialogs.Select, Log, cancellation.Token, packed, detected?.SourceComplete==true?detected:null).Run(sources, scanOnly);
             if (launcher) Console.WriteLine("progress 1 Assets ready");
             return 0;
         }
