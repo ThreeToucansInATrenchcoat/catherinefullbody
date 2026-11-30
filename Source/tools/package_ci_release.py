@@ -1,7 +1,7 @@
 """Package freshly compiled CI runtimes without launchers or development extras."""
 import hashlib,json,os,shutil,subprocess,sys,tarfile,tempfile,zipfile
 from pathlib import Path
-from release_package_layout import COMMON_FILES,WINDOWS_FILES,RUNTIME_ARTWORK,RUNTIME_AUDIO,validate_layout
+from release_package_layout import COMMON_FILES,WINDOWS_FILES,RUNTIME_ARTWORK,validate_layout
 
 root=Path(__file__).resolve().parents[2];build=root/'Build'
 version=os.environ.get('RELEASE_VERSION','development').removeprefix('v')
@@ -14,7 +14,7 @@ with tempfile.TemporaryDirectory(prefix='release-stage-',dir=build)as folder:
     copy(build/exe,exe);copy(root/'recomplauncher.json','recomplauncher.json')
     for name in COMMON_FILES:
         if name not in ('recomplauncher.json','ASSET-TOOLS-LICENSES.txt'):copy(root/'Source/resources'/name,name)
-    for name in RUNTIME_ARTWORK+RUNTIME_AUDIO:copy(root/'Source'/name,name)
+    for name in RUNTIME_ARTWORK:copy(root/'Source'/name,name)
     licenses=[]
     for path in sorted((root/'Source/asset_setup/vendor/licenses').glob('*')):
         licenses.append(path.name+'\n\n'+path.read_text(encoding='utf-8-sig'))

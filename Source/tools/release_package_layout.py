@@ -9,7 +9,6 @@ COMMON_FILES=(
 )
 WINDOWS_FILES=('Catherine.exe','CatherineInterpolation.dll','open_svpflow.dll',
                'svpflow1_vs.dll','svpflow2_vs.dll','open-svpflow-LICENSE.txt')
-RUNTIME_AUDIO=('CathAssets/Inu/barks.pcm','CathAssets/Inu/CREDITS.txt')
 RUNTIME_ARTWORK=('CathAssets/prompts.rgba',)+tuple(
     'CathAssets/Tutorials/'+family+'/tutorial.bc3'
     for family in ('KeyboardMouse','Xbox','PS5','Switch','PS4'))
@@ -19,7 +18,7 @@ def digest(path):
 
 def validate_layout(stage,source_root,platform):
     stage,source_root=Path(stage),Path(source_root)
-    expected=set(COMMON_FILES)|set(RUNTIME_ARTWORK)|set(RUNTIME_AUDIO)
+    expected=set(COMMON_FILES)|set(RUNTIME_ARTWORK)
     if platform=='Windows':expected.update(WINDOWS_FILES)
     else:
         expected.add('catherine')
@@ -34,8 +33,8 @@ def validate_layout(stage,source_root,platform):
     actual={p.relative_to(stage).as_posix()for p in stage.rglob('*')if p.is_file()}
     assert actual==expected,dict(missing=sorted(expected-actual),unexpected=sorted(actual-expected))
     assert not any(n.lower().endswith(('.cmd','.bat'))for n in actual)
-    for name in RUNTIME_ARTWORK+RUNTIME_AUDIO:
-        assert digest(stage/name)==digest(source_root/'Source'/name),('Stale runtime asset',name)
+    for name in RUNTIME_ARTWORK:
+        assert digest(stage/name)==digest(source_root/'Source'/name),('Stale runtime artwork',name)
     header=(stage/'CathAssets/prompts.rgba').read_bytes()[:12]
     assert header[:8]==b'CATRIMG1' and 0<struct.unpack_from('<I',header,8)[0]<=4096
     for name in RUNTIME_ARTWORK[1:]:assert(stage/name).stat().st_size==4*1024*1024

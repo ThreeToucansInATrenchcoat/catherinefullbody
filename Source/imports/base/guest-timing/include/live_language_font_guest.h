@@ -14,7 +14,7 @@ extern void f_700006e190(Cpu*);
 extern void f_70000686b0(Cpu*);
 extern void f_7000068870(Cpu*);
 typedef struct {
-    uint64_t original,arguments[8],variants[9],bank;
+    uint64_t original,arguments[8],variants[8],bank;
     unsigned builder;
 } CatherineLiveFont;
 static CatherineLiveFont catherine_live_fonts[8192];
@@ -35,7 +35,7 @@ static CatherineLiveFont* catherine_live_font_find(uint64_t object,int insert) {
     return insert?removed:0;
 }
 static void catherine_live_font_register(uint64_t object,const uint64_t* arguments,unsigned language,uint64_t bank,unsigned builder) {
-    if(catherine_live_font_building || !object || (language>=9 || language==5))return;
+    if(catherine_live_font_building || !object || (language>=8 || language==5))return;
     CatherineLiveFont* entry=catherine_live_font_find(object,1);if(!entry || entry->original==object)return;
     memset(entry,0,sizeof *entry);entry->original=object;
     memcpy(entry->arguments,arguments,sizeof entry->arguments);entry->variants[language]=object;entry->bank=bank;entry->builder=builder;
@@ -46,7 +46,7 @@ static void catherine_live_font_register(uint64_t object,const uint64_t* argumen
 static uint64_t catherine_live_font_for(Cpu* c,uint64_t object) {
     if(catherine_live_font_building)return object;
     CatherineLiveFont* entry=catherine_live_font_find(object,0);if(!entry)return object;
-    const unsigned language=(unsigned)catherine_text_language_index();if((language>=9 || language==5))return object;
+    const unsigned language=(unsigned)catherine_text_language_index();if((language>=8 || language==5))return object;
     if(!entry->variants[language]) {
         Cpu build=*c;for(unsigned i=0;i<8;++i)build.x[i]=entry->arguments[i];
         uint64_t bank_id=0;
@@ -70,7 +70,7 @@ static void catherine_live_font_release(Cpu* c,uint64_t object) {
     const uint64_t context=LD64(LD64(0x7000cc9f98ull));
     if(!context)return;
     const uint64_t manager=LD64(context+0x40);
-    for(unsigned i=0;i<9;++i) {
+    for(unsigned i=0;i<8;++i) {
         uint64_t variant=saved.variants[i];if(!variant || variant==object)continue;
         Cpu destroy=*c;destroy.x[0]=manager;destroy.x[1]=(uint64_t)(uintptr_t)&variant;
         f_700006e190(&destroy);

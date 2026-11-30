@@ -12,7 +12,7 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--prefix", required=True)
     parser.add_argument("--exe", default="catherine2.exe")
-    parser.add_argument("--languages", default="fr,de,it,es,inu,en")
+    parser.add_argument("--languages", default="fr,de,it,es,en")
     parser.add_argument("--initial-language", default="en", choices=["en", "fr", "de", "it", "es"])
     args = parser.parse_args()
     ui.a = SimpleNamespace(prefix=args.prefix, exe=args.exe)
@@ -52,7 +52,7 @@ def main():
         session.cap(label + "-main-menu")
         # A rendered menu alone is insufficient: actually open and use it.
         session.tab(4)
-        caption = "Text Language" if active in ("en", "inu") else ui.catalog["Text Language"][active]
+        caption = "Text Language" if active == "en" else ui.catalog["Text Language"][active]
         assert session.state.get("config", {}).get("pc_text", {}).get("60") == caption, session.state
         session.cap(label + "-config-responding")
         session.key(16)
@@ -67,7 +67,7 @@ def main():
         cycle("unchanged-" + active, "keyboard")
         for index, target in enumerate(args.languages.split(",")):
             session.tab(4)
-            choice = ["en", "fr", "de", "it", "es", "inu"].index(target)
+            choice = ["en", "fr", "de", "it", "es"].index(target)
             session.point(760 + 160 * choice, 510, True)
             session.key(32)
             session.answer(True)

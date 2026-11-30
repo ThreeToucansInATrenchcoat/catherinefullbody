@@ -43,16 +43,6 @@ int main(int argc,char** argv) {
             }
         }
     }
-    selected=8;unsigned inu_checks=0;
-    for(const auto& row:catherine_language_texts) {
-        const auto* input=cache.read(row.asset[0]);assert(input);
-        const auto* raw=reinterpret_cast<const uint16_t*>(input->data()+row.offset[0]);
-        const auto expected=catherine::inu::transform(raw,row.words[0]);assert(!expected.empty());
-        const auto translated=catherine_localized_message(uint64_t(uintptr_t(raw)),0);
-        assert(!std::memcmp(reinterpret_cast<const void*>(uintptr_t(translated)),expected.data(),expected.size()*2));
-        assert(catherine_localized_message(uint64_t(uintptr_t(raw)),0)==translated);++inu_checks;
-    }
-    std::printf("PASS %u Inu corpus messages and stable cached pointers\n",inu_checks);
     selected=0;
     for(const auto& spec:catherine_language_banks) {
         const auto* data=cache.read(spec.asset);assert(data);
@@ -80,14 +70,6 @@ int main(int argc,char** argv) {
             }
         }
     }
-    selected=8;
-    for(const auto& row:catherine_raw_texts) {
-        const auto* english=raw_cache.read(0);assert(english);
-        const auto* raw=reinterpret_cast<const uint16_t*>(english->data()+row.offset[0]);
-        const auto wanted=catherine::inu::transform(raw,row.words[0],false);
-        const auto result=catherine_language_raw_text(uint64_t(uintptr_t(raw)));assert(result);
-        assert(!std::memcmp(reinterpret_cast<const void*>(uintptr_t(result)),wanted.data(),wanted.size()*2));
-    }
     assert(raw_checks>1900);
     std::printf("PASS %u native field UTF-16 translations\n",raw_checks);
     unsigned texture_checks=0;
@@ -113,11 +95,10 @@ int main(int argc,char** argv) {
         selected=0;
         const unsigned identity=catherine_language_texture_match(data->data()+128,131072,1024,128);
         assert(identity==catherine_title_prompt_bc2_identity);
-        for(selected=0;selected<=8;++selected) {
-            if(selected>=5 && selected!=8)continue;
+        for(selected=0;selected<5;++selected) {
             unsigned size=0;const auto* result=catherine_language_texture_data(identity,&size);
             const auto& spec=catherine_language_textures[catherine_title_prompt_row];
-            const unsigned target=selected==8?0:unsigned(selected);
+            const unsigned target=unsigned(selected);
             const auto* wanted=texture_assets().read(spec.asset[target]);assert(wanted);
             assert(result && size==131072);
             // Independently decode both alpha formats at every texel.
@@ -135,7 +116,7 @@ int main(int argc,char** argv) {
             }
         }
     }
-    std::puts("PASS standalone title prompts refresh to all Western languages and Inu");
+    std::puts("PASS standalone title prompts refresh to all Western languages");
     for(unsigned language=0;language<5;++language) {
         unsigned size=0;const auto* data=catherine_pause_model_data(language,&size);
         assert(data && size>16 && !std::memcmp(data,"GFS0",4));

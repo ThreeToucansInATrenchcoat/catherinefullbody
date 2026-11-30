@@ -22597,9 +22597,9 @@ L_700006ca5c:;
 void f_700006ca80(Cpu *c) {
     FN_ENTER(0x700006ca80ull);
     if(!catherine_live_font_building && c->x[6])catherine_live_font_release(c,c->x[6]);
-    const uint64_t live_arguments[8]={c->x[0],c->x[1],c->x[2],c->x[3],c->x[4],c->x[5],c->x[6],c->x[7]};
     const uint64_t live_raw=catherine_language_raw_text(c->x[3]);
     if(live_raw)c->x[3]=live_raw;
+    const uint64_t live_arguments[8]={c->x[0],c->x[1],c->x[2],c->x[3],c->x[4],c->x[5],c->x[6],c->x[7]};
     const unsigned live_language=(unsigned)catherine_text_language_index();
     Flags F = {0};
     uint64_t x0 = c->x[0], x8 = c->x[8], x9 = c->x[9], x10 = c->x[10], x21 = c->x[21], sp_ = c->sp;

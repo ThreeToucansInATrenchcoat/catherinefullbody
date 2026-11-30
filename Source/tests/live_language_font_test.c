@@ -21,11 +21,9 @@ int main(void){
     selected=1;uint64_t french=catherine_localized_font(&cpu,0x8888);assert(french!=0x8888 && built==1);
     assert(catherine_localized_font(&cpu,0x8888)==french && built==1);
     selected=2;assert(catherine_localized_font(&cpu,0x8888)!=french && built==2);
-    selected=8;uint64_t inu=catherine_localized_font(&cpu,0x8888);assert(inu!=french && built==3);
-    assert(catherine_localized_font(&cpu,0x8888)==inu && built==3);
     selected=0;assert(catherine_localized_font(&cpu,0x8888)==0x8888);
-    catherine_live_font_release(&cpu,0x8888);assert(destroyed==3);
-    selected=3;assert(catherine_localized_font(&cpu,0x8888)==0x8888 && built==3);
+    catherine_live_font_release(&cpu,0x8888);assert(destroyed==2);
+    selected=3;assert(catherine_localized_font(&cpu,0x8888)==0x8888 && built==2);
     assert(VirtualFree(memory,0,MEM_RELEASE));
     puts("PASS: raw font variants allocate independently, reuse cached locales, and release all owned variants");
 }

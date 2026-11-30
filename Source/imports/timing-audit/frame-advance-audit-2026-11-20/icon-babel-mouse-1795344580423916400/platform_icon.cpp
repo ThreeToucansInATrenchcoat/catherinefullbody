@@ -31,7 +31,6 @@
 #include "dualsense_win.h"
 #include "controller_prompt_policy.h"
 #include "controller_tutorial_audio.h"
-#include "inu_voice_audio.h"
 #include "pc_live_language_assets.h"
 #include "kernel.h"
 #include "platform.h"
@@ -336,16 +335,12 @@ static void refresh_window_monitor(HWND window, bool force = false) {
 int anti_aliasing() { return catherine::requested_anti_aliasing(); }
 uint64_t controller_binding_map() { return catherine::pad_binding_map(); }
 static catherine::tutorial::TutorialAudio tutorial_audio;
-static catherine::inu::VoiceAudio inu_audio(catherine_executable_root()/"CathAssets/Inu/barks.pcm");
 
 extern "C" void catherine_tutorial_audio_header(uint64_t decoder,uint64_t a,unsigned na,uint64_t b,unsigned nb) {
-    inu_audio.header(decoder,reinterpret_cast<const void*>(a),na,reinterpret_cast<const void*>(b),nb);
     tutorial_audio.header(decoder,reinterpret_cast<const void*>(a),na,reinterpret_cast<const void*>(b),nb);
 }
 
 extern "C" unsigned catherine_tutorial_audio_pcm(uint64_t decoder,uint64_t planes,unsigned frames) {
-    const bool inu=catherine_text_language_index()==8;
-    if(inu_audio.pcm(decoder,reinterpret_cast<const void*>(planes),frames,inu) || inu)return frames;
     return tutorial_audio.pcm(decoder,reinterpret_cast<const void*>(planes),frames);
 }
 
@@ -674,9 +669,9 @@ extern "C" int catherine_config_setting(unsigned field, int change) {
     if (field == PC_APPLY_BUTTON) return !catherine_dev_gui_input_blocked() && g_apply_button.load(std::memory_order_relaxed);
     if (field == PC_RAW_PAD) return catherine_dev_gui_input_blocked()?0:g_raw_player_pad[g_binding_player.load()].load(std::memory_order_relaxed);
     if (field == PC_DUALSENSE) return prompt_input_layout()==InputLayout::PlayStation||prompt_input_layout()==InputLayout::PS4;
-    if (field == PC_TEXT_LANGUAGE) {auto config=catherine::host_settings();const bool asian=catherine_menu_language_index()>=6;
-        const int count=asian?2:5,base=asian?6:0;const int selected=asian?(config.text_language==7?1:0):config.text_language==8?5:std::clamp(config.text_language,0,4);
-        if(change){const int next=asian?(change>=100?std::clamp(change-100,0,count-1):(selected+1)%count):catherine_inu_choice(selected,change);if(!asian&&next==5)catherine_reveal_inu();config.text_language=(!asian&&next==5)?8:base+next;return catherine::store_host_settings(config);}return selected;}
+    if (field == PC_TEXT_LANGUAGE) {auto config=catherine::host_settings();const bool asian=catherine_text_language_index()>=6;
+        const int count=asian?2:5,base=asian?6:0;const int selected=asian?(config.text_language==7?1:0):std::clamp(config.text_language,0,4);
+        if(change){const int next=change>=100?std::clamp(change-100,0,count-1):(selected+(change<0?count-1:1))%count;config.text_language=base+next;return catherine::store_host_settings(config);}return selected;}
     if (field == PC_BUTTON_PROMPTS) {auto config=catherine::host_settings();if(change){config.button_prompts=change>=100?std::clamp(change-100,0,4):(config.button_prompts+(change<0?4:1))%5;return catherine::store_host_settings(config);}return config.button_prompts;}
     if (field == PC_INPUT_LAYOUT) return int(active_input_layout());
     if (field == PC_CAMERA_INPUT_LAYOUT) return int(g_p1_camera_layout.load(std::memory_order_acquire));

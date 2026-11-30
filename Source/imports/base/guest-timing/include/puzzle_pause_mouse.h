@@ -19,7 +19,7 @@ extern void f_700021a6a0(Cpu*);
  * the complete ready model after Config closes, retaining the running level. */
 static struct { uint64_t menu,pending;int language,wanted; } catherine_pause_language;
 static void catherine_pause_language_tick(Cpu* c,uint64_t menu) {
-    const int language=catherine_menu_language_index();
+    const int language=catherine_text_language_index();
     if(catherine_pause_language.menu!=menu) {
         if(catherine_pause_language.pending) {
             Cpu drop=*c;drop.x[0]=catherine_pause_language.pending;drop.pc=LD64(LD64(drop.x[0])+0x10);rt_dispatch(&drop);

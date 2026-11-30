@@ -323,8 +323,8 @@ void load_profile(const Ini& ini, HostSettings& settings, unsigned player, int v
 // Each regional profile exposes only the text sets present in its verified archive.
 int text_language(const Ini& ini) {
     const auto value = lower(field(ini, "Catherine", "TextLanguage"));
-    const char* codes[]{"en", "fr", "de", "it", "es", "ja", "zh-tw", "ko", "inu"};
-    for (int index=0; index<9; ++index)
+    const char* codes[]{"en", "fr", "de", "it", "es", "ja", "zh-tw", "ko"};
+    for (int index=0; index<8; ++index)
         if (value == codes[index]) return index;
     return 0;
 }
@@ -446,7 +446,7 @@ bool write_settings(const std::filesystem::path& path, const HostSettings& value
         << "\n; TextLanguage: Western=en (default), fr, de, it, es; Asian=zh-TW (Traditional Chinese, default), ko (Korean)."
         << "\n; Japanese profiles keep Japanese text. Each profile uses only its own installed language resources."
         << "\n; Text language applies after Save Settings is confirmed; no restart is needed. VoiceLanguage remains separate."
-        << "\nTextLanguage=" << (value.text_language == 8 ? "inu" : value.text_language == 7 ? "ko" : value.text_language == 6 ? "zh-TW" : value.text_language == 5 ? "ja" : value.text_language == 1 ? "fr" : value.text_language == 2 ? "de" : value.text_language == 3 ? "it" : value.text_language == 4 ? "es" : "en")
+        << "\nTextLanguage=" << (value.text_language == 7 ? "ko" : value.text_language == 6 ? "zh-TW" : value.text_language == 5 ? "ja" : value.text_language == 1 ? "fr" : value.text_language == 2 ? "de" : value.text_language == 3 ? "it" : value.text_language == 4 ? "es" : "en")
         << (native_gpu_skinning
             ? "\n; Uncomment this line to disable GPU skinning (restart required):\n; NativeGpuSkinning=false"
             : "\n; Comment this line to enable GPU skinning (restart required):\nNativeGpuSkinning=false")
@@ -615,7 +615,6 @@ struct RuntimeSettings {
     const bool black_bar_ultrawide = boolean(field(initial_ini(path), "Catherine", "BlackBarUltrawide"), false);
     const int aspect_ratio = values.aspect_ratio;
     std::atomic<int> language{values.text_language};
-    std::atomic<bool> inu_revealed{false};
 
     int resolve_rate() const {
         if (debug_rate != kAutoFps) return debug_rate;
@@ -655,7 +654,7 @@ bool store_host_settings(const HostSettings& value, bool explicit_fps) {
         !valid_anti_aliasing(value.anti_aliasing) || !valid_movie_interpolation(value.movie_interpolation) ||
         value.anisotropic_filtering<0 || value.anisotropic_filtering>2 || value.anisotropic_filtering_level<1 ||
         value.depth_of_field_scale<0 || value.depth_of_field_scale>100 ||
-        !valid_input_settings(value)||value.button_prompts<0||value.button_prompts>4||value.internal_upscaling<0||value.internal_upscaling>4||value.text_language<0||value.text_language>8) return false;
+        !valid_input_settings(value)||value.button_prompts<0||value.button_prompts>4||value.internal_upscaling<0||value.internal_upscaling>4||value.text_language<0||value.text_language>7) return false;
     auto& state = runtime();
     std::lock_guard lock(state.mutex);
     // Config choices preview except text language, which applies after Save Settings succeeds.
@@ -915,15 +914,7 @@ extern "C" int catherine_text_language_index(void) {
     if (size==12277427360ull) return 5;
     const int selected=catherine::runtime().language.load(std::memory_order_acquire);
     if (size==12973168572ull) return selected==7 ? 7 : 6;
-    return selected==8 ? 8 : selected>=0 && selected<5 ? selected : 0;
-}
-
-extern "C" int catherine_inu_available(void) {
-    return catherine::runtime().inu_revealed.load(std::memory_order_acquire) || catherine_text_language_index()==8;
-}
-
-extern "C" void catherine_reveal_inu(void) {
-    catherine::runtime().inu_revealed.store(true,std::memory_order_release);
+    return selected>=0 && selected<5 ? selected : 0;
 }
 
 extern "C" const char* catherine_text_language_code(void) {
@@ -962,7 +953,7 @@ extern "C" void catherine_load_native_config(unsigned char* game, int load_campa
         }
         // The Japanese package stores its original voice banks under sound/.
         // Its canonical executable must use voice index 0, the same path.
-        if(option.offset==0x301 && catherine_menu_language_index()>=5 && *state.native[i]!=0) {
+        if(option.offset==0x301 && catherine_text_language_index()>=5 && *state.native[i]!=0) {
             state.native[i]=0;missing=true;
         }
         if (i >= 2 || load_campaign_defaults) apply_native(game, option, *state.native[i]);

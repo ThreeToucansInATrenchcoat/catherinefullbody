@@ -14,10 +14,6 @@
 #include <cstring>
 #include <mutex>
 #include <vector>
-#include <map>
-#include <cstdio>
-#include <cstdlib>
-#include "inu_language.h"
 
 namespace catherine::live_language {
 inline uint32_t word32(const uint8_t* p) { uint32_t n;std::memcpy(&n,p,4);return n; }
@@ -109,7 +105,7 @@ inline const uint32_t* embedded_banks(uint64_t bank) {
     return nullptr;
 }
 inline uint64_t embedded_message(uint64_t raw,uint64_t bank,const uint32_t* group) {
-    const unsigned selected=unsigned(catherine_menu_language_index());if(selected>=6)return raw;
+    const unsigned selected=unsigned(catherine_text_language_index());if(selected>=6)return raw;
     const auto* source=reinterpret_cast<const uint8_t*>(uintptr_t(bank));
     const uint64_t target=0x7000000000ull+group[selected];const auto* output=reinterpret_cast<const uint8_t*>(uintptr_t(target));
     if(bank==target)return raw;
@@ -152,7 +148,7 @@ inline uint64_t translated(uint64_t raw,uint64_t bank) {
                 if(loc->offset==raw-bank && loc->hash==h && loc->words==words){row=loc->row;language=loc->language;break;}
         }
     }
-    const unsigned selected=unsigned(catherine_menu_language_index());
+    const unsigned selected=unsigned(catherine_text_language_index());
     if(row==UINT32_MAX || row>=std::size(catherine_language_texts) || selected>=5 || selected==language)return raw;
     const auto& entry=catherine_language_texts[row];auto& cache=assets();std::lock_guard lock(cache.mutex);
     const auto* data=cache.read(entry.asset[selected]);
@@ -164,9 +160,9 @@ inline uint64_t translated(uint64_t raw,uint64_t bank) {
 #include "asian_live_language.h"
 
 extern "C" uint64_t catherine_language_bank(uint64_t address) {
-    if(catherine_menu_language_index()>=6)return catherine::asian_language::bank(address);
+    if(catherine_text_language_index()>=6)return catherine::asian_language::bank(address);
     using namespace catherine::live_language;
-    if(!address || catherine_menu_language_index()>=5)return 0;
+    if(!address || catherine_text_language_index()>=5)return 0;
     if(embedded_banks(address))return address-24;
     const auto* bank=reinterpret_cast<const uint8_t*>(uintptr_t(address));
     const auto size=word32(bank+8),table=word32(bank),count=word32(bank+4);
@@ -179,50 +175,20 @@ extern "C" uint64_t catherine_language_bank(uint64_t address) {
     if(!data || uint64_t(found->offset)+24+size>data->size())return 0;
     return uint64_t(uintptr_t(data->data()+found->offset));
 }
-namespace catherine::inu {
-inline uint64_t retain(std::u16string text,uint64_t fallback) {
-    if(text.empty())return fallback;
-    static std::mutex mutex;static std::map<std::u16string,std::u16string> cache;
-    std::lock_guard lock(mutex);auto [entry,inserted]=cache.try_emplace(text,text);
-    return uint64_t(uintptr_t(entry->second.data()));
-}
-inline uint64_t message(uint64_t source,uint64_t bank) {
-    using namespace catherine::live_language;
-    const uint64_t english=translated(source,bank);
-    // Embedded piano descriptions and the generic Config/save/confirmation
-    // bank are navigation. Keep them readable in English, like menu artwork.
-    if(embedded_banks(bank))return english;
-    if(bank) {
-        const auto* bytes=reinterpret_cast<const uint8_t*>(uintptr_t(bank));
-        const unsigned size=word32(bytes+8),first=word32(bytes+16);
-        if(word32(bytes)==16 && size>=56 && first<=size-40 &&
-           !std::memcmp(bytes+first+4,"MSG_2P_error_Babel",18))return english;
-    }
-    auto text=transform(reinterpret_cast<const uint16_t*>(uintptr_t(english)),8192);
-    if(!text.empty() && std::getenv("CATHERINE_INU_TRACE")) {
-        static unsigned traces=0;if(traces++<200) {
-            std::string printable;for(auto c:text)if(c<128)printable+=c?char(c):' ';
-            std::fprintf(stderr,"Inu message: %s\n",printable.c_str());
-        }
-    }
-    return retain(std::move(text),english);
-}
-}
 extern "C" uint64_t catherine_localized_message(uint64_t source,uint64_t bank) {
-    if(catherine_text_language_index()==8)return catherine::inu::message(source,bank);
-    if(catherine_menu_language_index()>=6)return catherine::asian_language::message(source,bank);
-    if(catherine_menu_language_index()==5) {
+    if(catherine_text_language_index()>=6)return catherine::asian_language::message(source,bank);
+    if(catherine_text_language_index()==5) {
         const auto* group=catherine::live_language::embedded_banks(bank);
         return group?catherine::live_language::embedded_message(source,bank,group):source;
     }
     return catherine::live_language::translated(source,bank);
 }
 extern "C" uint64_t catherine_language_raw_text(uint64_t raw) {
-    if(catherine_menu_language_index()>=6)return catherine::asian_language::raw_text(raw);
+    if(catherine_text_language_index()>=6)return catherine::asian_language::raw_text(raw);
     using namespace catherine::live_language;
     if(!raw)return 0;
     const auto* source=reinterpret_cast<const uint8_t*>(uintptr_t(raw));unsigned words=0;
-    if(catherine_menu_language_index()==5) {
+    if(catherine_text_language_index()==5) {
         // These native footer/option literals use the canonical module's English
         // table. Translate only complete, catalogued captions for this profile.
         for(const auto& caption:catherine_japanese_raw_captions) {
@@ -239,17 +205,15 @@ extern "C" uint64_t catherine_language_raw_text(uint64_t raw) {
     auto first=std::begin(catherine_raw_keys),last=std::end(catherine_raw_keys);
     auto key=std::lower_bound(first,last,h,[](const auto& entry,uint64_t value){return entry.hash<value;});
     if(key==last || key->hash!=h || key->words!=words)return 0;
-    const unsigned language=unsigned(catherine_menu_language_index());if(language>=5)return 0;
+    const unsigned language=unsigned(catherine_text_language_index());if(language>=5)return 0;
     static Assets cache(catherine_raw_assets,std::size(catherine_raw_assets));std::lock_guard lock(cache.mutex);
     const auto& row=catherine_raw_texts[key->row];const auto* data=cache.read(language);
     if(!data || uint64_t(row.offset[language])+2ull*row.words[language]>data->size())return 0;
-    const auto* result=data->data()+row.offset[language];
-    if(catherine_text_language_index()==8)return catherine::inu::retain(catherine::inu::transform(reinterpret_cast<const uint16_t*>(result),row.words[language],false),raw);
-    return uint64_t(uintptr_t(result));
+    return uint64_t(uintptr_t(data->data()+row.offset[language]));
 }
 
 extern "C" unsigned catherine_language_texture_match(const uint8_t* pixels,unsigned size,unsigned width,unsigned height) {
-    if(catherine_menu_language_index()>=6)return pixels?catherine::asian_language::texture_match(pixels,size,width,height):0;
+    if(catherine_text_language_index()>=6)return pixels?catherine::asian_language::texture_match(pixels,size,width,height):0;
     if(!pixels)return 0;
     using namespace catherine::live_language;
     if(width==1024 && height==4096 && size==1024*4096) {
@@ -272,9 +236,9 @@ extern "C" unsigned catherine_language_texture_match(const uint8_t* pixels,unsig
     return (spec.size==size || spec.base_size==size) && spec.width==width && spec.height==height?found->row+2:0;
 }
 extern "C" const uint8_t* catherine_language_texture_data(unsigned identity,unsigned* size) {
-    if(catherine_menu_language_index()>=6)return catherine::asian_language::texture_data(identity,size);
+    if(catherine_text_language_index()>=6)return catherine::asian_language::texture_data(identity,size);
     using namespace catherine::live_language;
-    const unsigned language=unsigned(catherine_menu_language_index());
+    const unsigned language=unsigned(catherine_text_language_index());
     if(language>=5 || !size)return nullptr;
     if(identity==catherine_title_prompt_bc2_identity) {
         static std::mutex mutex;static std::array<std::vector<uint8_t>,5> cache;
@@ -318,7 +282,6 @@ extern "C" const uint8_t* catherine_language_texture_data(unsigned identity,unsi
 }
 
 extern "C" const uint8_t* catherine_pause_model_data(unsigned language,unsigned* size) {
-    if(language==8)language=0;
     if(language>=6)return catherine::asian_language::pause_model(language,size);
     using namespace catherine::live_language;
     if(language>=5 || !size)return nullptr;
