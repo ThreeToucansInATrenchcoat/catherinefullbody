@@ -14,6 +14,7 @@ HARNESS = r"""
 #include <stdlib.h>
 #include <string.h>
 static void domain_reply(uint32_t *m, unsigned r, uint64_t v, unsigned s, unsigned c, unsigned h) {}
+unsigned catherine_legacy_intro_flags(void) { return 0; }
 #include "save_fs.inc"
 
 int main(int argc, char **argv) {
@@ -67,6 +68,8 @@ def main():
                         str(folder / "source.c"), "-o", str(exe)], check=True)
         # Preserve nonempty slots, the opaque padding and an independent flag.
         original = bytearray(hashlib.shake_256(b"native save fixture").digest(0xd2000))
+        original[0xc800a:0xc800c] = bytes(2)
+        original[0xc8000 + 0x7b87:0xc8000 + 0x7b87 + 78] = bytes(78)
         original[0xc8020] = 0x10
         original[0xc8060] = 12
         expected = original.copy()

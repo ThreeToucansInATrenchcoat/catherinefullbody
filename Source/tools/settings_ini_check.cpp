@@ -10,7 +10,7 @@
 #include <fstream>
 #include <iostream>
 
-extern "C" int catherine_mode_intro_should_play(unsigned, unsigned);
+extern "C" unsigned catherine_legacy_intro_flags(void);
 extern "C" int catherine_title_mouse_enabled();
 extern "C" void catherine_menu_cursor_set(unsigned, int);
 extern "C" int catherine_native_gpu_skinning_enabled();
@@ -323,15 +323,8 @@ int main(int argc, char** argv) {
     if (mode == "dev-default-off" || mode == "dev-opt-in") {
         assert(bool(catherine_dev_enabled()) == (mode == "dev-opt-in"));
         assert(store_host_settings(s));
-    } else if (mode == "intro-first" || mode == "intro-repeat") {
-        const int expected = mode == "intro-first";
-        assert(catherine_mode_intro_should_play(102, 10) == expected);
-        assert(catherine_mode_intro_should_play(101, 11) == expected);
-        assert(catherine_mode_intro_should_play(450, 10) == expected);
-        assert(catherine_mode_intro_should_play(102, 10) == 0);
-        assert(catherine_mode_intro_should_play(101, 11) == 0);
-        assert(catherine_mode_intro_should_play(103, 10) == 1);
-        assert(catherine_mode_intro_should_play(101, 10) == 1);
+    } else if (mode == "intro-legacy" || mode == "intro-native") {
+        assert(catherine_legacy_intro_flags() == (mode == "intro-legacy" ? 11u : 0u));
         begin_config_settings();
         s.fps = 30;
         assert(store_host_settings(s));

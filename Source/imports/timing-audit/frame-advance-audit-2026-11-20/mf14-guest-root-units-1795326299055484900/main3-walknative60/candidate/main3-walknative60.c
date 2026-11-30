@@ -26763,7 +26763,7 @@ L_700009d1f4:;
     c->x[20] = x20; c->x[21] = x21; c->x[30] = x30; c->sp = sp_; return;
 }
 
-extern void catherine_progress_frame(const unsigned char*);
+extern void catherine_progress_frame(unsigned char*);
 void f_700009d210(Cpu *c) {
     FN_ENTER(0x700009d210ull);
     { const uint64_t language=LD64(0x7000cc9068ull);
@@ -26790,7 +26790,7 @@ void f_700009d210(Cpu *c) {
     x30 = 0x700009d24cull; c->x[0] = x0; c->x[19] = x19; c->x[30] = x30; f_700009dad0(c); x0 = c->x[0]; x8 = c->x[8]; x9 = c->x[9]; x30 = c->x[30];
     const uint64_t progress_holder = LD64(0x7000cc9f60ull);
     const uint64_t progress_game = progress_holder ? LD64(progress_holder) : 0;
-    catherine_progress_frame(progress_game ? (const unsigned char*)(uintptr_t)(progress_game + 8) : NULL);
+    catherine_progress_frame(progress_game ? (unsigned char*)(uintptr_t)(progress_game + 8) : NULL);
     // Active rich-text messages publish their canvas during this frame's draw.
     catherine_ui_canvas_set(CATHERINE_UI_MESSAGE,0);
     if(catherine_dev_direct_tick(c,x19))goto L_700009d2ec;

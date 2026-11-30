@@ -92,6 +92,7 @@
         "C:/catherine/recomp/Source/imports/base/dev-start/runtime/dev_save.inc",
         "C:/catherine/recomp/Source/imports/base/dev-start/runtime/ipc-dev.c",
         "C:/catherine/recomp/Source/imports/base/dev-start/runtime/save_fs.inc",
+        "C:/catherine/recomp/Source/imports/base/dev-start/runtime/persistent_unlocks.h",
         "C:/catherine/recomp/Source/imports/base/guest-timing/include/controller_support_policy.h",
         "C:/catherine/recomp/Source/imports/base/ipc.h",
         "C:/catherine/recomp/Source/imports/reference/runtime/cpu.h",

@@ -428,7 +428,7 @@ NativeValues load_native(const Ini& ini) {
     return values;
 }
 
-bool write_settings(const std::filesystem::path& path, const HostSettings& value, bool devmenu, const NativeValues& native, const std::array<bool, 3>& intros, bool native_gpu_skinning, int shadow_resolution, bool black_bar_ultrawide) {
+bool write_settings(const std::filesystem::path& path, const HostSettings& value, bool devmenu, const NativeValues& native, bool native_gpu_skinning, int shadow_resolution, bool black_bar_ultrawide) {
     if (path.empty()) return false;
     std::ostringstream out;
     out << "[Catherine]\nVersion=7\ndevmenu=" << (devmenu ? "true" : "false")
@@ -487,9 +487,6 @@ bool write_settings(const std::filesystem::path& path, const HostSettings& value
             << "\n" << prefix << "SwapSticks=" << int(profile.swap_sticks)
             << "\nP" << player + 1 << "Device=" << value.input_devices[player];
     }
-    out << "\n\n[Progress]\nBabelIntroSeen=" << (intros[0] ? "true" : "false")
-        << "\nColosseumIntroSeen=" << (intros[1] ? "true" : "false")
-        << "\nJokerIntroSeen=" << (intros[2] ? "true" : "false") << "\n";
     out << "\n[Game]\n";
     for (unsigned i = 0; i < native.size(); ++i) {
         if (!native[i]) continue;
@@ -590,7 +587,7 @@ struct RuntimeSettings {
            !initial_ini(path).anisotropic_hint || !initial_ini(path).anisotropic_level_hint ||
            !initial_ini(path).distortion_filter_hint || !initial_ini(path).dof_hint || !initial_ini(path).shadow_filter_hint || !initial_ini(path).supersampling_hint ||
            !initial_ini(path).black_bar_ultrawide_hint || !initial_ini(path).aspect_ratio_hint) &&
-           !write_settings(path,values,devmenu,native,intros,native_gpu_skinning,shadow_resolution,black_bar_ultrawide))
+           !write_settings(path,values,devmenu,native,native_gpu_skinning,shadow_resolution,black_bar_ultrawide))
             std::fprintf(stderr,"Could not initialize NativeGpuSkinning in catherine-settings.ini\n");
     }
     void publish_keyboard(){
@@ -607,10 +604,11 @@ struct RuntimeSettings {
 
     const bool devmenu = boolean(field(initial_ini(path), "Catherine", "devmenu"), false);
     NativeValues native = load_native(initial_ini(path));
-    std::array<bool, 3> intros{
-        bool(boolean(field(initial_ini(path), "Progress", "BabelIntroSeen"), false)),
-        bool(boolean(field(initial_ini(path), "Progress", "ColosseumIntroSeen"), false)),
-        bool(boolean(field(initial_ini(path), "Progress", "JokerIntroSeen"), false))};
+    // Read legacy progress once for migration into the native system flags.
+    const unsigned legacy_intro_flags =
+        (boolean(field(initial_ini(path), "Progress", "BabelIntroSeen"), false) ? 1u : 0u) |
+        (boolean(field(initial_ini(path), "Progress", "ColosseumIntroSeen"), false) ? 2u : 0u) |
+        (boolean(field(initial_ini(path), "Progress", "JokerIntroSeen"), false) ? 8u : 0u);
     // INI-only startup choice, kept outside the shared presentation settings ABI.
     const bool native_gpu_skinning = boolean(field(initial_ini(path), "Catherine", "NativeGpuSkinning"), true);
     const int shadow_resolution = load_shadow_resolution(initial_ini(path));
@@ -661,7 +659,7 @@ bool store_host_settings(const HostSettings& value, bool explicit_fps) {
     auto& state = runtime();
     std::lock_guard lock(state.mutex);
     // Config choices preview except text language, which applies after Save Settings succeeds.
-    if (!state.config_editing && !write_settings(state.path, value, state.devmenu, state.native, state.intros, state.native_gpu_skinning, state.shadow_resolution, state.black_bar_ultrawide)) return false;
+    if (!state.config_editing && !write_settings(state.path, value, state.devmenu, state.native, state.native_gpu_skinning, state.shadow_resolution, state.black_bar_ultrawide)) return false;
     if (explicit_fps || value.fps != state.values.fps) state.debug_rate = kAutoFps;
     const bool keyboard_changed=state.values.keyboard!=value.keyboard||state.values.player2.keyboard!=value.player2.keyboard;
     state.values = value;
@@ -712,7 +710,7 @@ bool save_bindings_settings() {
     // Input Apply is an independent transaction: do not persist the main Config draft.
     auto persisted=state.config_editing?state.config_original:state.values;
     input_profile(persisted,state.binding_player)=input_profile(state.bindings_draft,state.binding_player);
-    if(!write_settings(state.path, persisted, state.devmenu, state.native, state.intros, state.native_gpu_skinning, state.shadow_resolution, state.black_bar_ultrawide))return false;
+    if(!write_settings(state.path, persisted, state.devmenu, state.native, state.native_gpu_skinning, state.shadow_resolution, state.black_bar_ultrawide))return false;
     const bool keyboard_changed=state.values.keyboard!=state.bindings_draft.keyboard||state.values.player2.keyboard!=state.bindings_draft.player2.keyboard;
     input_profile(state.values,state.binding_player)=input_profile(state.bindings_draft,state.binding_player);
     if(state.config_editing)input_profile(state.config_original,state.binding_player)=input_profile(state.bindings_draft,state.binding_player);
@@ -743,7 +741,7 @@ bool save_config_settings() {
     auto& state = runtime();
     std::lock_guard lock(state.mutex);
     if (!state.config_editing) return true;
-    if (!write_settings(state.path, state.values, state.devmenu, state.native, state.intros, state.native_gpu_skinning, state.shadow_resolution, state.black_bar_ultrawide)) return false;
+    if (!write_settings(state.path, state.values, state.devmenu, state.native, state.native_gpu_skinning, state.shadow_resolution, state.black_bar_ultrawide)) return false;
     state.language.store(state.values.text_language,std::memory_order_release);
     state.config_original = state.values;
     state.config_original_debug_rate = state.debug_rate;
@@ -969,7 +967,7 @@ extern "C" void catherine_load_native_config(unsigned char* game, int load_campa
         }
         if (i >= 2 || load_campaign_defaults) apply_native(game, option, *state.native[i]);
     }
-    if (missing && !write_settings(state.path, state.values, state.devmenu, state.native, state.intros, state.native_gpu_skinning, state.shadow_resolution, state.black_bar_ultrawide))
+    if (missing && !write_settings(state.path, state.values, state.devmenu, state.native, state.native_gpu_skinning, state.shadow_resolution, state.black_bar_ultrawide))
         std::fprintf(stderr, "Could not initialize catherine-settings.ini\n");
 }
 
@@ -983,26 +981,17 @@ extern "C" int catherine_save_native_config(const unsigned char* game, int campa
         const int value = read_native(game, native_options[i]);
         if (valid_native(native_options[i], value)) next[i] = value;
     }
-    if (!write_settings(state.path, state.values, state.devmenu, next, state.intros, state.native_gpu_skinning, state.shadow_resolution, state.black_bar_ultrawide)) return 0;
+    if (!write_settings(state.path, state.values, state.devmenu, next, state.native_gpu_skinning, state.shadow_resolution, state.black_bar_ultrawide)) return 0;
     state.native = next;
     state.config_original = state.values;
     state.config_original_debug_rate = state.debug_rate;
     return 1;
 }
 
-// Returns whether the requested optional-mode introduction should run.
-// An explicit DEV cutscene bypasses this policy at the guest call site.
-extern "C" int catherine_mode_intro_should_play(unsigned group, unsigned scene) {
-    const int mode = group == 102 && scene == 10 ? 0 : group == 101 && scene == 11 ? 1 :
-        group == 450 && scene == 10 ? 2 : -1;
-    if (mode < 0) return 1;
-    auto& state = catherine::runtime();
-    std::lock_guard lock(state.mutex);
-    if (state.intros[mode]) return 0;
-    state.intros[mode] = true;
-    if (!catherine::write_settings(state.path, state.values, state.devmenu, state.native, state.intros, state.native_gpu_skinning, state.shadow_resolution, state.black_bar_ultrawide))
-        std::fprintf(stderr, "Could not save optional-mode introduction progress.\n");
-    return 1;
+// The authored common script already checks and sets 0x9f0/0x9f1/0x9f3.
+// Preserve introductions recorded by older PC builds in those same native bits.
+extern "C" unsigned catherine_legacy_intro_flags(void) {
+    return catherine::runtime().legacy_intro_flags;
 }
 
 // Title menus accept a pointer for either keyboard assignment or P1 Auto.

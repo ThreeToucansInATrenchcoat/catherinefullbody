@@ -55,6 +55,12 @@ class Session:
 
     def key(self, key):
         if not self.pad:
+            # Asset verification can outlast the input mapping startup timeout.
+            # Let the outer wait poll until guest input exists.
+            ready = k.OpenFileMappingW(2, False, f"Local\\CatherineBenchPad-{self.proc.pid}")
+            if not ready:
+                return
+            k.CloseHandle(ready)
             self.pad = Pad(self.proc.pid)
         self.pad.key(key)
 
@@ -236,8 +242,7 @@ def main():
     shutil.copytree(B / "CathAssets", folder / "CathAssets", copy_function=hardlink)
     (folder / "catherine-settings.ini").write_text(
         "[Catherine]\nVersion=7\nFps=60\nFullscreen=false\nWindowHeight=720\n"
-        "VSync=false\nMovieInterpolation=0\nP1Device=keyboard\nP2Device=none\n"
-        + ("[Progress]\nBabelIntroSeen=true\n" if a.scenario == "best-score" else ""))
+        "VSync=false\nMovieInterpolation=0\nP1Device=keyboard\nP2Device=none\n")
     run(exe, a.scenario)
 
 

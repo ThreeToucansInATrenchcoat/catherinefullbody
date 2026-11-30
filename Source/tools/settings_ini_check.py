@@ -246,11 +246,13 @@ Brightness=200
 vOiCeLaNgUaGe=1
 """)
         check("check-invalid")
-        check("intro-first")
-        check("intro-repeat")
-        assert load()["Progress"]["BabelIntroSeen"] == "true"
-        assert load()["Progress"]["ColosseumIntroSeen"] == "true"
-        assert load()["Progress"]["JokerIntroSeen"] == "true"
+        INI.write_text(INI.read_text(encoding="utf-8") +
+                       "\n[Progress]\nBabelIntroSeen=true\nColosseumIntroSeen=true\nJokerIntroSeen=true\n",
+                       encoding="utf-8")
+        check("intro-legacy")
+        assert "Progress" not in load()
+        check("intro-native")
+        assert "Progress" not in load()
 
 
         if all(name in protected for name in ("save.dat", "catherine-settings.ini")):

@@ -12,7 +12,7 @@
 #include "timing_clock.h"
 #include "config_pc_host.h"
 #include "pc_question_mouse.h"
-extern void catherine_progress_loaded(const unsigned char*);
+extern void catherine_progress_loaded(unsigned char*);
 extern int catherine_dev_title_request(Cpu *c);
 #include "dev_loader_native.h"
 extern int catherine_dev_direct_boot_ready(Cpu*);
@@ -30959,7 +30959,7 @@ L_7000073d74:;
     c->x[2] = (uint32_t)(0x9810ull);
     x30 = 0x7000073d88ull; c->x[0] = x0; c->x[30] = x30; f_70002fd9a0(c); x0 = c->x[0]; x8 = c->x[8]; x30 = c->x[30];
     // The native system payload has been restored and is now safe to monitor.
-    catherine_progress_loaded((const unsigned char*)(uintptr_t)(LD64(LD64(0x7000cc9f60ull)) + 8));
+    catherine_progress_loaded((unsigned char*)(uintptr_t)(LD64(LD64(0x7000cc9f60ull)) + 8));
     catherine_load_native_config((unsigned char*)(uintptr_t)LD64(LD64(0x7000cc9f60ull)), 1);
     { uint64_t ea = x19 + 0x0ull; uint64_t v = LD64(ea); x0 = (uint64_t)(v); }
     { uint64_t ea = x0 + 0x0ull; uint64_t v = LD64(ea); x8 = (uint64_t)(v); }
@@ -31132,7 +31132,7 @@ L_7000073fec:;
     if (fc_sub32(&F, CC_NE)) { goto L_7000074030; }
     x0 = (uint32_t)(0u | 0u);
     // On first boot, the native initial system-record save succeeded.
-    catherine_progress_loaded((const unsigned char*)(uintptr_t)(LD64(LD64(0x7000cc9f60ull)) + 8));
+    catherine_progress_loaded((unsigned char*)(uintptr_t)(LD64(LD64(0x7000cc9f60ull)) + 8));
     x30 = 0x700007402cull; c->x[0] = x0; c->x[30] = x30; f_7000266cf0(c); x0 = c->x[0]; x8 = c->x[8]; x30 = c->x[30];
     goto L_700007410c;
 L_7000074030:;

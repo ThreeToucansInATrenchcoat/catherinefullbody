@@ -25,12 +25,15 @@ static int progress_commit_locked(void);
 #endif
 
 
+#include "persistent_unlocks.h"
+extern unsigned catherine_legacy_intro_flags(void);
+
 /* These are the native SaveLoad container and the Game object's shared system
    payload. The twenty independent 0x8000-byte campaign slots precede it. */
 enum { PROGRESS_OFFSET = 0xc8000, PROGRESS_SIZE = 0x9810, SAVE_SIZE = 0xd2000 };
-static const unsigned char *progress_owner;
+static unsigned char *progress_owner;
 static unsigned char progress_base[PROGRESS_SIZE], progress_sample[PROGRESS_SIZE];
-static int progress_dirty;
+static int progress_dirty, progress_scan_pending;
 static unsigned progress_temp_id;
 static uint64_t progress_next_try;
 
@@ -41,17 +44,59 @@ static void progress_copy(unsigned char *to, const unsigned char *from) {
     memcpy(to + 0x302 - 8, from + 0x302 - 8, PROGRESS_SIZE - (0x302 - 8));
 }
 
-void catherine_progress_loaded(const unsigned char *record) {
+/* Read the active profile only. A native writer may still hold the container
+   during startup; retry once it closes, before committing recovered progress. */
+static void progress_scan_locked(void) {
+    if (!progress_scan_pending) return;
+    for (unsigned i = 0; i < SAVE_FILE_COUNT; ++i)
+        if (save_files[i].handle) return;
+#ifdef _WIN32
+    DWORD share = FILE_SHARE_READ | FILE_SHARE_DELETE;
+#else
+    DWORD share = 0;
+#endif
+    HANDLE original = CreateFileA("save.dat", GENERIC_READ, share, NULL, OPEN_EXISTING,
+                                  FILE_FLAG_OPEN_REPARSE_POINT, NULL);
+    if (original == INVALID_HANDLE_VALUE) return;
+    LARGE_INTEGER size;
+    BY_HANDLE_FILE_INFORMATION info;
+    DWORD n = 0;
+    unsigned char *container = NULL;
+    if (GetFileInformationByHandle(original, &info) &&
+        !(info.dwFileAttributes & (FILE_ATTRIBUTE_DIRECTORY | FILE_ATTRIBUTE_REPARSE_POINT)) &&
+        info.nNumberOfLinks == 1 && GetFileSizeEx(original, &size) && size.QuadPart == SAVE_SIZE) {
+        container = malloc(SAVE_SIZE);
+        if (container && ReadFile(original, container, SAVE_SIZE, &n, NULL) && n == SAVE_SIZE) {
+            catherine_unlocks_scan(progress_owner, container, SAVE_SIZE);
+            progress_scan_pending = 0;
+        }
+    }
+    free(container);
+    CloseHandle(original);
+}
+
+void catherine_progress_loaded(unsigned char *record) {
     AcquireSRWLockExclusive(&save_lock);
     if (!dev_save_active && !progress_owner && record) {
         progress_owner = record;
+        // Keep the disk baseline before recovery so the recovered fields get saved.
         memcpy(progress_base, record, PROGRESS_SIZE);
         memcpy(progress_sample, record, PROGRESS_SIZE);
+        record[0x1e] |= (unsigned char)(catherine_legacy_intro_flags() & 0x0b);
+        progress_scan_pending = 1;
+        progress_scan_locked();
+        progress_copy(progress_sample, record);
+        progress_dirty = memcmp(progress_sample, progress_base, PROGRESS_SIZE) != 0;
     }
     ReleaseSRWLockExclusive(&save_lock);
 }
 
 static void progress_sample_locked(void) {
+    // A native reread or an older campaign must not retract permanent unlocks,
+    // including changes still waiting for a successful disk commit.
+    catherine_unlocks_keep_earned(progress_owner, progress_base);
+    catherine_unlocks_keep_earned(progress_owner, progress_sample);
+    catherine_unlocks_from_medals(progress_owner);
     progress_copy(progress_sample, progress_owner);
     progress_dirty = memcmp(progress_sample, progress_base, PROGRESS_SIZE) != 0;
 }
@@ -137,9 +182,10 @@ finish:
 
 /* Called on the guest root-update thread, after the previous update has
    finished. The window thread only sees this completed copy on close. */
-void catherine_progress_frame(const unsigned char *record) {
+void catherine_progress_frame(unsigned char *record) {
     AcquireSRWLockExclusive(&save_lock);
     if (record && record == progress_owner && !dev_save_active) {
+        progress_scan_locked();
         progress_sample_locked();
         if (progress_dirty) {
             uint64_t now = GetTickCount64();
@@ -169,7 +215,11 @@ void catherine_progress_prepare(unsigned char *slot_system) {
    reread. Keep pending unlocks in the returned record until a retry succeeds. */
 void catherine_progress_after_read(unsigned char *record) {
     AcquireSRWLockExclusive(&save_lock);
-    if (progress_dirty && !dev_save_active) progress_merge(record);
+    if (progress_owner && !dev_save_active) {
+        if (progress_dirty) progress_merge(record);
+        catherine_unlocks_keep_earned(record, progress_base);
+        catherine_unlocks_keep_earned(record, progress_sample);
+    }
     ReleaseSRWLockExclusive(&save_lock);
 }
 
