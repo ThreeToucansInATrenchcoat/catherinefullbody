@@ -12,6 +12,7 @@ for source in ['Source/tests/menu_navigation_test.cpp', 'Source/tests/menu_mouse
     subprocess.run([compiler, *(['-std=c++17'] if source.endswith('.cpp') else []), '-O2', '-I'+str(include), '-I'+str(piano), '-I'+str(root/'Source/imports/graphics/src'), str(root/source), '-o', str(exe)], check=True)
     subprocess.run([str(exe)], check=True)
 subprocess.run(['python', str(root/'Source/tests/question_animation_stack_test.py')], check=True)
+subprocess.run(["python", str(root/"Source/tests/piano_language_stack_test.py")], check=True)
 
 subprocess.run(["python", str(root/"Source/tests/sheep_push_stack_test.py")], check=True)
 subprocess.run(["python", str(root/"Source/tests/sheep_transition_handoff_test.py")], check=True)

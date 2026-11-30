@@ -5316,6 +5316,9 @@ L_70002942b4:;
 L_70002942cc:;
     { uint64_t ea = c->x[10] + 0x10ull; uint64_t v = LD64(ea); x23 = (uint64_t)(v); }
 L_70002942d0:;
+    // A new locale builds a font through guest calls. Publish this frame's
+    // stack cursor first so those calls cannot overwrite its saved registers.
+    c->sp = sp_;
     if(x23)x23=catherine_localized_font(c,x23);
     x8 = (uint64_t)(0x7000cc9000ull);
     { uint64_t ea = x8 + 0x88ull; uint64_t v = LD64(ea); x8 = (uint64_t)(v); }
