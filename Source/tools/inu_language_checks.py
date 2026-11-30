@@ -21,6 +21,12 @@ def main():
                     str(root / "Source/tests/live_language_font_test.c"), "-o", str(exe)], check=True)
     subprocess.run([str(exe)], check=True)
 
+    exe = output / "inu_voice_audio_test.exe"
+    subprocess.run([manifest["linker"], "-std=c++20", "-O2", "-D_CRT_SECURE_NO_WARNINGS",
+                    "-I" + str(root / "Source/imports/graphics/src"),
+                    str(root / "Source/tests/inu_voice_audio_test.cpp"), "-o", str(exe)], check=True)
+    subprocess.run([str(exe), str(root / "Source/CathAssets/Inu/barks.pcm")], check=True)
+
 
 if __name__ == "__main__":
     main()

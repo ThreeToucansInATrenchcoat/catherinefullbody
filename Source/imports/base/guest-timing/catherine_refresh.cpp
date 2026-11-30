@@ -28,8 +28,6 @@
 #include "../asset_pak.h"
 #include "pc_localization_data.h"
 #include <cstring>
-#include <random>
-#include "inu_language.h"
 
 namespace catherine {
 namespace {
@@ -619,6 +617,7 @@ struct RuntimeSettings {
     const bool black_bar_ultrawide = boolean(field(initial_ini(path), "Catherine", "BlackBarUltrawide"), false);
     const int aspect_ratio = values.aspect_ratio;
     std::atomic<int> language{values.text_language};
+    std::atomic<bool> inu_revealed{false};
 
     int resolve_rate() const {
         if (debug_rate != kAutoFps) return debug_rate;
@@ -922,8 +921,11 @@ extern "C" int catherine_text_language_index(void) {
 }
 
 extern "C" int catherine_inu_available(void) {
-    static const bool lucky=[] {std::mt19937 random(std::random_device{}());return std::uniform_int_distribution<int>(1,50)(random)==1;}();
-    return catherine::inu::always_offer_for_testing || lucky || catherine_text_language_index()==8;
+    return catherine::runtime().inu_revealed.load(std::memory_order_acquire) || catherine_text_language_index()==8;
+}
+
+extern "C" void catherine_reveal_inu(void) {
+    catherine::runtime().inu_revealed.store(true,std::memory_order_release);
 }
 
 extern "C" const char* catherine_text_language_code(void) {

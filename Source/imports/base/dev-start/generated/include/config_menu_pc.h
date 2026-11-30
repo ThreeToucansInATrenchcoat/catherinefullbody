@@ -834,7 +834,7 @@ static inline enum CatherineConfigPointerInput pc_config_pointer_input(Cpu *c, u
                     catherine_config_setting(PC_BUTTON_PROMPTS,option<5?(int)option+100:1);
                 }
                 else if (tab == CATHERINE_CONFIG_AUDIO && row == 1) {
-                    if(catherine_menu_language_index()!=5){const int asian=catherine_menu_language_index()>=6;const int step=asian?420:160,count=asian?2:(catherine_inu_available()?6:5);catherine_config_setting(PC_TEXT_LANGUAGE,x>=740 && x<740+step*count?100+(x-740)/step:1);}
+                    if(catherine_menu_language_index()!=5){const int asian=catherine_menu_language_index()>=6;const int step=asian?420:160,count=asian?2:6;catherine_config_setting(PC_TEXT_LANGUAGE,x>=740 && x<740+step*count?100+(x-740)/step:1);}
                 }
                 else if (tab == CATHERINE_CONFIG_DISPLAY)
                     catherine_config_pc.notice = catherine_config_setting(row, 1) ? 0 : "This display setting could not be applied.";

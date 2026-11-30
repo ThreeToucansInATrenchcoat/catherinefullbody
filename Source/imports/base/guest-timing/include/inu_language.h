@@ -4,8 +4,6 @@
 #include <vector>
 
 namespace catherine::inu {
-// Temporary playtest switch. Set false to restore the one-in-fifty launch roll.
-inline constexpr bool always_offer_for_testing = true;
 inline constexpr unsigned language = 8;
 inline constexpr const char16_t* barks[] = {u"bark",u"arf",u"woof",u"wan",u"ruff",u"bow",u"yip",u"yap",u"awoo"};
 inline bool letter(uint16_t c) {

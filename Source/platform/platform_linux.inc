@@ -34,6 +34,7 @@
 #include "window_area_title.h"
 #include "config_pc_host.h"
 #include "controller_tutorial_audio.h"
+#include "inu_voice_audio.h"
 #include "pc_live_language_assets.h"
 #include "controller_prompt_policy.h"
 extern "C" int catherine_dev_overlay_visible();
@@ -954,10 +955,9 @@ extern "C" int catherine_config_setting(unsigned field,int change) {
         return store_host_settings(config,true);
     }
     if(field==PC_TEXT_LANGUAGE && catherine_menu_language_index()<5){
-        const int count=catherine_inu_available()?6:5;
         const int selected=config.text_language==8?5:std::clamp(config.text_language,0,4);
         if(!change)return selected;
-        const int next=change>=100?std::clamp(change-100,0,count-1):(selected+(change<0?count-1:1))%count;
+        const int next=catherine_inu_choice(selected,change);if(next==5)catherine_reveal_inu();
         config.text_language=next==5?8:next;return store_host_settings(config);
     }
     if(field==PC_TEXT_LANGUAGE && catherine_menu_language_index()>=6){
@@ -1020,12 +1020,14 @@ extern "C" int catherine_config_setting(unsigned field,int change) {
     return 0;
 }
 
-namespace { catherine::tutorial::TutorialAudio tutorial_audio; }
+namespace { catherine::tutorial::TutorialAudio tutorial_audio; catherine::inu::VoiceAudio inu_audio(catherine_executable_root()/"CathAssets/Inu/barks.pcm"); }
 extern "C" void catherine_tutorial_audio_header(uint64_t decoder,uint64_t a,unsigned na,uint64_t b,unsigned nb) {
+    inu_audio.header(decoder,reinterpret_cast<const void*>(a),na,reinterpret_cast<const void*>(b),nb);
     tutorial_audio.header(decoder,reinterpret_cast<const void*>(a),na,reinterpret_cast<const void*>(b),nb);
 }
 extern "C" unsigned catherine_tutorial_audio_pcm(uint64_t decoder,uint64_t planes,unsigned frames) {
-    if(catherine_text_language_index()==8)return frames;
+    const bool inu=catherine_text_language_index()==8;
+    if(inu_audio.pcm(decoder,reinterpret_cast<const void*>(planes),frames,inu) || inu)return frames;
     return tutorial_audio.pcm(decoder,reinterpret_cast<const void*>(planes),frames);
 }
 extern "C" uint64_t catherine_tutorial_message(uint64_t raw) {

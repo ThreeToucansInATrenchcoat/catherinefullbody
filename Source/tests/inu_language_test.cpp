@@ -1,4 +1,5 @@
 #include "inu_language.h"
+#include "pc_localization.h"
 #include "controller_tutorial_text.h"
 #include <cassert>
 #include <cstdio>
@@ -14,6 +15,10 @@ static std::u16string punctuation(const std::u16string& s,bool triple) {
     return result;
 }
 int main() {
+    for(int selected=0;selected<6;++selected)for(int direction:{-1,1})assert(catherine_inu_choice(selected,direction)<5);
+    assert(catherine_inu_choice(0,-1)==4&&catherine_inu_choice(4,1)==0);
+    assert(catherine_inu_choice(5,-1)==4&&catherine_inu_choice(5,1)==0);
+    assert(catherine_inu_choice(0,105)==5);
     // These punctuation-valued control arguments must never be tripled.
     std::u16string source={0xd841,0xda61,'?', '!',0xd901,4};
     source+=u"Hello?! Why!!\0";source+=char16_t(0);source+=u"Bark arf wan woof?";source+=char16_t(0xd821);

@@ -1,0 +1,25 @@
+Inu dog bark recordings
+=======================
+
+Four recordings released under CC0 1.0 (https://creativecommons.org/publicdomain/zero/1.0/), plus one public-domain recording.
+Clips converted to 48 kHz mono 16-bit PCM; leading/trailing silence trimmed and peaks limited.
+
+1. Sadiquecat — https://freesound.org/people/Sadiquecat/sounds/850822/
+   License: CC0-1.0
+   Source SHA256: 3991aa54ec8fec409fa17b167093d832542a536d8b3acf57e5a8e6a4d02d56f4
+
+2. Sadiquecat — https://freesound.org/people/Sadiquecat/sounds/850823/
+   License: CC0-1.0
+   Source SHA256: db55d143b9dfd2eb47d78f41620d504b23eccb67ab16a9b3eba2e18de0f35a34
+
+3. Sadiquecat — https://freesound.org/people/Sadiquecat/sounds/850824/
+   License: CC0-1.0
+   Source SHA256: ba240df067eec77906b6006f44ae96590ff35039ab1685ce175eac478fdc8aa2
+
+4. esperri — https://freesound.org/people/esperri/sounds/118964/
+   License: CC0-1.0
+   Source SHA256: 3fc8db3948439a553e6dd4344b7b3ba559e90a7ae63d167da95be36207c06601
+
+5. Broadbeer — https://commons.wikimedia.org/wiki/File:George_vuf_1996.ogg
+   License: Public domain
+   Source SHA256: 0915bcdc936ebfedd725d99c8fe74745c61c895ca099e016f987a4067289716f
