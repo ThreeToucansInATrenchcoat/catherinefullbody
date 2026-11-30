@@ -38,7 +38,7 @@ def ui():
      s.tab(page);s.cap(language+'-config'+str(page)+'-'+aspect)
      if page==1:assert text(s,0)==expected(active,'Frame-rate Limit')
      if page==2:
-      s.point(400,790,True);s.send('wait',seconds=.6);assert s.state.get('bindings_ui',[0])[0]
+      s.point(400,822,True);s.send('wait',seconds=.6);assert s.state.get('bindings_ui',[0])[0]
       s.cap(language+'-bindings-top'+aspect);s.point(950,820,True);s.point(1810,820,True);s.cap(language+'-bindings-bottom'+aspect);s.key(16)
      if page==4:assert text(s,60)==expected(active,'Text Language')
     s.key(16);s.send('wait',seconds=.6);s.answer(True);s.send('wait',seconds=1);s.cap(language+'-piano'+aspect)

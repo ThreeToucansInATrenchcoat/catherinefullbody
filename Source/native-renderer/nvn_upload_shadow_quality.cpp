@@ -218,6 +218,15 @@ void upload_texture(VkCommandBuffer cb, const Texture& t, GpuImage& img) {
             (unsigned long long)t.storage_size);
         return;
     }
+    if(img.distortion_source && !img.distortion_source->levels.empty()) {
+        const auto& original=img.distortion_source->levels;
+        if(original[0].size()==linear.size())linear=original[0];
+        else for(size_t k=0;k<levels.size()&&k<original.size();++k) {
+            const auto offset=levels[k].offset;
+            if(offset<=linear.size()&&original[k].size()<=linear.size()-offset)
+                std::copy(original[k].begin(),original[k].end(),linear.begin()+offset);
+        }
+    }
     apply_nightmare_distortion_filter(img,linear.data(),linear.size(),t.format);
     if (!decode) controller_art_identify(img, linear.data(), linear.size());
     if (decode) {  // every level's blocks -> texels, tightly packed, then copied as an uncompressed image

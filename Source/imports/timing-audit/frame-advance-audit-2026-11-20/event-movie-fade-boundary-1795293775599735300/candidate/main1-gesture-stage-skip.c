@@ -5639,6 +5639,7 @@ L_70000320e0:;
     c->x[9] = (uint32_t)(0u | 0x1ull);
 L_70000320f0:;
     x12 = (uint32_t)((uint32_t)x8 + (uint32_t)c->x[20]);
+    if(LD32(x19+4)<6){x8=pc_config_next_tab(x19,(unsigned)c->x[20],(int32_t)x8);ST8(x19+0x98,(uint32_t)c->x[9]);goto L_7000032288;}
     { uint64_t ea = x19 + 0x98ull; ST8(ea, (uint32_t)c->x[9]); }
     c->x[9] = (uint64_t)(0x70007a0000ull);
     c->x[9] = (uint64_t)(c->x[9] + 0x334ull);
@@ -6187,7 +6188,7 @@ L_7000032810:;
     { uint64_t ea = x8 + 0x5ccull; c->v[1] = LD32(ea); }
     x19 = (uint64_t)(0ull | x0);
     { uint64_t ea = x0 + 0x180ull; uint64_t v = LD64(ea); x0 = (uint64_t)(v); }
-    c->x[30] = 0x7000032888ull; c->x[0] = x0; c->x[8] = x8; c->x[19] = x19; c->x[20] = x20; c->x[21] = x21; c->sp = sp_; c->x[2] = catherine_config_bindings_chrome_color(x19, (unsigned)c->x[1], (uint32_t)c->x[2]); f_700008fd00(c); x0 = c->x[0]; x8 = c->x[8];
+    c->x[30] = 0x7000032888ull; c->x[0] = x0; c->x[8] = x8; c->x[19] = x19; c->x[20] = x20; c->x[21] = x21; c->sp = sp_; c->x[2] = catherine_config_bindings_chrome_color(x19, (unsigned)c->x[1], (uint32_t)c->x[2]); catherine_config_header_geometry(c,(unsigned)c->x[1]); f_700008fd00(c); x0 = c->x[0]; x8 = c->x[8];
     x8 = (uint64_t)(0x700071a000ull);
     c->x[9] = (uint64_t)(0x700071a000ull);
     c->x[10] = (uint64_t)(0x7000719000ull);
@@ -6209,7 +6210,7 @@ L_7000032810:;
     c->x[3] = (uint32_t)(0u | (uint32_t)x20);
     VW(vu64, 1, 4, VREG(vu64, 12) | VREG(vu64, 12));
     c->x[1] = (uint32_t)(0u | 0xcull);
-    c->x[30] = 0x70000328e0ull; c->x[0] = x0; c->x[8] = x8; c->x[2] = catherine_config_bindings_chrome_color(x19, (unsigned)c->x[1], (uint32_t)c->x[2]); f_7000090410(c); x0 = c->x[0]; x8 = c->x[8];
+    c->x[30] = 0x70000328e0ull; c->x[0] = x0; c->x[8] = x8; c->x[2] = catherine_config_bindings_chrome_color(x19, (unsigned)c->x[1], (uint32_t)c->x[2]); catherine_config_header_geometry(c,(unsigned)c->x[1]); f_7000090410(c); x0 = c->x[0]; x8 = c->x[8];
     x8 = (uint64_t)(0x700071a000ull);
     { uint64_t ea = x19 + 0x94ull; c->v[6] = LD32(ea); }
     VW(vu64, 1, 1, VREG(vu64, 9) | VREG(vu64, 9));
@@ -6224,7 +6225,7 @@ L_7000032810:;
     c->x[2] = (uint32_t)(0u | (uint32_t)x21);
     c->x[3] = (uint32_t)(0u | (uint32_t)x20);
     VW(vu64, 1, 0, VREG(vu64, 14) | VREG(vu64, 14));
-    c->x[30] = 0x700003291cull; c->x[0] = x0; c->x[8] = x8; c->x[2] = catherine_config_bindings_chrome_color(x19, (unsigned)c->x[1], (uint32_t)c->x[2]); f_7000090410(c); x0 = c->x[0]; x8 = c->x[8];
+    c->x[30] = 0x700003291cull; c->x[0] = x0; c->x[8] = x8; c->x[2] = catherine_config_bindings_chrome_color(x19, (unsigned)c->x[1], (uint32_t)c->x[2]); catherine_config_header_geometry(c,(unsigned)c->x[1]); f_7000090410(c); x0 = c->x[0]; x8 = c->x[8];
     { uint64_t ea = x19 + 0x180ull; uint64_t v = LD64(ea); x0 = (uint64_t)(v); }
     VW(vu64, 1, 0, VREG(vu64, 10) | VREG(vu64, 10));
     VW(vu64, 1, 1, VREG(vu64, 9) | VREG(vu64, 9));
@@ -6234,7 +6235,7 @@ L_7000032810:;
     c->x[1] = (uint32_t)(0u | 0x10ull);
     c->x[2] = (uint32_t)(0u | (uint32_t)x21);
     c->x[3] = (uint32_t)(0u | (uint32_t)x20);
-    c->x[30] = 0x7000032944ull; c->x[0] = x0; c->x[21] = x21; c->x[2] = catherine_config_bindings_chrome_color(x19, (unsigned)c->x[1], (uint32_t)c->x[2]); f_700008fd00(c); x0 = c->x[0]; x8 = c->x[8];
+    c->x[30] = 0x7000032944ull; c->x[0] = x0; c->x[21] = x21; c->x[2] = catherine_config_bindings_chrome_color(x19, (unsigned)c->x[1], (uint32_t)c->x[2]); catherine_config_header_geometry(c,(unsigned)c->x[1]); f_700008fd00(c); x0 = c->x[0]; x8 = c->x[8];
     { uint64_t ea = x19 + 0x180ull; uint64_t v = LD64(ea); x0 = (uint64_t)(v); }
     VW(vu64, 1, 0, VREG(vu64, 14) | VREG(vu64, 14));
     VW(vu64, 1, 1, VREG(vu64, 9) | VREG(vu64, 9));
@@ -6243,7 +6244,7 @@ L_7000032810:;
     c->x[1] = (uint32_t)(0x11ull);
     c->x[2] = (uint32_t)(0u | (uint32_t)x21);
     c->x[3] = (uint32_t)(0u | (uint32_t)x20);
-    c->x[30] = 0x7000032968ull; c->x[0] = x0; c->x[2] = catherine_config_bindings_chrome_color(x19, (unsigned)c->x[1], (uint32_t)c->x[2]); f_700008fd00(c); x0 = c->x[0]; x8 = c->x[8];
+    c->x[30] = 0x7000032968ull; c->x[0] = x0; c->x[2] = catherine_config_bindings_chrome_color(x19, (unsigned)c->x[1], (uint32_t)c->x[2]); catherine_config_header_geometry(c,(unsigned)c->x[1]); f_700008fd00(c); x0 = c->x[0]; x8 = c->x[8];
     FP_SETS(0, fromint_s(c, (uint32_t)c->x[22], 32, 1, 0));
     { uint64_t ea = x19 + 0x9cull; c->v[1] = LD32(ea); }
     x8 = (uint64_t)(0x7000719000ull);
@@ -6267,9 +6268,10 @@ L_7000032810:;
     c->x[3] = (uint32_t)(0u | (uint32_t)x20);
     { uint64_t ea = sp_ + 80; uint64_t a = LD64(ea), b = LD64(ea + 8); x20 = (uint64_t)(a); x19 = (uint64_t)(b); }
     c->x[2] = (uint32_t)((uint32_t)x8 | 0xffff0000ull);
+    if(c->x[9]==CATHERINE_CONFIG_ADVANCED_DISPLAY)c->x[2]=0;
     { uint64_t ea = sp_ + 64; uint64_t a = LD64(ea), b = LD64(ea + 8); c->x[22] = (uint64_t)(a); x21 = (uint64_t)(b); }
     { uint64_t ea = sp_; c->v[14] = LD64(ea); sp_ = sp_ + 112; }
-    c->x[0] = x0; c->x[8] = x8; c->x[19] = x19; c->x[20] = x20; c->x[21] = x21; c->sp = sp_; __attribute__((musttail)) return f_700008fd00(c);
+    c->x[0] = x0; c->x[8] = x8; c->x[19] = x19; c->x[20] = x20; c->x[21] = x21; c->sp = sp_; catherine_config_header_geometry(c,(unsigned)c->x[1]); __attribute__((musttail)) return f_700008fd00(c);
 }
 
 void f_70000329d0(Cpu *c) {
@@ -6455,6 +6457,7 @@ L_7000032b08:;
 void f_7000032c80(Cpu *c) {
     FN_ENTER(0x7000032c80ull);
     if (catherine_config_bindings_visible(c->x[0])) return;
+    if(LD32(c->x[0]+4)<6 && catherine_config_pc_tab(c->x[0])==CATHERINE_CONFIG_ADVANCED_DISPLAY)return;
     Flags F = {0};
     uint64_t x8 = c->x[8], x9 = c->x[9], x10 = c->x[10], x27 = c->x[27], x28 = c->x[28], sp_ = c->sp;
     sp_ = (uint64_t)(sp_ - 0x130ull);

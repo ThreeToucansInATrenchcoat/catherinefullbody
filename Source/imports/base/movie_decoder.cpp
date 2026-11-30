@@ -8,6 +8,9 @@
 #include <wmcodecdsp.h>
 #include <wrl/client.h>
 #include <process.h>
+#ifdef CATHERINE_COMPAT_CPU
+#include <intrin.h>
+#endif
 #else
 #include <cerrno>
 #include <cstdlib>
@@ -394,15 +397,22 @@ run_interpolation_worker(void* argument) {
     try {
         const std::wstring directory(executable, static_cast<size_t>(filename + 1 - executable));
         const std::wstring dll = directory + L"CatherineInterpolation.dll";
-        HMODULE module = LoadLibraryExW(dll.c_str(), nullptr,
+        bool frame_blending = false;
+#ifdef CATHERINE_COMPAT_CPU
+        // Do not even load the optional optical-flow DLL on an older CPU:
+        // its own static initializers are outside this executable's baseline.
+        int cpu[4];__cpuid(cpu,1);
+        frame_blending = !IsProcessorFeaturePresent(PF_AVX2_INSTRUCTIONS_AVAILABLE) || !(cpu[2]&(1<<12));
+#endif
+        HMODULE module = frame_blending ? nullptr : LoadLibraryExW(dll.c_str(), nullptr,
             LOAD_LIBRARY_SEARCH_DLL_LOAD_DIR | LOAD_LIBRARY_SEARCH_SYSTEM32);
-        if (!module) {
+        if (!module && !frame_blending) {
             std::fprintf(stderr, "Catherine interpolation backend unavailable (%lu)\n", GetLastError());
             return 0;
         }
 
-        auto symbol = [module](const char* name) { return GetProcAddress(module, name); };
-        auto unload = [module] { FreeLibrary(module); };
+        auto symbol = [module](const char* name) { return module ? GetProcAddress(module, name) : nullptr; };
+        auto unload = [module] { if(module)FreeLibrary(module); };
 #else
     try {
         std::error_code path_error;
@@ -424,8 +434,11 @@ run_interpolation_worker(void* argument) {
         if (!context) {
             unload();
 #ifdef _WIN32
-            std::fprintf(stderr, "Catherine interpolation backend could not initialize\n");
-            return 0;
+            if(!frame_blending) {
+                std::fprintf(stderr, "Catherine interpolation backend could not initialize\n");
+                return 0;
+            }
+            std::fprintf(stderr, "Catherine interpolation backend ready (compatible frame blending)\n");
 #else
             std::fprintf(stderr, "Catherine interpolation backend ready (Linux frame blending)\n");
 #endif

@@ -1,5 +1,5 @@
 template<bool Tangent>
-__attribute__((target("avx,fma"))) bool validate_async_skin_source(const uint8_t* source, const std::vector<SkinMatrix>& matrices,
+__attribute__((target("avx"))) bool validate_async_skin_source(const uint8_t* source, const std::vector<SkinMatrix>& matrices,
                                                             float* dest, const float* preserved, uint32_t count,
                                                             bool allow_canonical, SkinReject& reason, uint32_t& element,
                                                             SkinJoints& bad_joints, uint64_t& canonical_count, SkinJoints* captured, uint8_t* canonical_mask) {

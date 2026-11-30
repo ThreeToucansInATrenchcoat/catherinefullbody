@@ -46,8 +46,12 @@ bool compared(const uint8_t* source,uint32_t count) {
 }
 }
 bool finite_zero_morph_source(const uint8_t* source,uint32_t count) {
+#ifdef CATHERINE_COMPAT_CPU
+    return finite_zero_morph_source_original(source,count);
+#else
     const int m=morph_finite_scan::mode();
     if(!m)return finite_zero_morph_source_original(source,count);
     if(m==1)return morph_finite_scan::avx(source,count);
     return morph_finite_scan::compared(source,count);
+#endif
 }

@@ -1,6 +1,7 @@
 """Check the actual preserved-W gather implementations at protected page ends."""
 from pathlib import Path
-import json, subprocess
+import argparse,json, subprocess
+parser=argparse.ArgumentParser();parser.add_argument('--compatible',action='store_true');args=parser.parse_args()
 
 root=Path(__file__).resolve().parents[2]
 source=(root/'Source/native-renderer/native_skin_integration.inc').read_text(encoding='utf-8')
@@ -46,8 +47,12 @@ int main(){
         native_preserved_words_scalar(input,expected.data()+8,count,tangent,false);
         for(unsigned mode=0;mode<4;++mode){
             std::fill(actual.begin(),actual.end(),0x91aa77cc);
+#ifdef CATHERINE_COMPAT_CPU
+            native_preserved_words_sse(input,actual.data()+8,count,tangent,bool(mode&1));
+#else
             if(mode<2)native_preserved_words_avx(input,actual.data()+8,count,tangent,mode==1);
             else native_preserved_words_packed(input,actual.data()+8,count,tangent,mode==3);
+#endif
             CHECK(expected==actual);CHECK(_mm_getcsr()==csr);++cases;vertices+=count;
         }
 #ifdef _WIN32
@@ -64,5 +69,6 @@ recipe=next(u['command'] for u in manifest['units'] if u['id']==210)
 includes=[x for x in recipe if x.startswith('-I')]
 out=root/'Build/gather-pack-check';out.mkdir(parents=True,exist_ok=True)
 path=out/'check.cpp';path.write_text(test,encoding='utf-8');exe=out/'check.exe'
-subprocess.run([manifest['linker'],'-std=c++20','-O3','-D_CRT_SECURE_NO_WARNINGS','-march=x86-64-v3','-fno-strict-aliasing','-fms-runtime-lib=static',*includes,str(path),'-o',str(exe)],cwd=root,check=True)
+cpu=['-march=x86-64-v2','-mavx','-mno-avx2','-mno-fma','-DCATHERINE_COMPAT_CPU=1']if args.compatible else ['-march=x86-64-v3']
+subprocess.run([manifest['linker'],'-std=c++20','-O3','-D_CRT_SECURE_NO_WARNINGS',*cpu,'-fno-strict-aliasing','-fms-runtime-lib=static',*includes,str(path),'-o',str(exe)],cwd=root,check=True)
 subprocess.run([str(exe)],cwd=root,check=True,timeout=30)

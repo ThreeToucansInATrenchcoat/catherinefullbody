@@ -66,17 +66,21 @@ def main():
    nonlocal serial;serial+=1;C.memmove(pad.v+80,struct.pack('<iiIII',x,y,serial,serial if click else 0,1),20);time.sleep(.15);C.memmove(pad.v+96,struct.pack('<I',0),4);time.sleep(.15)
   def gamepad(family):
    C.memmove(pad.v,struct.pack('<QiiiiII',1<<4,0,0,0,0,family,0),32);time.sleep(.15);C.memmove(pad.v,struct.pack('<Q',0),8);time.sleep(.25)
+  for _ in range(5):
+   if i(menu+8)==2:break
+   pointer(900,100,True);time.sleep(.5)
+  assert i(menu+8)==2,'Control page'
   cases=[]
   for choice in range(5):
-   pointer(770+140*choice,520,True);assert i(values+232)==choice,('selection',choice,i(values+232))
+   pointer(770+140*choice,633,True);assert i(values+232)==choice,('selection',choice,i(values+232))
    for family in [1,3,4,2]:
     gamepad(family);actual=i(art+4);expected=[family,1,3,4,2][choice];assert actual==expected,(choice,family,actual,expected);assert i(art+8)==family,'tutorial must ignore prompt override';cases.append(dict(preference=choice,active=family,rendered=actual,tutorial=i(art+8)))
    pad.key(ord('M'),.08);time.sleep(.25);assert i(art+4)==0,'keyboard must override forced gamepad prompts';assert i(art+8)==0,'keyboard tutorials follow actual input';cases.append(dict(preference=choice,active=0,rendered=0,tutorial=0))
-  result['live_prompt_cases']=cases;capture('game-page-keyboard');gamepad(2);capture('game-page-ps5')
+  result['live_prompt_cases']=cases;capture('control-page-keyboard');gamepad(2);capture('control-page-ps5')
   def button(index):
    C.memmove(pad.v,struct.pack('<QiiiiII',1<<index,0,0,0,0,2,0),32);time.sleep(.12);C.memmove(pad.v,struct.pack('<Q',0),8);time.sleep(.35)
-  button(13);assert i(pc+12)==0,'Dpad Up leaves added row'
-  button(15);assert i(pc+12)==1,'Dpad Down reaches added row'
+  button(15);assert i(pc+16)==0,'Dpad Down reaches devices'
+  button(13);assert i(pc+16)==2,'Dpad Up reaches prompt row'
   button(12);assert i(values+232)==3,'Dpad Left changes preference'
   button(14);assert i(values+232)==4,'Dpad Right changes preference'
   result['dpad_navigation']=True

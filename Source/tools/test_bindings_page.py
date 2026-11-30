@@ -12,7 +12,7 @@ def config():return s.state.get('config',{}).get('pc_text',{})
 def settings():
  c=configparser.ConfigParser();c.read(s.folder/'catherine-settings.ini',encoding='utf-8');return c
 def open_bindings():
- s.tab(2);s.point(400,790,True);s.send('wait',seconds=.5);assert opened(),s.state
+ s.tab(2);s.point(400,822,True);s.send('wait',seconds=.5);assert opened(),s.state
 def question():assert s.state.get('question',{}).get('phase')==4,s.state
 def assign_key(key):
  s.point(400,350,True);assert s.state['bindings_ui'][1]==1,s.state

@@ -15,13 +15,12 @@ inline uint64_t fingerprint(const uint8_t* data,size_t size) {
 }
 inline bool apply(bool enabled,bool& recognized,unsigned format,unsigned width,unsigned height,
                   unsigned level,bool complete_base,uint8_t* data,size_t size) {
-    if(enabled)return false;
     if((format!=0x44 && format!=0x48) || width!=256 || height!=256 || !data) {
         recognized=false;return false;
     }
     if(level==0 && complete_base)
         recognized=size>=base_bytes && fingerprint(data,base_bytes)==base_fingerprint;
-    if(!recognized)return false;
+    if(!recognized || enabled)return false;
     // A zero BC3 block decodes to transparent black, matching the mod's 4x4 DDS.
     // Keep the original dimensions, and neutralize every subsequent mip upload.
     std::memset(data,0,size);return true;

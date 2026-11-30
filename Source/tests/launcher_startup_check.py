@@ -18,6 +18,8 @@ source.write_text(r'''
 #include "SOURCE"
 #undef main
 #include <assert.h>
+void catherine_error_init(void){}
+void catherine_error_directory(const wchar_t* directory){(void)directory;}
 int catherine_dev_loader_pending(void){return 0;}
 int catherine_dev_loader_startup_menu(void){return 0;}
 void catherine_dev_loader_set_startup_menu(int v){(void)v;}

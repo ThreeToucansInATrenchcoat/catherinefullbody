@@ -1,9 +1,10 @@
 #pragma once
 #include <cstdint>
 #include <cstring>
-#if defined(__AVX2__)
+#if defined(__SSE4_1__)
 #include <immintrin.h>
 #endif
+#include "C:/catherine/recomp/Source/native-renderer/compat_cpu_options.h"
 namespace experimental_xyz {
 inline void scalar(uint8_t*out,const uint8_t*in,uint64_t count,uint64_t stride){
  if(stride==12){std::memcpy(out,in,count*12);return;}
@@ -12,11 +13,15 @@ inline void scalar(uint8_t*out,const uint8_t*in,uint64_t count,uint64_t stride){
 inline void native(uint8_t*out,const uint8_t*in,uint64_t count,uint64_t stride){
  if(stride==12){std::memcpy(out,in,count*12);return;}
  uint64_t n=0;
-#if defined(__AVX2__)
+#if defined(__SSE4_1__)
  // Every caller supplies complete stride-sized records. Read four full rows
  // only when each stride contains at least a 16-byte row; short rows retain
  // exact 8+4-byte loads. All shuffles are integer bit operations.
- if(stride>=16)for(;count-n>=4;n+=4){
+ if(stride>=16
+#ifdef CATHERINE_COMPAT_CPU
+    &&catherine::compat_cpu::simd()
+#endif
+ )for(;count-n>=4;n+=4){
   const auto a=_mm_loadu_si128(reinterpret_cast<const __m128i*>(in+(n+0)*stride));
   const auto b=_mm_loadu_si128(reinterpret_cast<const __m128i*>(in+(n+1)*stride));
   const auto c=_mm_loadu_si128(reinterpret_cast<const __m128i*>(in+(n+2)*stride));

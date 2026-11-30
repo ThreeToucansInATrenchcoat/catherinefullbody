@@ -1,5 +1,6 @@
 #include <nx/game.h>
 #include "platform.h"
+#include "C:/catherine/recomp/Source/platform/error_log_impl.h"
 namespace nx::game {
 const Info kInfo={"catherine","Catherine Full Body",0x0100bf00112c0000ull,"",".",32ull<<20};
 void after_init(){} void renderer_start(){} void first_frame(){}

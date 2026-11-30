@@ -16,7 +16,13 @@ I will say this has been a way more complicated port than anything else I've rel
 - Separate Rebind-able keys for both Player 1 and Player 2.
 - Local co-op. Online play had to be removed. Babel Pair and Colosseum automatically use local co-op and stay greyed out until two distinct input devices are connected and assigned.
 
-Fullscreen is the default; windowed mode remains available in Config or with F11. Automatic window sizing uses 75% of display width.
+Borderless fullscreen is the default. Config also offers Windowed and Exclusive Fullscreen, with a confirmation preview that restores the previous mode if it fails or times out. F11 toggles windowed/fullscreen. Automatic window sizing uses 75% of display width. Adv. Graphics follows Display and contains nine image-quality controls in alphabetical order. Graphics edits remain pending until Confirm; the live preview can be kept or reverted without restarting. VSync is available on Display in every window mode.
+
+Windows also has a separate compatibility build for older CPUs. `Catherine-compatible.exe` targets x86-64-v2 plus base AVX (including SSE4.2 and POPCNT); AVX2 and FMA are not required. Native GPU skinning uses validation and vertex-packing routines compatible with those older CPUs. On CPUs without AVX2/FMA, optional FMV interpolation uses frame blending. The usual Vulkan GPU and driver requirements still apply. The compatibility ZIP contains this version as `Catherine.exe`, so the launcher works as usual.
+
+Build it locally with `python build.py --cpu compatible --jobs 6`, then package it with `python Source/tools/package_release.py --variant compatible`. Its objects, build records, executable and ZIP are separate from the standard build.
+
+On Windows, errors and crashes create `catherine-error.log` beside the game, or in the launcher's data folder. Send that file when reporting a problem: it includes Windows, CPU, GPU/driver, build and available function/stack details. Clean play creates no log; asset setup messages are excluded. If the install folder is unwritable, the fallback is `%LOCALAPPDATA%\Catherine Full Body\catherine-error.log`. The previous log is retained as `catherine-error.previous.log` when the file rotates.
 
 For a fixed picture shape, set `AspectRatio` under `[Catherine]` in `catherine-settings.ini` to `0` for Auto, `1` for 16:9, `2` for 21:9, or `3` for 32:9, then restart.
 

@@ -9,6 +9,7 @@
 #include "asset_pak.h"
 #include "asset_setup.h"
 #include "dev-start/generated/include/dev_loader_native.h"
+#include "../../../platform/error_log.h"
 
 int main(void);
 int catherine_dev_save_isolate_startup(void);
@@ -147,6 +148,7 @@ static const wchar_t *read_launch_arguments(wchar_t *path, DWORD capacity) {
 }
 
 int WINAPI wWinMain(HINSTANCE instance, HINSTANCE previous, PWSTR command_line, int show) {
+    catherine_error_init();
     (void)instance;
     (void)previous;
     (void)command_line;
@@ -211,10 +213,13 @@ int WINAPI wWinMain(HINSTANCE instance, HINSTANCE previous, PWSTR command_line, 
         catherine_dev_save_isolate_startup() != 1)
         return startup_error(L"Could not prepare a temporary save for the requested DEV launch.", !redirected);
 
+    catherine_error_directory(directory);
+    // Explicit error reports own catherine-error.log. Keep normal diagnostics
+    // available to an attached console/QA pipe without creating routine logs.
     FILE *log;
-    if (!redirected) _wfreopen_s(&log, L"catherine-runtime.log", L"w", stderr);
+    if (!redirected) _wfreopen_s(&log, L"NUL", L"w", stderr);
     if (!has_standard_handle(STD_OUTPUT_HANDLE))
-        _wfreopen_s(&log, L"catherine-startup.log", L"w", stdout);
+        _wfreopen_s(&log, L"NUL", L"w", stdout);
 
     if((japanese_profile || asian_profile) && separate_profile && !*pack_path && !GetFullPathNameW(japanese_profile?L"assets-jpn.pak":L"assets-asian.pak",ARRAYSIZE(pack_path),pack_path,NULL))
         return startup_error(L"Could not resolve the Japanese asset package.",FALSE);

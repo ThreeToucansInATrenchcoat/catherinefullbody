@@ -3,6 +3,7 @@
 #include <cstring>
 #include <cstdlib>
 #include <immintrin.h>
+#include "C:/catherine/recomp/Source/native-renderer/compat_cpu_options.h"
 namespace experimental_xyz_match {
 inline bool scalar(const uint8_t* want,const uint8_t* bytes,uint64_t count,uint64_t stride) {
     if(stride==12)return std::memcmp(want,bytes,count*12)==0;
@@ -14,7 +15,7 @@ inline bool scalar(const uint8_t* want,const uint8_t* bytes,uint64_t count,uint6
     }
     return true;
 }
-__attribute__((target("avx2"))) inline bool native(const uint8_t* want,const uint8_t* bytes,uint64_t count,uint64_t stride) {
+__attribute__((target("sse4.1"))) inline bool native(const uint8_t* want,const uint8_t* bytes,uint64_t count,uint64_t stride) {
     if(stride==12)return std::memcmp(want,bytes,count*12)==0;
     uint64_t i=0;
     if(stride>=16)for(;count-i>=4;i+=4) {
@@ -42,10 +43,14 @@ __attribute__((target("avx2"))) inline bool native(const uint8_t* want,const uin
     return true;
 }
 inline bool equal(const uint8_t* want,const uint8_t* bytes,uint64_t count,uint64_t stride) {
+#ifdef CATHERINE_COMPAT_CPU
+    return catherine::compat_cpu::simd()?native(want,bytes,count,stride):scalar(want,bytes,count,stride);
+#else
     static const int mode=[] {const char*e=std::getenv("CATHERINE_NATIVE_XYZ_MATCH");return e?std::atoi(e):0;}();
     if(!mode)return scalar(want,bytes,count,stride);
     const bool answer=native(want,bytes,count,stride);
     if(mode==2&&answer!=scalar(want,bytes,count,stride))std::abort();
     return answer;
+#endif
 }
 }

@@ -11,10 +11,18 @@ uint64_t g_native_done=0,g_native_vertices=0,g_native_rejected=0,g_native_bytes=
 std::mutex g_native_verify_mutex;
 std::unordered_map<const uint8_t*,std::shared_ptr<std::vector<uint8_t>>> g_native_verifications;
 std::atomic<uint64_t> g_native_verified{0},g_native_verified_bytes{0};
-bool native_skin_enabled() {static const bool on=[] {const auto* e=std::getenv("CATHERINE_NATIVE_SKIN");return catherine_native_gpu_skinning_enabled()&&(!e||std::strcmp(e,"0"));}();return on;}
+bool native_skin_enabled() {
+    static const bool on=[] {const auto* e=std::getenv("CATHERINE_NATIVE_SKIN");return catherine_native_gpu_skinning_enabled()&&(!e||std::strcmp(e,"0"));}();return on;
+}
 bool native_skin_seeded_output() {static const bool on=[] {const auto* e=std::getenv("CATHERINE_NATIVE_SKIN_SEEDED");return e&&!std::strcmp(e,"1");}();return on;}
 uint64_t g_native_seeded_calls=0,g_native_seeded_bytes=0;
-bool native_skin_verify_enabled() {static const bool on=[] {const auto* e=std::getenv("CATHERINE_NATIVE_SKIN_VERIFY");return e&&!std::strcmp(e,"1");}();return on;}
+bool native_skin_verify_enabled() {
+#ifdef CATHERINE_COMPAT_CPU
+    return false; // The diagnostic CPU reference uses FMA; GPU output is unchanged.
+#else
+    static const bool on=[] {const auto* e=std::getenv("CATHERINE_NATIVE_SKIN_VERIFY");return e&&!std::strcmp(e,"1");}();return on;
+#endif
+}
 __attribute__((target("avx2"))) void native_preserved_words_avx(const uint8_t* source,uint32_t* output,uint32_t count,bool tangent,bool prefetch) {
     const uint32_t stride=tangent?48:32;
     uint32_t i=0;
@@ -75,15 +83,55 @@ __attribute__((target("avx2"))) void native_preserved_words_packed(const uint8_t
     }
     if(i<count)native_preserved_words_scalar(source+uint64_t(i)*stride,output+uint64_t(i)*(tangent?2:1),count-i,tangent,false);
 }
+#ifdef CATHERINE_COMPAT_CPU
+void native_preserved_words_sse(const uint8_t* source,uint32_t* output,uint32_t count,bool tangent,bool prefetch) {
+    const uint32_t stride=tangent?48:32;uint32_t i=0;
+    auto four=[&](const uint8_t* base,unsigned offset) {
+        const auto a=_mm_loadu_si128(reinterpret_cast<const __m128i*>(base+offset));
+        const auto b=_mm_loadu_si128(reinterpret_cast<const __m128i*>(base+stride+offset));
+        const auto c=_mm_loadu_si128(reinterpret_cast<const __m128i*>(base+2*stride+offset));
+        const auto d=_mm_loadu_si128(reinterpret_cast<const __m128i*>(base+3*stride+offset));
+        return _mm_unpackhi_epi64(_mm_unpackhi_epi32(a,b),_mm_unpackhi_epi32(c,d));
+    };
+    for(;count-i>=4;i+=4) {
+        const auto* base=source+uint64_t(i)*stride;
+        if(prefetch&&count-i>132u)for(unsigned k=0;k<stride*4;k+=64)_mm_prefetch(reinterpret_cast<const char*>(base+128*stride+k),_MM_HINT_T0);
+        const auto normal=four(base,16);
+        if(tangent) {
+            const auto tang=four(base,32);
+            _mm_storeu_si128(reinterpret_cast<__m128i*>(output+uint64_t(i)*2),_mm_unpacklo_epi32(normal,tang));
+            _mm_storeu_si128(reinterpret_cast<__m128i*>(output+uint64_t(i)*2+4),_mm_unpackhi_epi32(normal,tang));
+        }else _mm_storeu_si128(reinterpret_cast<__m128i*>(output+i),normal);
+    }
+    if(i<count)native_preserved_words_scalar(source+uint64_t(i)*stride,output+uint64_t(i)*(tangent?2:1),count-i,tangent,false);
+}
+#endif
 void native_preserved_words(const uint8_t* source,uint32_t* output,uint32_t count,bool tangent) {
     static const int mode=[] {const auto* e=std::getenv("CATHERINE_NATIVE_GATHER");return e?std::atoi(e):4;}();
+#ifdef CATHERINE_COMPAT_CPU
+    if(mode==4||mode==5)native_preserved_words_sse(source,output,count,tangent,mode==5);
+    else native_preserved_words_scalar(source,output,count,tangent,mode==3);
+#else
     if(mode==4||mode==5)native_preserved_words_packed(source,output,count,tangent,mode==5);
     else if(mode==0||mode==3)native_preserved_words_scalar(source,output,count,tangent,mode==3);
     else native_preserved_words_avx(source,output,count,tangent,mode==2);
+#endif
 }
 // Cached sources already have validated joints. Only the live palette bounds
 // need rechecking; no CPU-transposed palette is consumed by the GPU kernel.
-__attribute__((target("avx2"))) bool native_palette_valid(const uint8_t* bytes,uint32_t count) {
+#ifndef CATHERINE_COMPAT_CPU
+__attribute__((target("avx2")))
+#endif
+bool native_palette_valid(const uint8_t* bytes,uint32_t count) {
+#ifdef CATHERINE_COMPAT_CPU
+    const auto magnitude=_mm_set1_epi32(0x7fffffff),limit=_mm_set1_epi32(0x4e800000);
+    auto bad=_mm_setzero_si128();
+    for(uint32_t n=0;n<count;++n)for(unsigned k=0;k<3;++k) {
+        const auto value=_mm_loadu_si128(reinterpret_cast<const __m128i*>(bytes+uint64_t(n)*64+k*16));
+        bad=_mm_or_si128(bad,_mm_cmpgt_epi32(_mm_and_si128(value,magnitude),limit));
+    }
+    return _mm_movemask_epi8(bad)==0;
+#else
     const __m256i magnitude=_mm256_set1_epi32(0x7fffffff),limit=_mm256_set1_epi32(0x4e800000);
     __m256i bad=_mm256_setzero_si256();
     for(uint32_t n=0;n<count;++n) {
@@ -94,6 +142,7 @@ __attribute__((target("avx2"))) bool native_palette_valid(const uint8_t* bytes,u
         bad=_mm256_or_si256(bad,_mm256_cmpgt_epi32(_mm256_and_si256(third,magnitude),limit));
     }
     return _mm256_movemask_epi8(bad)==0;
+#endif
 }
 enum NativePhase {Source,Palette,Validation,Prepare,Address,Record,Commit,
 #if CATHERINE_PERF_PHASES_BUILD
@@ -292,12 +341,14 @@ bool try_native_skin(VkCommandBuffer cb,const ShaderInfo& cs,uint32_t x,uint32_t
     native_time(PrepareTail,prepare_tick);
 #endif
     if(palette_upload.buffer!=descriptor_ring_buffer()||r.up.buffer!=descriptor_ring_buffer()||(!seeded&&preserved_upload.buffer!=descriptor_ring_buffer()))return reject();
+#ifndef CATHERINE_COMPAT_CPU
     if(native_skin_verify_enabled()) {
         r.native_expected=std::make_shared<std::vector<uint8_t>>(preserved,preserved+size);
         auto* expected=reinterpret_cast<uint32_t*>(r.native_expected->data());
         run_cpu_skin(reinterpret_cast<const float*>(sv),reinterpret_cast<const float*>(pv),reinterpret_cast<float*>(r.native_expected->data()),count,matrices,tangent,joints.data());
         for(uint32_t i=0;i<count;++i)if(canonical[i])for(unsigned c=0;c<3;++c)expected[uint64_t(i)*(tangent?12:8)+(tangent?8:0)+c]=0x7fffffff;
     }
+#endif
     native_time(Prepare,timer);
     // A CPU-owned version is frozen against subsequent writers before use.
     // Compare the existing device copy with direct BDA reads of that version.

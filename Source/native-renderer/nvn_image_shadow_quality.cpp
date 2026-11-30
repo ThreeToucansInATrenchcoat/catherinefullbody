@@ -8,6 +8,7 @@
 #include "nvn_vk.h"
 #include "native_submit_resources.h"
 #include "native_texture_bindings.h"
+#include "C:/catherine/recomp/Source/platform/error_log.h"
 #include "C:/catherine/recomp/Source/native-renderer/screen_effect_quality.h"
 #include "C:/catherine/native-gpu-experiment/Source/shadow_quality.h"
 
@@ -19,6 +20,7 @@ namespace {
 
 bool check(VkResult r, const char* what) {  // as nvn_vk.cpp's
     if (r >= 0) return true;
+    CATHERINE_ERROR("Vulkan", "%s failed (VkResult %d)", what, int(r));
     log("nvn/vk: %s failed (%d)", what, int(r));
     if (r == VK_ERROR_DEVICE_LOST) gpu_hung(what);
     return false;
@@ -53,6 +55,8 @@ bool image_supported(VkImageCreateInfo& ci, uint32_t nvn_format) {
         }
     }
     ci.usage = wanted;
+    CATHERINE_ERROR("Renderer", "GPU cannot create texture format NVN 0x%x / Vulkan %d, %ux%ux%u, levels %u layers %u usage 0x%x",
+        nvn_format,int(ci.format),ci.extent.width,ci.extent.height,ci.extent.depth,ci.mipLevels,ci.arrayLayers,ci.usage);
     if (!logged[{nvn_format, 0}]) {
         logged[{nvn_format, 0}] = true;
         log("nvn/vk: format %#x (Vulkan %d) %ux%ux%u, %u levels, %u layers, type %d, flags %#x: not supported by this "
@@ -73,16 +77,17 @@ bool image_supported(VkImageCreateInfo& ci, uint32_t nvn_format) {
 // stale upload of guest memory: no blur behind the menus, missing UI masks (docs/nvn/DEBUG.md #36).
 struct StorageKey {
     uint64_t memory = 0;
-    uint32_t format = 0, width = 0, height = 0, depth = 0, levels = 0, target = 0, samples = 0, swizzle = 0, shadow = 0;
+    uint32_t format = 0, width = 0, height = 0, depth = 0, levels = 0, target = 0, samples = 0, swizzle = 0, shadow = 0, distortion = 0;
     bool operator<(const StorageKey& o) const {
-        return std::tie(memory, format, width, height, depth, levels, target, samples, swizzle, shadow) <
-               std::tie(o.memory, o.format, o.width, o.height, o.depth, o.levels, o.target, o.samples, o.swizzle, o.shadow);
+        return std::tie(memory, format, width, height, depth, levels, target, samples, swizzle, shadow, distortion) <
+               std::tie(o.memory, o.format, o.width, o.height, o.depth, o.levels, o.target, o.samples, o.swizzle, o.shadow, o.distortion);
     }
 };
 std::map<StorageKey, std::weak_ptr<GpuImage>> g_live_images;
 
 GpuImage* image_from_texture_scaled(uint64_t guest,Texture& texture,bool effect_target,bool full_resolution=false) {
     Texture* t=&texture;
+    auto distortion_source=t->image?t->image->distortion_source:nullptr;
     const unsigned shadow = shadow_quality::target(*t) ? shadow_quality::requested() : 0;
     uint32_t swizzle = uint32_t(t->swizzle[0]) | uint32_t(t->swizzle[1]) << 8 | uint32_t(t->swizzle[2]) << 16 |
                   uint32_t(t->swizzle[3]) << 24;
@@ -90,7 +95,8 @@ GpuImage* image_from_texture_scaled(uint64_t guest,Texture& texture,bool effect_
     // With them, the shadow map and the UI's text strips were sampled as stale uploads (#46). Env: bisecting.
     static const bool key_swizzle = std::getenv("NX_KEY_SWIZZLE") != nullptr;
     if (!key_swizzle) swizzle = 0;
-    StorageKey key{t->memory, t->format, t->width, t->height, t->depth, t->levels, t->target, t->samples, swizzle, shadow};
+    StorageKey key{t->memory, t->format, t->width, t->height, t->depth, t->levels, t->target, t->samples, swizzle, shadow,
+        unsigned((t->format==0x44||t->format==0x48)&&t->width==256&&t->height==256&&catherine::requested_distortion_filter())};
     std::shared_ptr<GpuImage> latest;
     if(t->memory)if(auto found=g_live_images.find(key);found!=g_live_images.end())latest=found->second.lock();
     full_resolution=full_resolution || (t->image && t->image->effect_full_resolution) || (latest && latest->effect_full_resolution);
@@ -99,6 +105,9 @@ GpuImage* image_from_texture_scaled(uint64_t guest,Texture& texture,bool effect_
         // A different NVN alias was promoted when bound for rendering. All
         // sampled aliases must observe that same physical allocation.
         native_resources::invalidate(guest);retire_gpu_image(std::move(t->image));t->image=latest;
+    }
+    if(t->image && !distortion_settings_current(*t->image)) {
+        native_resources::invalidate(guest);retire_gpu_image(std::move(t->image));
     }
     if(t->image) {
         const bool effect_matches=!effect_target || (t->image->width==wanted.width && t->image->height==wanted.height);
@@ -117,7 +126,7 @@ GpuImage* image_from_texture_scaled(uint64_t guest,Texture& texture,bool effect_
     bool widened = t->format == 0x1 && t->pool_swizzle == 0x02010101u;
     if (share && t->memory && (old_rule ? t->pool_swizzle == 0 : !widened))
         if (auto it = g_live_images.find(key); it != g_live_images.end())
-            if (auto shared = it->second.lock(); shared && shared->image && !shared->alpha_from_r &&
+            if (auto shared = it->second.lock(); shared && shared->image && !shared->alpha_from_r && distortion_settings_current(*shared) &&
                 (!effect_target || (shared->width==wanted.width && shared->height==wanted.height))) {
                 static uint64_t shares = 0;
                 if (++shares % 1000 == 1) log("nvn/vk: %llu textures shared an image with another", (unsigned long long)shares);
@@ -126,7 +135,7 @@ GpuImage* image_from_texture_scaled(uint64_t guest,Texture& texture,bool effect_
                 return shared.get();
             }
     if (auto reused = reuse_image(*t)) {
-        if ((!shadow || reused->shadow_requested == shadow) &&
+        if (distortion_settings_current(*reused) && (!shadow || reused->shadow_requested == shadow) &&
             (!effect_target || (reused->width==wanted.width && reused->height==wanted.height))) {
             native_resources::invalidate(guest);
             t->image = std::move(reused);
@@ -135,6 +144,9 @@ GpuImage* image_from_texture_scaled(uint64_t guest,Texture& texture,bool effect_
         retire_gpu_image(std::move(reused));
     }
     auto img = std::make_shared<GpuImage>();
+    img->distortion_source=std::move(distortion_source);
+    img->nightmare_distortion=bool(img->distortion_source);
+    img->distortion_filter_enabled=catherine::requested_distortion_filter();
     img->format = bc_host_decode(t->format) ? bc_decoded_format(t->format) : vk_format(t->format);  // nvn_bc.cpp
     img->nvn_format = t->format;
     if (t->format == 0x1 && t->pool_swizzle == 0x02010101u) {
@@ -314,7 +326,7 @@ struct Census {uint64_t requests=0,direct=0,fallback=0,compared=0;} census;
 void report(){if(census.requests==1||census.requests%100000==0)log("Prepared image allocation: requests %llu direct %llu fallback %llu compared %llu",(unsigned long long)census.requests,(unsigned long long)census.direct,(unsigned long long)census.fallback,(unsigned long long)census.compared);}
 GpuImage* resolve_original(const native_bindings::Binding& binding,Texture* texture) {
     const auto guest=binding.texture.key;
-    if(auto* image=native_resources::cached(guest)) {
+    if(auto* image=native_resources::cached(guest);image&&distortion_settings_current(*image)) {
         if(native_bindings::mode()==2&&texture->image.get()!=image)fatal("Native bound image cache differs from Texture allocation");
         return image;
     }
@@ -332,7 +344,7 @@ GpuImage* image_of_bound(const native_bindings::Binding& binding) {
         ++prepared_image::census.requests;
         auto* image=binding.prepared.allocation.get();
         if(binding.prepared.prepared&&image&&image->image&&texture->image.get()==image&&
-           (!shadow_quality::target(*texture)||image->shadow_requested==shadow_quality::requested())) {
+           (!shadow_quality::target(*texture)||image->shadow_requested==shadow_quality::requested()) && distortion_settings_current(*image)) {
             // This checked lease belongs to the active ReplayScope. The
             // original image factory returns texture->image on its first line.
             // Retain all existing debug oracles without running content work twice.

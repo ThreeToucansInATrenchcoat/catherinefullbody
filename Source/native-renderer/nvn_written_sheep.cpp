@@ -441,6 +441,9 @@ __attribute__((target("avx,fma"))) void run_cpu_morph(const float* source, const
 }
 
 bool cpu_compute_opt_in(const char* name) {
+#ifdef CATHERINE_COMPAT_CPU
+    return false;
+#else
     const char* env = std::getenv(name);
     if (!env || env[0] != '1' || (async_gpu() && !async_cpu_compute()) || written_separate()) return false;
     static const bool compatible = [] {
@@ -456,6 +459,7 @@ bool cpu_compute_opt_in(const char* name) {
         return props.vendorID == 0x10de && props.deviceID == 0x2b85 && simd;
     }();
     return compatible;
+#endif
 }
 
 struct CpuShaderSignature {
@@ -947,7 +951,7 @@ const uint8_t* block20_gpu_palette(const uint8_t* palette,uint64_t bytes,const S
 #include "zero_morph_checks.inc"
 
 bool try_cpu_morph(const ShaderInfo& cs, uint32_t x, uint32_t y, uint32_t z) {
-#if defined(__x86_64__) && (defined(_WIN32) || (defined(__linux__) && !defined(__ANDROID__)))
+#if !defined(CATHERINE_COMPAT_CPU) && defined(__x86_64__) && (defined(_WIN32) || (defined(__linux__) && !defined(__ANDROID__)))
     static const bool enabled = cpu_compute_opt_in("NX_CPU_MORPH");
     if (!enabled) return false;
     const int native_mode=native_morph_mode();
@@ -1078,7 +1082,7 @@ bool try_cpu_morph(const ShaderInfo& cs, uint32_t x, uint32_t y, uint32_t z) {
 #include "C:/catherine/recomp/Source/native-renderer/native_morph_integration.inc"
 
 bool try_cpu_skin(const ShaderInfo& cs, uint32_t x, uint32_t y, uint32_t z) {
-#if defined(__x86_64__) && (defined(_WIN32) || (defined(__linux__) && !defined(__ANDROID__)))
+#if !defined(CATHERINE_COMPAT_CPU) && defined(__x86_64__) && (defined(_WIN32) || (defined(__linux__) && !defined(__ANDROID__)))
     static const bool enabled = cpu_compute_opt_in("NX_CPU_SKIN");
     if (!enabled) return false;
     static CpuShaderSignature regular{"eb49fe48c6f84ebf", 0xda83f468f5fb7ec9ull};
@@ -1617,7 +1621,7 @@ void written_log() {
 
 namespace nx::nvn {
 
-#if defined(__x86_64__) && (defined(_WIN32) || (defined(__linux__) && !defined(__ANDROID__)))
+#if !defined(CATHERINE_COMPAT_CPU) && defined(__x86_64__) && (defined(_WIN32) || (defined(__linux__) && !defined(__ANDROID__)))
 namespace {
 
 // A masked dword store never writes unchanged lanes: the guest may have updated them after our snapshot.
@@ -1673,10 +1677,12 @@ void apply_write_back(const WriteBack& w) {
     }
     const uint8_t* was = w.before->data();
     uint64_t k = 0;
-#if defined(__x86_64__) && (defined(_WIN32) || (defined(__linux__) && !defined(__ANDROID__)))
+#if !defined(CATHERINE_COMPAT_CPU) && defined(__x86_64__) && (defined(_WIN32) || (defined(__linux__) && !defined(__ANDROID__)))
     static const bool simd = [] {
         const char* e = std::getenv("NX_CPU_SIMD_WRITEBACK");
-#ifdef _WIN32
+#if defined(CATHERINE_COMPAT_CPU)
+        const bool available = false;
+#elif defined(_WIN32)
         const bool available = IsProcessorFeaturePresent(PF_AVX2_INSTRUCTIONS_AVAILABLE);
 #else
         const bool available = __builtin_cpu_supports("avx2");
@@ -1707,10 +1713,12 @@ static void write_back_diff_serial(const WriteBack& w) {
     }
     const uint8_t* was = w.before->data();
     uint64_t k = 0;
-#if defined(__x86_64__) && (defined(_WIN32) || (defined(__linux__) && !defined(__ANDROID__)))
+#if !defined(CATHERINE_COMPAT_CPU) && defined(__x86_64__) && (defined(_WIN32) || (defined(__linux__) && !defined(__ANDROID__)))
     static const bool simd = [] {
         const char* e = std::getenv("NX_CPU_SIMD_WRITEBACK");
-#ifdef _WIN32
+#if defined(CATHERINE_COMPAT_CPU)
+        const bool available = false;
+#elif defined(_WIN32)
         const bool available = IsProcessorFeaturePresent(PF_AVX2_INSTRUCTIONS_AVAILABLE);
 #else
         const bool available = __builtin_cpu_supports("avx2");

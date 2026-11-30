@@ -35,6 +35,8 @@
 #include "kernel.h"
 #include "platform.h"
 #include "periodic_render_log.h"
+#include "C:/catherine/recomp/Source/platform/fullscreen_mode.h"
+#include "C:/catherine/recomp/Source/platform/error_log.h"
 #include "window_area_title.h"
 
 #ifdef CATHERINE_HIGH_REFRESH_BUILD
@@ -43,6 +45,7 @@
 #include "catherine_window_size.h"
 #include "catherine_settings_win.h"
 #include "config_pc_host.h"
+#include "graphics_menu_settings.h"
 #include "keyboard_mouse_policy.h"
 #include "player_input_policy.h"
 #include "menu_navigation_policy.h"
@@ -65,6 +68,19 @@ void boot();
 }  // namespace nx
 
 namespace nx::plat {
+static std::atomic<uint64_t> g_window_generation{1};
+static std::atomic<bool> g_exclusive_requested{false};
+static std::atomic<int> g_exclusive_result{CATHERINE_EXCLUSIVE_IDLE};
+static constexpr UINT kExclusiveFailure=WM_APP+105;
+extern "C" int catherine_window_exclusive_requested(){return g_exclusive_requested.load(std::memory_order_acquire);}
+extern "C" int catherine_window_exclusive_status(){return g_exclusive_result.load(std::memory_order_acquire);}
+extern "C" void catherine_window_exclusive_result(int status){g_exclusive_result.store(status,std::memory_order_release);if(status==CATHERINE_EXCLUSIVE_FAILED&&g_window)PostMessageW(g_window,kExclusiveFailure,0,0);}
+static void request_exclusive(bool enabled){
+    const bool changed=g_exclusive_requested.exchange(enabled,std::memory_order_acq_rel)!=enabled;
+    if(!changed&&(!enabled||g_exclusive_result.load()!=CATHERINE_EXCLUSIVE_FAILED))return;
+    g_exclusive_result.store(enabled?CATHERINE_EXCLUSIVE_PENDING:CATHERINE_EXCLUSIVE_IDLE,std::memory_order_release);
+    g_window_generation.fetch_add(1,std::memory_order_release);
+}
 
 // ---- memory ---------------------------------------------------------------------------------------------------
 
@@ -123,7 +139,7 @@ void yield() { SwitchToThread(); }
 void set_thread_name(const char*) {}
 float default_render_scale() { return 1.0f; }
 void release_window(void*) {}
-uint64_t window_generation() { return 1; }
+uint64_t window_generation() { return g_window_generation.load(std::memory_order_acquire); }
 void audio_pause(bool) {}
 
 std::string setting(const std::string& key) {
@@ -244,6 +260,7 @@ static void toggle_fullscreen(HWND h) {
         SetWindowPos(h, nullptr, 0, 0, 0, 0, SWP_NOMOVE | SWP_NOSIZE | SWP_NOZORDER | (SWP_FRAMECHANGED | (perf_background_window()?SWP_NOACTIVATE:0)));
     }
     g_fullscreen = !g_fullscreen;
+    if(!g_fullscreen)request_exclusive(false);
 }
 
 #ifdef CATHERINE_HIGH_REFRESH_BUILD
@@ -265,10 +282,11 @@ static ULONGLONG g_preview_deadline = 0;
 static std::atomic<bool> g_pc_preview{false};
 
 struct DisplayPreview {
-    catherine::HostSettings proposed{};
+    catherine::HostSettings proposed{}, original_graphics{};
     WINDOWPLACEMENT placement{sizeof(WINDOWPLACEMENT)};
     WINDOWPLACEMENT windowed_placement{sizeof(WINDOWPLACEMENT)};
     bool was_fullscreen = false;
+    bool was_exclusive = false;
     int old_window_height = 0;
 };
 static DisplayPreview g_preview;
@@ -364,7 +382,9 @@ extern "C" uint64_t catherine_tutorial_message(uint64_t raw) {
 
 static bool finish_display_preview(bool keep) {
     if (keep && catherine::store_host_settings(g_preview.proposed)) return true;
+    catherine::restore_graphics_settings(g_preview.original_graphics);
     if (g_fullscreen != g_preview.was_fullscreen) toggle_fullscreen(g_window);
+    request_exclusive(g_preview.was_fullscreen&&g_preview.was_exclusive);
     g_placement = g_preview.windowed_placement;
     if (!g_fullscreen) SetWindowPlacement(g_window, &g_preview.placement);
     g_window_height = g_preview.old_window_height;
@@ -376,6 +396,11 @@ enum class PreviewStatus { Pending, Ready, Failed };
 enum class ConfigApply { Failed, Saved, Preview };
 
 static PreviewStatus read_display_preview() {
+    if(g_exclusive_requested.load(std::memory_order_acquire)){
+        const int status=catherine_window_exclusive_status();
+        if(status==CATHERINE_EXCLUSIVE_FAILED)return PreviewStatus::Failed;
+        if(status!=CATHERINE_EXCLUSIVE_ACQUIRED)return PreviewStatus::Pending;
+    }
     if (catherine_resolution_completed_generation() < g_render_generation)
         return PreviewStatus::Pending;
     return catherine_resolution_applied_height() == g_render_height ?
@@ -384,16 +409,21 @@ static PreviewStatus read_display_preview() {
 
 static ConfigApply apply_window_settings(const catherine::HostSettings& config) {
     using Result = ConfigApply;
-    if (g_fullscreen == config.fullscreen && g_window_height == config.window_height)
+    if (!catherine::graphics_settings_pending() && g_fullscreen == config.fullscreen && g_exclusive_requested.load()==(config.fullscreen&&config.exclusive_fullscreen) &&
+        (!config.fullscreen||!config.exclusive_fullscreen||catherine_window_exclusive_status()==CATHERINE_EXCLUSIVE_ACQUIRED) && g_window_height == config.window_height)
         return catherine::store_host_settings(config) ? Result::Saved : Result::Failed;
 
     g_preview = {};
     g_preview.proposed = config;
+    g_preview.original_graphics=catherine::active_graphics_settings();
     g_preview.windowed_placement = g_placement;
     g_preview.was_fullscreen = g_fullscreen;
+    g_preview.was_exclusive = g_exclusive_requested.load();
     g_preview.old_window_height = g_window_height;
     if (!GetWindowPlacement(g_window, &g_preview.placement)) return Result::Failed;
+    catherine::apply_graphics_settings();
     if (g_fullscreen != config.fullscreen) toggle_fullscreen(g_window);
+    request_exclusive(config.fullscreen&&config.exclusive_fullscreen);
     if (!g_fullscreen && !resize_window(g_window, config.window_height)) {
         finish_display_preview(false);
         return Result::Failed;
@@ -477,6 +507,7 @@ extern "C" const char* catherine_input_device_label(unsigned player,unsigned ind
     label=devices[index-2].name;return label.c_str();
 }
 static int config_setting(unsigned field, int change) {
+    if(const int result=catherine::graphics_menu_setting(field,change);result>=0)return result;
     if (field == PC_CONFIG_BEGIN) {
         catherine::begin_config_settings();
         return 1;
@@ -486,6 +517,7 @@ static int config_setting(unsigned field, int change) {
         if (!catherine::end_config_settings()) return 1;
         const auto original = catherine::host_settings();
         if (g_fullscreen != original.fullscreen) toggle_fullscreen(g_window);
+        request_exclusive(original.fullscreen&&original.exclusive_fullscreen);
         if (!g_fullscreen && g_window_height != original.window_height)
             resize_window(g_window, original.window_height);
         g_window_height = original.window_height;
@@ -559,11 +591,11 @@ static int config_setting(unsigned field, int change) {
     }
 
     config.fullscreen = g_fullscreen;
+    if(g_fullscreen)config.exclusive_fullscreen=g_exclusive_requested.load();
     config.window_height = g_window_height;
     const unsigned draft = g_display_draft.load(std::memory_order_acquire);
     if (draft && (field == PC_MODE || field == PC_RESOLUTION || field == PC_APPLY)) {
-        config.fullscreen = (draft & 1) != 0;
-        config.window_height = int(draft >> 2);
+        catherine::apply_display_draft(config,draft);
     }
     const auto cycle = [change](const auto& options, int current, const auto& allowed) {
         const int size = int(std::size(options));
@@ -584,11 +616,11 @@ static int config_setting(unsigned field, int change) {
     int index = 0;
     switch (field) {
     case PC_APPLY:
-        if (!draft) return 1;
+        if (!draft && !catherine::graphics_settings_pending()) return 1;
         g_display_draft.store(0, std::memory_order_release);
         break;
     case PC_FPS: index = cycle(fps, config.fps, any); config.fps = fps[index]; break;
-    case PC_MODE: index = config.fullscreen; if (change) config.fullscreen = !config.fullscreen; break;
+    case PC_MODE: index=int(catherine::display_mode(config));if(change)catherine::set_display_mode(config,(index+3+(change>0?1:-1))%3);break;
     case PC_RESOLUTION:
         if (config.fullscreen) return change ? 0 : 5;
         index = cycle(heights, config.window_height, [](int height) { return height <= max_window_height(g_window); });
@@ -603,11 +635,13 @@ static int config_setting(unsigned field, int change) {
     }
     if (!change) return index;
     if (field == PC_MODE || field == PC_RESOLUTION) {
-        const unsigned next = config.fullscreen == g_fullscreen && config.window_height == g_window_height
-            ? 0 : 2 | unsigned(config.fullscreen) | (unsigned(config.window_height) << 2);
+        const unsigned active=g_fullscreen?(g_exclusive_requested.load()?2u:1u):0u;
+        const unsigned next = catherine::display_mode(config)==active && config.window_height == g_window_height
+            ? 0 : catherine::display_draft(config);
         g_display_draft.store(next, std::memory_order_release);
         return 1;
     }
+    if(field!=PC_APPLY)return catherine::store_host_settings(config,field==PC_FPS);
     const auto result = apply_window_settings(config);
     if (result == ConfigApply::Preview) {
         g_preview_deadline = GetTickCount64() + 15000;
@@ -658,6 +692,7 @@ extern "C" int catherine_dev_overlay_mouse(unsigned field) {
 
 extern "C" int catherine_menu_cursor_visible(void);
 extern "C" int catherine_config_setting(unsigned field, int change) {
+    if(const int result=catherine::graphics_menu_setting(field,change);result>=0)return result;
     if(field==PC_BINDING_PLAYER){if(change==1||change==2)g_binding_player.store(unsigned(change-1));return int(g_binding_player.load());}
     if(field==PC_MENU_NAVIGATION_MODE){if(change)g_menu_navigation_mode.store(change==2);return g_menu_navigation_mode.load();}
     if(field==PC_INPUT_MENU_MODE){if(change){g_input_menu_mode.store(change==2);if(change==2)g_keyboard_glyph_player.store(0);}return g_input_menu_mode.load();}
@@ -698,13 +733,13 @@ extern "C" int catherine_config_setting(unsigned field, int change) {
         if (field == PC_AA) { const auto& modes=catherine::kAntiAliasingModes; return int(std::find(std::begin(modes),std::end(modes),config.anti_aliasing)-std::begin(modes)); }
         if (field == PC_MOVIES) return config.movie_interpolation == -1 ? 4 : config.movie_interpolation == 0 ? 0 : config.movie_interpolation == 60 ? 1 : config.movie_interpolation == 120 ? 2 : 3;
         const unsigned draft = g_display_draft.load(std::memory_order_acquire);
-        if (field == PC_APPLY) return draft != 0;
-        if (draft && field == PC_MODE) return draft & 1;
+        if (field == PC_APPLY) return draft != 0 || catherine::graphics_settings_pending();
+        if (draft && field == PC_MODE) return draft & 3;
         if (draft && field == PC_RESOLUTION) {
-            const unsigned height = draft >> 2;
-            return draft & 1 ? 5 : height == 0 ? 0 : height == 720 ? 1 : height == 1080 ? 2 : height == 1440 ? 3 : 4;
+            const unsigned height = draft >> 3;
+            return (draft & 3) ? 5 : height == 0 ? 0 : height == 720 ? 1 : height == 1080 ? 2 : height == 1440 ? 3 : 4;
         }
-        if (field == PC_MODE && !g_pc_preview.load(std::memory_order_acquire)) return config.fullscreen;
+        if (field == PC_MODE && !g_pc_preview.load(std::memory_order_acquire)) return int(catherine::display_mode(config));
         if (field == PC_RESOLUTION && !g_pc_preview.load(std::memory_order_acquire))
             return config.fullscreen ? 5 : config.window_height == 0 ? 0 : config.window_height == 720 ? 1 : config.window_height == 1080 ? 2 : config.window_height == 1440 ? 3 : 4;
     }
@@ -731,6 +766,7 @@ static void toggle_saved_fullscreen(HWND window) {
     update_render_resolution(window);
     auto config = catherine::host_settings();
     config.fullscreen = g_fullscreen;
+    request_exclusive(config.fullscreen&&config.exclusive_fullscreen);
     if (!catherine::store_host_settings(config)) log_line("Could not write Catherine's fullscreen setting");
 }
 #endif
@@ -882,6 +918,12 @@ static LRESULT CALLBACK wndproc(HWND h, UINT msg, WPARAM w, LPARAM l) {
             if(unsigned(w)==120)return keyboard_binding(unsigned(l));
             if(unsigned(w)==121)return LRESULT(keyboard_binding_version());
             return config_setting(unsigned(w),int(l));
+        case kExclusiveFailure:
+            if(!g_pc_preview.load()&&g_exclusive_requested.load()){
+                auto config=catherine::host_settings();config.exclusive_fullscreen=false;request_exclusive(false);
+                if(!catherine::store_host_settings(config))CATHERINE_ERROR("Settings","Could not save borderless fallback after exclusive fullscreen was unavailable");
+            }
+            return 0;
         case kExitGame:
             PostMessageW(h, WM_CLOSE, 0, 0);
             return 0;
@@ -991,6 +1033,7 @@ static void window_thread(std::atomic<bool>* ready) {
         if (resize_window(g_window, config.window_height))
             g_window_height = config.window_height;
         if (fullscreen ? *fullscreen == '1' : config.fullscreen) toggle_fullscreen(g_window);
+        request_exclusive(g_fullscreen&&config.exclusive_fullscreen);
         g_display_ready = true;
         refresh_window_monitor(g_window, true);
     }

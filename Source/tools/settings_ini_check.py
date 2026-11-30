@@ -32,6 +32,7 @@ def main():
                  if (BUILD / name).is_file()}
     try:
         INI.write_text("[Catherine]\n")
+        check("graphics-live-draft")
         for value,expected in [(None,1),(0,0),(1,1),("true",1),("FALSE",0),(2,1),(-1,1),("bad",1)]:
             INI.write_text("[Catherine]\n"+("DistortionFilter="+str(value)+"\n" if value is not None else ""))
             check("distortion-filter-"+str(expected));assert load()["Catherine"].getboolean("DistortionFilter")==bool(expected)
@@ -99,6 +100,11 @@ def main():
             check("fullscreen-1" if enabled else "fullscreen-0")
             assert load()["Catherine"].getboolean("Fullscreen") == enabled
             check("fullscreen-1" if enabled else "fullscreen-0")
+        for value, enabled in [(None, False), ("invalid", False), ("false", False), ("0", False), ("true", True), ("TRUE", True), ("1", True)]:
+            INI.write_text("[Catherine]\nFullscreen=true\n"+("ExclusiveFullscreen="+value+"\n" if value is not None else ""))
+            check("exclusive-fullscreen-1" if enabled else "exclusive-fullscreen-0")
+            assert load()["Catherine"].getboolean("ExclusiveFullscreen")==enabled
+            check("exclusive-fullscreen-1" if enabled else "exclusive-fullscreen-0")
         for value, enabled in [(None, False), ("invalid", False), ("false", False), ("0", False), ("true", True), ("TRUE", True), ("1", True)]:
             INI.write_text("[Catherine]\n" + ("BlackBarUltrawide=" + value + "\n" if value is not None else ""))
             check("black-bars-1" if enabled else "black-bars-0")

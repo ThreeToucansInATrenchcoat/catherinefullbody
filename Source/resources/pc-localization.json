@@ -1215,6 +1215,294 @@
       "ja": "This version includes Japanese voices.",
       "zh-TW": "此版本包含日語語音。",
       "ko": "이 버전에는 일본어 음성이 포함되어 있습니다."
+    },
+    "Adv. Graphics": {
+      "fr": "Graph. avancés",
+      "de": "Erw. Grafik",
+      "it": "Grafica avanz.",
+      "es": "Gráficos avanz.",
+      "ja": "詳細グラフィック",
+      "zh-TW": "進階圖形",
+      "ko": "고급 그래픽"
+    },
+    "Borderless": {
+      "fr": "Sans bordure",
+      "de": "Randlos",
+      "it": "Senza bordi",
+      "es": "Sin bordes",
+      "ja": "ボーダーレス",
+      "zh-TW": "無邊框",
+      "ko": "테두리 없음"
+    },
+    "Exclusive Fullscreen": {
+      "fr": "Plein écran exclusif",
+      "de": "Exklusives Vollbild",
+      "it": "Schermo intero esclusivo",
+      "es": "Pantalla completa exclusiva",
+      "ja": "排他的フルスクリーン",
+      "zh-TW": "獨佔全螢幕",
+      "ko": "독점 전체 화면"
+    },
+    "Display Mode: Windowed, borderless or exclusive fullscreen.": {
+      "fr": "Affichage : fenêtre, sans bordure ou plein écran exclusif.",
+      "de": "Anzeigemodus: Fenster, randlos oder exklusives Vollbild.",
+      "it": "Modalità: finestra, senza bordi o schermo intero esclusivo.",
+      "es": "Modo: ventana, sin bordes o pantalla completa exclusiva.",
+      "ja": "表示モード：ウィンドウ、ボーダーレス、排他的フルスクリーン。",
+      "zh-TW": "顯示模式：視窗、無邊框或獨佔全螢幕。",
+      "ko": "화면 모드: 창, 테두리 없음 또는 독점 전체 화면."
+    },
+    "Exclusive takes over the display; Alt+Tab returns to desktop.": {
+      "fr": "Le mode exclusif contrôle l’écran. Alt+Tab affiche le bureau.",
+      "de": "Exklusiv nutzt den Bildschirm; Alt+Tab zeigt den Desktop.",
+      "it": "Esclusivo usa lo schermo; Alt+Tab torna al desktop.",
+      "es": "Exclusivo controla la pantalla; Alt+Tab vuelve al escritorio.",
+      "ja": "排他モードは画面を占有します。Alt+Tabでデスクトップに戻ります。",
+      "zh-TW": "獨佔模式會接管顯示器；Alt+Tab 返回桌面。",
+      "ko": "독점 모드는 화면을 점유합니다. Alt+Tab으로 바탕 화면으로 갑니다."
+    },
+    "VSync": {
+      "fr": "VSync",
+      "de": "VSync",
+      "it": "VSync",
+      "es": "VSync",
+      "ja": "VSync",
+      "zh-TW": "VSync",
+      "ko": "VSync"
+    },
+    "Internal Resolution": {
+      "fr": "Résolution interne",
+      "de": "Interne Auflösung",
+      "it": "Risoluzione interna",
+      "es": "Resolución interna",
+      "ja": "内部解像度",
+      "zh-TW": "內部解析度",
+      "ko": "내부 해상도"
+    },
+    "Shadow Resolution": {
+      "fr": "Résolution des ombres",
+      "de": "Schattenauflösung",
+      "it": "Risoluzione ombre",
+      "es": "Resolución de sombras",
+      "ja": "影の解像度",
+      "zh-TW": "陰影解析度",
+      "ko": "그림자 해상도"
+    },
+    "Shadow Filtering": {
+      "fr": "Filtrage des ombres",
+      "de": "Schattenfilterung",
+      "it": "Filtro ombre",
+      "es": "Filtrado de sombras",
+      "ja": "影のフィルタリング",
+      "zh-TW": "陰影過濾",
+      "ko": "그림자 필터링"
+    },
+    "Anisotropic Filtering": {
+      "fr": "Filtrage anisotrope",
+      "de": "Anisotrope Filterung",
+      "it": "Filtro anisotropico",
+      "es": "Filtrado anisotrópico",
+      "ja": "異方性フィルタリング",
+      "zh-TW": "非等向性過濾",
+      "ko": "이방성 필터링"
+    },
+    "Depth of Field Quality": {
+      "fr": "Qualité de profondeur de champ",
+      "de": "Tiefenschärfequalität",
+      "it": "Qualità profondità di campo",
+      "es": "Calidad de profundidad de campo",
+      "ja": "被写界深度の品質",
+      "zh-TW": "景深品質",
+      "ko": "피사계 심도 품질"
+    },
+    "Distortion Filter": {
+      "fr": "Filtre de distorsion",
+      "de": "Verzerrungsfilter",
+      "it": "Filtro distorsione",
+      "es": "Filtro de distorsión",
+      "ja": "歪みフィルター",
+      "zh-TW": "扭曲濾鏡",
+      "ko": "왜곡 필터"
+    },
+    "Supersampling": {
+      "fr": "Suréchantillonnage",
+      "de": "Supersampling",
+      "it": "Supersampling",
+      "es": "Supermuestreo",
+      "ja": "スーパーサンプリング",
+      "zh-TW": "超取樣",
+      "ko": "슈퍼샘플링"
+    },
+    "Original": {
+      "fr": "Original",
+      "de": "Original",
+      "it": "Originale",
+      "es": "Original",
+      "ja": "オリジナル",
+      "zh-TW": "原始",
+      "ko": "원본"
+    },
+    "Enhanced": {
+      "fr": "Amélioré",
+      "de": "Verbessert",
+      "it": "Migliorato",
+      "es": "Mejorado",
+      "ja": "強化",
+      "zh-TW": "強化",
+      "ko": "향상"
+    },
+    "Quarter": {
+      "fr": "Quart",
+      "de": "Viertel",
+      "it": "Un quarto",
+      "es": "Cuarto",
+      "ja": "4分の1",
+      "zh-TW": "四分之一",
+      "ko": "4분의 1"
+    },
+    "Half": {
+      "fr": "Moitié",
+      "de": "Halb",
+      "it": "Metà",
+      "es": "Mitad",
+      "ja": "半分",
+      "zh-TW": "一半",
+      "ko": "절반"
+    },
+    "Full": {
+      "fr": "Complète",
+      "de": "Voll",
+      "it": "Completa",
+      "es": "Completa",
+      "ja": "フル",
+      "zh-TW": "完整",
+      "ko": "전체"
+    },
+    "Confirm to apply changes, then choose whether to keep them.": {
+      "fr": "Confirmez pour appliquer, puis choisissez de conserver ou non.",
+      "de": "Bestätigen zum Anwenden, danach Behalten oder Verwerfen.",
+      "it": "Conferma per applicare, poi scegli se mantenere le modifiche.",
+      "es": "Confirma para aplicar y elige si conservar los cambios.",
+      "ja": "決定で変更を適用し、維持するか選択します。",
+      "zh-TW": "確認後套用變更，再選擇是否保留。",
+      "ko": "확인하여 적용한 뒤 변경 유지 여부를 선택합니다."
+    },
+    "Sets the maximum gameplay frame rate.": {
+      "fr": "Définit la fréquence maximale du jeu.",
+      "de": "Legt die maximale Bildrate im Spiel fest.",
+      "it": "Imposta il limite dei fotogrammi di gioco.",
+      "es": "Establece la tasa máxima de fotogramas.",
+      "ja": "ゲームの最大フレームレートを設定します。",
+      "zh-TW": "設定遊戲最高影格率。",
+      "ko": "게임의 최대 프레임률을 설정합니다."
+    },
+    "Selects windowed, borderless or exclusive fullscreen.": {
+      "fr": "Choisit fenêtre, sans bordure ou plein écran exclusif.",
+      "de": "Wählt Fenster, randloses oder exklusives Vollbild.",
+      "it": "Sceglie finestra, senza bordi o schermo intero esclusivo.",
+      "es": "Elige ventana, sin bordes o pantalla completa exclusiva.",
+      "ja": "ウィンドウ、ボーダーレス、排他フルスクリーンを選択。",
+      "zh-TW": "選擇視窗、無邊框或獨佔全螢幕。",
+      "ko": "창, 테두리 없음, 독점 전체 화면을 선택합니다."
+    },
+    "Sets the window resolution.": {
+      "fr": "Définit la résolution de la fenêtre.",
+      "de": "Legt die Fensterauflösung fest.",
+      "it": "Imposta la risoluzione della finestra.",
+      "es": "Establece la resolución de la ventana.",
+      "ja": "ウィンドウの解像度を設定します。",
+      "zh-TW": "設定視窗解析度。",
+      "ko": "창 해상도를 설정합니다."
+    },
+    "Smooths jagged edges on objects.": {
+      "fr": "Lisse les contours crénelés des objets.",
+      "de": "Glättet gezackte Objektkanten.",
+      "it": "Smussa i bordi seghettati degli oggetti.",
+      "es": "Suaviza los bordes dentados de los objetos.",
+      "ja": "オブジェクトの輪郭を滑らかにします。",
+      "zh-TW": "平滑物件邊緣的鋸齒。",
+      "ko": "물체의 거친 가장자리를 부드럽게 합니다."
+    },
+    "Synchronizes presentation to reduce screen tearing.": {
+      "fr": "Synchronise les images pour réduire les déchirures.",
+      "de": "Synchronisiert die Anzeige, um Bildrisse zu verringern.",
+      "it": "Sincronizza le immagini per ridurre lo strappo dello schermo.",
+      "es": "Sincroniza las imágenes para reducir los cortes de pantalla.",
+      "ja": "画面の同期によりティアリングを抑えます。",
+      "zh-TW": "同步顯示以減少畫面撕裂。",
+      "ko": "화면을 동기화하여 화면 찢어짐을 줄입니다."
+    },
+    "Adds frames to smooth cutscene videos; may cause artifacts.": {
+      "fr": "Fluidifie les vidéos, mais peut créer des défauts visuels.",
+      "de": "Glättet Videosequenzen; Bildfehler sind möglich.",
+      "it": "Rende i filmati più fluidi; può causare artefatti.",
+      "es": "Suaviza los vídeos; puede causar artefactos visuales.",
+      "ja": "動画を滑らかにしますが、映像が乱れる場合があります。",
+      "zh-TW": "補幀使影片更流暢，但可能出現影像瑕疵。",
+      "ko": "영상에 프레임을 추가합니다. 영상 왜곡이 생길 수 있습니다."
+    },
+    "Sets the resolution used to render the game.": {
+      "fr": "Définit la résolution de rendu du jeu.",
+      "de": "Legt die interne Renderauflösung fest.",
+      "it": "Imposta la risoluzione di rendering del gioco.",
+      "es": "Establece la resolución interna del juego.",
+      "ja": "ゲームの内部描画解像度を設定します。",
+      "zh-TW": "設定遊戲內部渲染解析度。",
+      "ko": "게임의 내부 렌더링 해상도를 설정합니다."
+    },
+    "Higher values make shadow edges more detailed.": {
+      "fr": "Les valeurs élevées rendent les ombres plus détaillées.",
+      "de": "Höhere Werte zeigen feinere Schattenkanten.",
+      "it": "Valori alti rendono i bordi delle ombre più dettagliati.",
+      "es": "Los valores altos muestran sombras más detalladas.",
+      "ja": "高い値ほど影の輪郭が精細になります。",
+      "zh-TW": "較高數值使陰影邊緣更細緻。",
+      "ko": "값이 높을수록 그림자 가장자리가 세밀해집니다."
+    },
+    "Enhanced filtering softens shadow edges.": {
+      "fr": "Le filtrage amélioré adoucit les bords des ombres.",
+      "de": "Verbesserte Filterung macht Schattenkanten weicher.",
+      "it": "Il filtro migliorato ammorbidisce i bordi delle ombre.",
+      "es": "El filtrado mejorado suaviza los bordes de las sombras.",
+      "ja": "強化フィルターで影の輪郭を柔らかくします。",
+      "zh-TW": "強化過濾使陰影邊緣更柔和。",
+      "ko": "향상된 필터링으로 그림자 가장자리를 부드럽게 합니다."
+    },
+    "Keeps textures clearer when viewed at an angle.": {
+      "fr": "Garde les textures nettes lorsqu’elles sont vues de biais.",
+      "de": "Hält Texturen aus schrägen Blickwinkeln schärfer.",
+      "it": "Mantiene nitide le texture viste in obliquo.",
+      "es": "Mantiene nítidas las texturas vistas en ángulo.",
+      "ja": "斜めから見たテクスチャを鮮明にします。",
+      "zh-TW": "讓斜角觀看的材質更清晰。",
+      "ko": "비스듬히 보이는 텍스처를 선명하게 유지합니다."
+    },
+    "Sets the resolution of the depth-of-field blur effect.": {
+      "fr": "Définit la résolution du flou de profondeur de champ.",
+      "de": "Legt die Auflösung der Tiefenunschärfe fest.",
+      "it": "Imposta la risoluzione della sfocatura di profondità.",
+      "es": "Establece la resolución del desenfoque de profundidad.",
+      "ja": "被写界深度のぼかし効果の解像度を設定します。",
+      "zh-TW": "設定景深模糊效果的解析度。",
+      "ko": "피사계 심도 흐림 효과의 해상도를 설정합니다."
+    },
+    "Toggles the nightmare edge distortion effect.": {
+      "fr": "Active ou désactive la distorsion des bords en cauchemar.",
+      "de": "Schaltet die Randverzerrung im Albtraum um.",
+      "it": "Attiva o disattiva la distorsione ai bordi negli incubi.",
+      "es": "Activa o desactiva la distorsión de bordes en las pesadillas.",
+      "ja": "悪夢での画面端の歪み効果を切り替えます。",
+      "zh-TW": "切換惡夢場景的畫面邊緣扭曲效果。",
+      "ko": "악몽 화면 가장자리의 왜곡 효과를 켜거나 끕니다."
+    },
+    "Renders twice the width and height, then downsamples.": {
+      "fr": "Double largeur et hauteur, puis réduit l’image.",
+      "de": "Rendert doppelte Breite und Höhe und verkleinert das Bild.",
+      "it": "Raddoppia larghezza e altezza, poi riduce l’immagine.",
+      "es": "Renderiza al doble de ancho y alto y reduce la imagen.",
+      "ja": "縦横2倍で描画し、縮小して表示します。",
+      "zh-TW": "以兩倍寬高渲染後縮小顯示。",
+      "ko": "가로와 세로를 두 배로 렌더링한 뒤 축소합니다."
     }
   }
 }

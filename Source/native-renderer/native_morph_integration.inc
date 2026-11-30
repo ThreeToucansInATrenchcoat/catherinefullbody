@@ -97,6 +97,7 @@ bool try_native_morph(VkCommandBuffer cb,const ShaderInfo& cs,uint32_t x,uint32_
         if(!bounded_skin_floats(source_upload.ptr+uint64_t(i)*16,7)||!bounded_skin_floats(base+uint64_t(i)*base_stride,7))return false;
     const bool identity=zero&&native_morph_identity_base(base,count,base_stride);
     std::shared_ptr<std::vector<uint8_t>> expected;
+#ifndef CATHERINE_COMPAT_CPU
     if(native_morph_verify()) {
         const uint64_t bytes=existing==g_regions.end()?size:existing->second.size;
         const auto* initial=existing==g_regions.end()?destination:existing->second.up.ptr;
@@ -106,6 +107,7 @@ bool try_native_morph(VkCommandBuffer cb,const ShaderInfo& cs,uint32_t x,uint32_
                       separate?reinterpret_cast<const float*>(base):reinterpret_cast<const float*>(expected->data()),
                       reinterpret_cast<float*>(expected->data()),count,weight,stride/4,base_stride/4);
     }
+#endif
     // No fallible preparation follows this point. This retains the exact before
     // snapshot and all partial-write/fence semantics of the original shader path.
     Upload output{};Region* region=nullptr;

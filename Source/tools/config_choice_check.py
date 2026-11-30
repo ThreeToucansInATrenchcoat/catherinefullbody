@@ -68,12 +68,22 @@ def main():
    game=probe.m.q(probe.m.q(0x7000cc9f60))
    def selection():return (u32(config_address+12),u32(menu()+16))
    original=(u32(game+0x9b58),u32(game+0x9b5c));initial=selection()
+   for _ in range(5):
+    if tab()==2:break
+    pointer(900,100,True);time.sleep(.5)
+   assert tab()==2,'Control page'
+   initial=selection()
    for x in (775,920,1060,1190,1330):
-    pointer(x,515);assert selection()==initial,('hover moved brush',x,selection(),initial)
+    pointer(x,633);assert selection()==initial,('hover moved brush',x,selection(),initial)
    capture('button-prompts-hover-ps5')
    for i,x in enumerate((775,920,1060,1190,1330)):
-    pointer(x,515,True);assert u32(preference)==i,('prompt click',i,u32(preference))
-   pointer(840,515,True);assert u32(preference)==4,'slash activated an option'
+    pointer(x,633,True);assert u32(preference)==i,('prompt click',i,u32(preference))
+   pointer(850,633,True);assert u32(preference)==4,'slash activated an option'
+   for _ in range(5):
+    if tab()==0:break
+    pointer(900,100,True);time.sleep(.5)
+   assert tab()==0,'Game page'
+   initial=selection()
    for x,y in ((435,300),(700,440)):
     pointer(x,y);assert selection()==initial
     pointer(x,y,True);assert (u32(game+0x9b58),u32(game+0x9b5c))==original

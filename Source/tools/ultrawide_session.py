@@ -47,7 +47,7 @@ def snap():
  result={'pid':proc.pid,'loader':probe.status()}
  try:
   address=sym(' catherine_config_pc ');menu=probe.q(address)
-  if menu:result['config']={'menu':hex(menu),'mode':u32(menu+4),'tab':u32(menu+8),'phase':u32(menu+12),'native_row':u32(menu+16),'selected_tab':u32(address+12),'row':u32(address+16),'scroll':u32(address+20)}
+  if menu:result['config']={'menu':hex(menu),'mode':u32(menu+4),'tab':u32(menu+8),'phase':u32(menu+12),'native_row':u32(menu+16),'selected_tab':u32(address+12),'row':u32(address+16),'scroll':u32(address+20),'player':u32(address+48),'device_open':u32(address+52),'device_row':u32(address+56)}
  except Exception:pass
  try:
   address=sym(' catherine_bindings_ui ')
@@ -182,7 +182,7 @@ try:
    elif op=='skip_startup':
     end=time.monotonic()+100
     while time.monotonic()<end and not probe.q(sym(' catherine_piano_mouse.0 ')):
-     key(32,.08);time.sleep(.15)
+     key(int(request.get('key',32)),.08);time.sleep(.15)
     time.sleep(2)
     if u32(sym(' catherine_piano_mouse.5 '))==0xb2:key(16);time.sleep(1)
    elif op=='capture':emit({'capture':capture(request['label'])});continue

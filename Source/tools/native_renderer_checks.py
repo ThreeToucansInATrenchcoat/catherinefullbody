@@ -7,6 +7,7 @@ import subprocess
 ROOT = Path(__file__).resolve().parents[2]
 parser = argparse.ArgumentParser()
 parser.add_argument('--gpu', action='store_true')
+parser.add_argument('--compatible', action='store_true')
 args = parser.parse_args()
 manifest = json.loads((ROOT/'Source/build-manifest.json').read_text())
 recipe = next(u['command'] for u in manifest['units'] if u['id'] == 182)
@@ -16,12 +17,14 @@ out = ROOT/'Build/native-renderer-checks'
 out.mkdir(parents=True, exist_ok=True)
 names = ['validate_shadow_quality', 'validate_state_values', 'validate_layout_memo', 'validate_packed_layout', 'validate_palette_upload_cache',
          'validate_uniform_shapes', 'validate_record_scope', 'validate_force_snapshot']
+if args.compatible:names+=['validate_compat_simd']
 if args.gpu:
     names += ['validate_kernel', 'validate_morph_kernel']
 for name in names:
     exe = out/(name+'.exe')
-    command = [manifest['linker'], '-std=c++20', '-O2', '-march=x86-64-v3',
-               '-ffp-contract=off', '-fms-runtime-lib=static', '-DNOMINMAX',
+    cpu=['-march=x86-64-v2','-mavx','-mno-avx2','-mno-fma','-DCATHERINE_COMPAT_CPU=1']if args.compatible else ['-march=x86-64-v3']
+    command = [manifest['linker'], '-std=c++20', '-O2', *cpu,
+               '-ffp-contract=off', '-fms-runtime-lib=static', '-DNOMINMAX','-D_CRT_SECURE_NO_WARNINGS',
                '-I'+str(ROOT/'Source/native-renderer'), *includes,
                '-ivfsoverlay', str(ROOT/'Source/native-renderer/selected-vfs.json'),
                str(source/(name+'.cpp')), '-o', str(exe)]

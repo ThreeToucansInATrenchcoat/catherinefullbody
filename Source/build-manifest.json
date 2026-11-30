@@ -52,7 +52,8 @@
         "C:/catherine/recomp/Source/imports/reference/runtime/simd_fp.h",
         "C:/catherine/recomp/Source/imports/timing-audit/performance-2026-11-16/guest-lookup-cache/host.c",
         "C:/catherine/recomp/Source/native-renderer/release.profdata",
-        "C:/catherine/recomp/Source/native-renderer/selected-vfs.json"
+        "C:/catherine/recomp/Source/native-renderer/selected-vfs.json",
+        "C:/catherine/recomp/Source/platform/error_log.h"
       ]
     },
     {
@@ -145,7 +146,8 @@
         "C:/catherine/recomp/Source/imports/timing-audit/pub-geometry-repair-2026-11-19-1795084156536071500/win_launch_geometry_repair.c",
         "C:/catherine/recomp/Source/native-renderer/release.profdata",
         "C:/catherine/recomp/Source/native-renderer/selected-vfs.json",
-        "C:/catherine/recomp/Source/imports/base/guest-timing/include/asset_pack_priority.h"
+        "C:/catherine/recomp/Source/imports/base/guest-timing/include/asset_pack_priority.h",
+        "C:/catherine/recomp/Source/platform/error_log.h"
       ]
     },
     {
@@ -7834,7 +7836,8 @@
         "C:/catherine/recomp/Source/imports/graphics/src/platform.h",
         "C:/catherine/recomp/Source/imports/timing-audit/vulkan-engine-native-depth-clear-2026-11-18/adapter_native_depth_clear.cpp",
         "C:/catherine/recomp/Source/native-renderer/release.profdata",
-        "C:/catherine/recomp/Source/native-renderer/selected-vfs.json"
+        "C:/catherine/recomp/Source/native-renderer/selected-vfs.json",
+        "C:/catherine/recomp/Source/platform/error_log.h"
       ]
     },
     {
@@ -8303,7 +8306,8 @@
         "C:/catherine/recomp/Source/native-renderer/selected-vfs.json",
         "C:/catherine/recomp/Source/native-renderer/native_immutable_layout.h",
         "C:/catherine/recomp/Source/native-renderer/native_packed_pool.h",
-        "C:/catherine/recomp/Source/native-renderer/native_small_bindings.h"
+        "C:/catherine/recomp/Source/native-renderer/native_small_bindings.h",
+        "C:/catherine/recomp/Source/native-renderer/compat_cpu_options.h"
       ]
     },
     {
@@ -8666,7 +8670,8 @@
         "C:/catherine/recomp/Source/native-renderer/release.profdata",
         "C:/catherine/recomp/Source/native-renderer/selected-vfs.json",
         "C:/catherine/recomp/Source/native-renderer/native_immutable_layout.h",
-        "C:/catherine/recomp/Source/native-renderer/native_small_bindings.h"
+        "C:/catherine/recomp/Source/native-renderer/native_small_bindings.h",
+        "C:/catherine/recomp/Source/native-renderer/compat_cpu_options.h"
       ]
     },
     {
@@ -8826,7 +8831,8 @@
         "C:/catherine/recomp/Source/native-renderer/shadow_quality.h",
         "C:/catherine/recomp/Source/native-renderer/ultrawide_layout.h",
         "C:/catherine/recomp/Source/native-renderer/ultrawide_ui_raster.inc",
-        "C:/catherine/recomp/Source/native-renderer/screen_effect_quality.h"
+        "C:/catherine/recomp/Source/native-renderer/screen_effect_quality.h",
+        "C:/catherine/recomp/Source/native-renderer/compat_cpu_options.h"
       ]
     },
     {
@@ -9252,7 +9258,8 @@
         "C:/catherine/recomp/Source/native-renderer/selected-vfs.json",
         "C:/catherine/recomp/Source/native-renderer/native_immutable_layout.h",
         "C:/catherine/recomp/Source/native-renderer/screen_effect_quality.h",
-        "C:/catherine/recomp/Source/imports/base/guest-timing/include/catherine_refresh.h"
+        "C:/catherine/recomp/Source/imports/base/guest-timing/include/catherine_refresh.h",
+        "C:/catherine/recomp/Source/platform/error_log.h"
       ]
     },
     {
@@ -9756,7 +9763,8 @@
         "C:/catherine/recomp/Source/native-renderer/selected-vfs.json",
         "C:/catherine/recomp/Source/native-renderer/native_immutable_layout.h",
         "C:/catherine/recomp/Source/imports/graphics/src/nvn/shadow_filter_spirv.h",
-        "C:/catherine/recomp/Source/imports/base/guest-timing/include/catherine_settings_win.h"
+        "C:/catherine/recomp/Source/imports/base/guest-timing/include/catherine_settings_win.h",
+        "C:/catherine/recomp/Source/platform/error_log.h"
       ]
     },
     {
@@ -10432,7 +10440,8 @@
         "C:/catherine/recomp/Source/imports/graphics/src/platform.h",
         "C:/catherine/recomp/Source/imports/graphics/src/vk_bridge.h",
         "C:/catherine/recomp/Source/native-renderer/release.profdata",
-        "C:/catherine/recomp/Source/native-renderer/selected-vfs.json"
+        "C:/catherine/recomp/Source/native-renderer/selected-vfs.json",
+        "C:/catherine/recomp/Source/platform/error_log.h"
       ]
     },
     {
@@ -11039,7 +11048,10 @@
         "C:/catherine/recomp/Source/native-renderer/selected-vfs.json",
         "C:/catherine/recomp/Source/native-renderer/native_immutable_layout.h",
         "C:/catherine/recomp/Source/imports/base/guest-timing/include/catherine_refresh.h",
-        "C:/catherine/recomp/Source/native-renderer/ultrawide_layout.h"
+        "C:/catherine/recomp/Source/native-renderer/ultrawide_layout.h",
+        "C:/catherine/recomp/Source/platform/error_log.h",
+        "C:/catherine/recomp/Source/native-renderer/fullscreen_exclusive.h",
+        "C:/catherine/recomp/Source/platform/fullscreen_mode.h"
       ]
     },
     {
@@ -11239,7 +11251,8 @@
         "C:/catherine/recomp/Source/native-renderer/native_morph_spirv.h",
         "C:/catherine/recomp/Source/native-renderer/native_morph_integration.inc",
         "C:/catherine/recomp/Source/native-renderer/native_palette_upload_cache.h",
-        "C:/catherine/recomp/Source/native-renderer/native_immutable_layout.h"
+        "C:/catherine/recomp/Source/native-renderer/native_immutable_layout.h",
+        "C:/catherine/recomp/Source/native-renderer/compat_cpu_options.h"
       ]
     },
     {
@@ -11391,7 +11404,10 @@
         "C:/catherine/recomp/Source/imports/base/guest-timing/include/asian_language_index.h",
         "C:/catherine/recomp/Source/imports/base/guest-timing/include/asian_embedded_text.h",
         "C:/catherine/recomp/Source/imports/base/guest-timing/include/asian_menu_captions.h",
-        "C:/catherine/recomp/Source/imports/graphics/src/menu_navigation_policy.h"
+        "C:/catherine/recomp/Source/imports/graphics/src/menu_navigation_policy.h",
+        "C:/catherine/recomp/Source/platform/fullscreen_mode.h",
+        "C:/catherine/recomp/Source/platform/error_log.h",
+        "C:/catherine/recomp/Source/imports/base/guest-timing/include/graphics_menu_settings.h"
       ]
     },
     {
@@ -13483,7 +13499,9 @@
         "C:/catherine/recomp/Source/imports/graphics/src/game.cpp",
         "C:/catherine/recomp/Source/imports/graphics/src/platform.h",
         "C:/catherine/recomp/Source/native-renderer/release.profdata",
-        "C:/catherine/recomp/Source/native-renderer/selected-vfs.json"
+        "C:/catherine/recomp/Source/native-renderer/selected-vfs.json",
+        "C:/catherine/recomp/Source/platform/error_log.h",
+        "C:/catherine/recomp/Source/platform/error_log_impl.h"
       ]
     },
     {

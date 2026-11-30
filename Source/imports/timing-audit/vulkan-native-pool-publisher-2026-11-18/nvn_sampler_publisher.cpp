@@ -34,7 +34,8 @@ VkSamplerAddressMode vk_wrap(uint32_t w) {  // NVN: 0 clamp, 1 repeat, 2 mirror 
 
 // ---- samplers -------------------------------------------------------------------------------------------------------
 namespace {
-using SamplerCacheKey=ByteKey<sizeof(SamplerInfo)+1>;
+using SamplerCacheKey=ByteKey<sizeof(SamplerInfo)+1+2*sizeof(int)>;
+void quality_key(SamplerCacheKey& key){const int values[]={catherine::requested_anisotropic_filtering(),catherine::requested_anisotropic_filtering_level()};std::memcpy(key.b+sizeof(SamplerInfo)+1,values,sizeof values);}
 auto& sampler_cache() {static std::unordered_map<SamplerCacheKey,VkSampler,ByteKeyHash> cache;return cache;}
 }
 
@@ -54,11 +55,12 @@ void sampler_quality(VkSamplerCreateInfo& ci,const SamplerInfo& source,bool shad
 VkSampler sampler_for(const SamplerInfo& s, bool shadow) {
     // Asked per texture binding of every draw: the key is the state's bytes and the flag (what the std::string key
     // of before held, compared the same way), hashed; no allocation on a hit.
-    using Key = ByteKey<sizeof(SamplerInfo) + 1>;
+    using Key = SamplerCacheKey;
     auto& cache=sampler_cache();
     Key key;
     std::memcpy(key.b, &s, sizeof s);
     key.b[sizeof s] = shadow ? '1' : '0';
+    quality_key(key);
     auto& v = cache[key];
     if (v) return v;
     VkSamplerCreateInfo ci{VK_STRUCTURE_TYPE_SAMPLER_CREATE_INFO};
@@ -128,7 +130,7 @@ VkSampler sampler_for_published(const native_pools::SamplerPlan& plan,bool shado
     ++native_pools::census.sampler_uses;
     // Same cache as the old entry: no duplicate sampler owners or changed identity.
     // The key and every Vulkan creation field were compiled at registration.
-    SamplerCacheKey key;std::memcpy(key.b,plan.keys[index].data(),sizeof key.b);auto& v=sampler_cache()[key];
+    SamplerCacheKey key;std::memcpy(key.b,plan.keys[index].data(),sizeof(SamplerInfo)+1);quality_key(key);auto& v=sampler_cache()[key];
     if(!v){sampler_quality(ci,plan.source,shadow);p_vkCreateSampler(vk_device(),&ci,nullptr,&v);}return v;
 }
 

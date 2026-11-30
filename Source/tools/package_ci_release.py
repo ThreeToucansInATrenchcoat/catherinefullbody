@@ -6,12 +6,17 @@ from release_package_layout import COMMON_FILES,WINDOWS_FILES,RUNTIME_ARTWORK,va
 root=Path(__file__).resolve().parents[2];build=root/'Build'
 version=os.environ.get('RELEASE_VERSION','development').removeprefix('v')
 platform='Windows'if sys.platform=='win32'else'Linux'
+variant=os.environ.get('BUILD_VARIANT','standard')
+assert variant in ('standard','compatible')
+compatible=variant=='compatible'
+assert not compatible or platform=='Windows','AVX compatibility packaging is Windows-only'
 exe='Catherine.exe'if platform=='Windows'else'catherine'
+source_exe='Catherine-compatible.exe'if compatible else exe
 with tempfile.TemporaryDirectory(prefix='release-stage-',dir=build)as folder:
     stage=Path(folder);assert stage.resolve().parent==build.resolve()
     def copy(source,name):
         target=stage/name;target.parent.mkdir(parents=True,exist_ok=True);shutil.copy2(source,target)
-    copy(build/exe,exe);copy(root/'recomplauncher.json','recomplauncher.json')
+    copy(build/source_exe,exe);copy(root/'recomplauncher.json','recomplauncher.json')
     for name in COMMON_FILES:
         if name not in ('recomplauncher.json','ASSET-TOOLS-LICENSES.txt'):copy(root/'Source/resources'/name,name)
     for name in RUNTIME_ARTWORK:copy(root/'Source'/name,name)
@@ -36,7 +41,8 @@ with tempfile.TemporaryDirectory(prefix='release-stage-',dir=build)as folder:
         (stage/'ffmpeg-runtime/README.txt').write_text('FFmpeg is dynamically linked under the GNU LGPL v2.1 or later.\nThe corresponding source archive and build script are included here.\nhttps://ffmpeg.org/\n',encoding='utf-8')
     names=validate_layout(stage,root,platform)
     out=build/'release';out.mkdir(exist_ok=True)
-    base=f'Catherine-Full-Body-PC-{version}-{platform}-x86_64'
+    variant_suffix='-AVX'if compatible else ''
+    base=f'Catherine-Full-Body-PC-{version}-{platform}{variant_suffix}-x86_64'
     if platform=='Windows':
         package=out/(base+'.zip')
         with zipfile.ZipFile(package,'w',zipfile.ZIP_DEFLATED,compresslevel=6)as z:
@@ -52,6 +58,8 @@ with tempfile.TemporaryDirectory(prefix='release-stage-',dir=build)as folder:
             assert tar.getmember('catherine').mode&0o111
     digest=hashlib.file_digest(package.open('rb'),'sha256').hexdigest()
     package.with_name(package.name+'.sha256').write_text(digest+'  '+package.name+'\n')
-    report=dict(version=version,commit=subprocess.check_output(['git','rev-parse','HEAD'],cwd=root,text=True).strip(),platform=platform,package=package.name,sha256=digest,runtime_only=True,files=names)
-    (build/f'package-{platform.lower()}-verified.json').write_text(json.dumps(report,indent=2))
+    report=dict(version=version,commit=subprocess.check_output(['git','rev-parse','HEAD'],cwd=root,text=True).strip(),platform=platform,variant=variant,package=package.name,sha256=digest,exe_sha256=hashlib.file_digest((stage/exe).open('rb'),'sha256').hexdigest(),runtime_only=True,files=names)
+    if compatible:report.update(cpu_baseline='x86-64-v2 + AVX',requires_avx=True,requires_avx2=False,requires_fma=False,cpu_tuning='generic')
+    report_suffix='-avx'if compatible else ''
+    (build/f'package-{platform.lower()}{report_suffix}-verified.json').write_text(json.dumps(report,indent=2))
     print(package,flush=True)

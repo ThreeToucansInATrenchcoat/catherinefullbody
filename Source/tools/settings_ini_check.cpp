@@ -1,5 +1,6 @@
 #include "catherine_settings_win.h"
 #include "config_pc_host.h"
+#include "graphics_menu_settings.h"
 #include "catherine_shadow_quality.h"
 #include "catherine_refresh_policy.h"
 #include "catherine_refresh.h"
@@ -46,6 +47,36 @@ int main(int argc, char** argv) {
     if(mode.rfind("asian-profile-",0)==0)fixture_romfs_size=12973168572ull;
     auto s = host_settings();
     auto game = native_fixture();
+    if(mode=="graphics-live-draft") {
+        const auto original=active_graphics_settings();const auto version=graphics_settings_version();
+        const auto path=std::filesystem::current_path()/"catherine-settings.ini";
+        const auto bytes=[](const auto& path){std::ifstream f(path);return std::string(std::istreambuf_iterator<char>(f),{});};
+        const auto previous_file=bytes(path);
+        begin_config_settings();
+        for(auto [field,choice]:{std::pair{PC_VSYNC,1},std::pair{PC_INTERNAL_RESOLUTION,3},std::pair{PC_SHADOW_RESOLUTION,1},
+                std::pair{PC_SHADOW_FILTERING,0},std::pair{PC_ANISOTROPIC_FILTERING,3},std::pair{PC_DOF_QUALITY,2},
+                std::pair{PC_DISTORTION_FILTER,0},std::pair{PC_SUPERSAMPLING,1}})assert(graphics_menu_setting(field,100+choice));
+        auto draft=host_settings();draft.anti_aliasing=3;draft.movie_interpolation=120;assert(store_host_settings(draft));
+        assert(graphics_settings_pending()&&same_graphics_settings(active_graphics_settings(),original));
+        assert(graphics_settings_version()==version&&bytes(path)==previous_file);
+        assert(!save_config_settings()&&bytes(path)==previous_file);
+        apply_graphics_settings();assert(!graphics_settings_pending()&&same_graphics_settings(active_graphics_settings(),draft));
+        assert(graphics_settings_version()>version&&requested_post_anti_aliasing()==2);
+        assert(catherine_requested_movie_interpolation()==120&&catherine_shadow_resolution_setting()==2048);
+        assert(!requested_shadow_filtering()&&!requested_distortion_filter()&&requested_supersampling());
+        assert(catherine_depth_of_field_scale()==50&&requested_anisotropic_filtering_level()==4);
+        assert(requested_presentation_settings()&1);assert(bytes(path)==previous_file);
+        restore_graphics_settings(original);assert(same_graphics_settings(host_settings(),original));
+        assert(same_graphics_settings(active_graphics_settings(),original)&&bytes(path)==previous_file);
+        assert(store_host_settings(draft));apply_graphics_settings();assert(save_config_settings());assert(end_config_settings());
+        assert(same_graphics_settings(active_graphics_settings(),draft));
+        const auto saved_file=bytes(path);
+        begin_config_settings();auto changed=draft;changed.supersampling=false;changed.distortion_filter=true;changed.shadow_filtering=true;
+        assert(store_host_settings(changed));apply_graphics_settings();assert(end_config_settings());
+        assert(same_graphics_settings(host_settings(),draft)&&same_graphics_settings(active_graphics_settings(),draft));
+        assert(bytes(path)==saved_file);
+        std::cout<<"PASS all graphics draft/apply/revert/save/discard and renderer getters"<<std::endl;return 0;
+    }
     if(mode.rfind("asian-profile-",0)==0) {
         const bool korean=mode=="asian-profile-ko";
         const int original=korean?7:6;
@@ -99,7 +130,8 @@ int main(int argc, char** argv) {
         assert(s.anisotropic_filtering==expected_mode && s.anisotropic_filtering_level==expected_level);
         assert(requested_anisotropic_filtering()==expected_mode && requested_anisotropic_filtering_level()==expected_level);
         begin_config_settings();s.anisotropic_filtering=2;s.anisotropic_filtering_level=4;assert(store_host_settings(s));
-        assert(requested_anisotropic_filtering()==2 && requested_anisotropic_filtering_level()==4);
+        assert(requested_anisotropic_filtering()==expected_mode && requested_anisotropic_filtering_level()==expected_level);
+        apply_graphics_settings();assert(requested_anisotropic_filtering()==2 && requested_anisotropic_filtering_level()==4);
         assert(end_config_settings());
         assert(requested_anisotropic_filtering()==expected_mode && requested_anisotropic_filtering_level()==expected_level);
         return 0;
@@ -108,7 +140,8 @@ int main(int argc, char** argv) {
         assert(requested_anti_aliasing()==anti_aliasing_samples(expected));
         assert(requested_post_anti_aliasing()==(expected==1?1:(expected==3||expected==16)?2:0));
         begin_config_settings();s.anti_aliasing=16;assert(store_host_settings(s));
-        assert(requested_anti_aliasing()==8 && requested_post_anti_aliasing()==2);
+        assert(requested_anti_aliasing()==anti_aliasing_samples(expected));
+        apply_graphics_settings();assert(requested_anti_aliasing()==8 && requested_post_anti_aliasing()==2);
         assert(end_config_settings());assert(host_settings().anti_aliasing==expected);
         s.anti_aliasing=7;assert(!store_host_settings(s));return 0;
     } else if(mode=="japanese-profile") {
@@ -197,6 +230,15 @@ int main(int argc, char** argv) {
         catherine_ui_canvas_set(CATHERINE_UI_ARCADE, 0);
         assert(!catherine_ui_canvas_arcade() && !catherine_ui_canvas_centered());
         return 0;
+    }
+    if (mode == "exclusive-fullscreen-0" || mode == "exclusive-fullscreen-1") {
+        assert(HostSettings{}.fullscreen && !HostSettings{}.exclusive_fullscreen);
+        const bool expected=mode.back()=='1';assert(s.fullscreen && s.exclusive_fullscreen==expected);
+        assert(display_mode(s)==(expected?2u:1u));
+        begin_config_settings();auto changed=s;changed.exclusive_fullscreen=!expected;
+        assert(store_host_settings(changed));assert(end_config_settings());
+        assert(host_settings().exclusive_fullscreen==expected);
+        assert(store_host_settings(s));return 0;
     }
     if (mode == "fullscreen-0" || mode == "fullscreen-1") {
         assert(HostSettings{}.fullscreen);

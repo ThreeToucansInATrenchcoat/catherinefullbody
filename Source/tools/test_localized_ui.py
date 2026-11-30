@@ -50,7 +50,7 @@ class Session:
    self.point(300,650,True);self.send('wait',seconds=1.5)
   for unused in range(8):
    if self.state.get('config',{}).get('tab')==target:return
-   self.point(800,100,True);self.send('wait',seconds=.8)
+   self.point(900,100,True);self.send('wait',seconds=.8)
   raise AssertionError(('tab',target,self.state))
  def answer(self,yes):
   for unused in range(15):
@@ -77,7 +77,7 @@ class Session:
      if page==1:
       texts=v['state']['config']['pc_text'];assert texts['0']==self.translated('Frame-rate Limit'),texts
      if page==2:
-      self.point(400,790,True);self.send('wait',seconds=.6)
+      self.point(400,822,True);self.send('wait',seconds=.6)
       assert self.state.get('bindings_ui',[0])[0],self.state
       self.cap('bindings-top'+aspect)
       self.point(950,820,True);self.point(1810,820,True);self.cap('bindings-bottom'+aspect)

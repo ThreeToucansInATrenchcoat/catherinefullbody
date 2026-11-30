@@ -33,6 +33,7 @@
 #include "catherine_refresh.h"
 #include "window_area_title.h"
 #include "config_pc_host.h"
+#include "graphics_menu_settings.h"
 #include "controller_tutorial_audio.h"
 #include "pc_live_language_assets.h"
 #include "controller_prompt_policy.h"
@@ -50,10 +51,12 @@ std::atomic<uint64_t> presented_frames{0};
 struct WindowMode {
     bool fullscreen;
     int height;
+    bool exclusive=false;
     bool operator==(const WindowMode&) const=default;
 };
 struct WindowPreview {
     WindowMode original,requested;
+    catherine::HostSettings original_graphics;
     uint64_t deadline,generation=0;
     int state=1;
 };
@@ -166,8 +169,8 @@ uint64_t request_window_resolution(catherine::HostDisplay display,WindowMode mod
 }
 
 bool set_window_mode(WindowMode mode,uint64_t& generation) {
-    if (mode.fullscreen!=active_mode.fullscreen &&
-        SDL_SetWindowFullscreen(window,mode.fullscreen?SDL_WINDOW_FULLSCREEN_DESKTOP:0)!=0) return false;
+    if ((mode.fullscreen!=active_mode.fullscreen || mode.exclusive!=active_mode.exclusive) &&
+        SDL_SetWindowFullscreen(window,mode.fullscreen?(mode.exclusive?SDL_WINDOW_FULLSCREEN:SDL_WINDOW_FULLSCREEN_DESKTOP):0)!=0) return false;
     if (!mode.fullscreen) {
         const auto client=window_client_size(SDL_GetWindowDisplayIndex(window),mode.height);
         SDL_SetWindowSize(window,client.width,client.height);
@@ -197,10 +200,13 @@ int window_setting(unsigned field,int change,catherine::HostSettings config) {
     const WindowMode selected=draft_mode.value_or(active_mode);
     switch (field) {
     case PC_DISCARD_DRAFT: draft_mode.reset();return 1;
-    case PC_MODE:
-        if (!change) return selected.fullscreen;
-        draft_mode=WindowMode{!selected.fullscreen,selected.height};
+    case PC_MODE: {
+        const unsigned current=selected.fullscreen?(selected.exclusive?2u:1u):0u;
+        if(!change)return int(current);
+        const unsigned next=change>=100?unsigned(std::clamp(change-100,0,2)):(current+3+(change<0?-1:1))%3;
+        draft_mode=WindowMode{next!=0,selected.height,next==2};
         return 1;
+    }
     case PC_RESOLUTION: {
         if (selected.fullscreen) return change?0:5;
         int index=(std::find(std::begin(window_heights),std::end(window_heights),selected.height)-std::begin(window_heights))%5;
@@ -210,10 +216,11 @@ int window_setting(unsigned field,int change,catherine::HostSettings config) {
         return 1;
     }
     case PC_APPLY:
-        if (!change) return selected!=active_mode;
+        if (!change) return selected!=active_mode || catherine::graphics_settings_pending();
         if (preview) return 0;
-        if (selected==active_mode) return 1;
-        preview=WindowPreview{active_mode,selected,SDL_GetTicks64()+15000};
+        if (selected==active_mode && !catherine::graphics_settings_pending()) return 1;
+        preview=WindowPreview{active_mode,selected,catherine::active_graphics_settings(),SDL_GetTicks64()+15000};
+        catherine::apply_graphics_settings();
         draft_mode.reset();
         return 1;
     default: break;
@@ -227,10 +234,11 @@ int window_setting(unsigned field,int change,catherine::HostSettings config) {
     bool saved=false;
     if (field==PC_KEEP && ready) {
         config.fullscreen=preview->requested.fullscreen;
+        config.exclusive_fullscreen=preview->requested.exclusive;
         config.window_height=preview->requested.height;
         saved=catherine::store_host_settings(config);
     }
-    if (!saved) queued_mode=preview->original;
+    if (!saved) {catherine::restore_graphics_settings(preview->original_graphics);queued_mode=preview->original;}
     preview.reset();
     return saved || field==PC_REVERT;
 }
@@ -465,7 +473,7 @@ extern "C" int catherine_linux_run(int (*guest)()) {
     const int position=SDL_WINDOWPOS_CENTERED_DISPLAY(display);
     window=SDL_CreateWindow(nx::game::kInfo.title,position,position,
         client.width,client.height,SDL_WINDOW_VULKAN|SDL_WINDOW_ALLOW_HIGHDPI|SDL_WINDOW_RESIZABLE|
-        (hidden?SDL_WINDOW_HIDDEN:fullscreen?SDL_WINDOW_FULLSCREEN_DESKTOP:SDL_WINDOW_SHOWN));
+        (hidden?SDL_WINDOW_HIDDEN:fullscreen?(config.exclusive_fullscreen?SDL_WINDOW_FULLSCREEN:SDL_WINDOW_FULLSCREEN_DESKTOP):SDL_WINDOW_SHOWN));
     if (!window) {
         std::fprintf(stderr,"SDL Vulkan window creation failed: %s\n",SDL_GetError());
         SDL_Quit();
@@ -483,7 +491,7 @@ extern "C" int catherine_linux_run(int (*guest)()) {
         SDL_Quit();
         return 2;
     }
-    active_mode={fullscreen,config.window_height};
+    active_mode={fullscreen,config.window_height,fullscreen&&config.exclusive_fullscreen};
     if (!hidden && !fullscreen) center_window(display);
     bool centered_after_show=hidden || fullscreen;
     const int initial_display=SDL_GetWindowDisplayIndex(window);
@@ -613,7 +621,7 @@ extern "C" int catherine_linux_run(int (*guest)()) {
                     if (preview) continue;
                     auto settings=catherine::host_settings();
                     uint64_t generation=0;
-                    const WindowMode requested{!active_mode.fullscreen,active_mode.height};
+                    const WindowMode requested{!active_mode.fullscreen,active_mode.height,!active_mode.fullscreen&&settings.exclusive_fullscreen};
                     if (set_window_mode(requested,generation)) {
                         settings.fullscreen=requested.fullscreen;
                         catherine::store_host_settings(settings);
@@ -885,6 +893,7 @@ extern "C" const char* catherine_input_device_label(unsigned player,unsigned ind
 
 extern "C" int catherine_menu_cursor_visible(void);
 extern "C" int catherine_config_setting(unsigned field,int change) {
+    if(const int result=catherine::graphics_menu_setting(field,change);result>=0)return result;
     using namespace catherine;
     auto config=host_settings();
     if (field==PC_BINDING_PLAYER) {
@@ -936,11 +945,12 @@ extern "C" int catherine_config_setting(unsigned field,int change) {
     if (field==PC_CONFIG_BEGIN) {begin_config_settings();return 1;}
     if (field==PC_CONFIG_SAVE) return save_config_settings();
     if (field==PC_CONFIG_END) {
+        const auto previous_graphics=graphics_settings_version();
         if (end_config_settings()) {
             config=host_settings();
             std::lock_guard lock(window_lock);
-            const WindowMode saved{config.fullscreen,config.window_height};
-            if (active_mode!=saved || preview) queued_mode=saved;
+            const WindowMode saved{config.fullscreen,config.window_height,config.fullscreen&&config.exclusive_fullscreen};
+            if (active_mode!=saved || preview || graphics_settings_version()!=previous_graphics) queued_mode=saved;
             draft_mode.reset();
             preview.reset();
         }

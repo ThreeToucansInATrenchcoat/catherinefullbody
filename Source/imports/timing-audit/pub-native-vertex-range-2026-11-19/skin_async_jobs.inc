@@ -24,10 +24,17 @@ struct AsyncSkinStats {
 std::vector<std::shared_ptr<AsyncSkinJob>> g_async_skin_jobs;
 uint64_t g_async_skin_owned=0;
 bool async_skin_enabled() {
+#ifdef CATHERINE_COMPAT_CPU
+    return false;
+#else
     static const bool enabled=[] {const char* e=std::getenv("CATHERINE_ASYNC_CPU_SKIN");return e&&e[0]=='1'&&!e[1];}();
     return enabled;
+#endif
 }
 bool execute_async_skin(AsyncSkinJob& job) {
+#ifdef CATHERINE_COMPAT_CPU
+    return false;
+#else
     SkinReject reason{};uint32_t element=0;SkinJoints bad{};uint64_t canonical=0;
     const uint64_t start=async_skin_now();
     const float* preserved=job.preserved_before?reinterpret_cast<const float*>(job.preserved_before->data()):reinterpret_cast<const float*>(job.preserved_w.data());
@@ -35,8 +42,10 @@ bool execute_async_skin(AsyncSkinJob& job) {
         ?(job.tangent?run_cpu_skin_fused<true>(job.input->bytes.data(),job.matrices,job.destination,preserved,job.count,job.allow_canonical,reason,element,bad,canonical):run_cpu_skin_fused<false>(job.input->bytes.data(),job.matrices,job.destination,preserved,job.count,job.allow_canonical,reason,element,bad,canonical))
         :(job.tangent?run_cpu_skin_compact_preserved<true>(job.input->bytes.data(),job.matrices,job.destination,preserved,job.count,job.allow_canonical,reason,element,bad,canonical):run_cpu_skin_compact_preserved<false>(job.input->bytes.data(),job.matrices,job.destination,preserved,job.count,job.allow_canonical,reason,element,bad,canonical));
     job.execution_ns=async_skin_now()-start;return success&&canonical==job.canonical_count;
+#endif
 }
 void repair_async_skin(AsyncSkinJob& job) {
+#ifndef CATHERINE_COMPAT_CPU
     // Replay owner only. This original validated reference owns the only use of its legacy static palette vector.
     for(uint32_t i=0;i<job.count;++i){
         const uint64_t stride=job.tangent?48:32;auto* out=reinterpret_cast<uint8_t*>(job.destination)+uint64_t(i)*stride;
@@ -50,6 +59,7 @@ void repair_async_skin(AsyncSkinJob& job) {
     for(uint32_t i=0;i<job.count;++i)if(job.input->canonical_mask[i])
         std::memcpy(job.destination+uint64_t(i)*(job.tangent?12:8)+(job.tangent?8:0),xyz,sizeof xyz);
     job.success=true;
+#endif
 }
 class AsyncSkinPool {
     std::mutex mutex;std::condition_variable condition;

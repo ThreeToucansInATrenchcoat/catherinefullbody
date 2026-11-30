@@ -39,6 +39,7 @@ struct InputProfile {
 struct HostSettings : InputProfile {
     int fps = 60;
     bool fullscreen = true;
+    bool exclusive_fullscreen = false; // Fullscreen=true is borderless unless explicitly enabled.
     int window_height = 0;
     int anti_aliasing = 0;
     int movie_interpolation = 0;
@@ -52,13 +53,39 @@ struct HostSettings : InputProfile {
     int internal_upscaling = 1; // Off / Auto / 1080p / 1440p / 2160p
     int aspect_ratio = 0; // INI-only: Auto / 16:9 / 21:9 / 32:9; restart required.
     int text_language = 0; // English / French / German / Italian / Spanish; applied live.
-    int anisotropic_filtering = 1; // INI-only: Off / Auto / manual level.
+    int anisotropic_filtering = 1; // Off / Auto / manual level.
     int anisotropic_filtering_level = 16;
-    int depth_of_field_scale = 0; // Auto: half below 1440p, full at 1440p+; or explicit percent. Restart required.
-    bool distortion_filter = true; // Nightmare edge distortion; INI-only, restart required.
-    bool shadow_filtering = true; // Wider comparison filter; restart required.
-    bool supersampling = false; // Double both internal dimensions; restart required.
+    int depth_of_field_scale = 0; // Auto: half below 1440p, full at 1440p+; or explicit percent.
+    bool distortion_filter = true; // Nightmare edge distortion; applied through the graphics preview.
+    bool shadow_filtering = true; // Wider comparison filter; apply in Config.
+    bool supersampling = false; // Double both internal dimensions; apply in Config.
+    int shadow_resolution = 0; // Auto or an explicit shadow-map edge size.
 };
+inline void copy_graphics_settings(HostSettings& to,const HostSettings& from) {
+    to.anti_aliasing=from.anti_aliasing;to.movie_interpolation=from.movie_interpolation;
+    to.internal_upscaling=from.internal_upscaling;to.shadow_resolution=from.shadow_resolution;
+    to.shadow_filtering=from.shadow_filtering;to.anisotropic_filtering=from.anisotropic_filtering;
+    to.anisotropic_filtering_level=from.anisotropic_filtering_level;to.depth_of_field_scale=from.depth_of_field_scale;
+    to.distortion_filter=from.distortion_filter;to.supersampling=from.supersampling;
+    to.vsync=from.vsync;to.triple_buffering=from.triple_buffering;
+}
+inline bool same_graphics_settings(const HostSettings& a,const HostSettings& b) {
+    return a.anti_aliasing==b.anti_aliasing&&a.movie_interpolation==b.movie_interpolation&&
+        a.internal_upscaling==b.internal_upscaling&&a.shadow_resolution==b.shadow_resolution&&
+        a.shadow_filtering==b.shadow_filtering&&a.anisotropic_filtering==b.anisotropic_filtering&&
+        a.anisotropic_filtering_level==b.anisotropic_filtering_level&&a.depth_of_field_scale==b.depth_of_field_scale&&
+        a.distortion_filter==b.distortion_filter&&a.supersampling==b.supersampling&&a.vsync==b.vsync&&a.triple_buffering==b.triple_buffering;
+}
+HostSettings active_graphics_settings();
+bool graphics_settings_pending();
+void apply_graphics_settings();
+void restore_graphics_settings(const HostSettings& value);
+uint64_t graphics_settings_version();
+unsigned requested_presentation_settings(); // bit0 VSync, bit1 triple buffering.
+inline unsigned display_mode(const HostSettings& value){return value.fullscreen?(value.exclusive_fullscreen?2u:1u):0u;}
+inline void set_display_mode(HostSettings& value,unsigned mode){value.fullscreen=mode!=0;value.exclusive_fullscreen=mode==2;}
+inline unsigned display_draft(const HostSettings& value){return 4u|display_mode(value)|(unsigned(value.window_height)<<3);}
+inline void apply_display_draft(HostSettings& value,unsigned draft){set_display_mode(value,draft&3u);value.window_height=int(draft>>3);}
 inline InputProfile& input_profile(HostSettings& settings,unsigned player) {
     return player ? settings.player2 : static_cast<InputProfile&>(settings);
 }

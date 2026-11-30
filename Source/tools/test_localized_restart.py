@@ -14,7 +14,7 @@ def footer(language):
  s=ui.Session(language)
  try:
   s.send('skip_startup');s.send('resize',width=2560,height=720);bars(s.cap('main32'))
-  s.tab(2);s.point(400,790,True);s.send('wait',seconds=.6)
+  s.tab(2);s.point(400,822,True);s.send('wait',seconds=.6)
   c=s.cap('bindings32');f=c['state']['bindings_footer'];left=f['left'];right=f['right']
   assert left[2]==right[2]==0 and 0<left[0]<right[0]<left[1]<right[1]<1920,f
   for x in [left[1]+2,right[1]-2]:

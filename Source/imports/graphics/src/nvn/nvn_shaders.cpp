@@ -13,6 +13,7 @@
 #include <cstring>
 
 #ifndef NX_SHADERS_STANDALONE
+#include "C:/catherine/recomp/Source/platform/error_log.h"
 #ifdef CATHERINE_ASSET_PAK
 #include "asset_pak.h"
 #include "asset_setup.h"
@@ -266,6 +267,7 @@ const ShaderInfo* shader_for(uint64_t code_host, uint64_t control) {
     auto* ctrl = reinterpret_cast<const uint8_t*>(control);
     ShaderControl c = read_control(ctrl);
     if (!c.valid || c.code_size == 0 || c.code_size > 16u << 20) {
+        CATHERINE_ERROR("Renderer", "Invalid shader control 0x%llx, code size 0x%x",(unsigned long long)control,c.code_size);
         log("nvn: shader control %llx: bad section (magic %08x, code size %#x)", (unsigned long long)control,
             rd32(ctrl), c.code_size);
         return nullptr;
@@ -323,6 +325,7 @@ const ShaderInfo* shader_for(uint64_t code_host, uint64_t control) {
     std::string error;
     const std::string* record = res == k.resources.end() ? nullptr : &res->second;
     if (!make_shader_info(code, ctrl, std::move(words), record, *info, &error)) {
+        CATHERINE_ERROR("Renderer", "Shader %s reflection/validation failed: %s",hash.c_str(),error.c_str());
         log("nvn: shader %s: %s", hash.c_str(), error.c_str());
         return nullptr;
     }

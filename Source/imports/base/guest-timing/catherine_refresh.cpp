@@ -341,6 +341,7 @@ HostSettings load_settings(const Ini& ini) {
     if (valid_fps(fps)) settings.fps = fps;
     if (valid_resolution(height)) settings.window_height = height;
     if (valid_anti_aliasing(aa)) settings.anti_aliasing = aa;
+    settings.shadow_resolution=load_shadow_resolution(ini);
     const int filtering=number("AnisotropicFiltering",1), level=number("AnisotropicFilteringLevel",16);
     if(filtering>=0 && filtering<=2)settings.anisotropic_filtering=filtering;
     if(level>=1)settings.anisotropic_filtering_level=level;
@@ -352,6 +353,7 @@ HostSettings load_settings(const Ini& ini) {
     if (valid_movie_interpolation(movie)) settings.movie_interpolation = movie;
     if (prompts >= 0 && prompts <= 4) settings.button_prompts = prompts;
     settings.fullscreen = boolean(value("Fullscreen"), true);
+    settings.exclusive_fullscreen = boolean(value("ExclusiveFullscreen"), false);
     settings.text_language = text_language(ini);
     const int aspect = number("AspectRatio", 0);
     if (aspect >= 0 && aspect <= 3) settings.aspect_ratio = aspect;
@@ -428,11 +430,13 @@ NativeValues load_native(const Ini& ini) {
     return values;
 }
 
-bool write_settings(const std::filesystem::path& path, const HostSettings& value, bool devmenu, const NativeValues& native, bool native_gpu_skinning, int shadow_resolution, bool black_bar_ultrawide) {
+bool write_settings(const std::filesystem::path& path, const HostSettings& value, bool devmenu, const NativeValues& native, bool native_gpu_skinning, bool black_bar_ultrawide) {
     if (path.empty()) return false;
     std::ostringstream out;
     out << "[Catherine]\nVersion=7\ndevmenu=" << (devmenu ? "true" : "false")
         << "\nFps=" << value.fps << "\nFullscreen=" << int(value.fullscreen)
+        << "\n; Fullscreen=true uses borderless by default; enable ExclusiveFullscreen for driver-managed exclusive mode."
+        << "\nExclusiveFullscreen=" << int(value.exclusive_fullscreen)
         << "\nVSync=" << (value.vsync ? "true" : "false")
         << "\nTripleBuffering=" << (value.triple_buffering ? "true" : "false")
         << "\nAltBuildMode=" << (value.alt_build_mode ? "true" : "false")
@@ -452,8 +456,8 @@ bool write_settings(const std::filesystem::path& path, const HostSettings& value
             : "\n; Comment this line to enable GPU skinning (restart required):\nNativeGpuSkinning=false")
         << "\n; ShadowResolution: Auto (default), 2048 (original), 4096, 8192, or 16384."
         << "\n; Auto uses 4096 at 720p, 8192 at 1080p/1440p, and 16384 at 2160p and above."
-        << "\n; Auto follows internal resolution changes. Restart after editing this INI option."
-        << "\nShadowResolution=" << (shadow_resolution ? std::to_string(shadow_resolution) : "Auto")
+        << "\n; Auto follows internal resolution changes. Changes apply through the graphics preview."
+        << "\nShadowResolution=" << (value.shadow_resolution ? std::to_string(value.shadow_resolution) : "Auto")
         << "\n; InternalUpscaling: 0=Off (1280x720), 1=Auto (default)"
         << "\n; 2=1920x1080, 3=2560x1440, 4=3840x2160"
         << "\n; Auto picks the highest level that fits the current screen/window."
@@ -461,23 +465,23 @@ bool write_settings(const std::filesystem::path& path, const HostSettings& value
         << "\nInternalUpscaling=" << value.internal_upscaling
         << "\nWindowHeight=" << value.window_height << "\nAntiAliasing=" << value.anti_aliasing
         << "\n; AnisotropicFiltering: 0=Off, 1=Auto (default), 2=use AnisotropicFilteringLevel."
-        << "\n; Auto uses the GPU maximum, including at 4K. Restart after editing these settings."
+        << "\n; Auto uses the GPU maximum, including at 4K. Changes apply through the graphics preview."
         << "\nAnisotropicFiltering=" << value.anisotropic_filtering
         << "\n; AnisotropicFilteringLevel: manual level, 1 to the GPU maximum (usually 16)."
         << "\n; Only used in mode 2; values are capped to the GPU limit. 1 disables anisotropy."
         << "\nAnisotropicFilteringLevel=" << value.anisotropic_filtering_level
         << "\n; DepthOfFieldScale: Auto (default), or percent of internal width and height, 1 to 100."
         << "\n; Auto uses half resolution below 1440p (720p/1080p), full resolution at 1440p and above."
-        << "\n; 100=full, 50=half, 25=quarter. Auto follows internal resolution changes; manual edits require restart."
+        << "\n; 100=full, 50=half, 25=quarter. Auto follows internal resolution changes; manual edits load at startup."
         << "\nDepthOfFieldScale=" << (value.depth_of_field_scale ? std::to_string(value.depth_of_field_scale) : "Auto")
         << "\n; ShadowFiltering: true (default) uses a wider 3x3 shadow comparison filter."
-        << "\n; false uses the original shadow filter and costs less GPU time. Restart required."
+        << "\n; false uses the original shadow filter and costs less GPU time. Apply in Config to preview changes live."
         << "\nShadowFiltering=" << int(value.shadow_filtering)
         << "\n; DistortionFilter: 1=original nightmare edge distortion (default), 0=remove it."
-        << "\n; Applies to nightmare puzzles and landings. Restart after editing this INI option."
+        << "\n; Applies to nightmare puzzles and landings. Changes apply through the graphics preview."
         << "\nDistortionFilter=" << int(value.distortion_filter)
         << "\n; Supersampling: 0=Off (default), 1=double internal width and height, then downsample."
-        << "\n; Four times as many pixels: 4K becomes 8K. Uses more GPU time and memory. Restart required."
+        << "\n; Four times as many pixels: 4K becomes 8K. Uses more GPU time and memory. Apply in Config to preview changes live."
         << "\nSupersampling=" << int(value.supersampling)
         << "\nMovieInterpolation=" << value.movie_interpolation << "\nButtonPrompts=" << value.button_prompts;
     for (unsigned player = 0; player < 2; ++player) {
@@ -548,6 +552,9 @@ struct RuntimeSettings {
     const std::filesystem::path path = settings_path();
     std::mutex mutex;
     HostSettings values = load_settings(initial_ini(path));
+    HostSettings active_graphics=values;
+    std::atomic<uint64_t> graphics_version{1};
+    std::atomic<unsigned> presentation{unsigned(values.vsync)|(unsigned(values.triple_buffering)<<1)};
     HostSettings config_original;
     int config_original_debug_rate = kAutoFps;
     bool config_editing = false;
@@ -555,15 +562,15 @@ struct RuntimeSettings {
     bool bindings_editing = false;
     unsigned binding_player = 0;
     DisplayMode display = query_display_mode(primary_display());
-    unsigned internal_height = internal_upscaling_height(values.internal_upscaling, display.width, display.height, values.fullscreen, values.window_height);
+    std::atomic<unsigned> internal_height = internal_upscaling_height(values.internal_upscaling, display.width, display.height, values.fullscreen, values.window_height);
     std::atomic<uint64_t> bindings{values.bindings};
     std::atomic<int> anti_aliasing{values.anti_aliasing};
     std::atomic<int> anisotropic_filtering{values.anisotropic_filtering};
     std::atomic<int> anisotropic_filtering_level{values.anisotropic_filtering_level};
-    const int depth_of_field_scale=values.depth_of_field_scale;
-    const bool shadow_filtering=values.shadow_filtering;
-    const bool distortion_filter=values.distortion_filter;
-    const bool supersampling=values.supersampling;
+    std::atomic<int> depth_of_field_scale{values.depth_of_field_scale};
+    std::atomic<bool> shadow_filtering{values.shadow_filtering};
+    std::atomic<bool> distortion_filter{values.distortion_filter};
+    std::atomic<bool> supersampling{values.supersampling};
     std::atomic<int> button_prompts{values.button_prompts};
     std::atomic<bool> swap_sticks{values.swap_sticks};
     std::array<std::atomic<uint16_t>,kKeyboardBindings> keyboard{};
@@ -575,6 +582,7 @@ struct RuntimeSettings {
         if(((native_gpu_skinning && (!initial_ini(path).native_gpu_hint ||
            !field(initial_ini(path),"Catherine","NativeGpuSkinning").empty())) ||
            field(initial_ini(path),"Catherine","ShadowResolution").empty() ||
+           field(initial_ini(path),"Catherine","ExclusiveFullscreen").empty() ||
            field(initial_ini(path),"Catherine","BlackBarUltrawide").empty() ||
            field(initial_ini(path),"Catherine","AspectRatio").empty() ||
            field(initial_ini(path),"Catherine","TextLanguage").empty() ||
@@ -587,7 +595,7 @@ struct RuntimeSettings {
            !initial_ini(path).anisotropic_hint || !initial_ini(path).anisotropic_level_hint ||
            !initial_ini(path).distortion_filter_hint || !initial_ini(path).dof_hint || !initial_ini(path).shadow_filter_hint || !initial_ini(path).supersampling_hint ||
            !initial_ini(path).black_bar_ultrawide_hint || !initial_ini(path).aspect_ratio_hint) &&
-           !write_settings(path,values,devmenu,native,native_gpu_skinning,shadow_resolution,black_bar_ultrawide))
+           !write_settings(path,values,devmenu,native,native_gpu_skinning,black_bar_ultrawide))
             std::fprintf(stderr,"Could not initialize NativeGpuSkinning in catherine-settings.ini\n");
     }
     void publish_keyboard(){
@@ -611,7 +619,7 @@ struct RuntimeSettings {
         (boolean(field(initial_ini(path), "Progress", "JokerIntroSeen"), false) ? 8u : 0u);
     // INI-only startup choice, kept outside the shared presentation settings ABI.
     const bool native_gpu_skinning = boolean(field(initial_ini(path), "Catherine", "NativeGpuSkinning"), true);
-    const int shadow_resolution = load_shadow_resolution(initial_ini(path));
+    std::atomic<int> shadow_resolution{values.shadow_resolution};
     const bool black_bar_ultrawide = boolean(field(initial_ini(path), "Catherine", "BlackBarUltrawide"), false);
     const int aspect_ratio = values.aspect_ratio;
     std::atomic<int> language{values.text_language};
@@ -623,10 +631,22 @@ struct RuntimeSettings {
     }
 
     int resolve_movie_rate() const {
-        if (values.movie_interpolation != -1) return values.movie_interpolation;
+        if (active_graphics.movie_interpolation != -1) return active_graphics.movie_interpolation;
         const int gameplay = resolve_rate();
         const int match = gameplay == kUnlimitedFps ? display.hz : gameplay;
         return match <= 30 ? 0 : std::clamp(match, 30, 240);
+    }
+
+    void publish_graphics() {
+        if(same_graphics_settings(active_graphics,values))return;
+        copy_graphics_settings(active_graphics,values);
+        anti_aliasing.store(values.anti_aliasing);anisotropic_filtering.store(values.anisotropic_filtering);
+        anisotropic_filtering_level.store(values.anisotropic_filtering_level);
+        depth_of_field_scale.store(values.depth_of_field_scale);shadow_resolution.store(values.shadow_resolution);
+        shadow_filtering.store(values.shadow_filtering);distortion_filter.store(values.distortion_filter);supersampling.store(values.supersampling);
+        internal_height.store(internal_upscaling_height(values.internal_upscaling,display.width,display.height,values.fullscreen,values.window_height));
+        presentation.store(unsigned(values.vsync)|(unsigned(values.triple_buffering)<<1),std::memory_order_release);
+        graphics_version.fetch_add(1,std::memory_order_release);
     }
 
     void publish_rates() {
@@ -639,7 +659,7 @@ RuntimeSettings& runtime() {
     static RuntimeSettings state;
     return state;
 }
-bool supersampling_enabled() {return runtime().supersampling;}
+bool supersampling_enabled() {return runtime().supersampling.load(std::memory_order_acquire);}
 
 }  // namespace
 
@@ -654,11 +674,12 @@ bool store_host_settings(const HostSettings& value, bool explicit_fps) {
         !valid_anti_aliasing(value.anti_aliasing) || !valid_movie_interpolation(value.movie_interpolation) ||
         value.anisotropic_filtering<0 || value.anisotropic_filtering>2 || value.anisotropic_filtering_level<1 ||
         value.depth_of_field_scale<0 || value.depth_of_field_scale>100 ||
+        (value.shadow_resolution!=0&&value.shadow_resolution!=2048&&value.shadow_resolution!=4096&&value.shadow_resolution!=8192&&value.shadow_resolution!=16384) ||
         !valid_input_settings(value)||value.button_prompts<0||value.button_prompts>4||value.internal_upscaling<0||value.internal_upscaling>4||value.text_language<0||value.text_language>7) return false;
     auto& state = runtime();
     std::lock_guard lock(state.mutex);
     // Config choices preview except text language, which applies after Save Settings succeeds.
-    if (!state.config_editing && !write_settings(state.path, value, state.devmenu, state.native, state.native_gpu_skinning, state.shadow_resolution, state.black_bar_ultrawide)) return false;
+    if (!state.config_editing && !write_settings(state.path, value, state.devmenu, state.native, state.native_gpu_skinning, state.black_bar_ultrawide)) return false;
     if (explicit_fps || value.fps != state.values.fps) state.debug_rate = kAutoFps;
     const bool keyboard_changed=state.values.keyboard!=value.keyboard||state.values.player2.keyboard!=value.player2.keyboard;
     state.values = value;
@@ -666,9 +687,7 @@ bool store_host_settings(const HostSettings& value, bool explicit_fps) {
     if(keyboard_changed)state.publish_keyboard();
     state.bindings.store(value.bindings, std::memory_order_release);
     state.swap_sticks.store(value.swap_sticks, std::memory_order_release);
-    state.anti_aliasing.store(value.anti_aliasing, std::memory_order_release);
-    state.anisotropic_filtering.store(value.anisotropic_filtering,std::memory_order_release);
-    state.anisotropic_filtering_level.store(value.anisotropic_filtering_level,std::memory_order_release);
+    if(!state.config_editing)state.publish_graphics();
     state.button_prompts.store(value.button_prompts,std::memory_order_release);
     state.publish_rates();
     return true;
@@ -709,7 +728,7 @@ bool save_bindings_settings() {
     // Input Apply is an independent transaction: do not persist the main Config draft.
     auto persisted=state.config_editing?state.config_original:state.values;
     input_profile(persisted,state.binding_player)=input_profile(state.bindings_draft,state.binding_player);
-    if(!write_settings(state.path, persisted, state.devmenu, state.native, state.native_gpu_skinning, state.shadow_resolution, state.black_bar_ultrawide))return false;
+    if(!write_settings(state.path, persisted, state.devmenu, state.native, state.native_gpu_skinning, state.black_bar_ultrawide))return false;
     const bool keyboard_changed=state.values.keyboard!=state.bindings_draft.keyboard||state.values.player2.keyboard!=state.bindings_draft.player2.keyboard;
     input_profile(state.values,state.binding_player)=input_profile(state.bindings_draft,state.binding_player);
     if(state.config_editing)input_profile(state.config_original,state.binding_player)=input_profile(state.bindings_draft,state.binding_player);
@@ -740,7 +759,8 @@ bool save_config_settings() {
     auto& state = runtime();
     std::lock_guard lock(state.mutex);
     if (!state.config_editing) return true;
-    if (!write_settings(state.path, state.values, state.devmenu, state.native, state.native_gpu_skinning, state.shadow_resolution, state.black_bar_ultrawide)) return false;
+    if(!same_graphics_settings(state.active_graphics,state.values))return false;
+    if (!write_settings(state.path, state.values, state.devmenu, state.native, state.native_gpu_skinning, state.black_bar_ultrawide)) return false;
     state.language.store(state.values.text_language,std::memory_order_release);
     state.config_original = state.values;
     state.config_original_debug_rate = state.debug_rate;
@@ -760,9 +780,7 @@ bool end_config_settings() {
     state.debug_rate = state.config_original_debug_rate;
     state.bindings.store(state.values.bindings, std::memory_order_release);
     state.swap_sticks.store(state.values.swap_sticks, std::memory_order_release);
-    state.anti_aliasing.store(state.values.anti_aliasing, std::memory_order_release);
-    state.anisotropic_filtering.store(state.values.anisotropic_filtering,std::memory_order_release);
-    state.anisotropic_filtering_level.store(state.values.anisotropic_filtering_level,std::memory_order_release);
+    state.publish_graphics();
     state.button_prompts.store(state.values.button_prompts,std::memory_order_release);
     state.publish_rates();
     return true;
@@ -776,9 +794,16 @@ uint64_t keyboard_binding_version(unsigned player){
     auto& state=runtime();return (player?state.player2_keyboard_version:state.keyboard_version).load(std::memory_order_acquire);
 }
 
+HostSettings active_graphics_settings(){auto& state=runtime();std::lock_guard lock(state.mutex);return state.active_graphics;}
+bool graphics_settings_pending(){auto& state=runtime();std::lock_guard lock(state.mutex);return !same_graphics_settings(state.active_graphics,state.values);}
+void apply_graphics_settings(){auto& state=runtime();std::lock_guard lock(state.mutex);state.publish_graphics();state.publish_rates();}
+void restore_graphics_settings(const HostSettings& value){auto& state=runtime();std::lock_guard lock(state.mutex);copy_graphics_settings(state.values,value);state.publish_graphics();state.publish_rates();}
+uint64_t graphics_settings_version(){return runtime().graphics_version.load(std::memory_order_acquire);}
+unsigned requested_presentation_settings(){return runtime().presentation.load(std::memory_order_acquire);}
+
 unsigned display_render_height(HostDisplay monitor, bool fullscreen, int window_height) {
     const auto display = query_display_mode(monitor);
-    return scaled_render_height(internal_upscaling_height(host_settings().internal_upscaling, display.width, display.height, fullscreen, window_height));
+    return scaled_render_height(internal_upscaling_height(active_graphics_settings().internal_upscaling, display.width, display.height, fullscreen, window_height));
 }
 
 int requested_anti_aliasing() {
@@ -958,7 +983,7 @@ extern "C" void catherine_load_native_config(unsigned char* game, int load_campa
         }
         if (i >= 2 || load_campaign_defaults) apply_native(game, option, *state.native[i]);
     }
-    if (missing && !write_settings(state.path, state.values, state.devmenu, state.native, state.native_gpu_skinning, state.shadow_resolution, state.black_bar_ultrawide))
+    if (missing && !write_settings(state.path, state.values, state.devmenu, state.native, state.native_gpu_skinning, state.black_bar_ultrawide))
         std::fprintf(stderr, "Could not initialize catherine-settings.ini\n");
 }
 
@@ -966,13 +991,14 @@ extern "C" int catherine_save_native_config(const unsigned char* game, int campa
     using namespace catherine;
     auto& state = runtime();
     std::lock_guard lock(state.mutex);
+    if(state.config_editing&&!same_graphics_settings(state.active_graphics,state.values))return 0;
     auto next = state.native;
     for (unsigned i = 0; i < next.size(); ++i) {
         if (i < 2 && !campaign_options_editable) continue;
         const int value = read_native(game, native_options[i]);
         if (valid_native(native_options[i], value)) next[i] = value;
     }
-    if (!write_settings(state.path, state.values, state.devmenu, next, state.native_gpu_skinning, state.shadow_resolution, state.black_bar_ultrawide)) return 0;
+    if (!write_settings(state.path, state.values, state.devmenu, next, state.native_gpu_skinning, state.black_bar_ultrawide)) return 0;
     state.native = next;
     state.config_original = state.values;
     state.config_original_debug_rate = state.debug_rate;

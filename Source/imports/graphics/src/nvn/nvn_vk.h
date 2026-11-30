@@ -8,8 +8,11 @@
 #include "nvn.h"
 #include "vk_gen.h"
 
+namespace catherine { bool requested_distortion_filter(); }
+
 namespace nx::nvn {
 
+struct DistortionSource {std::vector<std::vector<uint8_t>> levels;};
 struct GpuImage {
     VkImage image = VK_NULL_HANDLE;
     VkDeviceMemory memory = VK_NULL_HANDLE;
@@ -24,7 +27,9 @@ struct GpuImage {
     // Given texels by nvnTextureWriteTexels: those never reach guest memory here, so it is not uploaded from there
     // again (a pool flush over it wiped the light probes' direction map, docs/nvn/DEBUG.md #49).
     bool texels = false;
+    bool distortion_filter_enabled = true;
     bool nightmare_distortion = false; // Recognized immutable displacement map; includes later mip writes.
+    std::shared_ptr<DistortionSource> distortion_source;
     uint32_t controller_art_id = 0;  // exact immutable PC prompt/tutorial identity; zero for ordinary images
     uint64_t controller_art_version = 0;
     VkComponentMapping swizzle{};  // for sampling (attachment views stay identity)
@@ -44,6 +49,10 @@ struct GpuImage {
     // Physical shadow maps can exceed the unchanged guest texture dimensions.
     uint32_t shadow_base_width = 0, shadow_base_height = 0, shadow_requested = 0;
 };
+inline bool distortion_settings_current(const GpuImage& image) {
+    return !image.nightmare_distortion || image.distortion_filter_enabled==catherine::requested_distortion_filter();
+}
+
 
 VkDevice vk_device();
 bool vk_depth_clip_control();

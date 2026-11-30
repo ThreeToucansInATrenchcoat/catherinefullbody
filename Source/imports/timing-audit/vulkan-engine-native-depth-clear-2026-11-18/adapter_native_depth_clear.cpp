@@ -20,6 +20,7 @@
 #endif
 #include "platform.h"
 #include "periodic_render_log.h"
+#include "C:/catherine/recomp/Source/platform/error_log.h"
 #if defined(__linux__) && !defined(__ANDROID__)
 #include <sched.h>
 #include <fstream>
@@ -192,7 +193,7 @@ void log(const char* format, ...) {
     }
     va_end(args);
 }
-[[noreturn]] void fatal(const char *format,...){va_list args;va_start(args,format);std::vfprintf(stderr,format,args);va_end(args);std::fputc('\n',stderr);std::exit(4);}
+[[noreturn]] void fatal(const char *format,...){char message[4096];va_list args;va_start(args,format);std::vsnprintf(message,sizeof message,format,args);va_end(args);CATHERINE_FATAL("Runtime","%s",message);std::fprintf(stderr,"%s\n",message);std::exit(4);}
 std::string describe(uint64_t address){char text[32];std::snprintf(text,sizeof text,"%#llx",(unsigned long long)address);return text;}
 std::atomic<uint64_t> g_frame{0};
 static void vi_ok(CPU& c){c.x[0]=0;}

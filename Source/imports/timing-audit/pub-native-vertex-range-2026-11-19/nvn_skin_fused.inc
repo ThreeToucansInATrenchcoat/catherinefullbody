@@ -26,7 +26,7 @@ __attribute__((always_inline, target("avx,fma"))) inline PairedSkinDot paired_sk
     return {out, out_tangent};
 }
 
-__attribute__((always_inline, target("avx,fma"))) inline __m128i skin_large_lanes(__m128 value) {
+__attribute__((always_inline, target("sse4.1"))) inline __m128i skin_large_lanes(__m128 value) {
     const __m128i magnitude = _mm_and_si128(_mm_castps_si128(value), _mm_set1_epi32(0x7fffffff));
     return _mm_cmpgt_epi32(magnitude, _mm_set1_epi32(0x4e800000));
 }
@@ -41,7 +41,7 @@ struct SkinMxcsr {
     ~SkinMxcsr() { _mm_setcsr(saved); }
 };
 
-__attribute__((target("avx,fma"))) bool transpose_skin_palette(const uint8_t* palette, uint32_t count,
+__attribute__((target("sse4.1"))) bool transpose_skin_palette(const uint8_t* palette, uint32_t count,
                                                                std::vector<SkinMatrix>& matrices, uint32_t& element) {
     matrices.resize(count);
     for (uint32_t i = 0; i < count; ++i) {

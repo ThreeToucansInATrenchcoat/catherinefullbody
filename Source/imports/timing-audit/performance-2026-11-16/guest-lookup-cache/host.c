@@ -27,6 +27,7 @@
 #include "guest-timing/include/catherine_npad_publish.h"
 #include "movie_guest.h"
 #include "asset_pak.h"
+#include "C:/catherine/recomp/Source/platform/error_log.h"
 #ifndef _WIN32
 #include "C:/catherine/recomp/Source/platform/guest_host_linux.inc"
 #endif
@@ -213,12 +214,14 @@ void rt_dispatch(Cpu *c) {
  if(c->pc==0x7100000010ull) { puts("Loader callback reached"); return; }
  if(c->pc==0x7100000020ull) { uint64_t saved=c->x[30]; const uint64_t init[]={MOD_SDK_BASE+0x30,MOD_SUBSDK1_BASE+0x30,MOD_SUBSDK0_BASE+0x30,MOD_MAIN_BASE+0x30}; for(int i=0;i<4;i++) {c->pc=init[i];printf("Initializer %#llx\n",c->pc);rt_dispatch(c);} c->x[30]=saved;return; }
  GuestFn function;if(guest_lookup_cached(c->pc,&function)){function(c);return;}
+ CATHERINE_FATAL("Guest", "Missing dispatch target f_%llx; previous target f_%llx; caller f_%llx",c->pc,last_pc,c->x[30]);
  fprintf(stderr,"Missing dispatch %#llx from %#llx LR %#llx\n",c->pc,last_pc,c->x[30]);exit(3);
 }
 void guest_call_original(void *context,uint64_t address) {
     Cpu *c=context;
     c->pc=address;
     GuestFn function;if(guest_lookup_cached(address,&function)){function(c);return;}
+    CATHERINE_FATAL("Guest", "Missing original guest function f_%llx", address);
     fprintf(stderr,"Missing original guest function %#llx\n",address);
     exit(3);
 }
@@ -488,6 +491,9 @@ wait_done:
     for(unsigned i=0;i<unique;++i)CloseHandle(handles[i]);
 }
 static DWORD WINAPI thread_main(void *argument) {
+#ifdef _WIN32
+    ULONG reserve=128*1024;SetThreadStackGuarantee(&reserve);
+#endif
     Thread *thread=argument;
     thread_slot=1+(unsigned)(thread-threads);
     rt_dispatch(&thread->cpu);
@@ -809,11 +815,25 @@ void rt_svc(Cpu *c,uint32_t imm,uint64_t pc) {
  case 14:v=0x3000000000ull;break;case 15:v=1ull<<30;break;
  case 16:v=32ull<<20;break;case 17:v=0;break;case 18:v=0x0100bf00112c0000ull;break;
  default:goto unhandled; } c->x[0]=0;c->x[1]=v;return; }
-unhandled: if(imm==0x26) { uint64_t fp=c->x[29]; for(int i=0;i<16 && fp>=0x1000000000ull && fp<0x7000000000ull;i++){ uint64_t *f=(uint64_t *)(uintptr_t)fp; fprintf(stderr,"frame %d fp=%#llx lr=%#llx\n",i,fp,f[1]); if(f[0]<=fp || f[0]-fp>0x100000)break;fp=f[0]; } } if(imm==0x26) fprintf(stderr,"Break detail value=%#x lr=%#llx sp=%#llx\n",c->x[1] && c->x[2]>=4 ? *(uint32_t *)(uintptr_t)c->x[1] : 0,c->x[30],c->sp); fprintf(stderr,"Unhandled SVC %#x at %#llx x0=%#llx x1=%#llx x2=%#llx x3=%#llx\n",imm,pc,c->x[0],c->x[1],c->x[2],c->x[3]);exit(4);}
-void rt_udf(Cpu *c,uint64_t pc) {(void)c;fprintf(stderr,"Guest trap %#llx\n",pc);exit(5);}
+unhandled: CATHERINE_FATAL("Guest", "Unhandled SVC 0x%x at f_%llx; caller f_%llx; x0=0x%llx x1=0x%llx x2=0x%llx x3=0x%llx",imm,pc,c->x[30],c->x[0],c->x[1],c->x[2],c->x[3]); if(imm==0x26) { uint64_t fp=c->x[29]; for(int i=0;i<16 && fp>=0x1000000000ull && fp<0x7000000000ull;i++){ uint64_t *f=(uint64_t *)(uintptr_t)fp; fprintf(stderr,"frame %d fp=%#llx lr=%#llx\n",i,fp,f[1]); if(f[0]<=fp || f[0]-fp>0x100000)break;fp=f[0]; } } if(imm==0x26) fprintf(stderr,"Break detail value=%#x lr=%#llx sp=%#llx\n",c->x[1] && c->x[2]>=4 ? *(uint32_t *)(uintptr_t)c->x[1] : 0,c->x[30],c->sp); fprintf(stderr,"Unhandled SVC %#x at %#llx x0=%#llx x1=%#llx x2=%#llx x3=%#llx\n",imm,pc,c->x[0],c->x[1],c->x[2],c->x[3]);exit(4);}
+void rt_udf(Cpu *c,uint64_t pc) {(void)c;CATHERINE_FATAL("Guest", "Undefined instruction / guest trap at f_%llx",pc);fprintf(stderr,"Guest trap %#llx\n",pc);exit(5);}
 uint64_t rt_ticks(void) { LARGE_INTEGER x,f;QueryPerformanceCounter(&x);QueryPerformanceFrequency(&f);return (x.QuadPart/f.QuadPart)*19200000ull+(x.QuadPart%f.QuadPart)*19200000ull/f.QuadPart;}
 #ifdef _WIN32
+static void error_guest_context(char *text,size_t capacity) {
+    const unsigned slot=thread_slot<65?thread_slot:0;
+    uint64_t holder=0,root=0,task_holder=0,task=0;uint32_t type=UINT32_MAX,phase=UINT32_MAX;
+    HANDLE self=GetCurrentProcess();
+    if(ReadProcessMemory(self,(void*)(uintptr_t)0x7000d02610ull,&holder,8,NULL)&&holder&&
+       ReadProcessMemory(self,(void*)(uintptr_t)(holder+16),&root,8,NULL)&&root)
+        ReadProcessMemory(self,(void*)(uintptr_t)(root+4),&type,4,NULL);
+    if(ReadProcessMemory(self,(void*)(uintptr_t)0x7000ccb640ull,&task_holder,8,NULL)&&task_holder&&
+       ReadProcessMemory(self,(void*)(uintptr_t)task_holder,&task,8,NULL)&&task)
+        ReadProcessMemory(self,(void*)(uintptr_t)(task+8),&phase,4,NULL);
+    snprintf(text,capacity,"root=%u puzzle_phase=%u slot=%u; last indirect target f_%llx (may precede fault); caller f_%llx; x0=0x%llx",
+        type,phase,slot,last_pc,thread_lr[slot],thread_x0[slot]);
+}
 static LONG WINAPI fault(EXCEPTION_POINTERS *e) {
+    const LONG logged=catherine_error_exception(e);
     fprintf(stderr,"Fault %#lx at guest %#llx, address %#llx lr %#llx x0 %#llx slot %u\n",e->ExceptionRecord->ExceptionCode,last_pc,(uint64_t)e->ExceptionRecord->ExceptionInformation[1],thread_lr[thread_slot],thread_x0[thread_slot],thread_slot);
     if(getenv("CATHERINE_FAULT_DIAGNOSTIC")) {
         CONTEXT walk=*e->ContextRecord;DWORD64 image=0;void* handler=0;DWORD64 frame=0;
@@ -825,7 +845,7 @@ static LONG WINAPI fault(EXCEPTION_POINTERS *e) {
             else {MEMORY_BASIC_INFORMATION info;if(!VirtualQuery((void*)(uintptr_t)walk.Rsp,&info,sizeof info)||info.State!=MEM_COMMIT||walk.Rsp+8>(uintptr_t)info.BaseAddress+info.RegionSize)break;walk.Rip=*(DWORD64*)(uintptr_t)walk.Rsp;walk.Rsp+=8;}
         }
     }
-    return EXCEPTION_EXECUTE_HANDLER;
+    return logged;
 }
 #endif
 static void load(const char *name,uint64_t base,size_t size) {
@@ -845,20 +865,22 @@ int catherine_guest_main(void) {
 #endif
     HANDLE process = GetCurrentProcess();
     if (!DuplicateHandle(process, GetCurrentThread(), process, &main_thread, 0, FALSE, DUPLICATE_SAME_ACCESS)) {
+        CATHERINE_ERROR("Runtime", "Could not initialize the main guest thread (Windows error %lu)",GetLastError());
         fprintf(stderr, "Could not initialize the main guest thread (%lu)\n", GetLastError());
         return 2;
     }
     trace_boot=getenv("CATHERINE_TRACE_BOOT")!=NULL || getenv("CATHERINE_TEST_CONFIRM")!=NULL;g_fnprof=trace_boot;const char *lookup_cache_mode=getenv("CATHERINE_GUEST_LOOKUP_CACHE");guest_lookup_cache_enabled=!(lookup_cache_mode && strcmp(lookup_cache_mode,"0")==0);setvbuf(stdout,NULL,_IONBF,0);
 #ifdef _WIN32
+    catherine_error_guest_provider(error_guest_context);
     SetUnhandledExceptionFilter(fault);
 #endif
-    load("assets/main.image",MOD_MAIN_BASE,MOD_MAIN_SIZE);load("assets/subsdk0.image",MOD_SUBSDK0_BASE,MOD_SUBSDK0_SIZE);load("assets/subsdk1.image",MOD_SUBSDK1_BASE,MOD_SUBSDK1_SIZE);load("assets/sdk.image",MOD_SDK_BASE,MOD_SDK_SIZE);void *stack=VirtualAlloc((void *)0x3000000000ull,1ull<<30,MEM_RESERVE,PAGE_NOACCESS);if(stack && !VirtualAlloc(stack,0x100000,MEM_COMMIT,PAGE_READWRITE))return 2;void *tls=VirtualAlloc((void *)0x3100000000ull,4096,MEM_RESERVE|MEM_COMMIT,PAGE_READWRITE);if(!stack||!tls)return 2;*(uint64_t *)((char *)tls+0x1f8)=(uintptr_t)tls+0x200;
+    load("assets/main.image",MOD_MAIN_BASE,MOD_MAIN_SIZE);load("assets/subsdk0.image",MOD_SUBSDK0_BASE,MOD_SUBSDK0_SIZE);load("assets/subsdk1.image",MOD_SUBSDK1_BASE,MOD_SUBSDK1_SIZE);load("assets/sdk.image",MOD_SDK_BASE,MOD_SDK_SIZE);void *stack=VirtualAlloc((void *)0x3000000000ull,1ull<<30,MEM_RESERVE,PAGE_NOACCESS);if(stack && !VirtualAlloc(stack,0x100000,MEM_COMMIT,PAGE_READWRITE))return 2;void *tls=VirtualAlloc((void *)0x3100000000ull,4096,MEM_RESERVE|MEM_COMMIT,PAGE_READWRITE);if(!stack||!tls){CATHERINE_FATAL("Runtime","Could not reserve guest stack/TLS (Windows error %lu)",GetLastError());return 2;}*(uint64_t *)((char *)tls+0x1f8)=(uintptr_t)tls+0x200;
 #ifdef CATHERINE_HIGH_REFRESH_BUILD
     heap=reserve_guest_heap();
 #else
     heap=VirtualAlloc((void *)0x1000000000ull,4ull<<30,MEM_RESERVE,PAGE_NOACCESS);
 #endif
-    alias=VirtualAlloc((void *)0x2000000000ull,64ull<<30,MEM_RESERVE,PAGE_NOACCESS);if(!alias)alias=VirtualAlloc((void *)0x4000000000ull,64ull<<30,MEM_RESERVE,PAGE_NOACCESS);if(!alias)alias=VirtualAlloc((void *)0x5000000000ull,64ull<<30,MEM_RESERVE,PAGE_NOACCESS);if(!heap||!alias){fputs("Guest reservation failed\\n",stderr);return 2;}Cpu c={0};c.sp=(uintptr_t)stack+0x100000;c.tpidr=c.tpidrro=(uintptr_t)tls;c.x[0]=1;c.x[2]=0x7100000010ull;c.x[3]=0x7100000020ull;c.pc=MOD_SDK_BASE+0x29d9e0;HANDLE observer = CreateThread(NULL,0,watchdog,NULL,0,NULL);if(observer)CloseHandle(observer);puts("Entering Catherine SDK startup");rt_dispatch(&c);return 0;}
+    alias=VirtualAlloc((void *)0x2000000000ull,64ull<<30,MEM_RESERVE,PAGE_NOACCESS);if(!alias)alias=VirtualAlloc((void *)0x4000000000ull,64ull<<30,MEM_RESERVE,PAGE_NOACCESS);if(!alias)alias=VirtualAlloc((void *)0x5000000000ull,64ull<<30,MEM_RESERVE,PAGE_NOACCESS);if(!heap||!alias){CATHERINE_FATAL("Runtime","Could not reserve guest heap/alias address ranges (Windows error %lu)",GetLastError());fputs("Guest reservation failed\\n",stderr);return 2;}Cpu c={0};c.sp=(uintptr_t)stack+0x100000;c.tpidr=c.tpidrro=(uintptr_t)tls;c.x[0]=1;c.x[2]=0x7100000010ull;c.x[3]=0x7100000020ull;c.pc=MOD_SDK_BASE+0x29d9e0;HANDLE observer = CreateThread(NULL,0,watchdog,NULL,0,NULL);if(observer)CloseHandle(observer);puts("Entering Catherine SDK startup");rt_dispatch(&c);return 0;}
 
 
 

@@ -8,12 +8,13 @@
 namespace nx::nvn::screen_effect_quality {
 // Replay/GPU owner only. Preserve each authored fraction of the 1280x720
 // screen, and freeze one physical size for all aliases in this submit.
-inline unsigned render_width=1280, render_height=720;
+inline unsigned render_width=1280, render_height=720, dof_scale=0;
 inline bool enabled() {
     static const bool value=[] {const auto* e=std::getenv("CATHERINE_EFFECT_RESOLUTION");return !e || e[0]!='0';}();
     return value;
 }
 inline void begin_submit() {
+    dof_scale=catherine_depth_of_field_scale();
     render_width=catherine_resolution_applied_width();
     render_height=catherine_resolution_applied_height();
     if(!render_width || !render_height) {render_width=1280;render_height=720;}
@@ -30,7 +31,7 @@ inline bool candidate(const Texture& texture) {
 }
 inline VkExtent2D extent(const Texture& texture,bool full_resolution=false) {
     if(full_resolution) {
-        const auto configured=catherine_depth_of_field_scale();
+        const auto configured=dof_scale;
         const auto scale=configured ? configured : (render_height>=1440 ? 100u : 50u);
         return {std::max(1u,(render_width*scale+50)/100),std::max(1u,(render_height*scale+50)/100)};
     }

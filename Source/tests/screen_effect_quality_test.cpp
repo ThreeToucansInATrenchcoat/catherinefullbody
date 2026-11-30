@@ -24,10 +24,10 @@ int main() {
     assert(q::candidate(target));
     assert(q::extent(target).width==1920 && q::extent(target).height==1080);
     assert(q::extent(target,true).width==3840 && q::extent(target,true).height==2160);
-    dof_scale=50;assert(q::extent(target,true).width==1920 && q::extent(target,true).height==1080);
-    dof_scale=25;assert(q::extent(target,true).width==960 && q::extent(target,true).height==540);
+    dof_scale=50;q::begin_submit();assert(q::extent(target,true).width==1920 && q::extent(target,true).height==1080);
+    dof_scale=25;q::begin_submit();assert(q::extent(target,true).width==960 && q::extent(target,true).height==540);
     // Auto follows the applied internal height, including live resizes.
-    dof_scale=0;
+    dof_scale=0;q::begin_submit();
     for(const auto height:{720u,1080u,1440u,2160u,4320u}) {
         q::render_height=height;q::render_width=height*16/9;
         const auto expected=height>=1440 ? height : height/2;
@@ -35,8 +35,8 @@ int main() {
         assert(q::extent(target,true).width==(height>=1440 ? q::render_width : q::render_width/2));
     }
     q::render_width=3840;q::render_height=2160;
-    dof_scale=50;assert(q::extent(target,true).height==1080);
-    dof_scale=100;assert(q::extent(target,true).height==2160);
+    dof_scale=50;q::begin_submit();assert(q::extent(target,true).height==1080);
+    dof_scale=100;q::begin_submit();assert(q::extent(target,true).height==2160);
     dof_scale=100;
     target.width=320;target.height=180;
     assert(q::extent(target).width==960 && q::extent(target).height==540);
