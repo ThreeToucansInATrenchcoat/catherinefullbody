@@ -77,26 +77,26 @@ One executable supports Western, Japanese and Chinese/Korean assets. Setup ident
 
 Linux setup also needs SPIRV-Tools and either KDialog or Zenity. See the [Windows setup guide](Source/resources/INSTALL-ASSETS.txt) for more details.
 
-### Example extracted folder structure
 
-Typical layout when the game and update are extracted together:
+### A word on encryption and what your files should look like
+
+Why are you not decrypting the files yourself you ask? Good question! Nintendo are pretty litigious about these kind of things, I don't want to give them any reason to take this project down. You can use an external tool to unpack your game files or use an emulator to copy the folder, its a little bit more work but its not that hard.
+
+
+Example layout for the game:
 
 ```text
 ExtractedGame/
 ├── exefs/
 │   ├── main
-│   ├── sdk
 │   └── ...
 └── romfs/
     └── data/
-        ├── Base.cpk
-        ├── Model.cpk
-        ├── movie/
-        ├── movie2/
         └── ...
 ```
 
 Select `ExtractedGame`, keeping all files inside it. `...` means other files are omitted from this example.
+
 
 ## Launcher integration
 
