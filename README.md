@@ -13,6 +13,7 @@ I will say this has been a way more complicated port than anything else I've rel
 - Button prompts switch automatically between keyboard and mouse icons and the active controller’s icons.
 - Updated Menus, Xbox controllers and more now have updated tutorials.
 - Real game configuration options that are inside of the game like a real PC game. Includes things like MSAA anti-aliasing and FMV smoothing.
+- Separate Rebind-able keys for both Player 1 and Player 2.
 - Local co-op. Online play had to be removed. Babel Pair and Colosseum automatically use local co-op and stay greyed out until two distinct input devices are connected and assigned.
 
 Fullscreen is the default; windowed mode remains available in Config or with F11. Automatic window sizing uses 75% of display width.
