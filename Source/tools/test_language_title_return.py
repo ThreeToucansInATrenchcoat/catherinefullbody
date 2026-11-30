@@ -13,11 +13,12 @@ def main():
     parser.add_argument("--prefix", required=True)
     parser.add_argument("--exe", default="catherine2.exe")
     parser.add_argument("--languages", default="fr,de,it,es,inu,en")
+    parser.add_argument("--initial-language", default="en", choices=["en", "fr", "de", "it", "es"])
     args = parser.parse_args()
     ui.a = SimpleNamespace(prefix=args.prefix, exe=args.exe)
-    session = ui.Session("en")
+    session = ui.Session(args.initial_language)
     report = dict(passed=False, languages=[], captures=[])
-    active = "en"
+    active = args.initial_language
 
     def saved():
         ini = configparser.ConfigParser()
@@ -63,7 +64,7 @@ def main():
         session.send("skip_startup")
         wait_page(0xb0)
         original_voice = voice()
-        cycle("unchanged-english", "keyboard")
+        cycle("unchanged-" + active, "keyboard")
         for index, target in enumerate(args.languages.split(",")):
             session.tab(4)
             choice = ["en", "fr", "de", "it", "es", "inu"].index(target)

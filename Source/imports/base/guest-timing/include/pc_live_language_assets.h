@@ -256,6 +256,12 @@ extern "C" unsigned catherine_language_texture_match(const uint8_t* pixels,unsig
         const auto h=hash(pixels+756*1024,size-756*1024,hash(pixels,452*1024));
         if(std::find(std::begin(catherine_piano_hashes),std::end(catherine_piano_hashes),h)!=std::end(catherine_piano_hashes))return 1;
     }
+    // Standalone F/G/I title overrides are BC2; scene model prompts are BC3.
+    if(width==1024 && height==128 && size==131072) {
+        const auto h=hash(pixels,size);
+        if(std::find(std::begin(catherine_title_prompt_bc2_hashes),std::end(catherine_title_prompt_bc2_hashes),h)!=std::end(catherine_title_prompt_bc2_hashes))
+            return catherine_title_prompt_bc2_identity;
+    }
     bool dimensions=false;
     for(const auto& spec:catherine_language_textures)if((spec.size==size || spec.base_size==size) && spec.width==width && spec.height==height){dimensions=true;break;}
     if(!dimensions)return 0;
@@ -270,6 +276,27 @@ extern "C" const uint8_t* catherine_language_texture_data(unsigned identity,unsi
     using namespace catherine::live_language;
     const unsigned language=unsigned(catherine_menu_language_index());
     if(language>=5 || !size)return nullptr;
+    if(identity==catherine_title_prompt_bc2_identity) {
+        static std::mutex mutex;static std::array<std::vector<uint8_t>,5> cache;
+        std::lock_guard lock(mutex);auto& result=cache[language];
+        if(result.empty()) {
+            unsigned count=0;const auto* source=catherine_language_texture_data(catherine_title_prompt_row+2,&count);
+            if(!source || count<131072)return nullptr;
+            result.assign(source,source+131072);
+            // BC2/BC3 share color blocks. Expand each BC3 alpha index into
+            // BC2's explicit four-bit alpha, preserving transparent pixels.
+            for(unsigned at=0;at<result.size();at+=16) {
+                const auto* block=source+at;unsigned alpha[8]={block[0],block[1]};
+                if(alpha[0]>alpha[1])for(unsigned i=1;i<=6;++i)alpha[i+1]=((7-i)*alpha[0]+i*alpha[1])/7;
+                else {for(unsigned i=1;i<=4;++i)alpha[i+1]=((5-i)*alpha[0]+i*alpha[1])/5;alpha[6]=0;alpha[7]=255;}
+                uint64_t codes=0,explicit_alpha=0;
+                for(unsigned i=0;i<6;++i)codes|=uint64_t(block[2+i])<<(8*i);
+                for(unsigned i=0;i<16;++i)explicit_alpha|=uint64_t((alpha[(codes>>(3*i))&7]+8)/17)<<(4*i);
+                for(unsigned i=0;i<8;++i)result[at+i]=uint8_t(explicit_alpha>>(8*i));
+            }
+        }
+        *size=unsigned(result.size());return result.data();
+    }
     if(identity>=2) {
         const unsigned row=identity-2;if(row>=std::size(catherine_language_textures))return nullptr;
         const auto& spec=catherine_language_textures[row];auto& cache=texture_assets();std::lock_guard lock(cache.mutex);

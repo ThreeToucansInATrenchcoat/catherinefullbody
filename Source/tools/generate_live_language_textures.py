@@ -1,4 +1,4 @@
-"""Index localized pause models and complete DDS mip chains; emit metadata only."""
+"""Index localized pause/title models and complete DDS mip chains; emit metadata only."""
 from pathlib import Path
 import hashlib,json,struct,zlib
 import game_assets as g
@@ -43,10 +43,36 @@ def main():
     if h in keys and tuple(x[6]for x in rows[keys[h]])!=tuple(x[6]for x in sources):ambiguous.add(h)
     else:keys[h]=row
  keys={h:r for h,r in keys.items()if h not in ambiguous}
+ # The title prompt lives in a separate scene object, not the piano atlas.
+ # F/G/I can boot through a one-level standalone override. Recognize those
+ # pixels too; use the complete native model mip chain for live replacements.
+ prompt=[];models=g.cpk_entries('data/Model.cpk')
+ for language in 'EFGIS':
+  r=next(r for r in models if r['path']=='field/obj/'+language+'_m091_008.GMD')
+  data=g.read_entry(r);source=dds(data)[0]
+  assert source[2:6]==(1024,128,3,131072)
+  prompt.append(source);assets.append((r['offset'],r['size'],r['unpacked']))
+ prompt_row=len(rows);rows.append(prompt)
+ for source in prompt:
+  for h in source[6:8]:
+   assert h not in keys;keys[h]=prompt_row
+ aliases=[]
+ for r in g.cpk_entries('data/Base.cpk'):
+  if r['path'] not in ['title/'+l+'_pressanybutton.dds'for l in 'FGI']:continue
+  source=dds(g.read_entry(r))[0];assert source[1:6]==(131072,1024,128,1,131072)
+  assert source[6] not in keys and g.read_entry(r)[84:88]==b'DXT3'
+  aliases.append((r,source))
+ assert len(aliases)==3
  out=['// Original game data stays in assets.pak. Generated identities and offsets.','#pragma once','struct CatherineLanguageTexture { unsigned asset[5], offset[5], size, width, height, levels, base_size; };','struct CatherineLanguageTextureKey { uint64_t hash; unsigned row; };','static const CatherineLanguageAsset catherine_language_texture_assets[] = {']
  out+=['{%dull,%du,%du},'%x for x in assets];out+=['};','static const CatherineLanguageTexture catherine_language_textures[] = {']
- for row in rows:out.append('{{0,1,2,3,4},{'+','.join(str(x[0])for x in row)+'},'+','.join(str(x)for x in row[0][1:6])+'},')
- out+=['};','static const CatherineLanguageTextureKey catherine_language_texture_keys[] = {'];out+=['{0x%016xull,%du},'%(h,r)for h,r in sorted(keys.items())];out+=['};','static const unsigned catherine_pause_model_assets[5]={0,1,2,3,4};','']
+ for i,row in enumerate(rows):
+  sources='0,1,2,3,4' if i<prompt_row else '5,6,7,8,9'
+  out.append('{{'+sources+'},{'+','.join(str(x[0])for x in row)+'},'+','.join(str(x)for x in row[0][1:6])+'},')
+ out+=['};','static const CatherineLanguageTextureKey catherine_language_texture_keys[] = {'];out+=['{0x%016xull,%du},'%(h,r)for h,r in sorted(keys.items())];out+=['};','static const unsigned catherine_pause_model_assets[5]={0,1,2,3,4};','static const unsigned catherine_title_prompt_row=%du;'%prompt_row,'static const CatherineLanguageAsset catherine_title_prompt_overrides[] = {']
+ out+=['{%dull,%du,%du},'%(r['offset'],r['size'],r['unpacked'])for r,source in aliases]
+ out+=['};','static const unsigned catherine_title_prompt_bc2_identity=0x8000u;','static const uint64_t catherine_title_prompt_bc2_hashes[] = {']
+ out+=['0x%016xull,'%source[6]for r,source in aliases]
+ out+=['};','']
  p=R/'Source/imports/base/guest-timing/include/pc_language_texture_index.h';p.write_text('\n'.join(out),encoding='utf-8',newline='\n')
  report=dict(assets=len(assets),textures=len(rows),keys=len(keys),ambiguous=len(ambiguous),sha256=hashlib.sha256(p.read_bytes()).hexdigest())
  (R/'Build/live-language/texture-index.json').write_text(json.dumps(report,indent=2));print(json.dumps(report))

@@ -106,6 +106,36 @@ int main(int argc,char** argv) {
             }
         }
     }
+    // Cold F/G/I boots can load a standalone prompt with only one mip.
+    Assets overrides(catherine_title_prompt_overrides,std::size(catherine_title_prompt_overrides));
+    for(unsigned source=0;source<std::size(catherine_title_prompt_overrides);++source) {
+        const auto* data=overrides.read(source);assert(data && data->size()==128+131072);
+        selected=0;
+        const unsigned identity=catherine_language_texture_match(data->data()+128,131072,1024,128);
+        assert(identity==catherine_title_prompt_bc2_identity);
+        for(selected=0;selected<=8;++selected) {
+            if(selected>=5 && selected!=8)continue;
+            unsigned size=0;const auto* result=catherine_language_texture_data(identity,&size);
+            const auto& spec=catherine_language_textures[catherine_title_prompt_row];
+            const unsigned target=selected==8?0:unsigned(selected);
+            const auto* wanted=texture_assets().read(spec.asset[target]);assert(wanted);
+            assert(result && size==131072);
+            // Independently decode both alpha formats at every texel.
+            for(unsigned at=0;at<size;at+=16) {
+                const auto* bc3=wanted->data()+spec.offset[target]+at;
+                assert(!std::memcmp(result+at+8,bc3+8,8));
+                unsigned alpha[8]={bc3[0],bc3[1]};
+                if(alpha[0]>alpha[1])for(unsigned i=2;i<8;++i)alpha[i]=((8-i)*alpha[0]+(i-1)*alpha[1])/7;
+                else {for(unsigned i=2;i<6;++i)alpha[i]=((6-i)*alpha[0]+(i-1)*alpha[1])/5;alpha[6]=0;alpha[7]=255;}
+                uint64_t codes=0;for(unsigned i=0;i<6;++i)codes|=uint64_t(bc3[2+i])<<(8*i);
+                for(unsigned i=0;i<16;++i) {
+                    const int actual=((result[at+i/2]>>(4*(i%2)))&15)*17;
+                    assert(std::abs(actual-int(alpha[(codes>>(3*i))&7]))<=8);
+                }
+            }
+        }
+    }
+    std::puts("PASS standalone title prompts refresh to all Western languages and Inu");
     for(unsigned language=0;language<5;++language) {
         unsigned size=0;const auto* data=catherine_pause_model_data(language,&size);
         assert(data && size>16 && !std::memcmp(data,"GFS0",4));
