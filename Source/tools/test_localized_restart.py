@@ -16,17 +16,15 @@ def footer(language):
   s.send('skip_startup');s.send('resize',width=2560,height=720);bars(s.cap('main32'))
   s.tab(2);s.point(400,790,True);s.send('wait',seconds=.6)
   c=s.cap('bindings32');f=c['state']['bindings_footer'];left=f['left'];right=f['right']
-  assert 0<left[2]<right[2]<left[0]<right[0]<left[1]<right[1]<1920,f
+  assert left[2]==right[2]==0 and 0<left[0]<right[0]<left[1]<right[1]<1920,f
   for x in [left[1]+2,right[1]-2]:
    s.point(round(x),1000,True);s.send('wait',seconds=.5)
    assert s.state.get('question',{}).get('phase')==4,s.state
    s.answer(False);assert s.state['bindings_ui'][0],s.state
-  s.point(round((left[2]+right[2])/2),1000,True);assert s.state['bindings_ui'][0],s.state
-  s.cap('defaults-hover32')
   s.point(round(left[0]+2),1000,True);s.send('wait',seconds=.5)
   if s.state['bindings_ui'][0]:s.answer(True)
   assert not s.state['bindings_ui'][0],s.state
-  report=dict(passed=True,language=language,footer=f,confirm_edges_clicked=True,defaults_clicked=True,discard_clicked=True,black_margins=True)
+  report=dict(passed=True,language=language,footer=f,confirm_edges_clicked=True,default_footer_removed=True,discard_clicked=True,black_margins=True)
   (s.folder/'footer-result.json').write_text(json.dumps(report,indent=2));return report
  finally:s.close()
 

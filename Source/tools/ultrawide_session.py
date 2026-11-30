@@ -54,7 +54,7 @@ def snap():
   result['bindings_ui']=list(struct.unpack('<4I',probe.read(address,16)))
  except Exception:pass
  try:
-  result['bindings_footer']={'left':[struct.unpack('<f',probe.read(sym(' pc_bindings_footer_left.'+str(i)+' '),4))[0]for i in range(3)],'right':[struct.unpack('<f',probe.read(sym(' pc_bindings_footer_right.'+str(i)+' '),4))[0]for i in range(3)]}
+  result['bindings_footer']={'left':[struct.unpack('<f',probe.read(sym(' pc_bindings_footer_left.'+str(i)+' '),4))[0]for i in range(2)]+[0.0],'right':[struct.unpack('<f',probe.read(sym(' pc_bindings_footer_right.'+str(i)+' '),4))[0]for i in range(2)]+[0.0]}
  except Exception:pass
  try:
   if result.get('config'):
@@ -201,7 +201,7 @@ try:
    elif op=='pointer':
     serial+=1;click_serial+=int(request.get('click',False));C.memmove(pad.data+80,struct.pack('<iiIII',request['x'],request['y'],serial,click_serial,1),20);time.sleep(.5)
    elif op=='pad':
-    C.memmove(pad.data,struct.pack('<QiiiiII',request.get('buttons',0),request.get('lx',0),request.get('ly',0),request.get('rx',0),request.get('ry',0),1,0),32);time.sleep(min(2,float(request.get('hold',.15))));C.memset(pad.data,0,40);time.sleep(.4)
+    C.memmove(pad.data,struct.pack('<QiiiiII',request.get('buttons',0),request.get('lx',0),request.get('ly',0),request.get('rx',0),request.get('ry',0),request.get('layout',1),0),32);time.sleep(min(2,float(request.get('hold',.15))));C.memset(pad.data,0,40);time.sleep(.4)
    elif op=='pause':
     key(27);time.sleep(1);emit({'capture':capture(request.get('label','pause'))});continue
    elif op=='second':

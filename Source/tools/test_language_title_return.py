@@ -68,7 +68,7 @@ def main():
         for index, target in enumerate(args.languages.split(",")):
             session.tab(4)
             choice = ["en", "fr", "de", "it", "es"].index(target)
-            session.point(760 + 160 * choice, 510, True)
+            session.point(760 + 190 * choice, 510, True)
             session.key(32)
             session.answer(True)
             session.send("wait", seconds=.5)

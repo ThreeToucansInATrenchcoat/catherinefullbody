@@ -96,8 +96,7 @@ static inline void catherine_binding_scroll_to(CatherineBindingFocus *focus, uns
 static inline void catherine_binding_move(CatherineBindingFocus *focus, unsigned direction) {
     if (direction >= 2) {
         if (focus->footer) {
-            if (direction == 2) focus->footer = focus->footer == 2 ? 1 : 3;
-            else focus->footer = focus->footer == 3 ? 1 : 2;
+            focus->footer = focus->footer == 2 ? 1 : 2;
         }
         else focus->column = direction == 2 ? 0 : 1;
     } else if (focus->footer) {
@@ -106,7 +105,7 @@ static inline void catherine_binding_move(CatherineBindingFocus *focus, unsigned
         if (focus->row[focus->column]) --focus->row[focus->column];
     } else if (focus->row[focus->column] + 1 < catherine_binding_rows(focus->column)) {
         ++focus->row[focus->column];
-    } else focus->footer = 3;
+    } else focus->footer = 2;
     catherine_binding_scroll(focus);
 }
 

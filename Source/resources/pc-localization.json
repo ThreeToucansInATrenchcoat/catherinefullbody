@@ -865,7 +865,7 @@
       "zh-TW": "請放開按鍵，再按下鍵盤或滑鼠按鈕。",
       "ko": "키에서 손을 뗀 후 키 또는 마우스 버튼을 눌러 주세요."
     },
-    "Movement keys are reserved. Confirm to choose a layout.": {
+    "Movement keys are reserved. Select to choose a layout.": {
       "fr": "Touches de déplacement réservées. Validez pour choisir.",
       "de": "Bewegungstasten reserviert. Zum Ändern bestätigen.",
       "it": "Tasti movimento riservati. Conferma per scegliere.",

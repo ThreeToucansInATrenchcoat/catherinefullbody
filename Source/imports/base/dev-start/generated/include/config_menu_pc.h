@@ -107,7 +107,7 @@ void catherine_config_pc_question_pointer_consumed(void) {
 
 static struct {
     unsigned open, capturing, armed, dialog, wait_release, save_applying, apply_held;
-    unsigned mouse_move, mouse_click, wheel_held, dragging, ignore_footer_mouse, back_mouse_held;
+    unsigned mouse_move, mouse_click, wheel_held, dragging, ignore_footer_mouse, back_mouse_held, shortcut_held;
     float wheel_wait;
     CatherineBindingFocus focus;
     const char *notice;
@@ -334,7 +334,7 @@ static inline unsigned pc_config_footer_at(int x, int y) {
 static float pc_bindings_footer_left[3], pc_bindings_footer_right[3];
 static inline unsigned pc_bindings_footer_at(int x,int y) {
     if(y<960 || y>=1050)return 0;
-    for(unsigned i=0;i<3;++i)
+    for(unsigned i=0;i<2;++i)
         if(x>=pc_bindings_footer_left[i] && x<pc_bindings_footer_right[i])return i+1;
     return 0;
 }
@@ -504,17 +504,6 @@ static inline void pc_bindings_close(void) {
     // The button that dismissed the child page must not activate the parent.
     catherine_config_pc.capturing = 2;
     catherine_config_pc.notice = 0;
-}
-
-static inline void pc_bindings_defaults(void) {
-    const unsigned preset = catherine_config_setting(PC_MOVEMENT_PRESET, 0);
-    const int movement = !preset || catherine_config_setting(PC_MOVEMENT_PRESET, preset == 1 ? -1 : 1);
-    const int keyboard = catherine_config_setting(PC_RESET_KEYBOARD, 1);
-    // RESET_BINDINGS also resets Swap Sticks to Off in the binding draft.
-    const int controller = catherine_config_setting(PC_RESET_BINDINGS, 1);
-    catherine_bindings_ui.notice = movement && keyboard && controller
-        ? 0 : "Could not reset all controls. Please try again.";
-    catherine_bindings_ui.wait_release = 1;
 }
 
 // The child confirms its input draft independently; parent Display/Config drafts
@@ -987,6 +976,11 @@ static inline enum CatherineConfigPcInput pc_bindings_input(Cpu *c, uint64_t men
         return CATHERINE_CONFIG_INPUT_HANDLED;
     }
 
+    // These page shortcuts stay separate from the editable Select action.
+    // Capture above deliberately accepts Start/Select/Esc/Backspace as bindings.
+    const unsigned shortcuts = (raw_pad & 0xc00u) | (raw_key == 27 ? 1u : 0u) | (raw_key == 8 ? 2u : 0u);
+    const unsigned shortcut_edges = shortcuts & ~catherine_bindings_ui.shortcut_held;
+    catherine_bindings_ui.shortcut_held = shortcuts;
     const uint32_t buttons = LD32(pad + 4);
     const uint32_t repeat = catherine_config_pc_repeat(menu, pad);
     const unsigned apply_held = catherine_config_setting(PC_APPLY_BUTTON, 0);
@@ -1058,14 +1052,14 @@ static inline enum CatherineConfigPcInput pc_bindings_input(Cpu *c, uint64_t men
     }
     if (scrollbar_gesture) confirm = 0;
 
-    if ((!apply_held && (buttons & (1u << 14)) && !mouse_clicked) || right_click) {
+    if ((shortcut_edges & (0x800u | 2u)) || right_click) {
         if (catherine_config_setting(PC_BINDINGS_DIRTY, 0))
             pc_bindings_question(c, CATHERINE_PC_QUESTION_DISCARD_BINDINGS);
         else pc_bindings_close();
         return CATHERINE_CONFIG_INPUT_HANDLED;
     }
-    if (!scrollbar_gesture && !mouse_clicked && (buttons & (1u << 15))) {
-        pc_bindings_defaults();
+    if (shortcut_edges & (0x400u | 1u)) {
+        pc_bindings_question(c, CATHERINE_PC_QUESTION_SAVE_BINDINGS);
         return CATHERINE_CONFIG_INPUT_HANDLED;
     }
     // Apply belongs to the parent page. It neither saves this child nor edits
@@ -1078,22 +1072,25 @@ static inline enum CatherineConfigPcInput pc_bindings_input(Cpu *c, uint64_t men
     else if (repeat & CATHERINE_CONFIG_LEFT) catherine_binding_move(focus, 2);
     else if (repeat & CATHERINE_CONFIG_RIGHT) catherine_binding_move(focus, 3);
 
-    if (confirm) {
+    if (confirm && (!focus->footer || mouse_clicked)) {
         if (focus->footer) {
             const unsigned dirty = catherine_config_setting(PC_BINDINGS_DIRTY, 0);
             if (focus->footer == 1) {
                 if (dirty) pc_bindings_question(c, CATHERINE_PC_QUESTION_DISCARD_BINDINGS);
                 else pc_bindings_close();
-            } else if (focus->footer == 3) pc_bindings_defaults();
-            else pc_bindings_question(c, CATHERINE_PC_QUESTION_SAVE_BINDINGS);
+            } else pc_bindings_question(c, CATHERINE_PC_QUESTION_SAVE_BINDINGS);
         } else {
             catherine_bindings_ui.notice = 0;
             const CatherineBindingRow *row = catherine_binding_row(focus->column, focus->row[focus->column]);
             switch (row->kind) {
             case CATHERINE_BINDING_MOVEMENT: catherine_config_setting(PC_MOVEMENT_PRESET, 1); break;
             case CATHERINE_BINDING_SWAP: catherine_config_setting(PC_SWAP_STICKS, 1); break;
-            case CATHERINE_BINDING_RESET_KEYBOARD: catherine_config_setting(PC_RESET_KEYBOARD, 1); break;
-            case CATHERINE_BINDING_RESET_CONTROLLER: catherine_config_setting(PC_RESET_BINDINGS, 1); break;
+            case CATHERINE_BINDING_RESET_KEYBOARD:
+            case CATHERINE_BINDING_RESET_CONTROLLER:
+                catherine_config_setting(row->kind == CATHERINE_BINDING_RESET_KEYBOARD ? PC_RESET_KEYBOARD : PC_RESET_BINDINGS, 1);
+                catherine_menu_pointer_sound(c);
+                catherine_bindings_ui.wait_release = 1;
+                break;
             default:
                 catherine_bindings_ui.capturing = 1;
                 catherine_bindings_ui.armed = 0;
@@ -1385,9 +1382,13 @@ static inline float pc_bindings_footer_width(Cpu *c, uint64_t label) {
     return width;
 }
 
-static inline uint64_t pc_bindings_footer_label(Cpu *c, unsigned slot, const char *label) {
-    char16_t text[64] = {0};
-    catherine_pc_text_utf16((uint16_t*)text, 64, label);
+static inline uint64_t pc_bindings_footer_label(Cpu *c, unsigned slot, const char *label, const char *button) {
+    char16_t text[64] = {0}, translated[64] = {0};
+    catherine_pc_text_utf16((uint16_t*)translated, 64, label);
+    unsigned n=0;text[n++]='[';
+    while(*button && n<60)text[n++]=(unsigned char)*button++;
+    text[n++]=']';text[n++]=' ';
+    for(unsigned i=0;translated[i] && n<63;++i)text[n++]=translated[i];
     if (!pc_text[slot].handle || memcmp(pc_text[slot].text, text, sizeof text)) {
         pc_destroy_text(c, slot);
         memcpy(pc_text[slot].text, text, sizeof text);
@@ -1418,6 +1419,7 @@ static inline void pc_bindings_footer_draw_colors(Cpu *c, uint64_t menu, uint64_
         draw.pc = LD64(LD64(label) + 0x18);
         rt_dispatch(&draw);
     }
+    if (glyph == ~0u) return;
     Cpu draw = *c;
     draw.x[0] = LD64(menu + 0x180);
     draw.x[1] = glyph;
@@ -1502,33 +1504,28 @@ static inline void pc_bindings_draw(Cpu *c, uint64_t menu) {
     const int save_enabled = !catherine_bindings_ui.capturing && !catherine_bindings_ui.wait_release &&
         !catherine_bindings_ui.save_applying && !catherine_bindings_ui.dialog;
     const uint32_t glyph_rgba = (save_enabled ? 0xffffff00u : 0x68686800u) | alpha;
-    const uint32_t default_rgba = !save_enabled ? glyph_rgba :
-        catherine_config_pc_footer_text_color(menu, 3, (focus->footer == 3 ? 0xff369800u : 0xffffff00u) | alpha);
     const uint32_t back_rgba = !save_enabled ? glyph_rgba :
         catherine_config_pc_footer_text_color(menu, 1, (focus->footer == 1 ? 0xff369800u : 0xffffff00u) | alpha);
     const uint32_t confirm_rgba = !save_enabled ? glyph_rgba :
         catherine_config_pc_footer_text_color(menu, 2, (focus->footer == 2 ? 0xff369800u : 0xffffff00u) | alpha);
-    // Keep Confirm at the parent's right edge; measure the child captions so
-    // longer translations leave enough room for Default Controls and Discard.
-    const uint64_t confirm_label=catherine_text_language_index()>=5 ?
-        pc_bindings_footer_label(c,57,"Confirm") : LD64(menu+0x2c0);
-    const uint64_t discard_label=pc_bindings_footer_label(c,54,"Discard");
-    const uint64_t default_label=pc_bindings_footer_label(c,55,"Default Controls");
+    // Physical page shortcuts, independent of the gameplay binding draft.
+    const char *start = device==0 ? "Esc" : device==2 || device==4 ? "Options" : device==3 ? "+" : "Menu";
+    const char *select = device==0 ? "Backspace" : device==2 ? "Create" : device==4 ? "Share" : device==3 ? "-" : "View";
+    const uint64_t confirm_label=pc_bindings_footer_label(c,57,"Confirm",start);
+    const uint64_t discard_label=pc_bindings_footer_label(c,54,"Discard",select);
     const float confirm_width=pc_bindings_footer_width(c,confirm_label)*(2.0f/3.0f);
     const float discard_width=pc_bindings_footer_width(c,discard_label)*(2.0f/3.0f);
-    const float default_width=pc_bindings_footer_width(c,default_label)*(2.0f/3.0f);
     const float confirm_left=1216.0f-confirm_width;
-    const float discard_left=confirm_left-58.0f-discard_width;
-    const float default_left=discard_left-58.0f-default_width;
-    const float lefts[]={discard_left,confirm_left,default_left};
-    const float widths[]={discard_width,confirm_width,default_width};
-    for(unsigned i=0;i<3;++i) {
-        pc_bindings_footer_left[i]=(lefts[i]-36.0f)*1.5f;
+    const float discard_left=confirm_left-28.0f-discard_width;
+    const float lefts[]={discard_left,confirm_left};
+    const float widths[]={discard_width,confirm_width};
+    for(unsigned i=0;i<2;++i) {
+        pc_bindings_footer_left[i]=(lefts[i]-4.0f)*1.5f;
         pc_bindings_footer_right[i]=(lefts[i]+widths[i]+4.0f)*1.5f;
     }
-    pc_bindings_footer_draw_colors(c,menu,default_label,default_left,0x2f,default_rgba,glyph_rgba);
-    pc_bindings_footer_draw_colors(c,menu,discard_label,discard_left,0x30,back_rgba,glyph_rgba);
-    pc_bindings_footer_draw_colors(c,menu,confirm_label,confirm_left,0x2d,confirm_rgba,glyph_rgba);
+    pc_bindings_footer_left[2]=pc_bindings_footer_right[2]=0;
+    pc_bindings_footer_draw_colors(c,menu,discard_label,discard_left,~0u,back_rgba,glyph_rgba);
+    pc_bindings_footer_draw_colors(c,menu,confirm_label,confirm_left,~0u,confirm_rgba,glyph_rgba);
     const char *help = catherine_bindings_ui.notice;
     if (catherine_bindings_ui.capturing == 1)
         help = focus->column ? "Release the controller buttons, then press a new button."
@@ -1536,7 +1533,7 @@ static inline void pc_bindings_draw(Cpu *c, uint64_t menu) {
     else if (!help) {
         const CatherineBindingRow *row = catherine_binding_row(focus->column, focus->row[focus->column]);
         help = !focus->footer && row->kind == CATHERINE_BINDING_MOVEMENT
-            ? "Movement keys are reserved. Confirm to choose a layout."
+            ? "Movement keys are reserved. Select to choose a layout."
             : "Select: edit. Confirm: save controls. Back: discard.";
     }
     if (!catherine_bindings_ui.dialog) pc_draw_text_scaled(c, 56, help, 280.0f, 890.0f, .85f, 0xffffff00u | alpha);
