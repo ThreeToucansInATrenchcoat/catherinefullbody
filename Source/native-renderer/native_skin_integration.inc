@@ -1,18 +1,21 @@
+#if defined(CATHERINE_CPU_DISPATCH)
+#include "C:/catherine/recomp/Source/native-renderer/cpu_dispatch.h"
+#endif
 // Private experiment: all calls execute on the existing replay owner.
 namespace {
-experimental_skin::Pipeline g_native_pipeline;
+auto& g_native_pipeline=skin_health::state.pipeline;
 experimental_skin::PaletteUploadCache<Upload> g_native_palette_cache;
 uint64_t g_native_palette_hits=0,g_native_palette_misses=0,g_native_palette_bytes_avoided=0,g_native_palette_admissions_avoided=0,g_native_palette_compared=0;
 int native_palette_cache_mode(){static const int mode=[] {const auto* e=std::getenv("CATHERINE_NATIVE_PALETTE_CACHE");return e?std::atoi(e):0;}();return mode;}
 
-bool g_native_pipeline_failed=false;
 uint64_t g_native_verify_skipped=0,g_native_owned_sources=0,g_native_owned_bytes=0,g_native_owned_direct=0;
 uint64_t g_native_done=0,g_native_vertices=0,g_native_rejected=0,g_native_bytes=0;
 std::mutex g_native_verify_mutex;
 std::unordered_map<const uint8_t*,std::shared_ptr<std::vector<uint8_t>>> g_native_verifications;
 std::atomic<uint64_t> g_native_verified{0},g_native_verified_bytes{0};
 bool native_skin_enabled() {
-    static const bool on=[] {const auto* e=std::getenv("CATHERINE_NATIVE_SKIN");return catherine_native_gpu_skinning_enabled()&&(!e||std::strcmp(e,"0"));}();return on;
+    static const bool on=[] {const auto* e=std::getenv("CATHERINE_NATIVE_SKIN");return catherine_native_gpu_skinning_enabled()&&(!e||std::strcmp(e,"0"));}();
+    return on&&skin_health::state.ready&&!skin_health::state.failed.load();
 }
 bool native_skin_seeded_output() {static const bool on=[] {const auto* e=std::getenv("CATHERINE_NATIVE_SKIN_SEEDED");return e&&!std::strcmp(e,"1");}();return on;}
 uint64_t g_native_seeded_calls=0,g_native_seeded_bytes=0;
@@ -107,6 +110,12 @@ void native_preserved_words_sse(const uint8_t* source,uint32_t* output,uint32_t 
 }
 #endif
 void native_preserved_words(const uint8_t* source,uint32_t* output,uint32_t count,bool tangent) {
+#if defined(CATHERINE_CPU_DISPATCH)
+ static const int mode=[] {const char*e=std::getenv("CATHERINE_NATIVE_GATHER");return e?std::atoi(e):4;}();
+ if(mode==0||mode==3)native_preserved_words_scalar(source,output,count,tangent,mode==3);
+ else catherine_cpu_kernels()->preserved(source,output,count,tangent,mode==2||mode==5);
+#else
+
     static const int mode=[] {const auto* e=std::getenv("CATHERINE_NATIVE_GATHER");return e?std::atoi(e):4;}();
 #ifdef CATHERINE_COMPAT_CPU
     if(mode==4||mode==5)native_preserved_words_sse(source,output,count,tangent,mode==5);
@@ -116,6 +125,8 @@ void native_preserved_words(const uint8_t* source,uint32_t* output,uint32_t coun
     else if(mode==0||mode==3)native_preserved_words_scalar(source,output,count,tangent,mode==3);
     else native_preserved_words_avx(source,output,count,tangent,mode==2);
 #endif
+
+#endif
 }
 // Cached sources already have validated joints. Only the live palette bounds
 // need rechecking; no CPU-transposed palette is consumed by the GPU kernel.
@@ -123,6 +134,10 @@ void native_preserved_words(const uint8_t* source,uint32_t* output,uint32_t coun
 __attribute__((target("avx2")))
 #endif
 bool native_palette_valid(const uint8_t* bytes,uint32_t count) {
+#if defined(CATHERINE_CPU_DISPATCH)
+ return catherine_cpu_kernels()->palette(bytes,count);
+#else
+
 #ifdef CATHERINE_COMPAT_CPU
     const auto magnitude=_mm_set1_epi32(0x7fffffff),limit=_mm_set1_epi32(0x4e800000);
     auto bad=_mm_setzero_si128();
@@ -142,6 +157,8 @@ bool native_palette_valid(const uint8_t* bytes,uint32_t count) {
         bad=_mm256_or_si256(bad,_mm256_cmpgt_epi32(_mm256_and_si256(third,magnitude),limit));
     }
     return _mm256_movemask_epi8(bad)==0;
+#endif
+
 #endif
 }
 enum NativePhase {Source,Palette,Validation,Prepare,Address,Record,Commit,
@@ -213,8 +230,6 @@ void native_skin_flush_readbacks(VkCommandBuffer cb) {
 
 bool try_native_skin(VkCommandBuffer cb,const ShaderInfo& cs,uint32_t x,uint32_t y,uint32_t z) {
     if(!native_skin_enabled()||!async_gpu()||pipelined()||written_separate()||!descriptor_ring_address()||!vk_features().shaderInt64)return false;
-    static const bool float_controls=experimental_skin::supported(vk_physical());
-    if(!float_controls)return false;
     static CpuShaderSignature regular{"eb49fe48c6f84ebf",0xda83f468f5fb7ec9ull};
     static CpuShaderSignature with_tangent{"01c7cddd0aab2b5c",0x1b818c23fea4dab9ull};
     const bool tangent=cpu_shader_matches(cs,with_tangent);
@@ -240,8 +255,6 @@ bool try_native_skin(VkCommandBuffer cb,const ShaderInfo& cs,uint32_t x,uint32_t
     It source_owner=use_owned?containing(source,source_size,source_size,1,overlapping(source,source_size)):g_regions.end();
     if(source_owner!=g_regions.end()&&(source_owner->second.gpu_written||source_owner->second.up.buffer!=descriptor_ring_buffer()))source_owner=g_regions.end();
     It existing;if(!find_cpu_destination(destination,size,existing)||existing!=g_regions.end())return reject();
-    if(g_native_pipeline_failed)return false;
-    if(!g_native_pipeline.layout&&!g_native_pipeline.create(vk_device())) {g_native_pipeline_failed=true;return false;}
     // Reserve headroom for all three allocations, alignment and a possible ring lap.
     const uint64_t capacity=cpu_destination_capacity(size),needed=source_size+palette_size+capacity+uint64_t(count)*(tangent?8:4)+4096;
     if(needed>frame_ring_size()/2||frame_upload_used()>frame_ring_size()/2-needed)return reject();
@@ -319,6 +332,7 @@ bool try_native_skin(VkCommandBuffer cb,const ShaderInfo& cs,uint32_t x,uint32_t
 #endif
     const uint8_t* preserved=r.before?r.before->data():destination;
     const bool seeded=native_skin_seeded_output();
+    if(!skin_health::state.check_live(sv,pv,preserved,count,matrices,tangent,seeded))return false;
     Upload preserved_upload{};
     if(seeded) {
         // Reuse the existing full-size readback reservation. The device copy

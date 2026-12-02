@@ -1,3 +1,6 @@
+#if defined(CATHERINE_CPU_DISPATCH)
+#include "C:/catherine/recomp/Source/native-renderer/cpu_dispatch.h"
+#endif
 // Compute results within a submit (docs/nvn/GLITCH-PLAN.md G5). A storage buffer a compute shader writes is a copy in
 // the upload buffer, written back to guest memory once the submit completed. Each binding used to get a copy of its
 // own: later draws and dispatches of the submit read the guest bytes from before the dispatch, two dispatches writing
@@ -29,6 +32,7 @@
 #include <intrin.h>
 #endif
 #include <immintrin.h>
+#include "C:/catherine/recomp/Source/native-renderer/cpu_compute_policy.h"
 #endif
 
 #include "nvn_draw_state.h"
@@ -36,6 +40,7 @@
 #include "C:/catherine/native-gpu-experiment/Source/native_skin_memory.h"
 #define EXP_VK(name) nx::vk::p_##name
 #include "C:/catherine/native-gpu-experiment/Source/native_skin_pipeline.h"
+#include "C:/catherine/recomp/Source/native-renderer/native_skin_health.h"
 #include "C:/catherine/recomp/Source/native-renderer/native_morph_pipeline.h"
 #include "C:/catherine/recomp/Source/native-renderer/native_palette_upload_cache.h"
 #undef EXP_VK
@@ -441,25 +446,11 @@ __attribute__((target("avx,fma"))) void run_cpu_morph(const float* source, const
 }
 
 bool cpu_compute_opt_in(const char* name) {
-#ifdef CATHERINE_COMPAT_CPU
-    return false;
-#else
     const char* env = std::getenv(name);
     if (!env || env[0] != '1' || (async_gpu() && !async_cpu_compute()) || written_separate()) return false;
-    static const bool compatible = [] {
-        VkPhysicalDeviceProperties props{};
-        p_vkGetPhysicalDeviceProperties(vk_physical(), &props);
-#ifdef _WIN32
-        int cpu[4];
-        __cpuid(cpu, 1);
-        const bool simd = IsProcessorFeaturePresent(PF_AVX_INSTRUCTIONS_AVAILABLE) && (cpu[2] & (1 << 12));
-#else
-        const bool simd = __builtin_cpu_supports("avx") && __builtin_cpu_supports("fma");
-#endif
-        return props.vendorID == 0x10de && props.deviceID == 0x2b85 && simd;
-    }();
+    // Eligibility belongs to the host CPU/OS, not the attached GPU model.
+    static const bool compatible = catherine_cpu_compute_host_supported();
     return compatible;
-#endif
 }
 
 struct CpuShaderSignature {
@@ -951,7 +942,7 @@ const uint8_t* block20_gpu_palette(const uint8_t* palette,uint64_t bytes,const S
 #include "zero_morph_checks.inc"
 
 bool try_cpu_morph(const ShaderInfo& cs, uint32_t x, uint32_t y, uint32_t z) {
-#if !defined(CATHERINE_COMPAT_CPU) && defined(__x86_64__) && (defined(_WIN32) || (defined(__linux__) && !defined(__ANDROID__)))
+#if defined(__x86_64__) && (defined(_WIN32) || (defined(__linux__) && !defined(__ANDROID__)))
     static const bool enabled = cpu_compute_opt_in("NX_CPU_MORPH");
     if (!enabled) return false;
     const int native_mode=native_morph_mode();
@@ -1082,9 +1073,12 @@ bool try_cpu_morph(const ShaderInfo& cs, uint32_t x, uint32_t y, uint32_t z) {
 #include "C:/catherine/recomp/Source/native-renderer/native_morph_integration.inc"
 
 bool try_cpu_skin(const ShaderInfo& cs, uint32_t x, uint32_t y, uint32_t z) {
-#if !defined(CATHERINE_COMPAT_CPU) && defined(__x86_64__) && (defined(_WIN32) || (defined(__linux__) && !defined(__ANDROID__)))
+#if defined(__x86_64__) && (defined(_WIN32) || (defined(__linux__) && !defined(__ANDROID__)))
     static const bool enabled = cpu_compute_opt_in("NX_CPU_SKIN");
-    if (!enabled) return false;
+    const bool emergency=skin_health::state.failed.load();
+    if (!enabled&&!emergency) return false;
+    if ((async_gpu()&&!async_cpu_compute())||written_separate()) return false;
+    static const bool fast_cpu=catherine_cpu_compute_host_supported()&&!std::getenv("CATHERINE_TEST_CPU_SKIN_BASELINE");
     static CpuShaderSignature regular{"eb49fe48c6f84ebf", 0xda83f468f5fb7ec9ull};
     static CpuShaderSignature with_tangent{"01c7cddd0aab2b5c", 0x1b818c23fea4dab9ull};
     const bool tangent = cpu_shader_matches(cs, with_tangent);
@@ -1150,11 +1144,11 @@ bool try_cpu_skin(const ShaderInfo& cs, uint32_t x, uint32_t y, uint32_t z) {
         const char* setting = std::getenv("NX_CPU_SKIN_FUSE_VALIDATION");
         return setting && setting[0] == '1' && setting[1] == 0;
     }();
-    if (fused && !root12_changed && !root9_changed && room_for_speculative_skin(cpu_destination_capacity(dst_size)) &&
+    if (fast_cpu && fused && !root12_changed && !root9_changed && room_for_speculative_skin(cpu_destination_capacity(dst_size)) &&
         try_async_skin(dst_bytes,dst_size,src_view,src_used,src_bytes,palette_view,palette_used,count,matrix_count,tangent,existing)) {
         ++g_skin_done;g_skin_vertices+=count;return true;
     }
-    if (fused && existing == g_regions.end() && room_for_speculative_skin(cpu_destination_capacity(dst_size))) {
+    if (fast_cpu && fused && existing == g_regions.end() && room_for_speculative_skin(cpu_destination_capacity(dst_size))) {
         static std::vector<SkinMatrix> matrices;
         SkinReject reason{};
         uint32_t element = 0;
@@ -1193,8 +1187,10 @@ bool try_cpu_skin(const ShaderInfo& cs, uint32_t x, uint32_t y, uint32_t z) {
     if (!valid_skin_inputs(src_view, palette_view, count, matrix_count, tangent, joints.data(), reason, element))
         return reject(reason, nullptr, 0, element, reason == SkinReject::JointIndex ? &joints[element] : nullptr);
     float* destination = ensure_cpu_destination(dst_bytes, dst_size, existing);
-    run_cpu_skin(reinterpret_cast<const float*>(src_view), reinterpret_cast<const float*>(palette_view), destination,
+    if(fast_cpu)run_cpu_skin(reinterpret_cast<const float*>(src_view), reinterpret_cast<const float*>(palette_view), destination,
                  count, matrix_count, tangent, joints.data());
+    else skin_reference::run(reinterpret_cast<const uint32_t*>(src_view),reinterpret_cast<const uint32_t*>(palette_view),
+                             reinterpret_cast<uint32_t*>(destination),count,tangent,joints.data());
     if(root12_changed||root9_changed)written_pose_palette_interpolated();
     mark_skin_vertex(g_regions.find(dst_bytes)->second);
     ++g_skin_done;
@@ -1677,6 +1673,10 @@ void apply_write_back(const WriteBack& w) {
     }
     const uint8_t* was = w.before->data();
     uint64_t k = 0;
+#if defined(CATHERINE_CPU_DISPATCH)
+    static const bool cpu_writeback = [] {const char* e=std::getenv("NX_CPU_SIMD_WRITEBACK");return e&&e[0]=='1';}();
+    if(cpu_writeback&&w.host_ready)k=catherine_cpu_kernels()->diff(w.to,w.from,was,w.size);
+#endif
 #if !defined(CATHERINE_COMPAT_CPU) && defined(__x86_64__) && (defined(_WIN32) || (defined(__linux__) && !defined(__ANDROID__)))
     static const bool simd = [] {
         const char* e = std::getenv("NX_CPU_SIMD_WRITEBACK");
@@ -1713,6 +1713,10 @@ static void write_back_diff_serial(const WriteBack& w) {
     }
     const uint8_t* was = w.before->data();
     uint64_t k = 0;
+#if defined(CATHERINE_CPU_DISPATCH)
+    static const bool cpu_writeback = [] {const char* e=std::getenv("NX_CPU_SIMD_WRITEBACK");return e&&e[0]=='1';}();
+    if(cpu_writeback&&w.host_ready)k=catherine_cpu_kernels()->diff(w.to,w.from,was,w.size);
+#endif
 #if !defined(CATHERINE_COMPAT_CPU) && defined(__x86_64__) && (defined(_WIN32) || (defined(__linux__) && !defined(__ANDROID__)))
     static const bool simd = [] {
         const char* e = std::getenv("NX_CPU_SIMD_WRITEBACK");

@@ -6,8 +6,8 @@ from release_package_layout import COMMON_FILES,WINDOWS_FILES,RUNTIME_ARTWORK,va
 root=Path(__file__).resolve().parents[2];build=root/'Build'
 version=os.environ.get('RELEASE_VERSION','development').removeprefix('v')
 platform='Windows'if sys.platform=='win32'else'Linux'
-variant=os.environ.get('BUILD_VARIANT','standard')
-assert variant in ('standard','compatible')
+variant=os.environ.get('BUILD_VARIANT','automatic')
+assert variant in ('automatic','standard','compatible')
 compatible=variant=='compatible'
 assert not compatible or platform=='Windows','AVX compatibility packaging is Windows-only'
 exe='Catherine.exe'if platform=='Windows'else'catherine'
@@ -59,6 +59,7 @@ with tempfile.TemporaryDirectory(prefix='release-stage-',dir=build)as folder:
     digest=hashlib.file_digest(package.open('rb'),'sha256').hexdigest()
     package.with_name(package.name+'.sha256').write_text(digest+'  '+package.name+'\n')
     report=dict(version=version,commit=subprocess.check_output(['git','rev-parse','HEAD'],cwd=root,text=True).strip(),platform=platform,variant=variant,package=package.name,sha256=digest,exe_sha256=hashlib.file_digest((stage/exe).open('rb'),'sha256').hexdigest(),runtime_only=True,files=names)
+    if variant=='automatic':report.update(cpu_baseline='x86-64-v2 + AVX',requires_avx=True,requires_avx2=False,requires_fma=False,automatic_avx2=True,avx2_kernels=5)
     if compatible:report.update(cpu_baseline='x86-64-v2 + AVX',requires_avx=True,requires_avx2=False,requires_fma=False,cpu_tuning='generic')
     report_suffix='-avx'if compatible else ''
     (build/f'package-{platform.lower()}{report_suffix}-verified.json').write_text(json.dumps(report,indent=2))

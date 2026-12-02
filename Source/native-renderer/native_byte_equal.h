@@ -1,3 +1,6 @@
+#if defined(CATHERINE_CPU_DISPATCH)
+#include "C:/catherine/recomp/Source/native-renderer/cpu_dispatch.h"
+#endif
 #pragma once
 #include <cstdint>
 #include <cstring>
@@ -9,6 +12,10 @@ namespace experimental_bytes {
 __attribute__((target("avx2")))
 #endif
 inline bool native(const void*left,const void*right,size_t count){
+#if defined(CATHERINE_CPU_DISPATCH)
+ return catherine_cpu_kernels()->bytes(left,right,count);
+#else
+
 #ifdef CATHERINE_COMPAT_CPU
  if(!catherine::compat_cpu::simd())return std::memcmp(left,right,count)==0;
  const auto*a=static_cast<const uint8_t*>(left);const auto*b=static_cast<const uint8_t*>(right);
@@ -21,6 +28,8 @@ inline bool native(const void*left,const void*right,size_t count){
  if(count>=4){uint32_t x,y;std::memcpy(&x,a,4);std::memcpy(&y,b,4);if(x!=y)return false;a+=4;b+=4;count-=4;}
  if(count>=2){uint16_t x,y;std::memcpy(&x,a,2);std::memcpy(&y,b,2);if(x!=y)return false;a+=2;b+=2;count-=2;}
  return !count||*a==*b;
+#endif
+
 #endif
 }
 inline bool equal(const void*a,const void*b,size_t n){

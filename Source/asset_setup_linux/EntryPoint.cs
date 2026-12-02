@@ -86,6 +86,7 @@ static class EntryPoint
             {
                 File.AppendAllText(Path.Combine(root, "assets-setup.log"), $"{DateTime.UtcNow:O} {text}\n");
                 Console.Error.WriteLine(text);
+                dialogs.Notice(text);
             }
 
             new Installer(root, pack, headless, Report, dialogs.Select, Log, cancellation.Token, packed, detected?.SourceComplete==true?detected:null).Run(sources, scanOnly);
@@ -130,6 +131,8 @@ sealed class LinuxSetupDialogs
     readonly string icon;
     readonly CancellationTokenSource cancellation;
     readonly bool nativeProgress;
+    readonly int[] selections = new int[2];
+    string? scanError;
 
     public LinuxSetupDialogs(string root, bool headless, bool nativeProgress, CancellationTokenSource cancellation)
     {
@@ -182,24 +185,55 @@ sealed class LinuxSetupDialogs
     public string? Select(bool update)
     {
         string title = update ? "Select the extracted 1.0.1 update" : "Select the extracted Switch game files";
-        if (picker == null)
+        while (true)
         {
-            if (Console.IsInputRedirected)
-                throw new InvalidOperationException("Install kdialog or zenity, or run the asset installer from a terminal with --scan DIR.");
-            Console.Error.WriteLine(title + " (empty to cancel):");
-            return Console.ReadLine() is { Length: > 0 } path ? path : null;
+            if (nativeProgress)
+            {
+                string prompt = update
+                    ? "Select your extracted update files, please prepare your game and update files together or it may fail."
+                    : "Select your extracted game files. The game version is detected automatically.";
+                string detail = scanError ?? (selections[update ? 1 : 0] > 0
+                    ? "Some required files are still missing. Open another folder to continue." : "");
+                Console.Out.WriteLine($"Q\t0\t{Clean(prompt)}\t{Clean(detail)}");
+                Console.Out.Flush();
+                // The native setup window owns the Select Folder button. Do not
+                // open a picker until the user explicitly presses it.
+                string? command = Console.In.ReadLineAsync(cancellation.Token).AsTask()
+                    .WaitAsync(cancellation.Token).GetAwaiter().GetResult();
+                if (command != "select") return null;
+            }
+            if (picker == null)
+            {
+                if (Console.IsInputRedirected)
+                    throw new InvalidOperationException("Install kdialog or zenity, or run the asset installer from a terminal with --scan DIR.");
+                Console.Error.WriteLine(title + " (empty to cancel):");
+                return Console.ReadLine() is { Length: > 0 } path ? path : null;
+            }
+            var result = kde
+                ? Run(picker, "--icon", icon, "--title", title, "--getexistingdirectory", Environment.GetFolderPath(Environment.SpecialFolder.UserProfile))
+                : Run(picker, "--file-selection", "--directory", "--title=" + title);
+            if (result.Status == 0 && result.Output.Length != 0)
+            {
+                selections[update ? 1 : 0]++;
+                scanError = null;
+                return result.Output;
+            }
+            // Cancelling the picker returns to setup, just as on Windows.
+            if (!nativeProgress) return null;
+            cancellation.Token.ThrowIfCancellationRequested();
         }
-        Send(-1, update ? "Update files required" : "Game files required", title);
-        var result = kde
-            ? Run(picker, "--icon", icon, "--title", title, "--getexistingdirectory", Environment.GetFolderPath(Environment.SpecialFolder.UserProfile))
-            : Run(picker, "--file-selection", "--directory", "--title=" + title);
-        return result.Status == 0 && result.Output.Length != 0 ? result.Output : null;
     }
+
+    public void Notice(string text)
+    {
+        if (text.StartsWith("Could not scan the selected folder.", StringComparison.Ordinal)) scanError = text;
+    }
+
+    static string Clean(string value) => value.Replace('\r', ' ').Replace('\n', ' ').Replace('\t', ' ');
 
     void Send(int percent, string stage, string detail)
     {
         if (!nativeProgress) return;
-        static string Clean(string value) => value.Replace('\r', ' ').Replace('\n', ' ').Replace('\t', ' ');
         Console.Out.WriteLine($"P\t{percent}\t{Clean(stage)}\t{Clean(detail)}");
         Console.Out.Flush();
     }

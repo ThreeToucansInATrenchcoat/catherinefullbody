@@ -32,6 +32,10 @@ def main():
     digest=hashlib.file_digest(target.open('rb'),'sha256').hexdigest()
     target.with_name(target.name+'.sha256').write_text(digest+'  '+target.name+'\n')
     report=dict(passed=True,exe_sha256=hashlib.file_digest(executable.open('rb'),'sha256').hexdigest(),zip_sha256=digest,entries=len(names),runtime_artwork_files=len(RUNTIME_ARTWORK),runtime_only=True,launch_scripts_excluded=True,default_ini_generated_on_launch=True,game_and_user_data_excluded=True,files=names)
+    metadata=build/'catherine.build.json'
+    details=json.loads(metadata.read_text())if metadata.is_file()else{}
+    if not compatible and details.get('automatic_avx2')and details.get('exe_sha256')==report['exe_sha256']:
+        report.update(cpu_baseline='x86-64-v2 + AVX',requires_avx=True,requires_avx2=False,requires_fma=False,automatic_avx2=True,avx2_kernels=5)
     if compatible:report.update(cpu_baseline='x86-64-v2 + AVX',requires_avx=True,requires_avx2=False,requires_fma=False)
     (build/('compatible-release-validation.json'if compatible else 'release-validation.json')).write_text(json.dumps(report,indent=2));print(json.dumps(report),flush=True)
 if __name__=='__main__':main()

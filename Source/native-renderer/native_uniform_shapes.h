@@ -1,3 +1,6 @@
+#if defined(CATHERINE_CPU_DISPATCH)
+#include "C:/catherine/recomp/Source/native-renderer/cpu_dispatch.h"
+#endif
 #pragma once
 #include <cstddef>
 #include <cstdint>
@@ -20,6 +23,10 @@ __attribute__((target("avx2")))
 bool native(const Range* a0,const Range* b0,const Range* a1,const Range* b1) {
     static_assert(sizeof(Range)==16&&offsetof(Range,address)==0&&offsetof(Range,size)==8);
     static_assert(sizeof(a0[0].address)==8&&sizeof(a0[0].size)==8);
+#if defined(CATHERINE_CPU_DISPATCH)
+ return catherine_cpu_kernels()->shapes(a0,b0,a1,b1);
+#else
+
 #ifdef CATHERINE_COMPAT_CPU
     const __m128i zero=_mm_setzero_si128();
     for(unsigned stage=0;stage<2;++stage) {
@@ -49,6 +56,8 @@ bool native(const Range* a0,const Range* b0,const Range* a1,const Range* b1) {
     }
 #endif
     return true;
+
+#endif
 }
 template<class Range> inline bool equal(const Range* a0,const Range* b0,const Range* a1,const Range* b1) {
 #ifdef CATHERINE_COMPAT_CPU

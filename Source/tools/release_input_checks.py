@@ -17,6 +17,11 @@ subprocess.run(["python", str(root/"Source/tests/bindings_page_input_test.py")],
 
 subprocess.run(["python", str(root/"Source/tests/sheep_push_stack_test.py")], check=True)
 subprocess.run(["python", str(root/"Source/tests/sheep_transition_handoff_test.py")], check=True)
+subprocess.run(["python", str(root/"Source/tests/summon_movement_test.py")], check=True)
+subprocess.run(["python", str(root/"Source/tests/boss_camera_presentation_test.py")], check=True)
+subprocess.run(["python", str(root/"Source/tests/cpu_compute_fallback_test.py")], check=True)
+subprocess.run(["python", str(root/"Source/tests/save_io_cadence_test.py")], check=True)
+subprocess.run(["python", str(root/"Source/tests/persistent_unlocks_test.py")], check=True)
 subprocess.run(["python", str(root/"Source/tools/settings_ini_check.py")], check=True)
 subprocess.run(["python", str(root/"Source/tools/native_renderer_checks.py")], check=True)
 

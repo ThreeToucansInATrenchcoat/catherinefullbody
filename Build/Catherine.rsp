@@ -284,3 +284,7 @@
 -Wl,/opt:lldltojobs=6
 -Wl,/opt:lldlto=3
 -Wl,/timestamp:1795780842
+
+"C:/catherine/recomp/Build/obj/263-cpu_dispatch.obj"
+"C:/catherine/recomp/Build/obj/264-cpu_avx.obj"
+"C:/catherine/recomp/Build/obj/265-cpu_avx2.obj"

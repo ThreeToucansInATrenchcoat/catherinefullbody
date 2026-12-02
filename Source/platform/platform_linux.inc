@@ -32,6 +32,10 @@
 #include "catherine_window_size.h"
 #include "catherine_refresh.h"
 #include "window_area_title.h"
+#include "render_status.h"
+#ifdef CATHERINE_CPU_DISPATCH
+#include "C:/catherine/recomp/Source/native-renderer/cpu_dispatch.h"
+#endif
 #include "config_pc_host.h"
 #include "graphics_menu_settings.h"
 #include "controller_tutorial_audio.h"
@@ -151,9 +155,18 @@ void update_window_title(uint64_t now) {
     const std::string area(wide_area.begin(),wide_area.end());
     const int limit=catherine_requested_refresh_rate();
     const std::string cap=limit?std::to_string(limit):"Unlimited";
-    char title[256];
-    std::snprintf(title,sizeof title,"%s%s%s  -  %.1f FPS  -  Cap %s",nx::game::kInfo.title,
-                  area.empty()?"":"  -  ",area.c_str(),fps,cap.c_str());
+    static const char* cpu_mode=[] {
+#ifdef CATHERINE_CPU_DISPATCH
+        catherine_cpu_kernels();
+        return catherine_cpu_selected==2?"[AVX2]":"[AVX]";
+#else
+        return "[AVX2]";
+#endif
+    }();
+    const char* skinning=catherine::render_status::gpu_skinning.load(std::memory_order_relaxed)?"[GPU Skinning]":"[CPU Skinning]";
+    char title[320];
+    std::snprintf(title,sizeof title,"%s%s%s  -  %.1f FPS  -  Cap %s  -  %s %s",nx::game::kInfo.title,
+                  area.empty()?"":"  -  ",area.c_str(),fps,cap.c_str(),cpu_mode,skinning);
     SDL_SetWindowTitle(window,title);
 }
 

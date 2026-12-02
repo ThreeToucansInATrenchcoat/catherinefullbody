@@ -10,7 +10,11 @@ static uint32_t catherine_unlock_word(const unsigned char* p) {uint32_t v;memcpy
 /* These are the six native Hard/Normal/Easy x Classic/Remix medal rows.
  * Every stage appears once: a better result cannot erase an earned medal. */
 static void catherine_unlocks_keep_earned(unsigned char* record,const unsigned char* earned) {
-    record[0]|=earned[0]&15; // Babel stage availability, not announcement flags.
+    record[0]|=earned[0]&15; // Babel stage availability.
+    // Native title notices mark 0x937..0x939 only after acknowledgement.
+    // Preserve those marks through older system reads without hiding new unlocks.
+    record[6]|=earned[6]&0x80;
+    record[7]|=earned[7]&3;
     record[9]|=earned[9]&0x80; // Story cleared; also enables Free Play.
     record[10]|=earned[10]; // Seen endings 0x950..0x95c.
     record[11]|=earned[11]&0x1f;

@@ -1,4 +1,4 @@
-"""Run the real queued-animation branch across puzzle sheep block handoffs."""
+"""Run the real queued-animation branch across puzzle sheep and Vincent clone block handoffs."""
 from pathlib import Path
 import argparse,json,subprocess
 
@@ -36,20 +36,22 @@ static void check(unsigned kind,unsigned variant,unsigned resource,unsigned moti
  float actual;memcpy(&actual,model+0x670,4);assert(actual==expected_delay);assert(model[0x684]==(pending&&!expected));
 }
 int main(void){
- for(unsigned kind=21;kind<=22;++kind){
+ for(unsigned index=0;index<3;++index){
+  unsigned kind=index==2?28:21+index;
   high=1;tick=legacy=0;
   check(kind,0,1,0,1,1,1,0); // Next render consumes the block-to-idle handoff.
   check(kind,0,1,0,1,0,0,1); // No pending request.
   check(kind,0,1,0,2,1,0,2); // Longer authored waits keep their clock.
   check(kind,0,1,2,1,1,0,1); // Other clips keep their clock.
+  check(kind,0,1,10,1,1,0,1); // Hanging transitions retain their authored delay.
   check(kind,1,1,0,1,1,0,1);check(kind,0,2,0,1,1,0,1);
   tick=1;check(kind,0,1,0,1,1,1,0);check(kind,0,1,0,2,1,0,1);
   tick=0;high=0;check(kind,0,1,0,1,1,1,0);
   high=1;legacy=1;check(kind,0,1,0,1,1,1,0);
  }
  high=1;tick=legacy=0;
- for(unsigned kind=0;kind<30;++kind)if(kind!=21&&kind!=22)check(kind,0,1,0,1,1,0,1);
- puts("48 actual-source sheep handoff and animation-delay cases passed.");
+ for(unsigned kind=0;kind<30;++kind)if(kind!=21&&kind!=22&&kind!=28)check(kind,0,1,0,1,1,0,1);
+ puts("60 actual-source sheep/clone handoff and animation-delay cases passed.");
 }
 '''
 out=ROOT/'Build/sheep-handoff-test';out.mkdir(exist_ok=True)

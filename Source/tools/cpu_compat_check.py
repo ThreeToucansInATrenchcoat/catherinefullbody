@@ -8,7 +8,9 @@ import argparse,bisect,collections,hashlib,json,re
 import capstone,pefile
 from capstone.x86_const import X86_GRP_AVX2,X86_GRP_AVX512,X86_GRP_F16C,X86_GRP_FMA,X86_GRP_FMA4,X86_GRP_XOP
 
-p=argparse.ArgumentParser();p.add_argument('exe',type=Path);p.add_argument('--report',type=Path,required=True);p.add_argument('--allow-avx',action='store_true');a=p.parse_args()
+p=argparse.ArgumentParser();p.add_argument('exe',type=Path);p.add_argument('--report',type=Path,required=True);p.add_argument('--allow-avx',action='store_true');p.add_argument('--allow-dispatched-avx2',action='store_true',help='allow AVX2 only in the dedicated runtime-dispatched kernel object');p.add_argument('--allow-dispatched-fma',action='store_true',help='allow FMA only in the CPU/OS-guarded skin/morph kernel functions');a=p.parse_args()
+if a.allow_dispatched_avx2 and not a.allow_avx:p.error('--allow-dispatched-avx2 requires --allow-avx')
+if a.allow_dispatched_fma and not a.allow_avx:p.error('--allow-dispatched-fma requires --allow-avx')
 pe=pefile.PE(str(a.exe));symbols={};origins={}
 mapping=a.exe.with_suffix('.map')
 if mapping.exists():
@@ -30,7 +32,7 @@ if a.allow_avx:
  assert not newer_vector('vpxor',bytes.fromhex('c5f9efc0'))
  assert newer_vector('vpxor',bytes.fromhex('c5fdefc0'))
  assert newer_vector('vfmadd132ps',bytes.fromhex('c4e27998c0'))
-found=collections.defaultdict(collections.Counter);examples={};total=skipped=0
+found=collections.defaultdict(collections.Counter);examples={};forbidden_dispatch=set();non_fma=set();total=skipped=0
 # REP BSF (decoded as TZCNT) is also valid on older CPUs when its input is
 # nonzero; Clang uses it for ctz with an undefined zero case on this baseline.
 extra={'andn','bextr','blsi','blsmsk','blsr','bzhi','mulx','pdep','pext','rorx','sarx','shlx','shrx','lzcnt'}
@@ -43,10 +45,27 @@ for section in pe.sections:
   if mnemonic not in extra and not newer_vector(mnemonic,data[address-base:address-base+size]):continue
   index=bisect.bisect_right(addresses,address)-1
   symbol=symbols[addresses[index]]if index>=0 else hex(address)
+  encoded=data[address-base:address-base+size]
+  if not mnemonic.startswith(('vfm','vfnm')):non_fma.add(symbol)
+  if mnemonic in extra or mnemonic.startswith(('vfm','vfnm'))or encoded[0]==0x62:forbidden_dispatch.add(symbol)
+  elif mnemonic.startswith('v'):
+   instruction=next(details.disasm(encoded,0,count=1))
+   if {X86_GRP_AVX512,X86_GRP_F16C,X86_GRP_FMA,X86_GRP_FMA4,X86_GRP_XOP}.intersection(instruction.groups):forbidden_dispatch.add(symbol)
   found[symbol][mnemonic]+=1;examples.setdefault(symbol,dict(address=hex(address),instruction=mnemonic+' '+operands))
 functions={name:dict(instructions=dict(counts),example=examples[name],origin=origins.get(name,''))for name,counts in sorted(found.items())}
 project=[name for name,value in functions.items()if not value['origin'].lower().startswith(('libcmt:','libcpmt:','libucrt:','libvcruntime:'))]
-report=dict(passed=not project,cpu_baseline='x86-64-v2 + AVX'if a.allow_avx else 'x86-64-v2',exe=str(a.exe.resolve()),exe_sha256=hashlib.sha256(a.exe.read_bytes()).hexdigest(),decoded_instructions=total,skipped_bytes=skipped,functions=functions,project_functions_with_newer_instructions=project)
+dispatched=[]
+if a.allow_dispatched_avx2:
+ dispatched=[name for name in project if name not in forbidden_dispatch and functions[name]['origin'].lower().endswith('265-cpu_avx2.obj')]
+ project=[name for name in project if name not in dispatched]
+fma=[]
+if a.allow_dispatched_fma:
+ stems=('?run_cpu_morph@','?skin_dot@','?run_cpu_skin@','?$run_cpu_skin_fused_original@','?$run_cpu_skin_fused_repeated@','?$run_cpu_skin_fused@','?$run_cpu_skin_compact_preserved@')
+ fma=[name for name in project if name not in non_fma and
+      functions[name]['origin'].lower().endswith('210-written-candidate.obj') and
+      '@replay@nvn@nx@@'in name and any(stem in name for stem in stems)]
+ project=[name for name in project if name not in fma]
+report=dict(passed=not project,dispatched_avx2_functions=dispatched,dispatched_fma_functions=fma,cpu_baseline='x86-64-v2 + AVX'if a.allow_avx else 'x86-64-v2',exe=str(a.exe.resolve()),exe_sha256=hashlib.sha256(a.exe.read_bytes()).hexdigest(),decoded_instructions=total,skipped_bytes=skipped,functions=functions,project_functions_with_newer_instructions=project)
 a.report.parent.mkdir(parents=True,exist_ok=True);a.report.write_text(json.dumps(report,indent=2))
 print(json.dumps(dict(decoded=total,runtime_dispatch_functions=len(found)-len(project),project_functions=project,report=str(a.report))),flush=True)
 raise SystemExit(bool(project))

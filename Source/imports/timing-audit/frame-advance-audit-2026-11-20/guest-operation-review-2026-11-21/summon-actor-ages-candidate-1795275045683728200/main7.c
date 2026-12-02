@@ -8036,7 +8036,8 @@ void f_70001410e0(Cpu *c) {
     (void)(fsub32(&F, (uint32_t)c->x[20], 0x1ull));
     if (fc_sub32(&F, CC_LT)) { goto L_7000141134; }
     // Keep active actions busy until their next authored simulation tick.
-    if (catherine_hold_puzzle_action_step(x19, c->x[20])) {
+    if ((c->x[20] == 1 && catherine_summon_clock_held(x19)) ||
+        catherine_hold_puzzle_action_step(x19, c->x[20])) {
         ST8(c->x[29] - 36, 1u);
         goto L_7000141134;
     }

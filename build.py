@@ -1,32 +1,27 @@
 """The sole game build entry point. All outputs stay under Build/."""
 from pathlib import Path
 import os,sys,argparse,json,subprocess,concurrent.futures,time,hashlib,functools,shutil
-R=Path(__file__).resolve().parent;S=R/'Source';B=R/'Build';M=json.loads((S/'build-manifest.json').read_text());p=argparse.ArgumentParser();p.add_argument('--rebuild',action='store_true');p.add_argument('--check-dependencies',action='store_true');p.add_argument('--output');p.add_argument('--jobs',type=int,default=4);p.add_argument('--pgo',action='store_true',help='then rebuild with Build/perf/pgo/merged.profdata + ThinLTO (the release configuration)');p.add_argument('--cpu',choices=['standard','compatible'],default='standard',help='compatible: separate x86-64-v2 + AVX build without AVX2/FMA requirements');p.add_argument('--tune',choices=['generic','sandybridge','ivybridge'],default='generic');a=p.parse_args()
+R=Path(__file__).resolve().parent;S=R/'Source';B=R/'Build';M=json.loads((S/'build-manifest.json').read_text());p=argparse.ArgumentParser();p.add_argument('--rebuild',action='store_true');p.add_argument('--check-dependencies',action='store_true');p.add_argument('--output');p.add_argument('--jobs',type=int,default=4);p.add_argument('--pgo',action='store_true',help='then rebuild with Build/perf/pgo/merged.profdata + ThinLTO (the release configuration)');p.add_argument('--cpu',choices=['automatic','standard','compatible'],default='automatic',help='Default: AVX base with automatic AVX2 kernels on Windows and Linux; standard: legacy AVX2; compatible: Windows developer AVX-only build');p.add_argument('--tune',choices=['generic','sandybridge','ivybridge'],default='generic');a=p.parse_args()
 compatible=a.cpu=='compatible'
-compat_objects={}
+automatic=a.cpu=='automatic'
+from Source.tools.cpu_build_profile import configure as configure_cpu, link_response as cpu_link_response
 if not compatible and a.output and a.output.lower().startswith('catherine-compatible'):
  raise SystemExit('Catherine-compatible.exe requires --cpu compatible.')
 if not compatible and a.tune!='generic':raise SystemExit('--tune applies to --cpu compatible.')
 if compatible:
- if sys.platform=='linux':raise SystemExit('The compatible CPU build currently targets Windows.')
+ if sys.platform=='linux':raise SystemExit('The compatible CPU comparison build currently targets Windows.')
  a.output=a.output or 'Catherine-compatible.exe'
  if a.output.lower()not in ['catherine-compatible.exe','catherine-compatible-test.exe','catherine-compatible-tuned.exe']:raise SystemExit('Use a compatible build output name; the standard build stays separate.')
- for u in M['units']:
-  old=u['object'];u['object']=str(B/'obj-compatible'/Path(old).name)
-  compat_objects[old.replace('\\','/')]=u['object'].replace('\\','/')
-  u['command']=[u['object'] if x==old else '-march=x86-64-v2' if x.startswith('-march=') else x for x in u['command']]
-  u['command']+=['-DCATHERINE_COMPAT_CPU=1','-mavx','-mno-avx2','-mno-fma']
-  if a.tune!='generic':u['command']+=['-mtune='+a.tune]
- (B/'obj-compatible').mkdir(parents=True,exist_ok=True)
+profile_objects,excluded_objects=configure_cpu(M,B,a.cpu,a.tune)
 if sys.platform == 'linux':
  sys.dont_write_bytecode=True
  from Source.tools.build_linux import run_linux
  run_linux(R,M,a)
  raise SystemExit(0)
-a.output=a.output or 'catherine.exe';assert a.output.lower()in ['catherine.exe','catherine1.exe','catherine2.exe','catherine-compatible.exe','catherine-compatible-test.exe','catherine-compatible-tuned.exe'];L=B/('logs-compatible' if compatible else 'logs');L.mkdir(exist_ok=True);rows=[]
+a.output=a.output or 'catherine.exe';assert a.output.lower()in ['catherine.exe','catherine1.exe','catherine2.exe','catherine-compatible.exe','catherine-compatible-test.exe','catherine-compatible-tuned.exe'];L=B/('logs-automatic' if automatic else 'logs-compatible' if compatible else 'logs');L.mkdir(exist_ok=True);rows=[]
 (B/'obj').mkdir(exist_ok=True)
 CREATE_NO_WINDOW={"creationflags":0x08004000} if os.name=='nt' else {}
-STAMP=B/('obj-compatible' if compatible else 'obj')/'build-stamps.json';stamps=json.loads(STAMP.read_text())if STAMP.exists()else{}
+STAMP=B/('obj-automatic' if automatic else 'obj-compatible' if compatible else 'obj')/'build-stamps.json';stamps=json.loads(STAMP.read_text())if STAMP.exists()else{}
 @functools.lru_cache(None)
 def digest(path):return hashlib.sha256(Path(path).read_bytes()).hexdigest()
 def signature(row):return hashlib.sha256(json.dumps([row["command"],[(f,digest(f))for f in sorted(set(row["dependencies"]))]],sort_keys=True).encode()).hexdigest()
@@ -63,13 +58,11 @@ for resource_name in ('SMAA-LICENSE.txt','assets-required-jpn.json','assets-requ
 # intact), and keep catherine1/2 maps and PDBs separate from the primary ones.
 primary=a.output.lower()=='catherine.exe';stem=Path(a.output).stem
 rsp=B/'Catherine.rsp'
-if not primary:
- text=rsp.read_text().replace('Build/Catherine.map','Build/'+stem+'.map').replace('Build/Catherine.pdb','Build/'+stem+'.pdb')
- if compatible:
-  text=text.replace('"-march=x86-64-v3"','"-march=x86-64-v2"\n"-mavx"\n"-mno-avx2"\n"-mno-fma"')
-  # The recorded objects use C:/catherine/recomp, while CI may run from a D: checkout.
-  for old,new in compat_objects.items():text=text.replace(old,new)
- rsp=B/(stem+'.rsp');rsp.write_text(text)
+if not primary or automatic or compatible:
+ text=rsp.read_text()
+ if not primary:text=text.replace('Build/Catherine.map','Build/'+stem+'.map').replace('Build/Catherine.pdb','Build/'+stem+'.pdb')
+ text=cpu_link_response(text,profile_objects,excluded_objects,a.cpu)
+ rsp=B/(stem+('-automatic' if automatic else '')+'.rsp');rsp.write_text(text)
 aside={n:B/(n+'.prelink') for n in [('Catherine' if primary else stem)+'.map',('Catherine' if primary else stem)+'.pdb',a.output]}
 linked=False
 try:
@@ -100,8 +93,9 @@ if M.get('native_release'):
  symbols=embed(B/a.output,B/('Catherine.map' if primary else stem+'.map'))
  print('Embedded crash function index:',symbols['symbols'],'functions',flush=True)
  report=dict(M['native_release'],exe_sha256=hashlib.sha256((B/a.output).read_bytes()).hexdigest(),compiled_units=len(M['units']),default_native_source=True)
+ if automatic:report.update(cpu_baseline='x86-64-v2 + AVX',requires_avx=True,requires_avx2=False,requires_fma=False,automatic_avx2=True,avx2_kernels=5,cpu_tuning='generic')
  if compatible:report.update(cpu_baseline='x86-64-v2 + AVX',requires_avx=True,requires_avx2=False,requires_fma=False,cpu_tuning=a.tune)
  (B/(Path(a.output).stem+'.build.json')).write_text(json.dumps(report,indent=2))
  if primary:
   (B/'native-verification.json').write_text(json.dumps(report,indent=2))
-  (B/'BUILD-INFO.txt').write_text('Catherine Full Body - default native source build\nSHA256 '+report['exe_sha256']+'\nO3 + ThinLTO + selected PGO profile.\nGPU skinning enabled by default; NativeGpuSkinning=false selects CPU fallback.\nAutomatic/manual shadow quality and the high-refresh sheep-push fix included.\n')
+  (B/'BUILD-INFO.txt').write_text('Catherine Full Body - default native source build\nSHA256 '+report['exe_sha256']+'\nO3 + ThinLTO + selected PGO profile.\nCPU: '+('AVX base with automatic AVX2 kernels' if automatic else 'AVX-only' if compatible else 'AVX2 standard target')+'.\nGPU skinning enabled by default; NativeGpuSkinning=false selects CPU fallback.\nAutomatic/manual shadow quality and the high-refresh sheep-push fix included.\n')

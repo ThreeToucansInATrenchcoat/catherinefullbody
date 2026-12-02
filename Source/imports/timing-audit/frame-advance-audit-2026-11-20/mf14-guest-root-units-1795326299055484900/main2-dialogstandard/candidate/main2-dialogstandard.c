@@ -30876,6 +30876,11 @@ L_7000073c40:;
 
 void f_7000073c60(Cpu *c) {
     FN_ENTER(0x7000073c60ull);
+    // Keep save I/O sequencing at its authored 30 Hz, independently of rendering.
+    if (catherine_high_refresh_active() && !(LD8(0x7000d06360ull) & 1u) && !catherine_timing_tick()) {
+        c->x[0] = 0; // The asynchronous job is still pending.
+        return;
+    }
     Flags F = {0};
     uint64_t x0 = c->x[0], x8 = c->x[8], x19 = c->x[19], x20 = c->x[20], x30 = c->x[30], sp_ = c->sp;
     sp_ = (uint64_t)(sp_ - 0x70ull);

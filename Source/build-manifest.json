@@ -8307,7 +8307,8 @@
         "C:/catherine/recomp/Source/native-renderer/native_immutable_layout.h",
         "C:/catherine/recomp/Source/native-renderer/native_packed_pool.h",
         "C:/catherine/recomp/Source/native-renderer/native_small_bindings.h",
-        "C:/catherine/recomp/Source/native-renderer/compat_cpu_options.h"
+        "C:/catherine/recomp/Source/native-renderer/compat_cpu_options.h",
+        "C:/catherine/recomp/Source/native-renderer/cpu_dispatch.h"
       ]
     },
     {
@@ -8671,7 +8672,8 @@
         "C:/catherine/recomp/Source/native-renderer/selected-vfs.json",
         "C:/catherine/recomp/Source/native-renderer/native_immutable_layout.h",
         "C:/catherine/recomp/Source/native-renderer/native_small_bindings.h",
-        "C:/catherine/recomp/Source/native-renderer/compat_cpu_options.h"
+        "C:/catherine/recomp/Source/native-renderer/compat_cpu_options.h",
+        "C:/catherine/recomp/Source/native-renderer/cpu_dispatch.h"
       ]
     },
     {
@@ -8832,7 +8834,8 @@
         "C:/catherine/recomp/Source/native-renderer/ultrawide_layout.h",
         "C:/catherine/recomp/Source/native-renderer/ultrawide_ui_raster.inc",
         "C:/catherine/recomp/Source/native-renderer/screen_effect_quality.h",
-        "C:/catherine/recomp/Source/native-renderer/compat_cpu_options.h"
+        "C:/catherine/recomp/Source/native-renderer/compat_cpu_options.h",
+        "C:/catherine/recomp/Source/native-renderer/cpu_dispatch.h"
       ]
     },
     {
@@ -11051,7 +11054,12 @@
         "C:/catherine/recomp/Source/native-renderer/ultrawide_layout.h",
         "C:/catherine/recomp/Source/platform/error_log.h",
         "C:/catherine/recomp/Source/native-renderer/fullscreen_exclusive.h",
-        "C:/catherine/recomp/Source/platform/fullscreen_mode.h"
+        "C:/catherine/recomp/Source/platform/fullscreen_mode.h",
+        "C:/catherine/recomp/Source/native-renderer/native_skin_health.h",
+        "C:/catherine/recomp/Source/native-renderer/native_skin_reference.h",
+        "C:/catherine/recomp/Source/native-renderer/native_skin_pipeline.h",
+        "C:/catherine/recomp/Source/native-renderer/native_skin_spirv.h",
+        "C:/catherine/recomp/Source/platform/render_status.h"
       ]
     },
     {
@@ -11184,6 +11192,7 @@
       "previous_object": "C:/catherine/recomp/Old/timing-audit/frame-advance-audit-2026-11-20/sheep-question-1795346029478118600/written-candidate.obj",
       "recipe_origin": "recorded",
       "dependencies": [
+        "C:/catherine/recomp/Source/native-renderer/cpu_compute_policy.h",
         "C:/catherine/recomp/Source/imports/base/guest-timing/include/catherine_refresh.h",
         "C:/catherine/recomp/Source/imports/graphics/include/nx/cpu.h",
         "C:/catherine/recomp/Source/imports/graphics/include/nx/module.h",
@@ -11252,7 +11261,10 @@
         "C:/catherine/recomp/Source/native-renderer/native_morph_integration.inc",
         "C:/catherine/recomp/Source/native-renderer/native_palette_upload_cache.h",
         "C:/catherine/recomp/Source/native-renderer/native_immutable_layout.h",
-        "C:/catherine/recomp/Source/native-renderer/compat_cpu_options.h"
+        "C:/catherine/recomp/Source/native-renderer/compat_cpu_options.h",
+        "C:/catherine/recomp/Source/native-renderer/cpu_dispatch.h",
+        "C:/catherine/recomp/Source/native-renderer/native_skin_health.h",
+        "C:/catherine/recomp/Source/native-renderer/native_skin_reference.h"
       ]
     },
     {
@@ -11407,7 +11419,9 @@
         "C:/catherine/recomp/Source/imports/graphics/src/menu_navigation_policy.h",
         "C:/catherine/recomp/Source/platform/fullscreen_mode.h",
         "C:/catherine/recomp/Source/platform/error_log.h",
-        "C:/catherine/recomp/Source/imports/base/guest-timing/include/graphics_menu_settings.h"
+        "C:/catherine/recomp/Source/imports/base/guest-timing/include/graphics_menu_settings.h",
+        "C:/catherine/recomp/Source/platform/render_status.h",
+        "C:/catherine/recomp/Source/native-renderer/cpu_dispatch.h"
       ]
     },
     {
@@ -13902,6 +13916,96 @@
         "C:/catherine/recomp/Source/native-renderer/release.profdata",
         "C:/catherine/recomp/Source/native-renderer/selected-vfs.json"
       ]
+    },
+    {
+      "id": 263,
+      "source": "C:/catherine/recomp/Source/native-renderer/cpu_dispatch.cpp",
+      "object": "C:/catherine/recomp/Build/obj/263-cpu_dispatch.obj",
+      "command": [
+        "C:\\Program Files\\Microsoft Visual Studio\\18\\Community\\VC\\Tools\\Llvm\\x64\\bin\\clang++.EXE",
+        "--target=x86_64-pc-windows-msvc",
+        "-std=c++20",
+        "-O3",
+        "-march=x86-64-v2",
+        "-mavx",
+        "-mno-avx2",
+        "-mno-fma",
+        "-ffp-contract=off",
+        "-fno-strict-aliasing",
+        "-fms-runtime-lib=static",
+        "-flto=thin",
+        "-c",
+        "C:/catherine/recomp/Source/native-renderer/cpu_dispatch.cpp",
+        "-o",
+        "C:/catherine/recomp/Build/obj/263-cpu_dispatch.obj",
+        "-D_CRT_SECURE_NO_WARNINGS"
+      ],
+      "dependencies": [
+        "C:/catherine/recomp/Source/native-renderer/cpu_dispatch.cpp",
+        "C:/catherine/recomp/Source/native-renderer/cpu_dispatch.h"
+      ],
+      "cpu_dispatch_role": "dispatcher"
+    },
+    {
+      "id": 264,
+      "source": "C:/catherine/recomp/Source/native-renderer/cpu_kernels.cpp",
+      "object": "C:/catherine/recomp/Build/obj/264-cpu_avx.obj",
+      "command": [
+        "C:\\Program Files\\Microsoft Visual Studio\\18\\Community\\VC\\Tools\\Llvm\\x64\\bin\\clang++.EXE",
+        "--target=x86_64-pc-windows-msvc",
+        "-std=c++20",
+        "-O3",
+        "-march=x86-64-v2",
+        "-mavx",
+        "-mno-avx2",
+        "-mno-fma",
+        "-ffp-contract=off",
+        "-fno-strict-aliasing",
+        "-fms-runtime-lib=static",
+        "-flto=thin",
+        "-DCPU_VARIANT=0",
+        "-c",
+        "C:/catherine/recomp/Source/native-renderer/cpu_kernels.cpp",
+        "-o",
+        "C:/catherine/recomp/Build/obj/264-cpu_avx.obj",
+        "-D_CRT_SECURE_NO_WARNINGS"
+      ],
+      "dependencies": [
+        "C:/catherine/recomp/Source/native-renderer/cpu_kernels.cpp",
+        "C:/catherine/recomp/Source/native-renderer/cpu_dispatch.h"
+      ],
+      "cpu_dispatch_role": "baseline"
+    },
+    {
+      "id": 265,
+      "source": "C:/catherine/recomp/Source/native-renderer/cpu_kernels.cpp",
+      "object": "C:/catherine/recomp/Build/obj/265-cpu_avx2.obj",
+      "command": [
+        "C:\\Program Files\\Microsoft Visual Studio\\18\\Community\\VC\\Tools\\Llvm\\x64\\bin\\clang++.EXE",
+        "--target=x86_64-pc-windows-msvc",
+        "-std=c++20",
+        "-O3",
+        "-march=x86-64-v2",
+        "-mavx",
+        "-mno-avx2",
+        "-mno-fma",
+        "-ffp-contract=off",
+        "-fno-strict-aliasing",
+        "-fms-runtime-lib=static",
+        "-flto=thin",
+        "-DCPU_VARIANT=1",
+        "-mavx2",
+        "-c",
+        "C:/catherine/recomp/Source/native-renderer/cpu_kernels.cpp",
+        "-o",
+        "C:/catherine/recomp/Build/obj/265-cpu_avx2.obj",
+        "-D_CRT_SECURE_NO_WARNINGS"
+      ],
+      "dependencies": [
+        "C:/catherine/recomp/Source/native-renderer/cpu_kernels.cpp",
+        "C:/catherine/recomp/Source/native-renderer/cpu_dispatch.h"
+      ],
+      "cpu_dispatch_role": "avx2"
     }
   ],
   "previous_sha256": "0f121a71481f4eca85baab1624641eba44276dd705edb802d4ae77ecebe5929e",

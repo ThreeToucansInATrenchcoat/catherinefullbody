@@ -12,7 +12,7 @@ import zipfile
 ROOT = Path(__file__).resolve().parents[2]
 BASE = ROOT / 'Source/imports/base'
 catalog = '\n'.join(p.read_text(encoding='utf-8') for p in (BASE / 'dev-start/runtime').glob('*catalog.inc'))
-entries = sorted(set(re.findall(r'"(checkpoints/[A-F0-9]{64}\.dat)","([A-F0-9]{64})"', catalog)))
+entries = sorted(set(re.findall(r'"((?:checkpoints|fixtures/rin-night10)/[A-F0-9]{64}\.dat)","([A-F0-9]{64})"', catalog)))
 assert entries
 with zipfile.ZipFile(ROOT / 'Source/resources/dev-checkpoints.pak') as archive:
     assert archive.testzip() is None

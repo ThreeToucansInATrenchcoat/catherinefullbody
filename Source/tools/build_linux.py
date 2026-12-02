@@ -60,7 +60,10 @@ def make_overlays(root, manifest, output):
 def native_command(unit, root, objects, overlays, compilers, vulkan_include, ffmpeg_environment):
     recipe = unit["command"]
     cplusplus = Path(unit["source"]).suffix in {".cpp", ".cxx", ".cc"}
-    command = [compilers[cplusplus], "-pthread", "-march=x86-64-v3"]
+    automatic = "-DCATHERINE_CPU_DISPATCH=1" in recipe
+    command = [compilers[cplusplus], "-pthread", "-march=x86-64-v2" if automatic else "-march=x86-64-v3"]
+    if automatic:
+        command += ["-mavx", "-mno-avx2", "-mno-fma"]
     command += ["-I", str(objects / "include")]
     if Path(unit["source"]).name == "movie_decoder.cpp":
         command += subprocess.check_output(
@@ -74,7 +77,7 @@ def native_command(unit, root, objects, overlays, compilers, vulkan_include, ffm
     command.extend(
         overlays.get(arg, localize(arg, root))
         for arg in recipe[1:]
-        if arg not in WINDOWS_FLAGS and arg not in (WINDOWS_VULKAN_INCLUDE, "-march=x86-64-v3")
+        if arg not in WINDOWS_FLAGS and arg != WINDOWS_VULKAN_INCLUDE and not arg.startswith("-march=")
         # The frozen Windows profile requires its matching LLVM toolchain.
         # Linux builds the same source with O3 + ThinLTO, without that profile.
         and not arg.startswith('-fprofile-instr-use=')
@@ -145,6 +148,11 @@ def build_setup_payload(root, build, objects, logs, compiler, dotnet, icon_png):
         'catherine_game_icon_start:\n'
         f'.incbin {json.dumps(icon.relative_to(root).as_posix())}\n'
         'catherine_game_icon_end:\n'
+        '.globl catherine_setup_logo_start, catherine_setup_logo_end\n'
+        '.hidden catherine_setup_logo_start, catherine_setup_logo_end\n'
+        'catherine_setup_logo_start:\n'
+        '.incbin "Source/resources/catherine-full-body-logo.png"\n'
+        'catherine_setup_logo_end:\n'
         '.globl catherine_dev_checkpoints_start, catherine_dev_checkpoints_end\n'
         '.hidden catherine_dev_checkpoints_start, catherine_dev_checkpoints_end\n'
         'catherine_dev_checkpoints_start:\n'
@@ -187,6 +195,9 @@ def run_linux(root, manifest, options):
     elif os.environ.get("CATHERINE_REQUIRE_BUNDLED_FFMPEG") == "1":
         raise SystemExit("Build the bundled FFmpeg with Source/tools/build_bundled_ffmpeg.sh first.")
     mode = "linux-pgo-train" if training else "linux-pgo" if profile_flags else "linux"
+    automatic = options.cpu == "automatic"
+    if automatic:
+        mode += "-automatic"
     objects = build / ("obj-" + mode)
     overlays_dir = objects / "vfs"
     logs = build / "logs" / mode
@@ -273,6 +284,9 @@ def run_linux(root, manifest, options):
     args = [line.strip().strip('"') for line in rsp.read_text().splitlines() if line.strip()]
     link = [compilers[1], "-pthread", *profile_flags]
     for arg in args:
+        if automatic and arg.startswith("-march="):
+            link += ["-march=x86-64-v2", "-mavx", "-mno-avx2", "-mno-fma"]
+            continue
         if arg in WINDOWS_FLAGS | WINDOWS_LIBRARIES or arg.startswith("-Wl,/") or arg.endswith(".res"):
             continue
         link.append(str(objects / (Path(arg).stem + ".o")) if arg.endswith(".obj") else arg)
@@ -305,4 +319,10 @@ def run_linux(root, manifest, options):
     (build / 'Catherine DEV.sh').chmod(0o755)
     if output == "catherine":
         install_desktop_files(icon_png, build)
+    import hashlib
+    details = dict(exe_sha256=hashlib.sha256((build / output).read_bytes()).hexdigest(),
+                   compiled_units=len(manifest["units"]), cpu_baseline="x86-64-v2 + AVX" if automatic else "x86-64-v3",
+                   requires_avx=True, requires_avx2=not automatic, requires_fma=not automatic,
+                   automatic_avx2=automatic, avx2_kernels=5 if automatic else 0, cpu_tuning="generic")
+    (build / (output + ".build.json")).write_text(json.dumps(details, indent=2))
     print(f"Built {build / output}")

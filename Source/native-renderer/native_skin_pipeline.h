@@ -23,11 +23,13 @@ static_assert(sizeof(Parameters)==40);
 struct Pipeline {
     VkPipelineLayout layout=VK_NULL_HANDLE;
     VkPipeline kernels[4]{};
+    VkResult last_result=VK_SUCCESS;
     bool create(VkDevice device,VkPipelineCache cache=VK_NULL_HANDLE) {
         VkPushConstantRange push{VK_SHADER_STAGE_COMPUTE_BIT,0,sizeof(Parameters)};
         VkPipelineLayoutCreateInfo li{VK_STRUCTURE_TYPE_PIPELINE_LAYOUT_CREATE_INFO};
         li.pushConstantRangeCount=1;li.pPushConstantRanges=&push;
-        if(EXP_VK(vkCreatePipelineLayout)(device,&li,nullptr,&layout)!=VK_SUCCESS)return false;
+        last_result=EXP_VK(vkCreatePipelineLayout)(device,&li,nullptr,&layout);
+        if(last_result!=VK_SUCCESS)return false;
         const uint32_t* code[]={native_skin_regular,native_skin_tangent,native_skin_seeded_regular,native_skin_seeded_tangent};
         const size_t sizes[]={sizeof(native_skin_regular),sizeof(native_skin_tangent),sizeof(native_skin_seeded_regular),sizeof(native_skin_seeded_tangent)};
         for(unsigned i=0;i<4;++i) {
@@ -35,13 +37,14 @@ struct Pipeline {
             mi.pCode=code[i];
             mi.codeSize=sizes[i];
             VkShaderModule module{};
-            if(EXP_VK(vkCreateShaderModule)(device,&mi,nullptr,&module)!=VK_SUCCESS){destroy(device);return false;}
+            VkResult made=EXP_VK(vkCreateShaderModule)(device,&mi,nullptr,&module);
+            if(made!=VK_SUCCESS){destroy(device);last_result=made;return false;}
             VkComputePipelineCreateInfo ci{VK_STRUCTURE_TYPE_COMPUTE_PIPELINE_CREATE_INFO};
             ci.layout=layout;ci.stage.sType=VK_STRUCTURE_TYPE_PIPELINE_SHADER_STAGE_CREATE_INFO;
             ci.stage.stage=VK_SHADER_STAGE_COMPUTE_BIT;ci.stage.module=module;ci.stage.pName="main";
             VkResult result=EXP_VK(vkCreateComputePipelines)(device,cache,1,&ci,nullptr,&kernels[i]);
             EXP_VK(vkDestroyShaderModule)(device,module,nullptr);
-            if(result!=VK_SUCCESS){destroy(device);return false;}
+            if(result!=VK_SUCCESS){destroy(device);last_result=result;return false;}
         }
         return true;
     }

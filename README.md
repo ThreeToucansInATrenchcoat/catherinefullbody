@@ -18,7 +18,9 @@ I will say this has been a way more complicated port than anything else I've rel
 
 Borderless fullscreen is the default. Config also offers Windowed and Exclusive Fullscreen, with a confirmation preview that restores the previous mode if it fails or times out. F11 toggles windowed/fullscreen. Automatic window sizing uses 75% of display width. Adv. Graphics follows Display and contains nine image-quality controls in alphabetical order. Graphics edits remain pending until Confirm; the live preview can be kept or reverted without restarting. VSync is available on Display in every window mode.
 
-Build it locally with `python build.py --cpu compatible --jobs 6`, then package it with `python Source/tools/package_release.py --variant compatible`. Its objects, build records, executable and ZIP are separate from the standard build.
+Windows and Linux each use one executable for AVX and AVX2 CPUs. Its common code targets x86-64-v2 plus base AVX (including SSE4.2 and POPCNT); AVX2 and FMA are not required. At startup, the renderer checks the CPU and operating system's AVX support and automatically selects AVX2 versions of five graphics preparation routines when available. Older CPUs use the AVX-safe versions. Native GPU skinning remains available on both paths. Optional FMV interpolation uses frame blending on CPUs without its required AVX2/FMA features. The usual Vulkan GPU and driver requirements still apply.
+
+Build the Windows executable with `python build.py --jobs 6`, then package it with `python Source/tools/package_release.py`. There is one Windows release ZIP and one Linux package, each with automatic AVX/AVX2 selection. Recent changes are recorded in [the changelog](Source/CHANGELOG.md).
 
 On Windows, errors and crashes create `catherine-error.log` beside the game, or in the launcher's data folder. Send that file when reporting a problem: it includes Windows, CPU, GPU/driver, build and available function/stack details. Clean play creates no log; asset setup messages are excluded. If the install folder is unwritable, the fallback is `%LOCALAPPDATA%\Catherine Full Body\catherine-error.log`. The previous log is retained as `catherine-error.previous.log` when the file rotates.
 
@@ -74,7 +76,6 @@ Piano menu and gameplay captured at 3840×2160 with all the bells and whistles.
 One executable supports Western, Japanese and Chinese/Korean assets. Setup identifies extracted versions using file sizes and small content fingerprints. 
 
 Linux setup also needs SPIRV-Tools and either KDialog or Zenity. See the [Windows setup guide](Source/resources/INSTALL-ASSETS.txt) for more details.
-
 
 ## A word on encryption and what your files should look like
 
@@ -137,7 +138,7 @@ python3 build.py --jobs 2
 ./Build/catherine
 ```
 
-The header clone is a one-time setup step. System Vulkan headers alone must be version 1.4.363 or newer. Keep `ffmpeg-runtime/` beside the executable for bundled playback. Linux requires an x86-64-v3-capable CPU. The default Linux build uses O3 and ThinLTO. Use `--pgo` with a [locally trained Linux profile](Source/native-renderer/README.md#linux-profile-guided-builds).
+The header clone is a one-time setup step. System Vulkan headers alone must be version 1.4.363 or newer. Keep `ffmpeg-runtime/` beside the executable for bundled playback. Linux requires x86-64-v2 plus base AVX; AVX2 and FMA are optional, selected only when the CPU and OS support them. The default Linux build uses O3 and ThinLTO. Use `--pgo` with a [locally trained Linux profile](Source/native-renderer/README.md#linux-profile-guided-builds).
 
 ### Windows
 

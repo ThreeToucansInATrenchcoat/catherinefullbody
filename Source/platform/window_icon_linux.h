@@ -10,6 +10,7 @@
 extern "C" {
 #endif
 extern const unsigned char catherine_game_icon_start[], catherine_game_icon_end[];
+extern const unsigned char catherine_setup_logo_start[], catherine_setup_logo_end[];
 #ifdef __cplusplus
 }
 #endif

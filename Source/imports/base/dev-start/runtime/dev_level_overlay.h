@@ -175,7 +175,12 @@ static void catalog(){
     for(uint32_t i=0;i<count;++i){
         CatherineDevTarget t{};t.version=CATHERINE_DEV_LOADER_VERSION;
         if(!catherine_dev_loader_describe(i,&t)||t.kind<1||t.kind>=sizeof(areas)/sizeof(*areas))continue;
-        model.entries.push_back({t,lower(std::to_string(t.id)+" "+areas[t.kind]+" "+t.label),row_label(t.label)});
+        std::string key=std::to_string(t.id)+" "+areas[t.kind]+" "+t.label;
+        if(t.kind==CATHERINE_DEV_PUZZLE&&t.stage>0&&t.substage>0){
+            const std::string stage=std::to_string(t.stage),floor=std::to_string(t.substage);
+            key+=" "+stage+"-"+floor+" "+stage+"/"+floor;
+        }
+        model.entries.push_back({t,lower(key),row_label(t.label)});
     }
     if(std::any_of(model.entries.begin(),model.entries.end(),[](const Entry& e){return e.target.id==10501;}))
         model.entries.erase(std::remove_if(model.entries.begin(),model.entries.end(),[](const Entry& e){return e.target.id==5000;}),model.entries.end());

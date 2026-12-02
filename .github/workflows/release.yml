@@ -6,7 +6,7 @@ on:
   workflow_dispatch:
     inputs:
       release_tag:
-        description: 'Release tag to create after all three builds pass (blank builds artifacts only)'
+        description: 'Release tag to create after both builds pass (blank builds artifacts only)'
         required: false
         default: ''
 permissions:
@@ -20,15 +20,11 @@ jobs:
         include:
           - os: windows-2025
             platform: Windows
-            cpu: standard
+            cpu: automatic
             artifact: Windows
-          - os: windows-2025
-            platform: Windows
-            cpu: compatible
-            artifact: Windows-AVX
           - os: ubuntu-24.04
             platform: Linux
-            cpu: standard
+            cpu: automatic
             artifact: Linux
     runs-on: ${{ matrix.os }}
     timeout-minutes: 90
@@ -75,17 +71,29 @@ jobs:
           CATHERINE_REQUIRE_BUNDLED_FFMPEG: "1"
           CATHERINE_VULKAN_INCLUDE: ${{ github.workspace }}/Build/vulkan-headers/include
         run: python build.py --cpu ${{ matrix.cpu }} --jobs 2
+      - name: Check Linux automatic AVX selection
+        if: runner.os == 'Linux'
+        run: |
+          python -m pip install capstone==5.0.7
+          python Source/tests/cpu_build_profile_test.py
+          python Source/tools/cpu_dispatch_check.py
+          python Source/tools/cpu_linux_compat_check.py Build/catherine --report Build/automatic-cpu-verified.json
+      - name: Check Linux setup window
+        if: runner.os == 'Linux'
+        run: python Source/tests/linux_setup_window_test.py
       - name: Run input and timing checks
         if: runner.os == 'Windows'
         run: python Source/tools/release_input_checks.py
-      - name: Check AVX compatibility
-        if: matrix.cpu == 'compatible'
+      - name: Check automatic AVX selection
+        if: runner.os == 'Windows'
         run: |
           python -m pip install capstone==5.0.7 pefile==2024.8.26
           python Source/tools/native_renderer_checks.py --compatible
           python Source/tools/gather_pack_check.py --compatible
           python Source/tools/compat_admission_check.py
-          python Source/tools/cpu_compat_check.py Build/Catherine-compatible.exe --allow-avx --report Build/compatible-cpu-verified.json
+          python Source/tests/cpu_build_profile_test.py
+          python Source/tools/cpu_dispatch_check.py
+          python Source/tools/cpu_compat_check.py Build/Catherine.exe --allow-avx --allow-dispatched-avx2 --allow-dispatched-fma --report Build/automatic-cpu-verified.json
       - name: Fetch unchanged Windows video libraries
         if: runner.os == 'Windows'
         env:
@@ -109,6 +117,9 @@ jobs:
           path: |
             Build/logs/
             Build/logs-compatible/
+            Build/logs-automatic/
+            Build/cpu-dispatch-checks/result.json
+            Build/automatic-cpu-verified.json
   publish:
     if: startsWith(github.ref, 'refs/tags/') || (github.event_name == 'workflow_dispatch' && inputs.release_tag != '')
     needs: build

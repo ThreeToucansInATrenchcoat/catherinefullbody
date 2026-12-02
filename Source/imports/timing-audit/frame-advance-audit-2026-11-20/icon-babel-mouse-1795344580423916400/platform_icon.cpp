@@ -38,6 +38,10 @@
 #include "C:/catherine/recomp/Source/platform/fullscreen_mode.h"
 #include "C:/catherine/recomp/Source/platform/error_log.h"
 #include "window_area_title.h"
+#include "C:/catherine/recomp/Source/platform/render_status.h"
+#ifdef CATHERINE_CPU_DISPATCH
+#include "C:/catherine/recomp/Source/native-renderer/cpu_dispatch.h"
+#endif
 
 #ifdef CATHERINE_HIGH_REFRESH_BUILD
 #include "catherine_refresh.h"
@@ -228,16 +232,27 @@ static void update_window_fps(HWND window) {
     }} reader;
     const std::wstring area=catherine::window_area::label(catherine::window_area::current(reader));
     const std::wstring location=area.empty()?L"":L"  -  "+area;
-    wchar_t caption[256];
+    static const wchar_t* cpu_mode=[] {
+#ifdef CATHERINE_CPU_DISPATCH
+        catherine_cpu_kernels(); // Initialize the same selection used by the renderer.
+        return catherine_cpu_selected==2?L"[AVX2]":L"[AVX]";
+#elif defined(CATHERINE_COMPAT_CPU)
+        return L"[AVX]";
+#else
+        return L"[AVX2]";
+#endif
+    }();
+    const wchar_t* skinning=catherine::render_status::skinning_label();
+    wchar_t caption[320];
 #ifdef CATHERINE_HIGH_REFRESH_BUILD
     wchar_t limit[32];
     const int target = catherine_requested_refresh_rate();
     if (target) swprintf_s(limit, L"%d", target);
     else wcscpy_s(limit, L"Unlimited");
-    swprintf_s(caption, L"%ls%ls  -  %.1f FPS  -  Cap %ls",
-               widen(nx::game::kInfo.title).c_str(), location.c_str(), fps, limit);
+    swprintf_s(caption, L"%ls%ls  -  %.1f FPS  -  Cap %ls  -  %ls %ls",
+               widen(nx::game::kInfo.title).c_str(), location.c_str(), fps, limit,cpu_mode,skinning);
 #else
-    swprintf_s(caption, L"%ls%ls  -  %.1f FPS  -  F11: fullscreen", widen(nx::game::kInfo.title).c_str(), location.c_str(), fps);
+    swprintf_s(caption, L"%ls%ls  -  %.1f FPS  -  F11: fullscreen  -  %ls %ls", widen(nx::game::kInfo.title).c_str(), location.c_str(), fps,cpu_mode,skinning);
 #endif
     SetWindowTextW(window, caption);
 }

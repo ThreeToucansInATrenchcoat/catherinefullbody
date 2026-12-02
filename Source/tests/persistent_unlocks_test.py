@@ -64,7 +64,13 @@ static void rules(void) {
     memset(source,0,sizeof source);source[10]=1; // Authored ending record.
     catherine_unlocks_from_medals(source);
     assert((source[0]&8)&&(source[9]&0x80));
-    puts("Passed slot validity, medal rules, deduplication, styles and ending evidence");
+    // Medal recovery must leave notifications pending until they are dismissed.
+    assert(!source[6] && !source[7]);
+    memset(source,0,sizeof source);memset(stale,0,sizeof stale);
+    stale[6]=255;stale[7]=255;source[6]=1;source[7]=0x40;
+    catherine_unlocks_keep_earned(source,stale);
+    assert(source[6]==0x81 && source[7]==0x43); // Only 0x937..0x939 are permanent notices.
+    puts("Passed slot validity, medal rules, deduplication, styles, endings and notice masks");
 }
 int main(int argc,char **argv) {
     if(!strcmp(argv[1],"rules")){rules();return 0;}
@@ -95,7 +101,18 @@ int main(int argc,char **argv) {
     source[0x2f4-8]=7; // A PC settings preview must not leak into the save.
     catherine_progress_prepare(stale);
     assert(!stale[0x2f4-8]);
-    CloseHandle(held);catherine_freeze_saves();read_disk();
+    CloseHandle(held);
+    // Dismissing the three Babel notices persists once, including after an
+    // older native system reread. Newly earned notices were not suppressed.
+    assert(!source[6] && !source[7]);
+    source[6]|=0x80;source[7]|=3;
+    catherine_progress_frame(source);catherine_progress_prepare(NULL);read_disk();
+    assert((disk[PROGRESS_OFFSET+6]&0x80) && (disk[PROGRESS_OFFSET+7]&3)==3);
+    memset(stale,0,sizeof stale);catherine_progress_after_read(stale);
+    assert((stale[6]&0x80) && (stale[7]&3)==3);
+    source[6]=0;source[7]=0;catherine_progress_frame(source);
+    assert((source[6]&0x80) && (source[7]&3)==3);
+    catherine_freeze_saves();read_disk();
     assert(!memcmp(before,disk,PROGRESS_OFFSET));
     assert(!memcmp(before+PROGRESS_OFFSET+PROGRESS_SIZE,disk+PROGRESS_OFFSET+PROGRESS_SIZE,
                    SAVE_SIZE-PROGRESS_OFFSET-PROGRESS_SIZE));
@@ -104,7 +121,7 @@ int main(int argc,char **argv) {
     // Permanent evidence survives on disk for the next process to read.
     memset(source,0,sizeof source);memcpy(source,disk+PROGRESS_OFFSET,sizeof source);
     assert(source[CATHERINE_MEDALS+2]==3&&source[CATHERINE_MEDALS+13+3]==3);
-    puts("Passed startup retry, blocked commit, older reread, close and save isolation");
+    puts("Passed startup retry, blocked commit, older reread, notices, close and save isolation");
     return 0;
 }
 '''

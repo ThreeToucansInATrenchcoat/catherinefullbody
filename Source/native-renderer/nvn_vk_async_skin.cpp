@@ -30,9 +30,14 @@
 #include "platform.h"
 #include "periodic_render_log.h"
 #include "C:/catherine/recomp/Source/platform/error_log.h"
+#include "C:/catherine/recomp/Source/platform/render_status.h"
 #include "catherine_settings_win.h"
 #include "catherine_refresh.h"
 #include "ultrawide_layout.h"
+#define EXP_VK(name) nx::vk::p_##name
+#include "native_skin_pipeline.h"
+#include "native_skin_health.h"
+#undef EXP_VK
 #include "C:/catherine/recomp/Source/native-renderer/fullscreen_exclusive.h"
 
 #include <nx/game.h>
@@ -397,6 +402,17 @@ bool init() {
     }
     log("nvn/vk: %s, Vulkan %u.%u, queue family %u", props.deviceName, VK_API_VERSION_MAJOR(props.apiVersion),
         VK_API_VERSION_MINOR(props.apiVersion), g_family);
+    const char* native_skin=std::getenv("CATHERINE_NATIVE_SKIN");
+    if(catherine_native_gpu_skinning_enabled()&&(!native_skin||std::strcmp(native_skin,"0"))&&async_gpu()&&!pipelined()) {
+        skin_health::state.initialize(g_physical,g_device,g_queue,g_family,g_features.shaderInt64,g_descriptor_ring!=0,
+            __DATE__ " " __TIME__,[](const char* reason,bool unusable) {
+                catherine::render_status::gpu_skinning.store(false,std::memory_order_relaxed);
+                catherine_error_report("GPU skinning", "native_skin_health_check",
+                    "GPU skinning disabled; selecting CPU skinning for supported character work: %s",reason);
+                if(unusable)gpu_hung("GPU skinning health check lost or timed out the graphics device");
+            });
+    }
+    catherine::render_status::gpu_skinning.store(skin_health::state.ready&&!skin_health::state.failed.load(),std::memory_order_relaxed);
     g_failed = false;
     g_ready = true;
     return true;

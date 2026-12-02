@@ -19,6 +19,10 @@ catherine_asset_setup_end:
 catherine_game_icon_start:
 .byte 0
 catherine_game_icon_end:
+.globl catherine_setup_logo_start, catherine_setup_logo_end
+catherine_setup_logo_start:
+.byte 0
+catherine_setup_logo_end:
 .section .note.GNU-stack,"",@progbits
 ''')
 source = out / 'startup.c'

@@ -13,6 +13,7 @@
 #include <string.h>
 #include <unistd.h>
 #include <sys/stat.h>
+#include <sys/socket.h>
 #include <sys/prctl.h>
 #include <sys/wait.h>
 
@@ -71,11 +72,11 @@ static int run_asset_tool(const char *root, char **args, char **progress_arg) {
         return asset_tool_error("Could not unpack the embedded asset installer.");
     }
 
-    int events[2] = {-1, -1};
+    int events[2] = {-1, -1}, controls[2] = {-1, -1};
     if (progress_arg && !pipe(events)) {
-        if (fcntl(events[0], F_SETFL, O_NONBLOCK) < 0) {
-            close(events[0]);
-            close(events[1]);
+        if (fcntl(events[0], F_SETFL, O_NONBLOCK) < 0 ||
+            socketpair(AF_UNIX, SOCK_STREAM | SOCK_CLOEXEC, 0, controls) < 0) {
+            close(events[0]);close(events[1]);
             events[0] = events[1] = -1;
         }
     }
@@ -84,7 +85,7 @@ static int run_asset_tool(const char *root, char **args, char **progress_arg) {
     pid_t parent = getpid();
     pid_t child = fork();
     if (child < 0) {
-        if (events[0] >= 0) { close(events[0]); close(events[1]); }
+        if (events[0] >= 0) { close(events[0]); close(events[1]);close(controls[0]);close(controls[1]); }
         unlink(installer);
         rmdir(temporary);
         return asset_tool_error("Could not start the embedded asset tool.");
@@ -93,7 +94,9 @@ static int run_asset_tool(const char *root, char **args, char **progress_arg) {
         // Cancelling launcher setup must not leave the embedded installer running.
         if (prepare_only && (prctl(PR_SET_PDEATHSIG, SIGTERM) || getppid() != parent)) _exit(127);
         if (events[0] >= 0) {
-            close(events[0]);
+            close(events[0]);close(controls[1]);
+            if (dup2(controls[0], STDIN_FILENO) < 0) _exit(127);
+            if (controls[0] != STDIN_FILENO) close(controls[0]);
             if (dup2(events[1], STDOUT_FILENO) < 0) _exit(127);
             if (events[1] != STDOUT_FILENO) close(events[1]);
         }
@@ -104,8 +107,8 @@ static int run_asset_tool(const char *root, char **args, char **progress_arg) {
     int status;
     pid_t result;
     if (events[0] >= 0) {
-        close(events[1]);
-        result = catherine_monitor_setup(child, events[0], &status);
+        close(events[1]);close(controls[0]);
+        result = catherine_monitor_setup(child, events[0], controls[1], &status);
     } else {
         do { result = waitpid(child, &status, 0); } while (result < 0 && errno == EINTR);
     }

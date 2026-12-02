@@ -71,13 +71,15 @@ static void catherine_boss_camera_seed(CatherineBossCameraPresentation *s,
     memcpy(s->raw, row, sizeof s->raw);
     memcpy(s->previous, row, sizeof s->previous); memcpy(s->current, row, sizeof s->current);
 }
+/* Controller layouts: Xbox=1, PS5=2, Switch=3, PS4=4. All four use the
+   authored controller clock and therefore need the same presentation sampler. */
 static int catherine_boss_camera_sample(CatherineBossCameraPresentation *s,
         const CatherineBossCameraKey *key, uint64_t clock, unsigned high, unsigned legacy,
         unsigned flags, float jump_limit, uint32_t row[6]) {
     uint32_t phase_bits = (uint32_t)clock & 0x7fffffffu;
     float phase; memcpy(&phase, &phase_bits, 4);
     if (!high || legacy || !((uint32_t)clock >> 31) || (flags & 0x30u) != 0x10u ||
-        (key->layout != 1u && key->layout != 2u) || !key->owner || !key->component ||
+        (key->layout < 1u || key->layout > 4u) || !key->owner || !key->component ||
         !key->stage || !key->generation || !catherine_boss_camera_known_vptr(key->vptr) ||
         !catherine_boss_camera_stage(key->stage_id, key->floor) ||
         !isfinite(phase) || phase < 0.f || phase >= 1.f || !isfinite(jump_limit) || !(jump_limit > 0.f)) {
