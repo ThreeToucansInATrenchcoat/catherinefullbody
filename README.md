@@ -40,7 +40,7 @@ Piano menu and gameplay captured at 3840×2160 with all the bells and whistles.
 | | |
 | --- | --- |
 | ![Game](screenshots/config-game.webp)<br>Game | ![Display](screenshots/config-display.webp)<br>Display |
-| ![Controls](screenshots/config-controls.webp)<br>Controls | ![System](screenshots/config-system.webp)<br>System |
+| ![Advanced Graphics](screenshots/config-advanced-graphics.webp)<br>Adv. Graphics | ![Controls](screenshots/config-controls.webp)<br>Controls |
 | ![Audio](screenshots/config-audio.webp)<br>Audio | ![Player 1 bindings](screenshots/config-player-1-bindings.webp)<br>Player 1 bindings |
 | ![Player 2 bindings](screenshots/config-player-2-bindings.webp)<br>Player 2 bindings |  |
 
