@@ -18,12 +18,6 @@ I will say this has been a way more complicated port than anything else I've rel
 
 Borderless fullscreen is the default. Config also offers Windowed and Exclusive Fullscreen, with a confirmation preview that restores the previous mode if it fails or times out. F11 toggles windowed/fullscreen. Automatic window sizing uses 75% of display width. Adv. Graphics follows Display and contains nine image-quality controls in alphabetical order. Graphics edits remain pending until Confirm; the live preview can be kept or reverted without restarting. VSync is available on Display in every window mode.
 
-Windows and Linux each use one executable for AVX and AVX2 CPUs. Its common code targets x86-64-v2 plus base AVX (including SSE4.2 and POPCNT); AVX2 and FMA are not required. At startup, the renderer checks the CPU and operating system's AVX support and automatically selects AVX2 versions of five graphics preparation routines when available. Older CPUs use the AVX-safe versions. Native GPU skinning remains available on both paths. Optional FMV interpolation uses frame blending on CPUs without its required AVX2/FMA features. The usual Vulkan GPU and driver requirements still apply.
-
-Build the Windows executable with `python build.py --jobs 6`, then package it with `python Source/tools/package_release.py`. There is one Windows release ZIP and one Linux package, each with automatic AVX/AVX2 selection. Recent changes are recorded in [the changelog](Source/CHANGELOG.md).
-
-On Windows, errors and crashes create `catherine-error.log` beside the game, or in the launcher's data folder. Send that file when reporting a problem: it includes Windows, CPU, GPU/driver, build and available function/stack details. Clean play creates no log; asset setup messages are excluded. If the install folder is unwritable, the fallback is `%LOCALAPPDATA%\Catherine Full Body\catherine-error.log`. The previous log is retained as `catherine-error.previous.log` when the file rotates.
-
 For a fixed picture shape, set `AspectRatio` under `[Catherine]` in `catherine-settings.ini` to `0` for Auto, `1` for 16:9, `2` for 21:9, or `3` for 32:9, then restart.
 
 Choose Text Language beside Voice Language on the Audio page. Confirm Save Settings to apply the selected text language.
