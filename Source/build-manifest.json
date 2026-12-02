@@ -262,6 +262,7 @@
         "C:/catherine/recomp/Source/imports/base/guest-timing/include/app_elapsed.h",
         "C:/catherine/recomp/Source/imports/base/guest-timing/include/config_pc_host.h",
         "C:/catherine/recomp/Source/imports/base/guest-timing/include/phone_save_mouse_pc.h",
+        "C:/catherine/recomp/Source/imports/base/guest-timing/include/regional_phone_mail.h",
         "C:/catherine/recomp/Source/imports/base/guest-timing/include/save_dialog_mouse_pc.h",
         "C:/catherine/recomp/Source/imports/base/guest-timing/include/timing_clock.h",
         "C:/catherine/recomp/Source/imports/reference/runtime/simd_fp.h",

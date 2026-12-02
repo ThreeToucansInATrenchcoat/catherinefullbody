@@ -9,6 +9,11 @@ on:
         description: 'Release tag to create after both builds pass (blank builds artifacts only)'
         required: false
         default: ''
+      release_type:
+        description: 'Publish as a regular release or pre-release'
+        type: choice
+        options: [prerelease, release]
+        default: prerelease
 permissions:
   contents: read
 jobs:
@@ -133,9 +138,16 @@ jobs:
           pattern: Catherine-*
           path: release
           merge-multiple: true
-      - name: Publish prerelease
+      - name: Publish release packages
         env:
           GH_TOKEN: ${{ github.token }}
           RELEASE_TAG: ${{ inputs.release_tag || github.ref_name }}
+          RELEASE_TYPE: ${{ inputs.release_type || 'prerelease' }}
         run: |
-          gh release create "$RELEASE_TAG" release/* --target "$GITHUB_SHA" --prerelease --latest=false --title "${RELEASE_TAG#v}" --notes-file ".github/${RELEASE_TAG#v}-notes.md"
+          if gh release view "$RELEASE_TAG" >/dev/null 2>&1; then
+            gh release upload "$RELEASE_TAG" release/* --clobber
+          else
+            flags=(--latest=false)
+            if [ "$RELEASE_TYPE" = prerelease ]; then flags+=(--prerelease); fi
+            gh release create "$RELEASE_TAG" release/* --target "$GITHUB_SHA" "${flags[@]}" --title "${RELEASE_TAG#v}" --notes-file ".github/${RELEASE_TAG#v}-notes.md"
+          fi

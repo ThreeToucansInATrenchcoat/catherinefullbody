@@ -6,7 +6,7 @@ root = Path(__file__).resolve().parents[2]
 m = json.loads((root / 'Source/build-manifest.json').read_text())
 include = root / 'Source/imports/base/guest-timing/include'
 piano = root / 'Source/imports/timing-audit/frame-advance-audit-2026-11-20/icon-babel-mouse-1795344580423916400'
-for source in ['Source/tests/menu_navigation_test.cpp', 'Source/tests/menu_mouse_test.c', 'Source/tests/puzzle_player_timing.cpp', 'Source/tests/frontend_timing_input.cpp', 'Source/tools/multiplayer_input_scope_check.cpp']:
+for source in ['Source/tests/menu_navigation_test.cpp', 'Source/tests/menu_mouse_test.c', 'Source/tests/puzzle_player_timing.cpp', 'Source/tests/frontend_timing_input.cpp', 'Source/tests/regional_phone_mail_test.cpp', 'Source/tools/multiplayer_input_scope_check.cpp']:
     exe = root / 'Build' / (Path(source).stem + '.exe')
     compiler = m['compiler'] if source.endswith('.c') else m['linker']
     subprocess.run([compiler, *(['-std=c++17'] if source.endswith('.cpp') else []), '-O2', '-I'+str(include), '-I'+str(piano), '-I'+str(root/'Source/imports/graphics/src'), str(root/source), '-o', str(exe)], check=True)

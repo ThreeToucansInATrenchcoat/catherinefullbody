@@ -1,5 +1,9 @@
 # Changelog
 
+## 1.0.1d-BETA2-hotfix1
+
+- Fixed missing or corrupted phone messages and the first phone tutorial soft lock in Japanese, Traditional Chinese and Korean.
+
 ## 1.0.1d-BETA2
 
 - Windows now uses one executable for AVX and AVX2 CPUs, replacing the separate AVX compatibility download. The common code requires base AVX, with no AVX2 or FMA requirement; five graphics preparation routines automatically use AVX2 when supported by the CPU and operating system.
