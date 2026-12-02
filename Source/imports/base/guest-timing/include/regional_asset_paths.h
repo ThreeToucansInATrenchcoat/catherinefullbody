@@ -1,0 +1,11 @@
+#pragma once
+#include "japanese_asset_paths.h"
+#include "asian_asset_paths.h"
+
+// Every name-based resource API must agree with the file-open identity.
+static const char* catherine_regional_asset_path(const char* source) {
+    const int language = catherine_text_language_index();
+    if (language == 5) return catherine_japanese_asset_path(source);
+    if (language == 6 || language == 7) return catherine_asian_asset_path(source);
+    return source;
+}

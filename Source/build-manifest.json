@@ -346,7 +346,8 @@
         "C:/catherine/recomp/Source/native-renderer/selected-vfs.json",
         "C:/catherine/recomp/Source/imports/base/guest-timing/include/pc_localization.h",
         "C:/catherine/recomp/Source/imports/base/guest-timing/include/japanese_asset_paths.h",
-        "C:/catherine/recomp/Source/imports/base/guest-timing/include/asian_asset_paths.h"
+        "C:/catherine/recomp/Source/imports/base/guest-timing/include/asian_asset_paths.h",
+        "C:/catherine/recomp/Source/imports/base/guest-timing/include/regional_asset_paths.h"
       ]
     },
     {

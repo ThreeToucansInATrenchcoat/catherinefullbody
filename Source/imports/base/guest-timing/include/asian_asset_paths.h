@@ -9532,6 +9532,9 @@ static const char* catherine_asian_asset_path(const char* source) {
  char key[512];size_t n=0;
  for(;source[n] && n+1<sizeof key;++n)key[n]=source[n]>='A' && source[n]<='Z'?source[n]+32:source[n];
  if(source[n])return source;key[n]=0;
+ // Explicit regional faces must stay stable when another resource API resolves them again.
+ if(!strcmp(key,"font/c_catherine.ttf"))return "font/C_Catherine.ttf";
+ if(!strcmp(key,"font/k_catherine.ttf"))return "font/K_Catherine.ttf";
  // The canonical font loader has a primary and fallback face; retain both regional fonts.
  if(!strcmp(key,"font/catherine.ttf"))return language==7?"font/C_Catherine.ttf":"font/K_Catherine.ttf";
  size_t lo=0,hi=sizeof catherine_asian_paths/sizeof *catherine_asian_paths;

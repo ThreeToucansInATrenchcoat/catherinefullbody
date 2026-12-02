@@ -22,6 +22,7 @@ subprocess.run(["python", str(root/"Source/tests/boss_camera_presentation_test.p
 subprocess.run(["python", str(root/"Source/tests/cpu_compute_fallback_test.py")], check=True)
 subprocess.run(["python", str(root/"Source/tests/save_io_cadence_test.py")], check=True)
 subprocess.run(["python", str(root/"Source/tests/persistent_unlocks_test.py")], check=True)
+subprocess.run(["python", str(root/"Source/tests/regional_archive_lifecycle_test.py")], check=True)
 subprocess.run(["python", str(root/"Source/tools/settings_ini_check.py")], check=True)
 subprocess.run(["python", str(root/"Source/tools/native_renderer_checks.py")], check=True)
 

@@ -1,8 +1,12 @@
 # Changelog
 
-## 1.0.1d-BETA2-hotfix1
+## 1.0.1d-BETA3
 
 - Fixed missing or corrupted phone messages and the first phone tutorial soft lock in Japanese, Traditional Chinese and Korean.
+- Fixed inconsistent regional resource lookups and cleanup, including the loading soft lock after the sheep cutscene before Stage 2.
+- Kept Chinese/Korean font names consistent across repeated regional resource lookups.
+
+scott is stupid, he didn't account for non english shenanigans
 
 ## 1.0.1d-BETA2
 
