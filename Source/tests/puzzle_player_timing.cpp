@@ -21,6 +21,17 @@ int main(){
   tick=1;assert(!catherine_hold_puzzle_action_step(a,1));tick=0;
   memory[a+0x190]=0x10000000;memory[a+0x18c]=0x281;
   assert(catherine_hold_puzzle_action_step(a,1));
+  memory[a+0x190]=0x800;memory[a+0x18c]=0x2001;
+  assert(catherine_hold_puzzle_action_step(a,1));
+  assert(!catherine_hold_puzzle_action_step(a,2));
+  tick=1;assert(!catherine_hold_puzzle_action_step(a,1));tick=0;
+  memory[a+0x190]=0x80000800;memory[a+0x18c]=0x010000c1;
+  assert(catherine_hold_puzzle_action_step(a,1));
+  memory[a+0x18c]=0xc1;assert(!catherine_hold_puzzle_action_step(a,1));
+  memory[a+0x190]=0x800;
+  memory[a+0x18c]=0x21;assert(!catherine_hold_puzzle_action_step(a,1));
+  memory[a+0x190]=0x1800;memory[a+0x18c]=0x2001;
+  assert(!catherine_hold_puzzle_action_step(a,1));
  }
  assert(!catherine_puzzle_player_timing(npc));assert(!catherine_hold_puzzle_action_step(npc,1));
  memory[registry+8]=0;assert(!catherine_puzzle_player_timing(p2));

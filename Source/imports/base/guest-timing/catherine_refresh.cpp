@@ -896,6 +896,8 @@ extern "C" const char* catherine_pc_localize(const char* english) {
     if (!english) return "";
     const int language=catherine_text_language_index();
     if (language<1 || language>7) return english;
+    // These regional Config atlases retain English category headings.
+    if (language>=5 && !std::strcmp(english,"Adv. Graphics")) return english;
     for (const auto& row : catherine_pc_translations)
         if (!std::strcmp(english,row.english)) return row.translated[language-1];
     return english; // Device names, button letters and numeric values are literal.

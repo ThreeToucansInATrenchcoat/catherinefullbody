@@ -75,6 +75,10 @@ static void catherine_paint_exit_game(uint8_t *blocks, unsigned locale)
         }
     }
 
+    // Japanese, Chinese and Korean piano captions use English artwork.
+    // This selects only the key lettering; help and confirmation text keep
+    // their independently localized message banks.
+    if (locale >= 5) locale = 0;
     if (locale) {
         const uint16_t* runs=locale==6?catherine_exit_caption_6:locale==7?catherine_exit_caption_7:locale==1?catherine_exit_caption_1:locale==2?catherine_exit_caption_2:
                              locale==3?catherine_exit_caption_3:catherine_exit_caption_4;

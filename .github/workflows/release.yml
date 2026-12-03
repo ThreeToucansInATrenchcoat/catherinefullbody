@@ -1,12 +1,18 @@
 name: Build packages
+run-name: ${{ inputs.platform || 'All platforms' }} build — ${{ github.ref_name }}
 on:
   push:
     branches: [main]
     tags: ['v*']
   workflow_dispatch:
     inputs:
+      platform:
+        description: 'Platforms to build'
+        type: choice
+        options: [All, Windows, Linux]
+        default: All
       release_tag:
-        description: 'Release tag to create after both builds pass (blank builds artifacts only)'
+        description: 'Release tag to create after selected builds pass (blank builds artifacts only)'
         required: false
         default: ''
       release_type:
@@ -22,15 +28,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        include:
-          - os: windows-2025
-            platform: Windows
-            cpu: automatic
-            artifact: Windows
-          - os: ubuntu-24.04
-            platform: Linux
-            cpu: automatic
-            artifact: Linux
+        include: ${{ fromJSON(inputs.platform == 'Windows' && '[{"os":"windows-2025","platform":"Windows","cpu":"automatic","artifact":"Windows"}]' || inputs.platform == 'Linux' && '[{"os":"ubuntu-24.04","platform":"Linux","cpu":"automatic","artifact":"Linux"}]' || '[{"os":"windows-2025","platform":"Windows","cpu":"automatic","artifact":"Windows"},{"os":"ubuntu-24.04","platform":"Linux","cpu":"automatic","artifact":"Linux"}]') }}
     runs-on: ${{ matrix.os }}
     timeout-minutes: 90
     steps:

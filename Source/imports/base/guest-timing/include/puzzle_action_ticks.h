@@ -52,6 +52,12 @@ static inline int catherine_hold_puzzle_action_step(uint64_t player, uint64_t st
         // Releasing a ledge runs collision and gravity as one authored step.
         return state == 0x801 || state == 0x5 || state == 0xb || state == 0x11 || state == 0x21 ||
                state == 0x2001 || state == 0x10001;
+    case 0x800:
+        // Ice keeps the walking action but sets a separate sliding flag.
+        return state == 0x2001;
+    case 0x80000800:
+        // Leaving the ice row uses the same authored ledge transition.
+        return state == 0x010000c1;
     case 0x10000000:
     case 0x20000000:
     case 0x40000000:

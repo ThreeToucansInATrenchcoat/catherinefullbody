@@ -17,7 +17,11 @@ static uint64_t catherine_puzzle_orbit_stage(uint64_t owner,uint64_t caller) {
     LD32(owner+0x34ull)!=0u||(LD32(owner+0x10ull)&0x800002u))return 0;
  uint64_t holder=LD64(0x7000cca5d8ull),manager=holder?LD64(holder):0;
  uint64_t stage=manager?LD64(manager+0x668ull):0;
- return stage&&(uint32_t)(LD32(stage+0x18ull)-1u)<10u&&LD8(stage+0x28ull)==0u?stage:0;
+ if(!stage)return 0;
+ uint32_t id=LD32(stage+0x18ull);unsigned mode=LD8(stage+0x28ull);
+ /* Babel single and pair use the same native orbit camera as the campaign. */
+ return (((uint32_t)(id-1u)<10u&&mode==0u)||
+         ((uint32_t)(id-301u)<4u&&mode==1u))?stage:0;
 }
 static void catherine_puzzle_orbit_begin(uint64_t owner,uint64_t stage) {
  CatherinePuzzleFollowSample*s=&catherine_puzzle_orbit_history;

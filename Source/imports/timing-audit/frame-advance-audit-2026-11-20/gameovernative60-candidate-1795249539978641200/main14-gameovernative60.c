@@ -47673,6 +47673,9 @@ L_700021437c:;
     { uint64_t ea = sp_ + 0x1cull; ST32(ea, VS32(2)); }
     { uint64_t ea = x8 + 0x838ull; c->v[2] = LD32(ea); }
     { uint64_t ea = c->x[0] + 0x64ull; c->v[0] = LD32(ea); }
+    // The Babel digits share the authored UI clock with the countdown owner.
+    if (catherine_high_refresh_active() && !(LD8(0x7000d06360ull) & 1u))
+        c->v[0] = catherine_app_elapsed_step(VS32(0), 0x3d088889u, LD32(0x70031cc1e8ull));
     x8 = (uint64_t)(0x7000719000ull);
     c->v[1] = 0x40400000ull;
     fp_op_s(c, FOP_DIV, 0, 0, 1);
@@ -47845,6 +47848,9 @@ L_70002145f0:;
 L_7000214618:;
     c->x[30] = 0x700021461cull; c->x[8] = x8; c->x[9] = x9; f_700009c1a0(c); x8 = c->x[8]; x9 = c->x[9]; x10 = c->x[10]; x11 = c->x[11];
     { uint64_t ea = c->x[0] + 0x64ull; c->v[0] = LD32(ea); }
+    // The Babel digits share the authored UI clock with the countdown owner.
+    if (catherine_high_refresh_active() && !(LD8(0x7000d06360ull) & 1u))
+        c->v[0] = catherine_app_elapsed_step(VS32(0), 0x3d088889u, LD32(0x70031cc1e8ull));
     c->x[0] = (uint64_t)(0ull | c->x[20]);
     c->x[30] = 0x7000214628ull; f_70001f1690(c); x8 = c->x[8]; x9 = c->x[9]; x10 = c->x[10]; x11 = c->x[11];
     { uint64_t ea = x19 + 0x618ull; uint64_t v = (uint64_t)(int64_t)(int32_t)LD32(ea); x11 = (uint64_t)(v); }
@@ -47859,6 +47865,9 @@ L_7000214618:;
 L_700021464c:;
     c->x[30] = 0x7000214650ull; c->x[8] = x8; c->x[9] = x9; f_700009c1a0(c); x8 = c->x[8]; x9 = c->x[9]; x10 = c->x[10]; x11 = c->x[11];
     { uint64_t ea = c->x[0] + 0x64ull; c->v[0] = LD32(ea); }
+    // The Babel digits share the authored UI clock with the countdown owner.
+    if (catherine_high_refresh_active() && !(LD8(0x7000d06360ull) & 1u))
+        c->v[0] = catherine_app_elapsed_step(VS32(0), 0x3d088889u, LD32(0x70031cc1e8ull));
     c->x[0] = (uint64_t)(0ull | c->x[20]);
     c->x[30] = 0x700021465cull; f_70001f1690(c); x8 = c->x[8]; x9 = c->x[9]; x10 = c->x[10]; x11 = c->x[11];
     { uint64_t ea = x19 + 0x618ull; uint64_t v = (uint64_t)(int64_t)(int32_t)LD32(ea); x11 = (uint64_t)(v); }

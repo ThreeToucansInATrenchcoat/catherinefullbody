@@ -22,7 +22,7 @@ try:
     s.cap('display-vsync-'+language);s.tab(3)
     labels=['Anisotropic Filtering','Anti-aliasing','Depth of Field Quality','Distortion Filter','FMV Interpolation','Internal Resolution','Shadow Filtering','Shadow Resolution','Supersampling']
     assert [s.state['config']['pc_text'][str(2*i)]for i in range(9)]==[translated(x)for x in labels],s.state
-    assert s.state['config']['pc_text']['79']==translated('Adv. Graphics'),s.state
+    assert s.state['config']['pc_text']['79']==('Adv. Graphics' if regional else translated('Adv. Graphics')),s.state
     assert s.state['config']['pc_text']['71']==translated('Confirm to apply changes, then choose whether to keep them.'),s.state
     s.cap('advanced-nine-'+language)
     s.point(1100,796);s.key(40)

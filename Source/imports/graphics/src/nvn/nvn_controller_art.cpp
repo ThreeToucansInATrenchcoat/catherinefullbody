@@ -167,10 +167,11 @@ std::vector<Patch> patches(unsigned kind,bool keyboard) {
     if(kind==14){for(unsigned i=0;i<4;++i)add(i&1,276+40*i,640,32,36);}
     if (kind == 13) {
         // Question & Answer has its own Confirm badge and two platform rows.
-        // L/R are shared labels on this screen and retain their original art.
+        // Shoulder hints follow the same controller artwork and bindings as
+        // the Confirm badge, including both native platform rows.
         add(0, 644, 688, 36, 32);
         add(0, 644, 728, 36, 32);
-        if(keyboard){for(int y:{688,728}){add(6,692,y,28,32);add(7,736,y,28,32);}}
+        for(int y:{688,728}){add(6,692,y,28,32);add(7,736,y,28,32);}
     }
     return p;
 }

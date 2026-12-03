@@ -13,7 +13,7 @@ struct Owner {
  uint32_t ids[4]{},count=0;
  bool operator==(const Owner&)const=default;
 };
-struct Player {Owner owner;uint64_t lifetime=0;bool hanging=false;NodeHistory root;std::unordered_map<uint64_t,NodeHistory> nodes;};
+struct Player {Owner owner;uint64_t lifetime=0;bool world_pose=false;NodeHistory root;std::unordered_map<uint64_t,NodeHistory> nodes;};
 std::mutex mutex;std::array<Player,2> players;
 uint64_t sampled_frame=~0ull,next_lifetime=0;
 std::atomic<uint64_t> published_frame{~0ull},parents[2]{};
@@ -32,10 +32,11 @@ bool sample(unsigned player,Owner& out){
 void sync(uint64_t frame){
  if(sampled_frame==frame)return;sampled_frame=frame;
  for(unsigned i=0;i<2;++i){Owner owner;if(!sample(i,owner))owner={};auto&p=players[i];if(!(owner==p.owner)){p=Player{};p.owner=owner;p.lifetime=++next_lifetime;}
-  // Native bit7 identifies the hanging/root-motion family. Cache the choice
-  // once per render so skin and rigid parts cannot select different spaces.
-  uint32_t state=0;const bool hanging=owner.actor&&read(owner.actor+0x18c,state)&&(state&0x80u);
-  if(hanging!=p.hanging){p.hanging=hanging;p.root={};p.nodes.clear();}
+  // Hanging and backing off a ledge rebase the grid anchor inside root
+  // motion. Cache the space once per render for both skin and rigid parts.
+  uint32_t state=0;const bool world_pose=owner.actor&&read(owner.actor+0x18c,state)&&
+      ((state&0x80u)||state==0xbu);
+  if(world_pose!=p.world_pose){p.world_pose=world_pose;p.root={};p.nodes.clear();}
  }
  for(unsigned i=0;i<2;++i)parents[i].store(players[i].owner.parent,std::memory_order_relaxed);
  if(players[0].owner.actor||players[1].owner.actor)++catherine_babel_pose_counters[0];
@@ -73,7 +74,7 @@ uint64_t world(uint64_t parent,uint64_t node){
  Matrix raw=transpose(native);
  for(float value:raw)if(!std::isfinite(value))return node+0x20;
  Matrix root{},source=raw,rendered{};
- if(!player->hanging){
+ if(!player->world_pose){
   Matrix native_root,inverse{};if(!read(player->owner.root+0x20,native_root))return node+0x20;
   root=transpose(native_root);if(!inverse_affine(root.data(),inverse.data()))return node+0x20;
   multiply_affine(inverse.data(),raw.data(),source.data());
@@ -87,7 +88,7 @@ uint64_t world(uint64_t parent,uint64_t node){
  // inside the animated skeleton, so their already composed worlds must be
  // sampled together. Interpolating that anchor separately caused block jumps.
  const Matrix&pose=history.sample(source,frame,clock);
- if(player->hanging)rendered=pose;
+ if(player->world_pose)rendered=pose;
  else{const Matrix&placement=player->root.sample(root,frame,clock);if(pose==source&&placement==root)return node+0x20;multiply_affine(placement.data(),pose.data(),rendered.data());}
  for(float value:rendered)if(!std::isfinite(value))return node+0x20;
  // Stationary/initial samples retain all native bits, including padding.

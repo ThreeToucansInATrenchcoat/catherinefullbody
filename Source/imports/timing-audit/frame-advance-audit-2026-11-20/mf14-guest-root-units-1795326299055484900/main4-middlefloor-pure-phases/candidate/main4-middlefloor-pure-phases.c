@@ -8,6 +8,7 @@
 #include "world_hotload_guest.h"
 #include "camera_filter_clock.h"
 #include "rocket_camera_sample.h"
+#include "lounge_clone_cleanup.h"
 
 void f_70000001c0(Cpu *c);
 void f_70000272d0(Cpu *c);
@@ -9722,6 +9723,7 @@ void f_70000bb300(Cpu *c) {
 
 void f_70000bb340(Cpu *c) {
     FN_ENTER(0x70000bb340ull);
+    if (catherine_lounge_clone_inactive(c)) return;
     uint64_t x0 = c->x[0], x8 = c->x[8], x19 = c->x[19], x29 = c->x[29], x30 = c->x[30], sp_ = c->sp;
     { uint64_t ea = sp_ - 32; ST64(ea, x19); sp_ = ea; }
     { uint64_t ea = sp_ + 16; ST64(ea, x29); ST64(ea + 8, x30); }

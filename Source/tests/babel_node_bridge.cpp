@@ -64,6 +64,20 @@ int main(){using namespace fixture;using namespace babel_bridge;
  // reset both histories, rather than blending matrices from different spaces.
  frame=21;clock_at(11,0);put(0x2018c,uint32_t(0));put(0x23020,transpose(translation(2000)));put(0x23120,transpose(translation(2010)));
  assert(world(0x22000,0x23100)==0x23120);
+ // Pulling back over a ledge enters native state 0xB before hanging. Its
+ // root flips by 180 degrees while the composed bone remains continuous.
+ // Separately blending that root used to reflect the body for one frame.
+ put(0x2018c,uint32_t(0xb));
+ for(unsigned f=22;f<=29;++f){
+  frame=f;clock_at(12+(f-22)/2,(f-22)%2*.5f);
+  const float x=2010.f+(f-22)*5.f;
+  Matrix anchor=translation(f<26?2000:1850);
+  if(f>=26){anchor[0]=anchor[10]=-1;}
+  put(0x23020,transpose(anchor));put(0x23120,transpose(translation(x)));
+  uint64_t result=world(0x22000,0x23100);Matrix actual{};
+  if(result==0x23120)assert(read(result,actual));else std::memcpy(actual.data(),(void*)result,64);
+  if(f>=24)assert(std::abs(transpose(actual)[3]-x)<.001f);
+ }
  // A different player model at the same registry slot cannot inherit a pose.
  put(0x20020,uint64_t(0));++frame;assert(world(0x22000,0x23100)==0x23120);
  std::puts("Babel native owner, two players, immutable simulation, coherent rigid upload and overwrite rejection passed");

@@ -50,10 +50,11 @@ inline std::u16string key_name(unsigned key){
 }
 inline std::u16string highlight(const std::u16string& s){return std::u16string{char16_t(0xd901),char16_t(4)}+s+std::u16string{char16_t(0xd901),char16_t(1)};}
 inline const char* pad_control_name(const Input& in,unsigned action){
- static const char* xbox[]={"B","A","Y","X","Left Stick","Right Stick","L","R","LT","RT","Menu","View","Left","Up","Right","Down"};
+ static const char* xbox[]={"B","A","Y","X","Left Stick","Right Stick","LB","RB","LT","RT","Menu","View","Left","Up","Right","Down"};
  static const char* sw[]={"A","B","X","Y","Left Stick","Right Stick","L","R","ZL","ZR","+","-","Left","Up","Right","Down"};
- static const char* ps[]={"Circle","Cross","Triangle","Square","L3","R3","L","R","L2","R2","Options","Share","Left","Up","Right","Down"};
+ static const char* ps[]={"Circle","Cross","Triangle","Square","L3","R3","L1","R1","L2","R2","Options","Share","Left","Up","Right","Down"};
  unsigned physical=unsigned(in.mapping>>(action*4))&15;
+ if(in.layout==2&&physical==11)return "Create";
  return in.layout==3?sw[physical]:(in.layout==2||in.layout==4)?ps[physical]:xbox[physical];
 }
 inline std::u16string control(const Input& in,unsigned action){

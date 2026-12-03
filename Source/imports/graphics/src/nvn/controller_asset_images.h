@@ -47,6 +47,7 @@ inline std::string gamepad(unsigned layout,unsigned physical){
  const char*const sw[]={"A","B","X","Y","L_2D","R_2D","LB","RB","LT","RT","Plus","Minus","Dpad_Left","Dpad_Up","Dpad_Right","Dpad_Down"};
  const char*const ps[]={"Circle_Color","Cross_Color","Triangle_Color","Square_Color","L3","R3","L1","R1","L2","R2","Options","Share","Dpad_Left","Dpad_UP","Dpad_Right","Dpad_Down"};
  if(layout==3)return "SGamepad/Default/T_S_"+std::string(sw[physical])+".png";
+ if(layout==2&&physical==11)return "P5Gamepad/Default/T_P5_Create.png";
  if(layout==2||layout==4){std::string p=layout==4?"P4":"P5";return p+"Gamepad/Default/T_"+p+"_"+ps[physical]+".png";}
  return "XGamepad/Default/T_X_"+std::string(xbox[physical])+".png";
 }

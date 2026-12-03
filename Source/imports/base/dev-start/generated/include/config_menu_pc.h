@@ -1559,12 +1559,16 @@ static inline void pc_bindings_draw(Cpu *c, uint64_t menu) {
         "B", "A", "Y", "X", "LS", "RS", "LB", "RB", "LT", "RT", "Menu", "View",
         "D-pad Left", "D-pad Up", "D-pad Right", "D-pad Down"
     };
+    static const char *const nintendo[] = {
+        "A", "B", "X", "Y", "LS", "RS", "L", "R", "ZL", "ZR", "+", "-",
+        "D-pad Left", "D-pad Up", "D-pad Right", "D-pad Down"
+    };
     static const char *const playstation[] = {
         "Circle", "Cross", "Triangle", "Square", "L3", "R3", "L1", "R1", "L2", "R2", "Options", "Create",
         "D-pad Left", "D-pad Up", "D-pad Right", "D-pad Down"
     };
     const unsigned device = catherine_config_setting(PC_INPUT_LAYOUT, 0);
-    const char *const *buttons = device == 2 || device == 4 ? playstation : xbox;
+    const char *const *buttons = device == 3 ? nintendo : device == 2 || device == 4 ? playstation : xbox;
     pc_draw_text(c, 18, catherine_config_setting(PC_BINDING_PLAYER, 0) ? "Player 2: Keyboard & Mouse" : "Player 1: Keyboard & Mouse", 360.0f, 190.0f, 0xffffff00u | alpha);
     pc_draw_text(c, 19, "Controller", 1160.0f, 190.0f, 0xffffff00u | alpha);
 
@@ -1593,7 +1597,7 @@ static inline void pc_bindings_draw(Cpu *c, uint64_t menu) {
             case CATHERINE_BINDING_KEY: value = catherine_keyboard_label(row->index); break;
             case CATHERINE_BINDING_PAD: {
                 const unsigned button = catherine_config_setting(PC_BINDING + row->index, 0);
-                value = button < 16 ? buttons[button] : "Button";
+                value = device == 4 && button == 11 ? "Share" : button < 16 ? buttons[button] : "Button";
                 break;
             }
             default: break;
