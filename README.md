@@ -170,4 +170,4 @@ layout and verification commands.
 
 <img width="244" height="394" alt="image" src="https://github.com/user-attachments/assets/3bb8e7af-bc77-4e6d-b2b1-a63202bbcd04" />
 
-They better not find out that I'm really a flamingo... I mean, <a href="https://github.com/ThreeToucansInATrenchcoat/catherinefullbody/blob/main/Three%20Toucans%20in%20a%20Trenchcoat.mp3" alt="definitely not an AI generated song about flamingos">yes.</a>
+They better not find out that I'm really a flamingo... I mean, yes.
