@@ -6,6 +6,8 @@ SOURCE=ROOT/'Source/native-renderer/nvn_written_sheep.cpp'
 s=SOURCE.read_text()
 admission=s[s.index('bool cpu_compute_opt_in('):s.index('\nstruct CpuShaderSignature')]
 morph=s[s.index('__attribute__((target("avx,fma"))) void run_cpu_morph'):s.index('\nbool cpu_compute_opt_in(')]
+extra=s[s.index('bool bounded_skin_floats('):s.index('\nusing SkinJoints')]
+validator=s[s.index('bool valid_skin_inputs('):s.index('\nstruct SkinMatrix')]
 enum=s[s.index('enum class SkinReject {'):s.index('constexpr const char* kSkinRejectNames')]
 fused=(ROOT/'Source/imports/timing-audit/pub-native-vertex-range-2026-11-19/nvn_skin_fused.inc').read_text().split('#include "skin_repeat_joints.inc"')[0]
 prefix=r'''
@@ -86,6 +88,39 @@ static void arithmetic(){
  }
  printf("%u actual CPU skin/morph arithmetic, invalid-input and preserved-byte cases passed\n",cases);
 }
+
+static void canonical_cases(){
+ _putenv_s("NX_CPU_SKIN_NAN_TANGENTS","1");_putenv_s("NX_CPU_SKIN_NAN_POSITIONS","1");
+ assert(canonical_skin_nan_opt_in("NX_CPU_SKIN_NAN_TANGENTS"));
+ assert(canonical_skin_nan_opt_in("NX_CPU_SKIN_NAN_POSITIONS"));assert(gpu_queries==0);
+ for(bool tangent:{false,true}) {
+  constexpr unsigned count=65;unsigned in=tangent?20:16,out=tangent?12:8,at=tangent?12:8;
+  std::vector<uint32_t> source(count*in),palette(16),prior(count*out+16,0x12345678u),result,expected;
+  palette[0]=palette[5]=palette[10]=bits(1.f);
+  for(unsigned i=0;i<count;++i){auto*p=source.data()+i*in;p[0]=bits(.25f);p[1]=bits(.5f);p[2]=bits(.75f);p[3]=bits(1.f);p[4]=bits(1.f);p[8]=bits(1.f);p[at]=bits(1.f);}
+  for(unsigned i:{0u,count-1})for(unsigned k=0;k<3;++k)source[i*in+(tangent?8:0)+k]=0xffc00000u;
+  std::vector<SkinJoints> joints(count);SkinReject reason{};uint32_t element=0;uint64_t canonical=0;
+  auto validate=[&](bool allow=true){canonical=0;return valid_skin_inputs((const uint8_t*)source.data(),(const uint8_t*)palette.data(),count,1,tangent,joints.data(),reason,element,allow,canonical);};
+  assert(validate()&&canonical==2);assert(!validate(false)&&reason==SkinReject::VertexValue);assert(validate());
+  expected=prior;skin_reference::run(source.data(),palette.data(),expected.data(),count,tangent,joints.data());
+  for(unsigned i:{0u,count-1})for(unsigned k=0;k<3;++k)assert(expected[i*out+(tangent?8:0)+k]==0x7fffffffu);
+  for(unsigned i=0;i<count;++i){assert(expected[i*out+7]==prior[i*out+7]);if(tangent)assert(expected[i*out+11]==prior[i*out+11]);}
+  if(actual_host_supported()){
+   std::vector<SkinMatrix> matrices;assert(transpose_skin_palette((const uint8_t*)palette.data(),1,matrices,element));
+   result=prior;SkinJoints bad;canonical=0;
+   bool ok=tangent?run_cpu_skin_fused_original<true>((const uint8_t*)source.data(),matrices,(float*)result.data(),(const float*)prior.data(),count,true,reason,element,bad,canonical):run_cpu_skin_fused_original<false>((const uint8_t*)source.data(),matrices,(float*)result.data(),(const float*)prior.data(),count,true,reason,element,bad,canonical);
+   assert(ok&&canonical==2&&result==expected);
+  }
+  // Known sentinels do not authorize malformed vertices, palettes or indices.
+  unsigned sentinel=tangent?8:0;source[sentinel]=0x7fc00000u;assert(!validate()&&reason==SkinReject::VertexValue);source[sentinel]=0xffc00000u;
+  source[at]=0x7f800000u;assert(!validate()&&reason==SkinReject::VertexValue);source[at]=bits(1.f);
+  source[at+4]=1;assert(!validate()&&reason==SkinReject::JointIndex);source[at+4]=0;
+  palette[0]=0x7f800000u;assert(!validate()&&reason==SkinReject::PaletteValue);palette[0]=bits(1.f);
+ }
+ _putenv_s("NX_CPU_SKIN_NAN_TANGENTS","0");assert(!canonical_skin_nan_opt_in("NX_CPU_SKIN_NAN_TANGENTS"));assert(gpu_queries==0);
+ puts("GPU-independent canonical input, scalar/FMA parity, tails and malformed-input checks passed");
+}
+
 int main(int argc,char**argv){
  assert(argc==2);unsigned mode=atoi(argv[1]);
  if(mode==1)host_features&=~(1u<<12);if(mode==2)host_features&=~(1u<<27);if(mode==3)host_xcr0=2;
@@ -93,14 +128,14 @@ int main(int argc,char**argv){
  for(unsigned bit:{12u,26u,27u,28u})assert(!catherine_cpu_compute_capable(all_features&~(1u<<bit),6));
  for(uint64_t state:{0u,2u,4u})assert(!catherine_cpu_compute_capable(all_features,state));
  _putenv_s("NX_CPU_SKIN","1");_putenv_s("NX_CPU_MORPH","1");
- bool expected=mode==0;assert(cpu_compute_opt_in("NX_CPU_SKIN")==expected);assert(cpu_compute_opt_in("NX_CPU_MORPH")==expected);assert(gpu_queries==0);
+ bool expected=true;assert(cpu_compute_opt_in("NX_CPU_SKIN")==expected);assert(cpu_compute_opt_in("NX_CPU_MORPH")==expected);assert(gpu_queries==0);
  cpu_async=false;assert(!cpu_compute_opt_in("NX_CPU_SKIN"));cpu_async=true;separate=true;assert(!cpu_compute_opt_in("NX_CPU_SKIN"));separate=false;
  _putenv_s("NX_CPU_SKIN","0");assert(!cpu_compute_opt_in("NX_CPU_SKIN"));_putenv_s("NX_CPU_SKIN","");assert(!cpu_compute_opt_in("NX_CPU_SKIN"));
- if(!mode)arithmetic();puts("GPU-independent admission and CPU/OS safety checks passed");
+ arithmetic();canonical_cases();puts("GPU-independent admission and CPU/OS safety checks passed");
 }
 '''
 out=ROOT/'Build/cpu-compute-fallback-test';out.mkdir(exist_ok=True)
-fixture=out/'fallback.cpp';fixture.write_text(prefix+admission+enum+morph+fused+main)
+fixture=out/'fallback.cpp';fixture.write_text(prefix+admission+extra+enum+morph+fused+validator+main)
 compiler=json.loads((ROOT/'Source/build-manifest.json').read_text())['linker']
 for profile,flags in [('automatic',['-DCATHERINE_COMPAT_CPU=1','-DCATHERINE_CPU_DISPATCH=1']),('standard',[])]:
  exe=out/(profile+'.exe')

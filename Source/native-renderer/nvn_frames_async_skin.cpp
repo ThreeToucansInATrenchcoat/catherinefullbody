@@ -32,6 +32,7 @@
 // Also the images of destroyed textures (freed once the submits that could use them are retired) are handled here, in
 // every mode.
 #include <immintrin.h>
+#include "C:/catherine/recomp/Source/native-renderer/cpu_fallback_modes.h"
 #include "C:/catherine/recomp/Source/imports/timing-audit/perf-2026-11-22/phase_timer.h"
 #include <algorithm>
 #include <atomic>
@@ -399,7 +400,7 @@ VkCommandBuffer next_part(Slot& s) {
 // NX_PIPELINED=0: synchronous; 1..4: pipelined, that many submits in flight (2 at least). NX_ASYNC_GPU wins.
 bool pipelined() {
     static const bool on = [] {
-        if (env_int("NX_ASYNC_GPU") > 0) return false;
+        if (desktop_cpu_fallback_required() || env_int("NX_ASYNC_GPU") > 0) return false;
         const char* e = std::getenv("NX_PIPELINED");
 #if defined(__APPLE__)
         return !e || std::atoi(e) > 0;
@@ -416,7 +417,7 @@ bool async_gpu() {
 }
 
 bool async_cpu_compute() {
-    static const bool on = env_int("NX_CPU_ASYNC") == 1 && async_gpu() && !pipelined();
+    static const bool on = (desktop_cpu_fallback_required() || env_int("NX_CPU_ASYNC") == 1) && async_gpu() && !pipelined();
     return on && !g_chunk_draws;
 }
 
@@ -482,6 +483,7 @@ void frame_init(VkCommandPool pool, uint32_t family, VkBuffer ring, uint8_t* rin
 #else
     g_chunk_draws = uint64_t(env_int("NX_SUBMIT_CHUNK_DRAWS"));
 #endif
+    if (desktop_cpu_fallback_required()) g_chunk_draws = 0;
     if (g_chunk_draws) log("nvn/vk: submits queued in parts every %llu draws (NX_SUBMIT_CHUNK_DRAWS)",
                            (unsigned long long)g_chunk_draws);
     if (pipelined())

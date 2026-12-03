@@ -31,7 +31,7 @@ void native_morph_log() {
 }
 
 bool try_native_morph(VkCommandBuffer cb,const ShaderInfo& cs,uint32_t x,uint32_t y,uint32_t z) {
-    if(!native_morph_mode()||!async_gpu()||pipelined()||written_separate()||!descriptor_ring_address()||
+    if(cpu_character_fallback_selected()||!native_morph_mode()||!async_gpu()||pipelined()||written_separate()||!descriptor_ring_address()||
        !vk_features().shaderInt64||g_graphics_storage_seen||y!=1||z!=1||x>UINT32_MAX/64)return false;
     const auto* kernel=morph_kernel(cs);if(!kernel)return false;
     const bool separate=kernel->separate_base;

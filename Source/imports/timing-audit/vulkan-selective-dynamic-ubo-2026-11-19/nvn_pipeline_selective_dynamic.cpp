@@ -1,3 +1,6 @@
+#include "nvn_astc.h"
+#include "C:/catherine/recomp/Source/native-renderer/image_format_fallback.h"
+#include "C:/catherine/recomp/Source/platform/error_log.h"
 // Pipelines and sampled resources (nvn_pipeline.h). Everything is cached for the life of the process: layouts by
 // their bindings, pipelines by their full state, samplers by their state, views by (image, type).
 #include <algorithm>
@@ -42,6 +45,10 @@ VkFormat view_format(const GpuImage& img, uint32_t nvn) {
     if (VkFormat f; bc_view_format(img, nvn, f)) return f;  // decoded BC (nvn_bc.cpp)
     if (!nvn || nvn == img.nvn_format || img.alpha_from_r || img.aspect != VK_IMAGE_ASPECT_COLOR_BIT) return img.format;
     VkFormat f = vk_format(nvn);
+    if(rgb_expansion(vk_format(img.nvn_format)).format==img.format) {
+        const auto expanded=rgb_expansion(f);
+        if(expanded.channel_bytes)f=expanded.format;
+    }
     uint32_t bw = 1, bh = 1, bytes = 0, iw = 1, ih = 1, ibytes = 0;
     format_block(nvn, bw, bh, bytes);
     format_block(img.nvn_format, iw, ih, ibytes);
@@ -836,9 +843,30 @@ void apply_texel_writes(VkCommandBuffer cb, Texture& t, GpuImage& img) {
     bool is3d = img.view_type == VK_IMAGE_VIEW_TYPE_3D;
     for (const auto& w : writes) {
         if (w.level >= img.levels) continue;
-        Upload u = upload(w.data.data(), w.data.size(), 16);
+        const uint32_t mip_width=std::max(1u,img.width>>w.level),mip_height=std::max(1u,img.height>>w.level);
+        const uint32_t slices=is3d?std::max(1u,img.depth>>w.level):img.layers;
+        if(!w.w||!w.h||!w.d||w.x>mip_width||w.w>mip_width-w.x||w.y>mip_height||w.h>mip_height-w.y||w.z>slices||w.d>slices-w.z) continue;
+        uint32_t bw=1,bh=1,bytes=4;format_block(t.format,bw,bh,bytes);
+        const uint64_t packed_bytes=((uint64_t(w.w)+bw-1)/bw)*((uint64_t(w.h)+bh-1)/bh)*w.d*bytes;
+        if(packed_bytes>w.data.size()) continue;
+        const auto expansion=rgb_expansion(vk_format(t.format));
+        const bool rgb=expansion.channel_bytes&&expansion.format==img.format;
+        const bool astc=astc_decoded(t.format),bc=bc_host_decode(t.format);
+        const uint64_t pixels=uint64_t(w.w)*w.h*w.d;
+        const uint32_t converted_bytes=rgb?expansion.channel_bytes*4:astc||img.alpha_from_r?4:bc?bc_decoded_bytes(t.format):0;
+        Upload u;
+        if(converted_bytes) {
+            if(pixels>(256ull<<20)/converted_bytes) continue;
+            u=upload_alloc(pixels*converted_bytes,16);
+            if(rgb)expand_rgb_texels(w.data.data(),u.ptr,pixels,expansion);
+            else if(astc)astc_decode_image(w.data.data(),w.w,w.h,w.d,bw,bh,t.format>=0x87,u.ptr);
+            else if(bc)bc_decode(t.format,w.data.data(),w.w,w.h,w.d,u.ptr);
+            else for(uint64_t i=0;i<pixels;++i){u.ptr[i*4]=u.ptr[i*4+1]=u.ptr[i*4+2]=255;u.ptr[i*4+3]=w.data[i];}
+        } else {
+            u=upload(w.data.data(),w.data.size(),16);
+        }
         img.controller_art_id = 0;
-        if (!w.level && !w.x && !w.y && !w.z && w.d == 1 && w.w == img.width && w.h == img.height)
+        if (!converted_bytes && !w.level && !w.x && !w.y && !w.z && w.d == 1 && w.w == img.width && w.h == img.height)
             controller_art_identify(img, u.ptr, w.data.size());
         VkBufferImageCopy r{};
         r.bufferOffset = u.offset;
@@ -987,6 +1015,12 @@ void sampled_ready_log() {
 }
 
 VkImageView attachment_view(GpuImage& img, uint32_t level, uint32_t layer, VkFormat format) {
+    const auto required=img.aspect==VK_IMAGE_ASPECT_COLOR_BIT?VK_IMAGE_USAGE_COLOR_ATTACHMENT_BIT:VK_IMAGE_USAGE_DEPTH_STENCIL_ATTACHMENT_BIT;
+    if(img.usage && !(img.usage&required)) {
+        static std::set<VkFormat> reported;
+        if(reported.insert(img.format).second) CATHERINE_ERROR("Renderer", "Texture format %d cannot be used as a render attachment on this GPU; omitted to avoid an invalid Vulkan command",int(img.format));
+        return VK_NULL_HANDLE;
+    }
     if (format == VK_FORMAT_UNDEFINED) format = img.format;
     level = std::min(level, img.levels - 1);
     // A 3D image's slice is a layer of its 2D-array-compatible views, counted at this level.

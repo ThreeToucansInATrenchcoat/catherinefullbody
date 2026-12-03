@@ -6,6 +6,7 @@
 #include <tuple>
 
 #include "nvn_vk.h"
+#include "C:/catherine/recomp/Source/native-renderer/image_format_fallback.h"
 #include "native_submit_resources.h"
 #include "native_texture_bindings.h"
 #include "C:/catherine/recomp/Source/platform/error_log.h"
@@ -39,6 +40,13 @@ bool image_supported(VkImageCreateInfo& ci, uint32_t nvn_format) {
                ci.extent.depth <= p.maxExtent.depth;
     };
     if (ok()) return true;
+    const auto original_format=ci.format;
+    const auto expanded=rgb_expansion(ci.format);
+    if(expanded.format!=VK_FORMAT_UNDEFINED) {
+        ci.format=expanded.format;
+        if(ok()) return true;
+        ci.format=original_format;
+    }
     static std::map<std::pair<uint32_t, uint32_t>, bool> logged;
     const VkImageUsageFlags wanted = ci.usage;
     for (VkImageUsageFlags drop : {VkImageUsageFlags(VK_IMAGE_USAGE_STORAGE_BIT),
@@ -55,10 +63,10 @@ bool image_supported(VkImageCreateInfo& ci, uint32_t nvn_format) {
         }
     }
     ci.usage = wanted;
-    CATHERINE_ERROR("Renderer", "GPU cannot create texture format NVN 0x%x / Vulkan %d, %ux%ux%u, levels %u layers %u usage 0x%x",
-        nvn_format,int(ci.format),ci.extent.width,ci.extent.height,ci.extent.depth,ci.mipLevels,ci.arrayLayers,ci.usage);
     if (!logged[{nvn_format, 0}]) {
         logged[{nvn_format, 0}] = true;
+        CATHERINE_ERROR("Renderer", "GPU cannot create texture format NVN 0x%x / Vulkan %d, %ux%ux%u, levels %u layers %u usage 0x%x",
+            nvn_format,int(ci.format),ci.extent.width,ci.extent.height,ci.extent.depth,ci.mipLevels,ci.arrayLayers,ci.usage);
         log("nvn/vk: format %#x (Vulkan %d) %ux%ux%u, %u levels, %u layers, type %d, flags %#x: not supported by this "
             "GPU, texture left without an image",
             nvn_format, int(ci.format), ci.extent.width, ci.extent.height, ci.extent.depth, ci.mipLevels,
@@ -271,12 +279,20 @@ GpuImage* image_from_texture_scaled(uint64_t guest,Texture& texture,bool effect_
         ci.extent.width = img->width; ci.extent.height = img->height;
         log("Shadow map allocation fallback: trying %ux%u", img->width, img->height);
     }
+    img->format=ci.format;
+    img->usage=ci.usage;
+    img->storage=(ci.usage & VK_IMAGE_USAGE_STORAGE_BIT)!=0;
     if (shadow)
         log("Shadow map: %llx original %ux%u -> %ux%u, requested %u, render height %u",
             (unsigned long long)guest, t->width, t->height, img->width, img->height, shadow, shadow_quality::render_height);
     constexpr VkComponentSwizzle kSwizzle[] = {VK_COMPONENT_SWIZZLE_ZERO, VK_COMPONENT_SWIZZLE_ONE, VK_COMPONENT_SWIZZLE_R,
                                                VK_COMPONENT_SWIZZLE_G,    VK_COMPONENT_SWIZZLE_B,   VK_COMPONENT_SWIZZLE_A};
     img->swizzle = {kSwizzle[t->swizzle[0]], kSwizzle[t->swizzle[1]], kSwizzle[t->swizzle[2]], kSwizzle[t->swizzle[3]]};
+    if(rgb_expansion(vk_format(t->format)).format==img->format) {
+        // RGB sampling supplies alpha=1 even after this image has been rendered.
+        for(auto* component:{&img->swizzle.r,&img->swizzle.g,&img->swizzle.b,&img->swizzle.a})
+            if(*component==VK_COMPONENT_SWIZZLE_A)*component=VK_COMPONENT_SWIZZLE_ONE;
+    }
     VkImageViewCreateInfo vi{VK_STRUCTURE_TYPE_IMAGE_VIEW_CREATE_INFO};
     vi.image = img->image;
     vi.viewType = img->view_type;

@@ -41,6 +41,11 @@ namespace nx::nvn {
 namespace replay {bool try_native_skin(VkCommandBuffer,const ShaderInfo&,uint32_t,uint32_t,uint32_t);}
 namespace replay {void native_compute_flush(VkCommandBuffer);bool native_compute_bind_needed(VkCommandBuffer,VkPipeline);}
 namespace replay {bool try_native_morph(VkCommandBuffer,const ShaderInfo&,uint32_t,uint32_t,uint32_t);}
+namespace replay {
+void cpu_character_dispatch_begin();
+bool cpu_indirect_dispatch_groups(const uint8_t*,uint32_t&,uint32_t&,uint32_t&);
+void report_cpu_character_fallback(const ShaderInfo&,const char*);
+}
 
 using namespace nx::vk;
 
@@ -658,18 +663,20 @@ void dispatch(VkCommandBuffer cb, const Cmd& c) {
     const uint8_t* args = c.n == 1 ? guest_bytes(c.a[0]) : nullptr;  // indirect: {x, y, z}
     if (c.n == 1 && !args) return;
     // Written by an earlier dispatch of this submit: only the GPU knows them (vkCmdDispatchIndirect, below).
-    bool gpu_args = args && !written_separate() && written_overlaps(args, 12);
-    if (args && !gpu_args) std::memcpy(&x, args, 4), std::memcpy(&y, args + 4, 4), std::memcpy(&z, args + 8, 4);
+    const bool gpu_args = args && !replay::cpu_indirect_dispatch_groups(args,x,y,z);
     if (!gpu_args && (!x || !y || !z)) return;
     trace_compute_once(cs, x, y, z);  // 0, 0, 0 for GPU arguments
     trace_nan_dispatch(cs);
+    // Compute closes rendering on every route, including CPU/native shortcuts.
+    draw_end_rendering(cb,2);
+    replay::cpu_character_dispatch_begin();
     written_pose_dispatch_begin();
-    if (!args && !g_rendering && replay::try_native_skin(cb,*cs,x,y,z)) {
+    if (!gpu_args && replay::try_native_skin(cb,*cs,x,y,z)) {
         written_pose_dispatch_complete(*cs,x,false);
         draw_end_rendering(cb,2);++g_stats.dispatches;return;
     }
     const uint32_t pose_qa = catherine::visual::pose_qa_options(catherine::visual::pose_replay_frame());
-    if (!args && !g_rendering &&
+    if (!gpu_args &&
         ((!(pose_qa & catherine::visual::PoseQaNoCpuMorph) && [&]{ perf22::Scope ps(perf22::DispMorph); const bool r = try_cpu_morph(*cs, x, y, z); if (r) perf22::seq('m'); return r; }()) ||
          replay::try_native_morph(cb,*cs,x,y,z) ||
          (!(pose_qa & catherine::visual::PoseQaNoCpuSkin) && [&]{ perf22::Scope ps(perf22::DispSkin); const bool r = try_cpu_skin(*cs, x, y, z); if (r) perf22::seq('s'); return r; }()))) {
@@ -678,6 +685,7 @@ void dispatch(VkCommandBuffer cb, const Cmd& c) {
         ++g_stats.dispatches;
         return;
     }
+    replay::report_cpu_character_fallback(*cs,gpu_args ? "indirect arguments require an unfinished GPU result" : nullptr);
     perf22::seq('c');
     replay::native_compute_flush(cb);
     std::vector<const ShaderInfo*> stages{cs};

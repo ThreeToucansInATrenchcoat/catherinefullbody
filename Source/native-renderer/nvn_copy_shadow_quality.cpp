@@ -14,6 +14,7 @@
 #include "nvn_astc.h"
 #include "nvn_pipeline.h"
 #include "nvn_vk.h"
+#include "C:/catherine/recomp/Source/native-renderer/image_format_fallback.h"
 #include "nvn_controller_art.h"
 #include "native_upload.h"
 #include "native_transfers.h"
@@ -108,9 +109,11 @@ void copy_buffer_to_texture(VkCommandBuffer cb, const Cmd& cmd, const CmdList& l
     uint32_t bw, bh, bytes;
     format_block(format, bw, bh, bytes);
     const uint32_t host_bytes = vk_block_bytes(image->format);
-    const uint32_t decoded_bytes = astc ? 4 : bc ? bc_decoded_bytes(format) : 0;
+    const auto expansion=rgb_expansion(vk_format(format));
+    const bool rgb=expansion.channel_bytes&&expansion.format==image->format;
+    const uint32_t decoded_bytes = astc ? 4 : bc ? bc_decoded_bytes(format) : rgb ? expansion.channel_bytes*4 : 0;
     const bool different_format = info.view.format && format != texture->format &&
-                                  vk_format(format) != image->format;
+                                  view_format(*image,format) != image->format;
     if ((cmd.mask & (4 | 8 | 16)) || texture->samples > 1 || image->aspect != VK_IMAGE_ASPECT_COLOR_BIT ||
         different_format || (host_bytes && host_bytes != (decoded_bytes ? decoded_bytes : bytes))) {
         static unsigned reported = 0;
@@ -161,6 +164,8 @@ void copy_buffer_to_texture(VkCommandBuffer cb, const Cmd& cmd, const CmdList& l
         astc_decode_image(packed, width, height, depth, bw, bh, format >= 0x87, staging.ptr);
     else if (bc)
         bc_decode(format, packed, width, height, depth, staging.ptr);
+    else if (rgb)
+        expand_rgb_texels(packed,staging.ptr,uint64_t(width)*height*depth,expansion);
 
     image = ensure_contents(cb, cmd.a[1]);
     if (!image) return;

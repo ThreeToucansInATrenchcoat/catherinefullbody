@@ -65,4 +65,15 @@ inline void run(const uint32_t* source,const uint32_t* palette,uint32_t* output,
         d[3]=0x3f800000u;
     }
 }
+// Morph records preserve every non-xyz word, including arbitrary W payloads.
+inline void morph(const float* source, const float* base, float* output, uint32_t count,
+                  float weight, uint32_t output_words, uint32_t base_words) {
+    Rounding rounding;
+    weight = ftz(weight);
+    for (uint32_t i=0; i<count; ++i)
+        for (unsigned lane=0; lane<3; ++lane)
+            output[uint64_t(i)*output_words+lane] = ftz(std::fma(ftz(source[uint64_t(i)*4+lane]),
+                weight, ftz(base[uint64_t(i)*base_words+lane])));
+}
+
 }

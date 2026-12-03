@@ -11,6 +11,8 @@
 #include "C:/catherine/recomp/Source/imports/timing-audit/perf-2026-11-22/phase_timer.h"
 #include <algorithm>
 #include "catherine_refresh.h"
+#include "C:/catherine/recomp/Source/native-renderer/cpu_fallback_modes.h"
+#include "C:/catherine/recomp/Source/platform/error_log.h"
 #include <array>
 #include <cstdlib>
 #include <cstring>
@@ -173,6 +175,7 @@ int native_morph_mode() {
 bool native_morph_verify() {
     static const bool on=[] {const auto* e=std::getenv("CATHERINE_NATIVE_MORPH_VERIFY");return e&&!std::strcmp(e,"1");}();return on;
 }
+const char* g_cpu_fallback_reason = nullptr;
 uint64_t g_skin_seen = 0, g_skin_done = 0, g_skin_vertices = 0, g_skin_nan_vertices = 0, g_skin_nan_positions = 0;
 
 struct RegionSpan {
@@ -333,21 +336,21 @@ const uint8_t* cpu_view(const uint8_t* p, uint64_t size) {
     const RegionSpan regions = overlapping(p, size);
     if (regions.empty()) return p;
     It it = containing(p, size, size, 1, regions);
-    if(it != g_regions.end() && !it->second.gpu_accessed) wait_async_skin_region(it->second,SkinJoinReason::Read);
-    if(it != g_regions.end() && it->second.gpu_accessed && it->second.skin_mirror.buffer) ++g_skin_mirror_stats.blocked_cpu_reads;
-    return it != g_regions.end() && !it->second.gpu_accessed ? at(it, uint64_t(p - it->first)).ptr : nullptr;
+    if(it != g_regions.end() && !it->second.gpu_written) wait_async_skin_region(it->second,SkinJoinReason::Read);
+    if(it != g_regions.end() && it->second.gpu_written && it->second.skin_mirror.buffer) ++g_skin_mirror_stats.blocked_cpu_reads;
+    return it != g_regions.end() && !it->second.gpu_written ? at(it, uint64_t(p - it->first)).ptr : nullptr;
 }
 
-// The upload stays CPU-writable only until a recorded GPU command uses it. Changing that copy afterward
-// would change what the earlier command sees when Vulkan eventually submits it.
+// GPU-written data is not CPU-readable until submission completes. Pure CPU
+// versions with earlier GPU readers can be replaced by a new upload on write.
 bool find_cpu_destination(const uint8_t* p, uint64_t size, It& result) {
     result = g_regions.end();
     const RegionSpan existing = overlapping(p, size);
     if (existing.empty()) return true;
     for(auto it=existing.first;it!=existing.last;++it) wait_async_skin_region(it->second,SkinJoinReason::Write);
-    if(existing.single() && existing.first->second.gpu_accessed && existing.first->second.skin_mirror.buffer) ++g_skin_mirror_stats.blocked_cpu_writers;
+    if(existing.single() && existing.first->second.gpu_written && existing.first->second.skin_mirror.buffer) ++g_skin_mirror_stats.blocked_cpu_writers;
     if (!existing.single() || existing.first->first != p || existing.first->second.size < size ||
-        existing.first->second.gpu_accessed) return false;
+        existing.first->second.gpu_written) return false;
     result = existing.first;
     return true;
 }
@@ -369,6 +372,19 @@ float* ensure_cpu_destination(const uint8_t* p, uint64_t size, It existing) {
         dedup_invalidate(p, size);
     }
     wait_async_skin_region(existing->second,SkinJoinReason::Write);
+    if(existing->second.gpu_accessed) {
+        // Earlier GPU readers retain the old upload (owned by this submit's
+        // allocation arena). Publish a new version instead of modifying it.
+        const auto& previous=existing->second;
+        Region next;
+        next.size=previous.size;next.cap=cpu_destination_capacity(next.size);
+        next.up=alloc_anchored(next.cap,0);next.before=previous.before;
+        std::memcpy(next.up.ptr,previous.up.ptr,next.size);
+        std::memset(next.up.ptr+next.size,0,next.cap-next.size);
+        next.gpu_accessed=next.gpu_written=false;
+        existing->second=std::move(next);
+        dedup_invalidate(p,existing->second.size);
+    }
     invalidate_skin_mirror(existing->second);
     return reinterpret_cast<float*>(existing->second.up.ptr);
 }
@@ -418,7 +434,7 @@ bool finite_morph_inputs(const uint8_t* source, const uint8_t* base, uint32_t co
 
 // These kernels accumulate xyz from a 16-byte source record. The separate base also has a 16-byte stride.
 // Match the tested NVIDIA shader's fused rounding and signed flush-to-zero without changing the caller's FP state.
-__attribute__((target("avx,fma"))) void run_cpu_morph(const float* source, const float* base, float* dest,
+__attribute__((target("avx,fma"))) void run_cpu_morph_fast(const float* source, const float* base, float* dest,
                                                        uint32_t count, float weight, uint32_t dest_words,
                                                        uint32_t base_words) {
     const unsigned saved = _mm_getcsr();
@@ -445,12 +461,19 @@ __attribute__((target("avx,fma"))) void run_cpu_morph(const float* source, const
     _mm_setcsr(saved);
 }
 
+// Admission is independent of FMA. Only the optimized implementation needs it.
+void run_cpu_morph(const float* source, const float* base, float* dest, uint32_t count,
+                   float weight, uint32_t dest_words, uint32_t base_words) {
+    static const bool fast = catherine_cpu_compute_host_supported() && !std::getenv("CATHERINE_TEST_CPU_SKIN_BASELINE");
+    if (fast) run_cpu_morph_fast(source, base, dest, count, weight, dest_words, base_words);
+    else skin_reference::morph(source, base, dest, count, weight, dest_words, base_words);
+}
+
 bool cpu_compute_opt_in(const char* name) {
     const char* env = std::getenv(name);
     if (!env || env[0] != '1' || (async_gpu() && !async_cpu_compute()) || written_separate()) return false;
-    // Eligibility belongs to the host CPU/OS, not the attached GPU model.
-    static const bool compatible = catherine_cpu_compute_host_supported();
-    return compatible;
+    // Both operations have baseline implementations; FMA selects a kernel, not eligibility.
+    return true;
 }
 
 struct CpuShaderSignature {
@@ -538,25 +561,9 @@ bool bounded_skin_floats(const uint8_t* p, int lanes = 15) {
 }
 
 bool canonical_skin_nan_opt_in(const char* name) {
+    // These exact game sentinels have a defined CPU result on every GPU/driver.
     const char* e = std::getenv(name);
-    if (!e || e[0] != '1') return false;
-    static const bool compatible = [] {
-        VkPhysicalDeviceProperties props{};
-        p_vkGetPhysicalDeviceProperties(vk_physical(), &props);
-        return props.vendorID == 0x10de && props.deviceID == 0x2b85 &&
-#ifdef _WIN32
-               props.driverVersion == 0x9b404000u;
-#else
-               props.driverVersion == 0x9b124100u;
-#endif
-    }();
-#ifdef _WIN32
-    return compatible;
-#else
-    // Only the tangent shader's NaN result has been compared bitwise against
-    // the Vulkan output on this Linux driver.
-    return compatible && std::strcmp(name, "NX_CPU_SKIN_NAN_TANGENTS") == 0;
-#endif
+    return e && e[0] == '1';
 }
 
 using SkinJoints = std::array<uint32_t, 4>;
@@ -621,7 +628,8 @@ void log_skin_rejections() {
 }
 
 bool valid_skin_inputs(const uint8_t* source, const uint8_t* palette, uint32_t count, uint32_t matrices,
-                       bool tangent, SkinJoints* joints, SkinReject& reason, uint32_t& element) {
+                       bool tangent, SkinJoints* joints, SkinReject& reason, uint32_t& element,
+                       bool allow_canonical, uint64_t& canonical_count) {
     for (uint32_t i = 0; i < matrices; ++i) {
         const uint8_t* m = palette + uint64_t(i) * 64;
         if (!bounded_skin_floats(m) || !bounded_skin_floats(m + 16) || !bounded_skin_floats(m + 32)) {
@@ -640,11 +648,21 @@ bool valid_skin_inputs(const uint8_t* source, const uint8_t* palette, uint32_t c
             element = i;
             return false;
         }
-        if (!bounded_skin_floats(s) || !bounded_skin_floats(s + 16, 7) || !bounded_skin_floats(weights) ||
-            (tangent && !bounded_skin_floats(s + 32, 7))) {
-            reason = SkinReject::VertexValue;
-            element = i;
-            return false;
+        const bool bad_base = !bounded_skin_floats(s + 16, 7) || !bounded_skin_floats(weights);
+        const bool bad_position = !bounded_skin_floats(s);
+        const bool bad_tangent = tangent && !bounded_skin_floats(s + 32, 7);
+        if (bad_base || bad_position || bad_tangent) {
+            uint32_t sentinel[4];
+            std::memcpy(sentinel, s + (tangent ? 32 : 0), sizeof sentinel);
+            const bool canonical = allow_canonical && !bad_base &&
+                sentinel[0] == 0xffc00000u && sentinel[1] == 0xffc00000u && sentinel[2] == 0xffc00000u &&
+                (tangent ? !bad_position && bad_tangent : bad_position && sentinel[3] == 0x3f800000u);
+            if (!canonical) {
+                reason = SkinReject::VertexValue;
+                element = i;
+                return false;
+            }
+            ++canonical_count;
         }
     }
     return true;
@@ -941,20 +959,26 @@ const uint8_t* block20_gpu_palette(const uint8_t* palette,uint64_t bytes,const S
 
 #include "zero_morph_checks.inc"
 
+bool cpu_character_fallback_selected() {
+    return !catherine_native_gpu_skinning_enabled() || skin_health::state.failed.load();
+}
+
 bool try_cpu_morph(const ShaderInfo& cs, uint32_t x, uint32_t y, uint32_t z) {
 #if defined(__x86_64__) && (defined(_WIN32) || (defined(__linux__) && !defined(__ANDROID__)))
     static const bool enabled = cpu_compute_opt_in("NX_CPU_MORPH");
-    if (!enabled) return false;
-    const int native_mode=native_morph_mode();
+    const bool fallback=cpu_character_fallback_selected();
+    if (!enabled && !fallback) return false;
+    const int native_mode=fallback?0:native_morph_mode();
     if(native_mode==1)return false; // forced-GPU diagnostic policy
     const MorphKernel* kernel = morph_kernel(cs);
     if (!kernel) return false;
+    auto reject = [](const char* reason) { g_cpu_fallback_reason = reason; return false; };
     ++g_morph_seen;
-    if (g_graphics_storage_seen || y != 1 || z != 1 || x > UINT32_MAX / 64) return false;
+    if (g_graphics_storage_seen || y != 1 || z != 1 || x > UINT32_MAX / 64) return reject("morph graphics-storage hazard or unsupported dispatch shape");
     const bool separate = kernel->separate_base;
     const int source_slot = separate ? 1 : 0, base_slot = separate ? 0 : 1, dest_slot = separate ? 2 : 1;
     const uint32_t dest_binding = separate ? 2 : 1;
-    if (!cpu_kernel_bindings(cs, source_slot, base_slot, dest_binding, dest_slot)) return false;
+    if (!cpu_kernel_bindings(cs, source_slot, base_slot, dest_binding, dest_slot)) return reject("morph descriptor bindings");
 
     const Range& args = g_state.uniforms[5][0];
     const Range& src = g_state.storage[5][source_slot];
@@ -962,14 +986,14 @@ bool try_cpu_morph(const ShaderInfo& cs, uint32_t x, uint32_t y, uint32_t z) {
     const uint8_t* arg_bytes = args.size >= 8 ? guest_bytes(args.address) : nullptr;
     const uint8_t* src_bytes = guest_bytes(src.address);
     const uint8_t* dst_bytes = guest_bytes(dst.address);
-    if (!arg_bytes || !src_bytes || !dst_bytes) return false;
+    if (!arg_bytes || !src_bytes || !dst_bytes) return reject("morph unmapped input/output");
     arg_bytes = cpu_view(arg_bytes, 8);
-    if (!arg_bytes) return false;
+    if (!arg_bytes) return reject("morph arguments are GPU-owned");
     uint32_t count, weight_bits;
     std::memcpy(&count, arg_bytes, sizeof count);
     std::memcpy(&weight_bits, arg_bytes + 4, sizeof weight_bits);
     count = std::min(count, x * 64);
-    if (!count || (weight_bits & 0x7f800000) == 0x7f800000) return false;
+    if (!count || (weight_bits & 0x7f800000) == 0x7f800000) return reject("morph zero vertices or nonfinite weight");
     const bool zero_weight=(weight_bits&0x7fffffffu)==0;
     if(!zero_weight&&(native_mode==2||(native_mode>=3&&count>=2048)))return false;
     float weight;
@@ -978,22 +1002,22 @@ bool try_cpu_morph(const ShaderInfo& cs, uint32_t x, uint32_t y, uint32_t z) {
     const uint32_t dest_stride = kernel->dest_stride, base_stride = separate ? 16 : dest_stride;
     const uint64_t src_used = uint64_t(count) * 16, dst_used = uint64_t(count) * dest_stride;
     const uint64_t dst_size = std::min(dst.size, storage_cap);
-    if (src_used > std::min(src.size, storage_cap) || dst_used > dst_size) return false;
-    if (!aligned_disjoint(src_bytes, src_used, dst_bytes, dst_size)) return false;
+    if (src_used > std::min(src.size, storage_cap) || dst_used > dst_size) return reject("morph buffer bounds");
+    if (!aligned_disjoint(src_bytes, src_used, dst_bytes, dst_size)) return reject("morph source/output alias or alignment");
     src_bytes = cpu_view(src_bytes, src_used);
-    if (!src_bytes) return false;
+    if (!src_bytes) return reject("morph source is GPU-owned");
     const uint8_t* separate_base = nullptr;
     if (separate) {
         const Range& base = g_state.storage[5][base_slot];
         separate_base = guest_bytes(base.address);
         if (!separate_base || src_used > std::min(base.size, storage_cap) ||
-            !aligned_disjoint(separate_base, src_used, dst_bytes, dst_size)) return false;
+            !aligned_disjoint(separate_base, src_used, dst_bytes, dst_size)) return reject("morph base bounds/alias/alignment");
         separate_base = cpu_view(separate_base, src_used);
-        if (!separate_base) return false;
+        if (!separate_base) return reject("morph base is GPU-owned");
     }
 
     It existing;
-    if (!find_cpu_destination(dst_bytes, dst_size, existing)) return false;
+    if (!find_cpu_destination(dst_bytes, dst_size, existing)) return reject("morph destination has prior GPU users");
     const uint8_t* base = existing == g_regions.end() ? dst_bytes : existing->second.up.ptr;
     uint64_t identity_count=0;
     const int zero_mode=zero_morph_mode();
@@ -1003,7 +1027,7 @@ bool try_cpu_morph(const ShaderInfo& cs, uint32_t x, uint32_t y, uint32_t z) {
         zero_morph_base_certificate(existing,base,count,dest_stride,identity_count);
     const bool seed_identity=native_mode>=2&&separate&&zero_weight&&
         zero_morph_source_finite(src_bytes,count)&&zero_morph_base_identity(separate_base,count,16);
-    if (!identity&&!seed_identity&&!finite_morph_inputs(src_bytes, separate ? separate_base : base, count, base_stride)) return false;
+    if (!identity&&!seed_identity&&!finite_morph_inputs(src_bytes, separate ? separate_base : base, count, base_stride)) return reject("morph nonfinite vertex/base values");
     static const int native_zero=[] {const auto* e=std::getenv("CATHERINE_NATIVE_ZERO_MORPH");return e?std::atoi(e):(native_morph_mode()>=2?1:0);}();
     if(native_zero&&zero_mode==1&&identity&&existing!=g_regions.end()) {
         // find_cpu_destination already joined pending producers and excluded
@@ -1072,11 +1096,40 @@ bool try_cpu_morph(const ShaderInfo& cs, uint32_t x, uint32_t y, uint32_t z) {
 #include "C:/catherine/native-gpu-experiment/Source/native_skin_integration.inc"
 #include "C:/catherine/recomp/Source/native-renderer/native_morph_integration.inc"
 
+void cpu_character_dispatch_begin() { g_cpu_fallback_reason = nullptr; }
+
+// CPU-produced indirect arguments are already authoritative; GPU-written ones
+// remain on the indirect GPU path until their submit retires.
+bool cpu_indirect_dispatch_groups(const uint8_t* args, uint32_t& x, uint32_t& y, uint32_t& z) {
+    const auto* view = skin_readable_view(args, 12);
+    if (!view) return false;
+    std::memcpy(&x, view, 4); std::memcpy(&y, view+4, 4); std::memcpy(&z, view+8, 4);
+    return true;
+}
+
+void report_cpu_character_fallback(const ShaderInfo& cs, const char* exclusion) {
+    // Other compute shaders (for example post-processing) intentionally run on
+    // the GPU. Only a known character operation missing its CPU route is an error.
+    const bool skin = cs.hash=="eb49fe48c6f84ebf" || cs.hash=="01c7cddd0aab2b5c";
+    const bool morph = morph_kernel(cs)!=nullptr;
+    const bool required = skin ? !native_skin_enabled() :
+        morph && (cpu_character_fallback_selected() || (cpu_compute_opt_in("NX_CPU_MORPH") && native_morph_mode()==0));
+    if (!required || (!skin && !morph)) return;
+    const char* reason = exclusion ? exclusion : g_cpu_fallback_reason ? g_cpu_fallback_reason :
+        "shader signature, bindings or CPU buffer access not supported";
+    static std::unordered_map<std::string, bool> reported;
+    const std::string key = cs.hash + ":" + reason;
+    if (reported.size()>=128 || !reported.emplace(key,true).second) return;
+    catherine_error_report("CPU character fallback", "dispatch",
+        "%s shader %s could not run on CPU: %s; frame %llu. Using translated GPU compute for this dispatch.",
+        skin ? "Skinning" : "Morph", cs.hash.c_str(), reason, (unsigned long long)g_frame.load());
+}
+
 bool try_cpu_skin(const ShaderInfo& cs, uint32_t x, uint32_t y, uint32_t z) {
 #if defined(__x86_64__) && (defined(_WIN32) || (defined(__linux__) && !defined(__ANDROID__)))
     static const bool enabled = cpu_compute_opt_in("NX_CPU_SKIN");
     const bool emergency=skin_health::state.failed.load();
-    if (!enabled&&!emergency) return false;
+    if (!enabled&&!emergency&&catherine_native_gpu_skinning_enabled()) return false;
     if ((async_gpu()&&!async_cpu_compute())||written_separate()) return false;
     static const bool fast_cpu=catherine_cpu_compute_host_supported()&&!std::getenv("CATHERINE_TEST_CPU_SKIN_BASELINE");
     static CpuShaderSignature regular{"eb49fe48c6f84ebf", 0xda83f468f5fb7ec9ull};
@@ -1092,9 +1145,19 @@ bool try_cpu_skin(const ShaderInfo& cs, uint32_t x, uint32_t y, uint32_t z) {
     uint32_t count = 0, matrix_count = 0;
     auto reject = [&](SkinReject reason, const uint8_t* ptr = nullptr, uint64_t size = 0,
                       uint32_t element = 0, const SkinJoints* joints = nullptr) {
+        g_cpu_fallback_reason = kSkinRejectNames[size_t(reason)];
         if (trace_skin_rejection_enabled())
             trace_skin_rejection(reason, cs, x, y, z, count, matrix_count, args, src, palette, dst, ptr, size, element,
                                  joints);
+        static std::array<bool, size_t(SkinReject::Count)> reported{};
+        if (emergency && !reported[size_t(reason)]) {
+            reported[size_t(reason)] = true;
+            catherine_error_report("CPU skinning fallback", "try_cpu_skin",
+                "CPU fallback rejected %s; shader %s; frame %llu; groups %ux%ux%u; vertices %u; matrices %u; "
+                "element %u. This dispatch will use translated GPU compute.",
+                kSkinRejectNames[size_t(reason)], cs.hash.c_str(), (unsigned long long)g_frame.load(),
+                x, y, z, count, matrix_count, element);
+        }
         return false;
     };
     if (g_graphics_storage_seen) return reject(SkinReject::GraphicsStorage);
@@ -1140,6 +1203,9 @@ bool try_cpu_skin(const ShaderInfo& cs, uint32_t x, uint32_t y, uint32_t z) {
     const uint64_t ps_prep = perf22::start();
     It existing;
     if (!find_cpu_destination(dst_bytes, dst_size, existing)) return reject(SkinReject::DestinationAccess, dst_bytes, dst_size);
+    static const bool tangent_nan = canonical_skin_nan_opt_in("NX_CPU_SKIN_NAN_TANGENTS");
+    static const bool position_nan = canonical_skin_nan_opt_in("NX_CPU_SKIN_NAN_POSITIONS");
+    const bool allow_canonical = tangent ? tangent_nan : position_nan;
     static const bool fused = [] {
         const char* setting = std::getenv("NX_CPU_SKIN_FUSE_VALIDATION");
         return setting && setting[0] == '1' && setting[1] == 0;
@@ -1161,9 +1227,6 @@ bool try_cpu_skin(const ShaderInfo& cs, uint32_t x, uint32_t y, uint32_t z) {
         const uint64_t ps_kernel = perf22::start();
         SkinJoints bad_joints;
         uint64_t canonical_count = 0;
-        static const bool tangent_nan = canonical_skin_nan_opt_in("NX_CPU_SKIN_NAN_TANGENTS");
-        static const bool position_nan = canonical_skin_nan_opt_in("NX_CPU_SKIN_NAN_POSITIONS");
-        const bool allow_canonical = tangent ? tangent_nan : position_nan;
         const bool ok = tangent
             ? run_cpu_skin_fused80<true>(src_view, matrices, destination, preserved, count, allow_canonical, reason, element,
                                          bad_joints, canonical_count)
@@ -1184,13 +1247,17 @@ bool try_cpu_skin(const ShaderInfo& cs, uint32_t x, uint32_t y, uint32_t z) {
     joints.resize(count);
     SkinReject reason{};
     uint32_t element = 0;
-    if (!valid_skin_inputs(src_view, palette_view, count, matrix_count, tangent, joints.data(), reason, element))
+    uint64_t canonical_count = 0;
+    if (!valid_skin_inputs(src_view, palette_view, count, matrix_count, tangent, joints.data(), reason, element,
+                           allow_canonical, canonical_count))
         return reject(reason, nullptr, 0, element, reason == SkinReject::JointIndex ? &joints[element] : nullptr);
     float* destination = ensure_cpu_destination(dst_bytes, dst_size, existing);
-    if(fast_cpu)run_cpu_skin(reinterpret_cast<const float*>(src_view), reinterpret_cast<const float*>(palette_view), destination,
+    // The scalar reference also defines sentinel output when FMA is unavailable.
+    if(fast_cpu && !canonical_count)run_cpu_skin(reinterpret_cast<const float*>(src_view), reinterpret_cast<const float*>(palette_view), destination,
                  count, matrix_count, tangent, joints.data());
     else skin_reference::run(reinterpret_cast<const uint32_t*>(src_view),reinterpret_cast<const uint32_t*>(palette_view),
                              reinterpret_cast<uint32_t*>(destination),count,tangent,joints.data());
+    (tangent ? g_skin_nan_vertices : g_skin_nan_positions) += canonical_count;
     if(root12_changed||root9_changed)written_pose_palette_interpolated();
     mark_skin_vertex(g_regions.find(dst_bytes)->second);
     ++g_skin_done;
@@ -1206,7 +1273,7 @@ bool try_cpu_skin(const ShaderInfo& cs, uint32_t x, uint32_t y, uint32_t z) {
 }
 
 bool written_separate() {
-    static const bool on = std::getenv("NX_COMPUTE_SEPARATE") != nullptr;
+    static const bool on = !desktop_cpu_fallback_required() && std::getenv("NX_COMPUTE_SEPARATE") != nullptr;
     return on;
 }
 

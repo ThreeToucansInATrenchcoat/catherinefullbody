@@ -21,4 +21,14 @@ struct GpuCandidate {
 // A `want` nothing matches falls back to the default, and `matched` is false then (the caller logs it).
 size_t pick_gpu(const std::vector<GpuCandidate>& gpus, const char* want, bool& matched);
 
+// Try the requested/default device first. If its capabilities or logical-device
+// initialization fail, try the remaining adapters without rewriting user config.
+template<class Device, class Initialize>
+bool try_gpu_candidates(const std::vector<Device>& devices, Device preferred, Initialize&& initialize) {
+    if (preferred && initialize(preferred)) return true;
+    for (Device device : devices)
+        if (device != preferred && initialize(device)) return true;
+    return false;
+}
+
 }  // namespace nx::nvn

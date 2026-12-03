@@ -60,7 +60,7 @@ if a.allow_dispatched_avx2:
  project=[name for name in project if name not in dispatched]
 fma=[]
 if a.allow_dispatched_fma:
- stems=('?run_cpu_morph@','?skin_dot@','?run_cpu_skin@','?$run_cpu_skin_fused_original@','?$run_cpu_skin_fused_repeated@','?$run_cpu_skin_fused@','?$run_cpu_skin_compact_preserved@')
+ stems=('?run_cpu_morph_fast@','?skin_dot@','?run_cpu_skin@','?$run_cpu_skin_fused_original@','?$run_cpu_skin_fused_repeated@','?$run_cpu_skin_fused@','?$run_cpu_skin_compact_preserved@')
  fma=[name for name in project if name not in non_fma and
       functions[name]['origin'].lower().endswith('210-written-candidate.obj') and
       '@replay@nvn@nx@@'in name and any(stem in name for stem in stems)]

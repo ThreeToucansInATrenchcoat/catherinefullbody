@@ -25,6 +25,7 @@
 #include <vector>
 
 #include "nvn_vk.h"
+#include "nvn_gpu_pick.h"
 #include "native_submit_resources.h"
 #include "native_texture_bindings.h"
 #include "platform.h"
@@ -37,6 +38,7 @@
 #define EXP_VK(name) nx::vk::p_##name
 #include "native_skin_pipeline.h"
 #include "native_skin_health.h"
+#include "C:/catherine/recomp/Source/native-renderer/cpu_fallback_modes.h"
 #undef EXP_VK
 #include "C:/catherine/recomp/Source/native-renderer/fullscreen_exclusive.h"
 
@@ -172,12 +174,24 @@ bool init() {
     std::vector<VkPhysicalDevice> gpus(n);
     p_enum_physical(g_instance, &n, gpus.data());
     gpus.resize(n);
-    g_physical = pick_physical_device(gpus);  // NX_GPU, default: the first discrete GPU (nvn_gpu_pick.cpp)
-    if (!g_physical) {
+    const auto preferred = pick_physical_device(gpus);  // NX_GPU, default: the first discrete GPU (nvn_gpu_pick.cpp)
+    if (!preferred) {
         CATHERINE_ERROR("Renderer", "No usable Vulkan GPU was found");
         log("nvn/vk: no GPU");
         return false;
     }
+    g_gipa = reinterpret_cast<void*>(gipa);
+    const auto requested_int=[](const char* name) {const auto* value=std::getenv(name);return value?std::atoi(value):0;};
+    if (desktop_cpu_fallback_required() &&
+        (std::getenv("NX_COMPUTE_SEPARATE") || requested_int("NX_SUBMIT_CHUNK_DRAWS")>0 ||
+         (requested_int("NX_PIPELINED")>0 && requested_int("NX_ASYNC_GPU")<=0) ||
+         (std::getenv("NX_CPU_ASYNC") && requested_int("NX_CPU_ASYNC")!=1))) {
+        CATHERINE_ERROR("Renderer compatibility", "Incompatible experimental compute/submission settings were overridden to keep CPU skinning and morph fallback available");
+    }
+    const bool initialized = try_gpu_candidates(gpus, preferred, [&](VkPhysicalDevice candidate) {
+    g_physical = candidate;
+    g_device = VK_NULL_HANDLE;
+    g_descriptor_bytes = false;
     VkPhysicalDeviceProperties props{};
     p_vkGetPhysicalDeviceProperties(g_physical, &props);
     char diagnostic_gpu[1536];
@@ -194,8 +208,10 @@ bool init() {
     }
     catherine_error_gpu(diagnostic_gpu);
     p_vkGetPhysicalDeviceMemoryProperties(g_physical, &g_memory);
-
-    g_gipa = reinterpret_cast<void*>(gipa);
+    if (props.apiVersion < VK_API_VERSION_1_3) {
+        CATHERINE_ERROR("Renderer", "GPU %s lacks required Vulkan 1.3; trying another adapter", props.deviceName);
+        return false;
+    }
     if (!make_surface()) return false;
 
     p_vkGetPhysicalDeviceQueueFamilyProperties(g_physical, &n, nullptr);
@@ -205,7 +221,7 @@ bool init() {
     for (uint32_t k = 0; k < n; k++) {
         VkBool32 present = VK_FALSE;
         p_vkGetPhysicalDeviceSurfaceSupportKHR(g_physical, k, g_surface, &present);
-        if ((families[k].queueFlags & VK_QUEUE_GRAPHICS_BIT) && present) {
+        if ((families[k].queueFlags & (VK_QUEUE_GRAPHICS_BIT|VK_QUEUE_COMPUTE_BIT)) == (VK_QUEUE_GRAPHICS_BIT|VK_QUEUE_COMPUTE_BIT) && present) {
             g_family = k;
             break;
         }
@@ -228,6 +244,10 @@ bool init() {
             char complete[2048];std::snprintf(complete,sizeof complete,"%s; driver %s; %s",diagnostic_gpu,driver.driverName,driver.driverInfo);
             catherine_error_gpu(complete);
         }
+    }
+    if (!has_extension(dext,VK_KHR_SWAPCHAIN_EXTENSION_NAME)) {
+        CATHERINE_ERROR("Renderer", "GPU %s has no swapchain support; trying another adapter",props.deviceName);
+        return false;
     }
     std::vector<const char*> dexts = {VK_KHR_SWAPCHAIN_EXTENSION_NAME};
 #ifdef _WIN32
@@ -286,6 +306,10 @@ bool init() {
         db.pNext = &bda;
     }
     p_vkGetPhysicalDeviceFeatures2(g_physical, &features);
+    if (!f13.dynamicRendering) {
+        CATHERINE_ERROR("Renderer", "GPU %s has no dynamic rendering support; trying another adapter",props.deviceName);
+        return false;
+    }
     if (want_db) {
         VkPhysicalDeviceProperties2 more{VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_PROPERTIES_2, &g_descriptor_props};
         p_vkGetPhysicalDeviceProperties2(g_physical, &more);
@@ -355,7 +379,11 @@ bool init() {
         device_result=p_create_device(g_physical,&dci,nullptr,&g_device);
     }
 #endif
-    if (!check(device_result, "vkCreateDevice")) return false;
+    if (device_result != VK_SUCCESS) {
+        CATHERINE_ERROR("Renderer", "GPU %s logical device initialization failed (VkResult %d); trying another adapter",props.deviceName,int(device_result));
+        g_device = VK_NULL_HANDLE;
+        return false;
+    }
 #ifdef _WIN32
     if(g_exclusive.enabled){
         auto gdpa=reinterpret_cast<PFN_vkGetDeviceProcAddr>(gipa(g_instance,"vkGetDeviceProcAddr"));
@@ -416,6 +444,9 @@ bool init() {
     g_failed = false;
     g_ready = true;
     return true;
+    });
+    if (!initialized) CATHERINE_ERROR("Renderer", "No Vulkan adapter could initialize the required renderer capabilities");
+    return initialized;
 }
 
 // The window's surface, and the swapchain format from what the surface offers: B8G8R8A8_UNORM (the Mac), else

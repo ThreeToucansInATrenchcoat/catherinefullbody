@@ -4,6 +4,7 @@
 #include "simd.h"
 #include "block20_owner_bridge.h"
 #include "timing_clock.h"
+#include "puzzle_player_timing.h"
 #include "app_elapsed.h"
 
 void f_70000001c0(Cpu *c);
@@ -15634,6 +15635,12 @@ void f_7000152890(Cpu *c) {
     if (((x8 >> 0) & 1) == 0) { goto L_7000152be0; }
     c->x[20] = (uint64_t)(0ull | x0);
     x30 = 0x7000152920ull; c->x[8] = x8; c->x[30] = x30; f_70001b6ba0(c); x0 = c->x[0]; x8 = c->x[8]; x9 = c->x[9]; x30 = c->x[30];
+    // Starting between authored ticks shortens the spike warning by a movement step.
+    // Defer only a new player-triggered countdown; armed traps retain their contact checks.
+    if (LD32(x0 + 0x360ull) == UINT32_MAX && catherine_puzzle_player_timing(x19) &&
+        catherine_high_refresh_active() && !(LD8(0x7000d06360ull) & 1u) && !catherine_timing_tick()) {
+        goto L_7000152be0;
+    }
     c->x[1] = (uint32_t)(0u | 0u);
     x30 = 0x7000152928ull; c->x[30] = x30; f_7000163550(c); x0 = c->x[0]; x8 = c->x[8]; x9 = c->x[9]; x30 = c->x[30];
     x0 = (uint64_t)(0ull | c->x[20]);

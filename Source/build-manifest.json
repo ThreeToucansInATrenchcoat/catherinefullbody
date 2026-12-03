@@ -934,6 +934,7 @@
       "previous_object": "C:/catherine/recomp/Old/timing-audit/frame-advance-audit-2026-11-20/guest-operation-review-2026-11-21/summon-actor-ages-candidate-1795275045683728200/main9.obj",
       "recipe_origin": "recorded",
       "dependencies": [
+        "C:/catherine/recomp/Source/imports/base/guest-timing/include/puzzle_player_timing.h",
         "C:/catherine/recomp/Source/imports/base/guest-timing/include/app_elapsed.h",
         "C:/catherine/recomp/Source/imports/base/guest-timing/include/timing_clock.h",
         "C:/catherine/recomp/Source/imports/reference/runtime/cpu.h",
@@ -8400,7 +8401,8 @@
         "C:/catherine/recomp/Source/imports/base/guest-timing/include/catherine_refresh.h",
         "C:/catherine/recomp/Source/native-renderer/nightmare_distortion_filter.h",
         "C:/catherine/recomp/Source/imports/graphics/src/distortion_filter_policy.h",
-        "C:/catherine/recomp/Source/imports/base/guest-timing/include/catherine_settings_win.h"
+        "C:/catherine/recomp/Source/imports/base/guest-timing/include/catherine_settings_win.h",
+        "C:/catherine/recomp/Source/native-renderer/image_format_fallback.h"
       ]
     },
     {
@@ -9082,7 +9084,8 @@
         "C:/catherine/recomp/Source/native-renderer/skin_device_mirror_alloc.inc",
         "C:/catherine/recomp/Source/native-renderer/release.profdata",
         "C:/catherine/recomp/Source/native-renderer/selected-vfs.json",
-        "C:/catherine/recomp/Source/native-renderer/native_immutable_layout.h"
+        "C:/catherine/recomp/Source/native-renderer/native_immutable_layout.h",
+        "C:/catherine/recomp/Source/native-renderer/cpu_fallback_modes.h"
       ]
     },
     {
@@ -9264,7 +9267,8 @@
         "C:/catherine/recomp/Source/native-renderer/native_immutable_layout.h",
         "C:/catherine/recomp/Source/native-renderer/screen_effect_quality.h",
         "C:/catherine/recomp/Source/imports/base/guest-timing/include/catherine_refresh.h",
-        "C:/catherine/recomp/Source/platform/error_log.h"
+        "C:/catherine/recomp/Source/platform/error_log.h",
+        "C:/catherine/recomp/Source/native-renderer/image_format_fallback.h"
       ]
     },
     {
@@ -9769,7 +9773,8 @@
         "C:/catherine/recomp/Source/native-renderer/native_immutable_layout.h",
         "C:/catherine/recomp/Source/imports/graphics/src/nvn/shadow_filter_spirv.h",
         "C:/catherine/recomp/Source/imports/base/guest-timing/include/catherine_settings_win.h",
-        "C:/catherine/recomp/Source/platform/error_log.h"
+        "C:/catherine/recomp/Source/platform/error_log.h",
+        "C:/catherine/recomp/Source/native-renderer/image_format_fallback.h"
       ]
     },
     {
@@ -10973,7 +10978,8 @@
         "C:/catherine/recomp/Source/imports/base/guest-timing/include/catherine_refresh.h",
         "C:/catherine/recomp/Source/native-renderer/nightmare_distortion_filter.h",
         "C:/catherine/recomp/Source/imports/graphics/src/distortion_filter_policy.h",
-        "C:/catherine/recomp/Source/imports/base/guest-timing/include/catherine_settings_win.h"
+        "C:/catherine/recomp/Source/imports/base/guest-timing/include/catherine_settings_win.h",
+        "C:/catherine/recomp/Source/native-renderer/image_format_fallback.h"
       ]
     },
     {
@@ -11061,7 +11067,9 @@
         "C:/catherine/recomp/Source/native-renderer/native_skin_reference.h",
         "C:/catherine/recomp/Source/native-renderer/native_skin_pipeline.h",
         "C:/catherine/recomp/Source/native-renderer/native_skin_spirv.h",
-        "C:/catherine/recomp/Source/platform/render_status.h"
+        "C:/catherine/recomp/Source/platform/render_status.h",
+        "C:/catherine/recomp/Source/native-renderer/cpu_fallback_modes.h",
+        "C:/catherine/recomp/Source/imports/graphics/src/nvn/nvn_gpu_pick.h"
       ]
     },
     {
@@ -11194,6 +11202,7 @@
       "previous_object": "C:/catherine/recomp/Old/timing-audit/frame-advance-audit-2026-11-20/sheep-question-1795346029478118600/written-candidate.obj",
       "recipe_origin": "recorded",
       "dependencies": [
+        "C:/catherine/recomp/Source/platform/error_log.h",
         "C:/catherine/recomp/Source/native-renderer/cpu_compute_policy.h",
         "C:/catherine/recomp/Source/imports/base/guest-timing/include/catherine_refresh.h",
         "C:/catherine/recomp/Source/imports/graphics/include/nx/cpu.h",
@@ -11266,7 +11275,8 @@
         "C:/catherine/recomp/Source/native-renderer/compat_cpu_options.h",
         "C:/catherine/recomp/Source/native-renderer/cpu_dispatch.h",
         "C:/catherine/recomp/Source/native-renderer/native_skin_health.h",
-        "C:/catherine/recomp/Source/native-renderer/native_skin_reference.h"
+        "C:/catherine/recomp/Source/native-renderer/native_skin_reference.h",
+        "C:/catherine/recomp/Source/native-renderer/cpu_fallback_modes.h"
       ]
     },
     {

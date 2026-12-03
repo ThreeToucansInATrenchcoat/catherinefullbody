@@ -7,6 +7,8 @@
 #include <vector>
 
 #include "nvn_astc.h"
+#include "C:/catherine/recomp/Source/native-renderer/image_format_fallback.h"
+#include "C:/catherine/recomp/Source/platform/error_log.h"
 #include "nvn_pipeline.h"
 #include "nvn_tiling.h"
 #include "nvn_controller_art.h"
@@ -149,6 +151,8 @@ void upload_texture(VkCommandBuffer cb, const Texture& t, GpuImage& img) {
     // NX_R11G11B10_NARROW=1: R11G11B10F copied at 4 bytes per texel, as before (the guard then clears it unless
     // NX_NO_UPLOAD_GUARD=1 too; bisecting).
     static const bool narrow = std::getenv("NX_R11G11B10_NARROW") != nullptr;
+    const auto expansion=rgb_expansion(vk_format(t.format));
+    const bool rgb=expansion.channel_bytes && expansion.format==img.format;
     bool widen = !narrow && t.format == 0x3f && img.format == VK_FORMAT_R16G16B16A16_SFLOAT && !img.alpha_from_r;
     std::vector<uint8_t> linear;
     std::vector<VkBufferImageCopy> copies;
@@ -172,14 +176,30 @@ void upload_texture(VkCommandBuffer cb, const Texture& t, GpuImage& img) {
         return;
     }
     bool decode = bc_host_decode(t.format);  // nvn_bc.cpp: no BC on this GPU
-    if (decode && t.stride) {
-        static bool logged = false;
-        if (!logged) log("nvn/vk: pitch-linear BC texture (format %#x): not decoded, cleared", t.format), logged = true;
-        return clear_image(cb, img);
-    }
-    if (t.stride && astc_decoded(t.format)) {  // never seen: pitch-linear ASTC would need the decoder too
-        log("nvn/vk: pitch-linear ASTC texture %ux%u format %#x: cleared", img.width, img.height, t.format);
-        return clear_image(cb, img);
+    if (t.stride && (decode || astc_decoded(t.format))) {
+        const uint64_t rows=(uint64_t(img.height)+bh-1)/bh;
+        const uint64_t row_bytes=((uint64_t(img.width)+bw-1)/bw)*bytes;
+        std::vector<uint8_t> blocks(rows*layers*row_bytes);
+        if(!pack_texture_rows(reinterpret_cast<const uint8_t*>(t.memory),t.storage_size,t.stride,row_bytes,
+                              rows*layers,blocks.data())) {
+            static std::set<uint32_t> invalid;
+            if(invalid.insert(t.format).second) CATHERINE_ERROR("Renderer", "Compressed texture format 0x%x has invalid pitch/storage bounds",t.format);
+            return clear_image(cb,img);
+        }
+        const uint32_t texel_bytes=decode?bc_decoded_bytes(t.format):4;
+        Upload u=upload_alloc(uint64_t(img.width)*img.height*layers*texel_bytes,16);
+        if(decode) bc_decode(t.format,blocks.data(),img.width,img.height,layers,u.ptr);
+        else {
+            const auto invalid=astc_decode_image(blocks.data(),img.width,img.height,layers,bw,bh,t.format>=0x87,u.ptr);
+            static bool reported=false;
+            if(invalid&&!reported) {reported=true; log("nvn/vk: pitch-linear ASTC texture contains invalid/HDR blocks");}
+        }
+        VkBufferImageCopy copy{};copy.bufferOffset=u.offset;
+        copy.imageSubresource={img.aspect,0,0,img.view_type==VK_IMAGE_VIEW_TYPE_3D?1u:img.layers};
+        copy.imageExtent={img.width,img.height,img.view_type==VK_IMAGE_VIEW_TYPE_3D?layers:1u};
+        transition(cb,img,VK_IMAGE_LAYOUT_TRANSFER_DST_OPTIMAL);
+        p_vkCmdCopyBufferToImage(cb,u.buffer,img.image,VK_IMAGE_LAYOUT_TRANSFER_DST_OPTIMAL,1,&copy);
+        return;
     }
     if (t.stride) {  // pitch-linear: rows as they are
         uint64_t rows = (img.height + bh - 1) / bh;
@@ -188,7 +208,16 @@ void upload_texture(VkCommandBuffer cb, const Texture& t, GpuImage& img) {
         r.imageExtent = {img.width, img.height, 1};
         Upload u;
         uint64_t staged = 0;
-        if (widen) {  // tightly packed RGBA16F rows; rows past the storage stay zero
+        if (rgb) {
+            const uint64_t n=rows*layers;
+            staged=n*img.width*host_bytes;
+            u=upload_alloc(staged,16);std::memset(u.ptr,0,staged);
+            const auto* src=reinterpret_cast<const uint8_t*>(t.memory);
+            const uint64_t have=std::min<uint64_t>(n,t.storage_size/t.stride);
+            const uint64_t texels=std::min<uint64_t>(img.width,t.stride/bytes);
+            for(uint64_t row=0;row<have;++row)
+                expand_rgb_texels(src+row*t.stride,u.ptr+row*img.width*host_bytes,texels,expansion);
+        } else if (widen) {  // tightly packed RGBA16F rows; rows past the storage stay zero
             const uint8_t* src = reinterpret_cast<const uint8_t*>(t.memory);
             uint64_t n = rows * layers, have = std::min<uint64_t>(n, t.storage_size / t.stride);
             uint64_t texels = std::min<uint64_t>(img.width, t.stride / 4);
@@ -203,7 +232,7 @@ void upload_texture(VkCommandBuffer cb, const Texture& t, GpuImage& img) {
         }
         r.bufferOffset = u.offset;
         if (!copies_fit(t, &r, 1, u.offset, staged, bw, bh, host_bytes)) return clear_image(cb, img);
-        if (!widen && r.bufferRowLength == img.width) {
+        if (!widen && !rgb && r.bufferRowLength == img.width) {
             apply_nightmare_distortion_filter(img,u.ptr,staged,t.format);
             controller_art_identify(img, u.ptr, staged);
         }
@@ -252,6 +281,23 @@ void upload_texture(VkCommandBuffer cb, const Texture& t, GpuImage& img) {
     if (astc_decoded(t.format)) {  // RGBA8 texels from here on
         decode_astc(t.format, linear, levels, layers, bw, bh);
         bw = bh = 1, bytes = host_bytes = 4;
+    }
+    if(rgb) {
+        uint64_t total=0;
+        for(const auto& level:levels)total+=uint64_t(level.width)*level.height*layers*host_bytes;
+        Upload u=upload_alloc(total,16);uint64_t at=0;
+        for(uint32_t k=0;k<levels.size();++k) {
+            const auto& level=levels[k];const uint64_t texels=uint64_t(level.width)*level.height*layers;
+            if(level.offset>linear.size() || texels*bytes>linear.size()-level.offset) return clear_image(cb,img);
+            expand_rgb_texels(linear.data()+level.offset,u.ptr+at,texels,expansion);
+            VkBufferImageCopy copy{};copy.bufferOffset=u.offset+at;
+            copy.imageSubresource={img.aspect,k,0,img.view_type==VK_IMAGE_VIEW_TYPE_3D?1u:img.layers};
+            copy.imageExtent={level.width,level.height,img.view_type==VK_IMAGE_VIEW_TYPE_3D?layers:1u};
+            copies.push_back(copy);at+=texels*host_bytes;
+        }
+        transition(cb,img,VK_IMAGE_LAYOUT_TRANSFER_DST_OPTIMAL);
+        p_vkCmdCopyBufferToImage(cb,u.buffer,img.image,VK_IMAGE_LAYOUT_TRANSFER_DST_OPTIMAL,uint32_t(copies.size()),copies.data());
+        return;
     }
     // Widened, every offset in the linear buffer doubles (level offsets are multiples of the 4-byte texel).
     uint64_t scale = widen ? 2 : 1;

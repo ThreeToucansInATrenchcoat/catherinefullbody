@@ -18,6 +18,7 @@ struct GpuImage {
     VkDeviceMemory memory = VK_NULL_HANDLE;
     VkImageView view = VK_NULL_HANDLE;  // every level and layer
     VkFormat format = VK_FORMAT_UNDEFINED;
+    VkImageUsageFlags usage = 0;  // actual creation flags; zero for older auxiliary images
     VkImageAspectFlags aspect = VK_IMAGE_ASPECT_COLOR_BIT;
     uint32_t width = 0, height = 0, levels = 1, layers = 1, depth = 1;  // depth: 3D images only
     VkImageViewType view_type = VK_IMAGE_VIEW_TYPE_2D;
