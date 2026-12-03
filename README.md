@@ -51,24 +51,6 @@ Piano menu and gameplay captured at 3840×2160 with all the bells and whistles.
 
 </details>
 
-## Installation
-
-1. Decrypt and extract your own North American or European Switch copy (`0100BF00112C0000`), with or without the optional **1.0.1** update,
-
-   or Japanese base game (`0100BAE0077E4000`, version 0),
-
-   or Chinese/Korean base game (`0100BC4010896000`, version 0).
-
-   If using the Western 1.0.1 update, unpack it together with the base game for smoothest installation.
-
-2. Launch `Catherine.exe` on Windows or `./catherine` from the extracted Linux release folder, then select the extracted folder.
-
-3. Setup builds `assets.pak`, then generates the Vulkan shaders.
-
-One executable supports Western, Japanese and Chinese/Korean assets. Setup identifies extracted versions using file sizes and small content fingerprints. 
-
-Linux setup also needs SPIRV-Tools and either KDialog or Zenity. See the [Windows setup guide](Source/resources/INSTALL-ASSETS.txt) for more details.
-
 ## Supported game versions
 
 | Region | Game files | Supported |
@@ -82,22 +64,31 @@ The Western 1.0.1 update is **optional**. Updates for the Japanese and Chinese/K
 
 ## A word on encryption and what your files should look like
 
-Why are you not decrypting the files yourself you ask? Good question! Nintendo are pretty litigious about these kind of things, I don't want to give them any reason to take this project down. You can use an external tool to unpack your game files or use an emulator to copy the folder, its a little bit more work but its not that hard.
+Why are you not decrypting the files yourself you ask? Good question! Nintendo are pretty litigious about these kind of things, I don't want to give them any reason to take this project down. You can use an external tool to unpack your game files or use an emulator to copy the folder.
 
+if using the update alongside the western version you MUST unpack it together.
 
 Example layout for the game:
 
 ```text
 ExtractedGame/
 ├── exefs/
-│   ├── main
-│   └── ...
+│   ├── ...
 └── romfs/
-    └── data/
-        └── ...
+    └── ...
 ```
 
 Select `ExtractedGame`, keeping all files inside it. `...` means other files are omitted from this example.
+
+## Installation
+
+1. Please refer to the supported game versions above, You must decrypt and extract the game files in advance.
+
+2. Launch `Catherine.exe` on Windows or `./catherine` from the extracted Linux release folder, then select the extracted folder.
+
+3. Setup builds `assets.pak`, then generates the Vulkan shaders.
+
+Linux setup also needs SPIRV-Tools and either KDialog or Zenity. See the [Windows setup guide](Source/resources/INSTALL-ASSETS.txt) for more details.
 
 
 ## Launcher integration
