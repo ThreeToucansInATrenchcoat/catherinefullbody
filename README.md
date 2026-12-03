@@ -14,12 +14,6 @@ Based on the Switch version of the game, there was a shadps4 wrapper of this gam
 - Separate Rebind-able keys for both Player 1 and Player 2.
 - Local co-op. Online play had to be removed. Babel Pair and Colosseum automatically use local co-op and stay greyed out until two distinct input devices are connected and assigned.
 
-Borderless fullscreen is the default. Config also offers Windowed and Exclusive Fullscreen, with a confirmation preview that restores the previous mode if it fails or times out. F11 toggles windowed/fullscreen. Automatic window sizing uses 75% of display width. Adv. Graphics follows Display and contains nine image-quality controls in alphabetical order. Graphics edits remain pending until Confirm; the live preview can be kept or reverted without restarting. VSync is available on Display in every window mode.
-
-For a fixed picture shape, set `AspectRatio` under `[Catherine]` in `catherine-settings.ini` to `0` for Auto, `1` for 16:9, `2` for 21:9, or `3` for 32:9, then restart.
-
-Choose Text Language beside Voice Language on the Audio page. Confirm Save Settings to apply the selected text language.
-
 ## Screenshots
 
 Piano menu and gameplay captured at 3840×2160 with all the bells and whistles.
@@ -51,7 +45,9 @@ Piano menu and gameplay captured at 3840×2160 with all the bells and whistles.
 
 </details>
 
-## Supported game versions
+## A Word on Encryption and Supported game versions
+
+Why are you not decrypting the files yourself you ask? Good question! Nintendo are pretty litigious about these kind of things, I don't want to give them any reason to take this project down. You can use an external tool to unpack your game files or use an emulator to copy the folder.
 
 | Region | Game files | Supported |
 |---|---|---|
@@ -59,14 +55,6 @@ Piano menu and gameplay captured at 3840×2160 with all the bells and whistles.
 | Western (North America / Europe) | 1.0 base game + optional 1.0.1 update | Yes |
 | Japanese | 1.0 base game only | Yes |
 | Chinese / Korean | 1.0 base game only | Yes |
-
-The Western 1.0.1 update is **optional**. Updates for the Japanese and Chinese/Korean versions are **not currently supported**, as they have not been verified.
-
-## A word on encryption and what your files should look like
-
-Why are you not decrypting the files yourself you ask? Good question! Nintendo are pretty litigious about these kind of things, I don't want to give them any reason to take this project down. You can use an external tool to unpack your game files or use an emulator to copy the folder.
-
-if using the update alongside the western version you MUST unpack it together.
 
 Example layout for the game:
 
@@ -78,7 +66,10 @@ ExtractedGame/
     └── ...
 ```
 
-Select `ExtractedGame`, keeping all files inside it. `...` means other files are omitted from this example.
+The Western 1.0.1 update is **optional** however if you choose to use it you **must** extract it together with the base game. 
+Updates for the Japanese and Chinese/Korean versions are **not currently supported**, as they have not been verified.
+
+When you launch the game select `ExtractedGame`.
 
 ## Installation
 
