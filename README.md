@@ -53,13 +53,13 @@ Piano menu and gameplay captured at 3840×2160 with all the bells and whistles.
 
 ## Installation
 
-1. Decrypt and extract your own North American or European Switch copy (`0100BF00112C0000`) with update **1.0.1**,
+1. Decrypt and extract your own North American or European Switch copy (`0100BF00112C0000`), with or without the optional **1.0.1** update,
 
    or Japanese base game (`0100BAE0077E4000`, version 0),
 
    or Chinese/Korean base game (`0100BC4010896000`, version 0).
 
-   Western update files should be unpacked together with the base game for smoothest installation.
+   If using the Western 1.0.1 update, unpack it together with the base game for smoothest installation.
 
 2. Launch `Catherine.exe` on Windows or `./catherine` from the extracted Linux release folder, then select the extracted folder.
 
@@ -68,6 +68,17 @@ Piano menu and gameplay captured at 3840×2160 with all the bells and whistles.
 One executable supports Western, Japanese and Chinese/Korean assets. Setup identifies extracted versions using file sizes and small content fingerprints. 
 
 Linux setup also needs SPIRV-Tools and either KDialog or Zenity. See the [Windows setup guide](Source/resources/INSTALL-ASSETS.txt) for more details.
+
+## Supported game versions
+
+| Region | Game files | Supported |
+|---|---|---|
+| Western (North America / Europe) | 1.0 base game | Yes |
+| Western (North America / Europe) | 1.0 base game + optional 1.0.1 update | Yes |
+| Japanese | 1.0 base game only | Yes |
+| Chinese / Korean | 1.0 base game only | Yes |
+
+The Western 1.0.1 update is **optional**. Updates for the Japanese and Chinese/Korean versions are **not currently supported**, as they have not been verified.
 
 ## A word on encryption and what your files should look like
 
