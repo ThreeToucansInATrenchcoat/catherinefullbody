@@ -49,12 +49,12 @@ Piano menu and gameplay captured at 3840×2160 with all the bells and whistles.
 
 Why are you not decrypting the files yourself you ask? Good question! Nintendo are pretty litigious about these kind of things, I don't want to give them any reason to take this project down. You can use an external tool to unpack your game files or use an emulator to copy the folder.
 
-| Region | Game files | Supported |
-|---|---|---|
-| Western (North America / Europe) | 1.0 base game | Yes |
-| Western (North America / Europe) | 1.0 base game + optional 1.0.1 update | Yes |
-| Japanese | 1.0 base game only | Yes |
-| Chinese / Korean | 1.0 base game only | Yes |
+| Region | Game files | 
+|---|---|
+| Western (North America / Europe) | 1.0 base game | 
+| Western (North America / Europe) | 1.0 base game + optional 1.0.1 update | 
+| Japanese | 1.0 base game only | 
+| Chinese / Korean | 1.0 base game only | 
 
 Example layout for the game:
 
