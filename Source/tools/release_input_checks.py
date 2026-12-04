@@ -33,3 +33,5 @@ subprocess.run(["python", str(root/"Source/tests/launcher_startup_check.py")], c
 
 subprocess.run(["python", str(root/"Source/tests/puzzle_orbit_clock_test.py")], check=True)
 subprocess.run(["python", str(root/"Source/tools/test_lounge_clone_cleanup.py")], check=True)
+
+subprocess.run(["python", str(root/"Source/tests/dev_intoxication_test.py")], check=True)

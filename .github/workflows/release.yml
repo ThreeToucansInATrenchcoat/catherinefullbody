@@ -144,7 +144,7 @@ jobs:
           if gh release view "$RELEASE_TAG" >/dev/null 2>&1; then
             gh release upload "$RELEASE_TAG" release/* --clobber
           else
-            flags=(--latest=false)
-            if [ "$RELEASE_TYPE" = prerelease ]; then flags+=(--prerelease); fi
+            flags=(--latest)
+            if [ "$RELEASE_TYPE" = prerelease ]; then flags=(--latest=false --prerelease); fi
             gh release create "$RELEASE_TAG" release/* --target "$GITHUB_SHA" "${flags[@]}" --title "${RELEASE_TAG#v}" --notes-file ".github/${RELEASE_TAG#v}-notes.md"
           fi

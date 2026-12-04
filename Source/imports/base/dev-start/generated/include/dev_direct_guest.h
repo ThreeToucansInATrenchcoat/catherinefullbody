@@ -3,6 +3,7 @@
 #include "dev_loader_native.h"
 #include "karma-native.h"
 #include "difficulty-native.h"
+#include "intoxication-native.h"
 #include "puzzle_recipe_guest.h"
 #include "supplemental_dev_levels.h"
 #include "dev_world_guest.h"
@@ -89,6 +90,7 @@ static void catherine_dev_direct_commit(Cpu *cpu) {
  int result=-30;
  if(!catherine_dev_loader_karma(&enabled,&karma))goto error;
  result=catherine_dev_karma_apply(c,config,enabled,karma,&readback);if(result<0)goto error;
+ result=catherine_dev_intoxication_restore(config);if(result<0)goto error;
  result=-40;if(!catherine_dev_loader_difficulty(&difficulty))goto error;
  result=catherine_dev_difficulty_apply(config,difficulty,&readback);if(result<0)goto error;
  result=catherine_dev_puzzle_restore(c,config);if(result<0)goto error;
