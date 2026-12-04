@@ -35,18 +35,14 @@
 #include "catherine_settings_win.h"
 #include "catherine_refresh.h"
 #include "ultrawide_layout.h"
-#define EXP_VK(name) nx::vk::p_##name
-#include "native_skin_pipeline.h"
-#include "native_skin_health.h"
 #include "C:/catherine/recomp/Source/native-renderer/cpu_fallback_modes.h"
-#undef EXP_VK
 #include "C:/catherine/recomp/Source/native-renderer/fullscreen_exclusive.h"
 
 #include <nx/game.h>
 
 namespace cmdthread86 { bool installed(); }  // perf 2026-11-22
 namespace nx::nvn {
-namespace replay {void written_wait_async_skin_jobs();void native_skin_flush_readbacks(VkCommandBuffer);}
+namespace replay {void written_wait_async_skin_jobs();}
 
 using namespace nx::vk;
 
@@ -430,17 +426,7 @@ bool init() {
     }
     log("nvn/vk: %s, Vulkan %u.%u, queue family %u", props.deviceName, VK_API_VERSION_MAJOR(props.apiVersion),
         VK_API_VERSION_MINOR(props.apiVersion), g_family);
-    const char* native_skin=std::getenv("CATHERINE_NATIVE_SKIN");
-    if(catherine_native_gpu_skinning_enabled()&&(!native_skin||std::strcmp(native_skin,"0"))&&async_gpu()&&!pipelined()) {
-        skin_health::state.initialize(g_physical,g_device,g_queue,g_family,g_features.shaderInt64,g_descriptor_ring!=0,
-            __DATE__ " " __TIME__,[](const char* reason,bool unusable) {
-                catherine::render_status::gpu_skinning.store(false,std::memory_order_relaxed);
-                catherine_error_report("GPU skinning", "native_skin_health_check",
-                    "GPU skinning disabled; selecting CPU skinning for supported character work: %s",reason);
-                if(unusable)gpu_hung("GPU skinning health check lost or timed out the graphics device");
-            });
-    }
-    catherine::render_status::gpu_skinning.store(skin_health::state.ready&&!skin_health::state.failed.load(),std::memory_order_relaxed);
+    catherine::render_status::initialized.store(true,std::memory_order_release);
     g_failed = false;
     g_ready = true;
     return true;
@@ -604,6 +590,7 @@ bool make_swapchain(bool borderless_fallback=false) {
         log("nvn/vk: present pass failed: swapchain made again for the blit");
         return make_swapchain();
     }
+    catherine::render_status::window_extent.store((uint64_t(extent.width)<<32)|extent.height,std::memory_order_release);
     log("nvn/vk: swapchain %ux%u, %u images, transform %u, %s", extent.width, extent.height, n,
         unsigned(ci.preTransform), drawn ? "drawn by the present pass" : "blitted");
     return true;
@@ -834,7 +821,6 @@ void gpu_submit(const std::vector<std::shared_ptr<CmdList>>& lists, std::shared_
         g_cb = k == split_after && k + 1 < lists.size() ? frame_split(g_cb) : frame_cb(g_cb);
     }
     draw_end_rendering(g_cb);
-    replay::native_skin_flush_readbacks(g_cb);
     const FrameTimes f1 = frame_times();  // the first part's submit and ring waits are not replay time
     g_timing.submits++;
     g_timing.replay_ns += plat::monotonic_ns() - t0 - (f1.encode_ns - f0.encode_ns) - (f1.fence_ns - f0.fence_ns);
@@ -857,6 +843,7 @@ void gpu_submit(const std::vector<std::shared_ptr<CmdList>>& lists, std::shared_
 // frame dump is due: the empty submit was a Metal command buffer and a fence wait per frame.
 void present_headless(uint64_t texture) {
     (void)present_pass_wanted(); // Pump in-game picker input even without a requested frame dump.
+    screenshot_prepare_frame();
     GpuImage* src = image_of(texture);  // made here if new, as before (the targets rendered into it share it, #44)
     static uint64_t presents = 0;
     presents++;
@@ -1018,6 +1005,7 @@ void gpu_present(uint64_t texture, const int32_t* crop) {
         return;
     }
     if (!check(r, "vkAcquireNextImageKHR") || !begin()) return;
+    screenshot_prepare_frame();
     GpuImage* src = image_of(texture);
     GpuImage dst;
     dst.image = g_sc_images[index];
@@ -1078,9 +1066,11 @@ void gpu_present(uint64_t texture, const int32_t* crop) {
     }
     frame_sig_flush(presents);
     const bool due = frame_dump_due(presents);
-    bool dump = src && due;
-    if (dump) transition(g_cb, *src, VK_IMAGE_LAYOUT_TRANSFER_SRC_OPTIMAL);  // the present pass left it sampled
-    dump = dump && frame_dump_record(g_cb, *src);
+    const bool photo=src&&screenshot_capture_due(*src);
+    GpuImage* readback=photo?present_pass_clean_source(src):src;
+    bool dump=readback&&(due||photo);
+    if(dump)transition(g_cb,*readback,VK_IMAGE_LAYOUT_TRANSFER_SRC_OPTIMAL);
+    dump=dump&&frame_dump_record(g_cb,*readback);
     VkSemaphore rendered = g_present_ready[index];
     perf22::add(perf22::PrRecord, ps_rec);
     const uint64_t ps_sub = perf22::start();
@@ -1088,7 +1078,8 @@ void gpu_present(uint64_t texture, const int32_t* crop) {
         frame_submit(acquired, rendered, {}, dump);
     else
         end_and_wait(acquired, rendered);
-    if (dump) frame_dump_write(*src, presents);
+    if(dump&&due)frame_dump_write(*readback,presents);
+    if(photo){if(dump)screenshot_write(*readback);else screenshot_capture_failed();}
     if (due) debug_dump_textures(presents);
     VkPresentInfoKHR pi{VK_STRUCTURE_TYPE_PRESENT_INFO_KHR};
     pi.waitSemaphoreCount = 1;

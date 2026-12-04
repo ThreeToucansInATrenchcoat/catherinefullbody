@@ -2,6 +2,7 @@
 #include "cpu.h"
 #include "simd.h"
 #include "timing_clock.h"
+#include "regional_asset_paths.h"
 #include "prison_wait_ticks.h"
 #include "lounge_wait_ticks.h"
 #include "stage_two_wait_ticks.h"
@@ -16998,6 +16999,7 @@ void f_700027d890(Cpu *c) {
     { uint64_t ea = sp_ + 32; ST64(ea, c->x[9]); ST64(ea + 8, x8); }
     x30 = 0x700027d8ccull; c->x[8] = x8; c->x[30] = x30; c->sp = sp_; f_7000040c60(c); x0 = c->x[0]; x1 = c->x[1]; x8 = c->x[8]; x30 = c->x[30];
     x1 = (uint64_t)(sp_ + 0x20ull);
+    x1 = (uint64_t)(uintptr_t)catherine_regional_asset_path((const char*)(uintptr_t)x1);
     c->x[2] = (uint64_t)(0ull | 0ull);
     c->x[3] = (uint32_t)(0u | 0u);
     x30 = 0x700027d8dcull; c->x[1] = x1; c->x[30] = x30; f_700038d7d0(c); x0 = c->x[0]; x1 = c->x[1]; x8 = c->x[8]; x30 = c->x[30];

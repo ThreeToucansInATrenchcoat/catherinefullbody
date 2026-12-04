@@ -1,8 +1,8 @@
-static Glyph make_glyph(const std::string& value,int size){
+static Glyph make_glyph(const std::string& value,int size,const char* family="sans-serif",bool bold=false){
  Glyph result;
  cairo_surface_t* measure=cairo_image_surface_create(CAIRO_FORMAT_A8,1,1);
  cairo_t* context=cairo_create(measure);
- cairo_select_font_face(context,"sans-serif",CAIRO_FONT_SLANT_NORMAL,CAIRO_FONT_WEIGHT_NORMAL);
+ cairo_select_font_face(context,family,CAIRO_FONT_SLANT_NORMAL,bold?CAIRO_FONT_WEIGHT_BOLD:CAIRO_FONT_WEIGHT_NORMAL);
  cairo_set_font_size(context,size);
  cairo_text_extents_t extent{};
  cairo_font_extents_t font{};
@@ -15,7 +15,7 @@ static Glyph make_glyph(const std::string& value,int size){
  result.h=std::max(size+8,int(std::ceil(font.height))+4);
  cairo_surface_t* surface=cairo_image_surface_create(CAIRO_FORMAT_A8,result.w,result.h);
  context=cairo_create(surface);
- cairo_select_font_face(context,"sans-serif",CAIRO_FONT_SLANT_NORMAL,CAIRO_FONT_WEIGHT_NORMAL);
+ cairo_select_font_face(context,family,CAIRO_FONT_SLANT_NORMAL,bold?CAIRO_FONT_WEIGHT_BOLD:CAIRO_FONT_WEIGHT_NORMAL);
  cairo_set_font_size(context,size);
  cairo_set_source_rgba(context,1,1,1,1);
  cairo_move_to(context,1,font.ascent);

@@ -22,6 +22,7 @@
 #include "nvn_descriptor_bytes.h"
 #include "platform.h"
 #include "dev_overlay_raster.h"
+#include "C:/catherine/recomp/Source/platform/fps_counter_raster.h"
 #include "catherine_refresh.h"
 
 namespace nx::nvn {
@@ -74,7 +75,7 @@ const uint32_t kVertex[] = {
 constexpr size_t kOverlayMax = 32;  // Overlay.shape[32] in present.frag
 
 struct Push {
-    float rot[4], off[4], box[4], crop[4], aa[4];
+    float rot[4], off[4], box[4], crop[4], aa[4],fps_box[4],fps_uv[4];
 };
 
 struct Pass {
@@ -92,6 +93,7 @@ struct Pass {
     bool failed = false;
 } g;
 
+GpuImage* clean_screenshot_source=nullptr;
 GpuImage dev_ui_image;
 uint64_t dev_ui_uploaded=UINT64_MAX;
 GpuImage* overlay_texture(VkCommandBuffer cb){
@@ -130,6 +132,46 @@ GpuImage* overlay_texture(VkCommandBuffer cb){
         dev_ui_uploaded=dev_overlay_raster::version;
     }
     return &dev_ui_image;
+}
+
+GpuImage fps_ui_image;
+uint64_t fps_ui_uploaded=UINT64_MAX;
+GpuImage* fps_texture(VkCommandBuffer cb){
+    if(!fps_ui_image.image){
+        auto& img=fps_ui_image;
+        VkDevice d=vk_device();
+        VkImageCreateInfo ci{VK_STRUCTURE_TYPE_IMAGE_CREATE_INFO};
+        ci.imageType=VK_IMAGE_TYPE_2D;ci.format=VK_FORMAT_R8G8B8A8_UNORM;
+        ci.extent={fps_counter_raster::width,fps_counter_raster::height,1};
+        ci.mipLevels=ci.arrayLayers=1;ci.samples=VK_SAMPLE_COUNT_1_BIT;
+        ci.tiling=VK_IMAGE_TILING_OPTIMAL;ci.usage=VK_IMAGE_USAGE_SAMPLED_BIT|VK_IMAGE_USAGE_TRANSFER_DST_BIT;
+        if(p_vkCreateImage(d,&ci,nullptr,&img.image)!=VK_SUCCESS)return nullptr;
+        VkMemoryRequirements req{};p_vkGetImageMemoryRequirements(d,img.image,&req);
+        VkMemoryAllocateInfo ai{VK_STRUCTURE_TYPE_MEMORY_ALLOCATE_INFO};
+        ai.allocationSize=req.size;ai.memoryTypeIndex=memory_type(req.memoryTypeBits,VK_MEMORY_PROPERTY_DEVICE_LOCAL_BIT);
+        if(p_vkAllocateMemory(d,&ai,nullptr,&img.memory)!=VK_SUCCESS || p_vkBindImageMemory(d,img.image,img.memory,0)!=VK_SUCCESS){
+            p_vkDestroyImage(d,img.image,nullptr);if(img.memory)p_vkFreeMemory(d,img.memory,nullptr);img={};return nullptr;
+        }
+        img.format=ci.format;img.width=ci.extent.width;img.height=ci.extent.height;
+        VkImageViewCreateInfo vi{VK_STRUCTURE_TYPE_IMAGE_VIEW_CREATE_INFO};
+        vi.image=img.image;vi.viewType=VK_IMAGE_VIEW_TYPE_2D;vi.format=img.format;vi.subresourceRange={VK_IMAGE_ASPECT_COLOR_BIT,0,1,0,1};
+        if(p_vkCreateImageView(d,&vi,nullptr,&img.view)!=VK_SUCCESS){
+            p_vkDestroyImage(d,img.image,nullptr);p_vkFreeMemory(d,img.memory,nullptr);img={};return nullptr;
+        }
+    }
+    if(fps_ui_uploaded!=fps_counter_raster::version){
+        constexpr size_t bytes=size_t(fps_counter_raster::width)*fps_counter_raster::height*4;
+        Upload upload=staging_alloc(bytes);if(!upload.ptr)return nullptr;
+        if(fps_counter_raster::pixels.empty())std::memset(upload.ptr,0,bytes);
+        else std::memcpy(upload.ptr,fps_counter_raster::pixels.data(),bytes);
+        transition(cb,fps_ui_image,VK_IMAGE_LAYOUT_TRANSFER_DST_OPTIMAL);
+        VkBufferImageCopy copy{};copy.bufferOffset=upload.offset;
+        copy.imageSubresource={VK_IMAGE_ASPECT_COLOR_BIT,0,0,1};copy.imageExtent={fps_ui_image.width,fps_ui_image.height,1};
+        p_vkCmdCopyBufferToImage(cb,upload.buffer,fps_ui_image.image,VK_IMAGE_LAYOUT_TRANSFER_DST_OPTIMAL,1,&copy);
+        transition(cb,fps_ui_image,VK_IMAGE_LAYOUT_SHADER_READ_ONLY_OPTIMAL);
+        fps_ui_uploaded=fps_counter_raster::version;
+    }
+    return &fps_ui_image;
 }
 
 VkShaderModule module(const uint32_t* code, size_t bytes) {
@@ -191,12 +233,14 @@ bool make_pipeline(VkFormat format) {
     si.magFilter = si.minFilter = VK_FILTER_LINEAR;
     si.addressModeU = si.addressModeV = si.addressModeW = VK_SAMPLER_ADDRESS_MODE_CLAMP_TO_EDGE;
     if (p_vkCreateSampler(d, &si, nullptr, &g.sampler) != VK_SUCCESS) return false;
-    VkDescriptorSetLayoutBinding b[3] = {
+    VkDescriptorSetLayoutBinding b[4] = {
         {0, VK_DESCRIPTOR_TYPE_COMBINED_IMAGE_SAMPLER, 1, VK_SHADER_STAGE_FRAGMENT_BIT, &g.sampler},
         {1, VK_DESCRIPTOR_TYPE_UNIFORM_BUFFER, 1, VK_SHADER_STAGE_FRAGMENT_BIT, nullptr},
-        {2, VK_DESCRIPTOR_TYPE_COMBINED_IMAGE_SAMPLER, 1, VK_SHADER_STAGE_FRAGMENT_BIT, &g.sampler}};
+        {2, VK_DESCRIPTOR_TYPE_COMBINED_IMAGE_SAMPLER, 1, VK_SHADER_STAGE_FRAGMENT_BIT, &g.sampler},
+        {3, VK_DESCRIPTOR_TYPE_COMBINED_IMAGE_SAMPLER, 1, VK_SHADER_STAGE_FRAGMENT_BIT, nullptr},
+    };
     VkDescriptorSetLayoutCreateInfo dli{VK_STRUCTURE_TYPE_DESCRIPTOR_SET_LAYOUT_CREATE_INFO};
-    dli.bindingCount = 3, dli.pBindings = b;
+    dli.bindingCount = 4, dli.pBindings = b;
     if (p_vkCreateDescriptorSetLayout(d, &dli, nullptr, &g.set_layout) != VK_SUCCESS) return false;
     VkPushConstantRange push{VK_SHADER_STAGE_FRAGMENT_BIT, 0, sizeof(Push)};
     VkPipelineLayoutCreateInfo pli{VK_STRUCTURE_TYPE_PIPELINE_LAYOUT_CREATE_INFO};
@@ -252,7 +296,7 @@ bool present_pass_wanted() {
     }();
 #ifdef CATHERINE_HIGH_REFRESH_BUILD
     // Runtime selection: Off and MSAA keep the original blit; FXAA draws once.
-    return dev_overlay_raster::refresh() || on || catherine::requested_post_anti_aliasing()!=0 ||
+    return dev_overlay_raster::refresh() || catherine::requested_fps_counter()!=0 || on || catherine::requested_post_anti_aliasing()!=0 ||
            catherine_black_bar_ultrawide_enabled() || catherine_forced_aspect_ratio()>0;
 #else
     return on;
@@ -305,16 +349,21 @@ bool present_pass_targets(VkFormat format, const std::vector<VkImage>& images, V
     return true;
 }
 
+GpuImage* present_pass_clean_source(GpuImage* fallback){return clean_screenshot_source?clean_screenshot_source:fallback;}
+
 bool present_pass_record(VkCommandBuffer cb, GpuImage& src, const int32_t* crop, uint32_t index) {
+    clean_screenshot_source=nullptr;
     if (!present_pass_wanted() || g.failed || !g.pipeline || !src.width || !src.height || index >= g.framebuffers.size() || !src.view || src.levels != 1 || src.layers != 1 ||
         src.view_type != VK_IMAGE_VIEW_TYPE_2D || !(src.aspect & VK_IMAGE_ASPECT_COLOR_BIT))
         return false;
     GpuImage* menu=overlay_texture(cb);
+    GpuImage* counter=fps_counter_raster::refresh()?fps_texture(cb):nullptr;
     GpuImage* filtered=&src;
 #ifdef CATHERINE_HIGH_REFRESH_BUILD
     if(catherine::requested_post_anti_aliasing()==2)
         if(auto* result=morphological_aa::apply(cb,src))filtered=result;
 #endif
+    clean_screenshot_source=filtered;
     transition(cb, *filtered, VK_IMAGE_LAYOUT_SHADER_READ_ONLY_OPTIMAL);
     // The set and the circles' uniform data come from this submit's slot (descriptor pool and upload ring, reset when
     // the slot is retired): nothing a frame still in flight reads is written. Per swapchain image they were not safe
@@ -325,15 +374,27 @@ bool present_pass_record(VkCommandBuffer cb, GpuImage& src, const int32_t* crop,
     VkDescriptorImageInfo ii{g.sampler, filtered->view, VK_IMAGE_LAYOUT_SHADER_READ_ONLY_OPTIMAL};
     VkDescriptorBufferInfo bi{ubo.buffer, ubo.offset, sizeof(float) * 4 * kOverlayMax};
     VkDescriptorImageInfo menu_ii{g.sampler,menu?menu->view:src.view,VK_IMAGE_LAYOUT_SHADER_READ_ONLY_OPTIMAL};
-    VkWriteDescriptorSet w[3] = {{VK_STRUCTURE_TYPE_WRITE_DESCRIPTOR_SET}, {VK_STRUCTURE_TYPE_WRITE_DESCRIPTOR_SET}, {VK_STRUCTURE_TYPE_WRITE_DESCRIPTOR_SET}};
+    VkWriteDescriptorSet w[4] = {{VK_STRUCTURE_TYPE_WRITE_DESCRIPTOR_SET}, {VK_STRUCTURE_TYPE_WRITE_DESCRIPTOR_SET}, {VK_STRUCTURE_TYPE_WRITE_DESCRIPTOR_SET}, {VK_STRUCTURE_TYPE_WRITE_DESCRIPTOR_SET}};
     w[0].dstSet = set, w[0].descriptorCount = 1, w[0].descriptorType = VK_DESCRIPTOR_TYPE_COMBINED_IMAGE_SAMPLER;
     w[0].pImageInfo = &ii;
     w[1].dstSet = set, w[1].dstBinding = 1, w[1].descriptorCount = 1, w[1].descriptorType = VK_DESCRIPTOR_TYPE_UNIFORM_BUFFER;
     w[1].pBufferInfo = &bi;
     w[2].dstSet=set;w[2].dstBinding=2;w[2].descriptorCount=1;w[2].descriptorType=VK_DESCRIPTOR_TYPE_COMBINED_IMAGE_SAMPLER;w[2].pImageInfo=&menu_ii;
-    p_vkUpdateDescriptorSets(vk_device(), 3, w, 0, nullptr);
+    VkDescriptorImageInfo counter_ii{g.sampler,counter?counter->view:src.view,VK_IMAGE_LAYOUT_SHADER_READ_ONLY_OPTIMAL};
+    w[3].dstSet=set;w[3].dstBinding=3;w[3].descriptorCount=1;w[3].descriptorType=VK_DESCRIPTOR_TYPE_COMBINED_IMAGE_SAMPLER;w[3].pImageInfo=&counter_ii;
+    p_vkUpdateDescriptorSets(vk_device(), 4, w, 0, nullptr);
 
     Push p{};
+    if(counter){
+        const int corner=catherine::requested_fps_counter();
+        const float aspect=float(g.extent.width)/float(g.extent.height);
+        const float w=float(fps_counter_raster::used_width)/(1080.f*aspect),h=float(fps_counter_raster::used_height)/1080.f;
+        const float mx=12.f/(1080.f*aspect),my=12.f/1080.f;
+        p.fps_box[0]=(corner==2||corner==4)?1.f-mx-w:mx;
+        p.fps_box[1]=corner>=3?1.f-my-h:my;p.fps_box[2]=w;p.fps_box[3]=h;
+        p.fps_uv[0]=float(fps_counter_raster::used_width)/fps_counter_raster::width;
+        p.fps_uv[1]=float(fps_counter_raster::used_height)/fps_counter_raster::height;
+    }
     p.aa[3]=menu&&catherine_dev_overlay_visible()?1.0f:0.0f;
     p.aa[0] = 1.0f / float(src.width), p.aa[1] = 1.0f / float(src.height);
 #ifdef CATHERINE_HIGH_REFRESH_BUILD

@@ -1125,6 +1125,7 @@ VkImageView sampled_view(VkCommandBuffer cb, uint64_t texture, const ImageShape&
                                           (unsigned long long)no_image, (unsigned long long)incompatible);
         return dummy_view(cb, shape);
     }
+    if(auto* hd=controller_art_hd_sampled_image(*img))return hd->view;
     *layout = img->rendered ? VK_IMAGE_LAYOUT_GENERAL : VK_IMAGE_LAYOUT_SHADER_READ_ONLY_OPTIMAL;
     transition(cb, *img, *layout);
     // The swizzle belongs to the texture (its builder, or its pool view), not to the image: an image may be shared
@@ -1175,6 +1176,7 @@ VkImageView sampled_view_native(VkCommandBuffer cb, uint64_t texture, const nati
                                           (unsigned long long)no_image, (unsigned long long)incompatible);
         return dummy_view_native(cb, contract);
     }
+    if(auto* hd=controller_art_hd_sampled_image(*img))return hd->view;
     *layout = img->rendered ? VK_IMAGE_LAYOUT_GENERAL : VK_IMAGE_LAYOUT_SHADER_READ_ONLY_OPTIMAL;
     transition(cb, *img, *layout);
     // The swizzle belongs to the texture (its builder, or its pool view), not to the image: an image may be shared
@@ -1220,6 +1222,7 @@ VkImageView sampled_view_bound(VkCommandBuffer cb,const native_bindings::Binding
                                           (unsigned long long)no_image, (unsigned long long)incompatible);
         return dummy_view_native(cb, contract);
     }
+    if(auto* hd=controller_art_hd_sampled_image(*img))return hd->view;
     *layout = img->rendered ? VK_IMAGE_LAYOUT_GENERAL : VK_IMAGE_LAYOUT_SHADER_READ_ONLY_OPTIMAL;
     transition(cb, *img, *layout);
     VkImageView v=consume_bound_view(cb,binding,contract,*img,false);

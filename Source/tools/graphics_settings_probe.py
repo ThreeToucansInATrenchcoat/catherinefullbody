@@ -24,7 +24,7 @@ class GraphicsProbe(q.Probe):
         mapped=lambda line:int(re.match(r'\s*\S+\s+\S+\s+(\w+)',line)[1],16)
         self.runtime=mapped(line)+self.loader-mapped(loaderline)
     def settings(self,group):
-        names=['anti_aliasing','movie_interpolation','internal_upscaling','shadow_resolution','anisotropic_filtering','anisotropic_filtering_level','depth_of_field_scale','vsync','shadow_filtering','distortion_filter','supersampling']
+        names=['anti_aliasing','movie_interpolation','internal_upscaling','shadow_resolution','anisotropic_filtering','anisotropic_filtering_level','depth_of_field_scale','vsync','shadow_filtering','distortion_filter','supersampling','fps_counter']
         flags={'vsync','shadow_filtering','distortion_filter','supersampling'}
         base=self.runtime+self.layout['RuntimeSettings'][group]
         return {n:(bool(self.read(base+self.layout['HostSettings'][n],1)[0])if n in flags else struct.unpack('<i',self.read(base+self.layout['HostSettings'][n],4))[0])for n in names}

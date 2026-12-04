@@ -1,3 +1,4 @@
+#include "C:/catherine/recomp/Source/platform/screenshot.h"
 #ifdef _WIN32
 #include "perf_background.h"
 // Windows host: memory, threads, time, files, the game window (F11 / Alt+Enter fullscreen), gamepad + keyboard,
@@ -223,6 +224,7 @@ static void update_window_fps(HWND window) {
     const uint64_t frames = g_presented_frames.load(std::memory_order_relaxed);
     if (now == previous_time) return;
     const double fps = double(frames - previous_frames) * 1e9 / double(now - previous_time);
+    catherine::render_status::fps.store(unsigned(fps+.5),std::memory_order_relaxed);
     previous_time = now;
     previous_frames = frames;
 
@@ -242,7 +244,7 @@ static void update_window_fps(HWND window) {
         return L"[AVX2]";
 #endif
     }();
-    const wchar_t* skinning=catherine::render_status::skinning_label();
+    const wchar_t* version=catherine::render_status::version_label();
     wchar_t caption[320];
 #ifdef CATHERINE_HIGH_REFRESH_BUILD
     wchar_t limit[32];
@@ -250,9 +252,9 @@ static void update_window_fps(HWND window) {
     if (target) swprintf_s(limit, L"%d", target);
     else wcscpy_s(limit, L"Unlimited");
     swprintf_s(caption, L"%ls%ls  -  %.1f FPS  -  Cap %ls  -  %ls %ls",
-               widen(nx::game::kInfo.title).c_str(), location.c_str(), fps, limit,cpu_mode,skinning);
+               widen(nx::game::kInfo.title).c_str(), location.c_str(), fps, limit,cpu_mode,version);
 #else
-    swprintf_s(caption, L"%ls%ls  -  %.1f FPS  -  F11: fullscreen  -  %ls %ls", widen(nx::game::kInfo.title).c_str(), location.c_str(), fps,cpu_mode,skinning);
+    swprintf_s(caption, L"%ls%ls  -  %.1f FPS  -  F11: fullscreen  -  %ls %ls", widen(nx::game::kInfo.title).c_str(), location.c_str(), fps,cpu_mode,version);
 #endif
     SetWindowTextW(window, caption);
 }
@@ -959,6 +961,7 @@ static LRESULT CALLBACK wndproc(HWND h, UINT msg, WPARAM w, LPARAM l) {
             if(first_press)keyboard_activity(unsigned(w));
 #endif
 #ifdef CATHERINE_HIGH_REFRESH_BUILD
+            if(w==VK_F12){if(first_press)catherine::screenshot::request();return 0;}
             if (w == VK_F9 || w == VK_F10) {
                 if (first_press) step_window_fps(w == VK_F10 ? 1 : -1);
                 return 0;

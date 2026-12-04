@@ -2,22 +2,14 @@
 
 The regular `python build.py` recipe includes the selected native renderer. No
 separate experimental checkout, launcher environment variables, or cached game
-objects are required. GPU skinning defaults to enabled; `NativeGpuSkinning=false`
-requests CPU skinning for recognized, validated inputs on any GPU when the host
-CPU and OS support AVX/FMA. Unknown shaders or unsafe inputs retain the translated
-GPU path; GPU/driver-specific NaN handling stays separately qualified.
-GPU skinning runs a startup self-test of all four production kernels against a
-portable CPU reference, followed by preflight comparisons for the first two
-eligible character updates of each kernel variant. A mismatch or a recoverable
-setup failure disables native GPU skinning and selects the CPU path, with one
-error entry in `catherine-error.log`. The failure is remembered in
-`catherine-skinning.cache` beside the executable (or in `RECOMPLAUNCHER_DATA`).
-The cache is specific to the GPU, driver, shaders and renderer build; changing
-these retries the check. Removing the cache also retries it. Healthy checks
-create neither an error log nor a cache. A failed check can use a slower portable
-CPU skin kernel without FMA. Unknown/unsafe dispatches still retain the translated
-GPU path. Device loss or a hung test is cached and logged, but still requires a
-restart because the graphics device is no longer usable.
+objects are required. Character skinning always runs on the CPU, using the
+optimized AVX/FMA kernel where supported or the portable baseline otherwise.
+There is no GPU skinning implementation, mode toggle, health test, failure
+cache or automatic switching path. Legacy NativeGpuSkinning entries/comments
+are ignored and removed when settings are rewritten. Recognized skinning
+shaders never reach generic GPU compute; rejected inputs are reported and the
+unsafe dispatch is skipped. Other rendering and non-skinning compute still
+use Vulkan normally.
 
 The source also includes automatic/manual shadow quality,
 internal resolution, VSync/triple buffering, extracted asset-folder support, the
@@ -62,14 +54,13 @@ Checks:
 python build.py --check-dependencies
 python build.py --rebuild
 python Source/tools/release_input_checks.py
-python Source/tools/native_renderer_checks.py --gpu
-python Source/tools/native_skin_shaders.py
+python Source/tools/native_renderer_checks.py --compatible
+python Source/tests/cpu_only_skinning_test.py
 python Source/tools/test_asset_folder.py
 ```
 
-The GPU check requires Vulkan hardware; the shader check requires `glslc` and the
-SPIR-V tools. Shader regeneration is explicit: `native_skin_shaders.py --write`.
-The normal build consumes the checked-in, validated SPIR-V header.
+The CPU-only dispatch check verifies that recognized skinning shaders cannot
+reach GPU dispatch, including when CPU input validation rejects the work.
 
 ## Automatic Windows and Linux CPU selection
 

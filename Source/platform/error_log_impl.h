@@ -1,6 +1,7 @@
 // Included once by game.cpp. Explicit error events only: never a stdout/stderr sink.
 #pragma once
 #include "error_log.h"
+#include "error_context.h"
 #include <cstdarg>
 #include <cstdio>
 #include <cstring>
@@ -45,6 +46,14 @@ static LONG emergency_busy;
 static char emergency_record[16384];
 static wchar_t emergency_path[32768];
 
+static void runtime_context(char* text,size_t capacity) {
+    auto reader=[](uint64_t address,void* out,size_t size) {
+        SIZE_T read=0;
+        return address>=0x10000 && size<=0x7fffffffffffULL && address<=0x7fffffffffffULL-size &&
+            ReadProcessMemory(GetCurrentProcess(),reinterpret_cast<const void*>(uintptr_t(address)),out,size,&read) && read==size;
+    };
+    catherine::error_context::format(text,capacity,reader);
+}
 static void append(const char *format, ...) {
     if (used >= sizeof(record) - 1) return;
     va_list args; va_start(args, format);
@@ -188,9 +197,10 @@ static void emergency(const char *category,const char *routine,const char *messa
     const char *function="unknown";uint32_t l=0,h=symbol_count;
     if(pc&&symbols&&rva<image_size){while(l<h){uint32_t m=l+(h-l)/2;if(symbols[m].rva<=rva)l=m+1;else h=m;}if(l)function=names+symbols[l-1].name;}
     char guest[1024]{};if(guest_provider)guest_provider(guest,sizeof guest);
+    char runtime[3072]{};runtime_context(runtime,sizeof runtime);
     int n=snprintf(emergency_record,sizeof emergency_record,
-        "\nFATAL %s; pid=%lu tid=%lu; routine=%s\nBuild image SHA256: %s\nEmbedded function index: %u symbols\n%s%s\nGuest context: %s\nWindows exception: 0x%08lx; instruction 0x%llx [%s]\nAnother error report held the writer; native stack unavailable.\n",
-        category,GetCurrentProcessId(),GetCurrentThreadId(),routine,build_id,symbol_count,system_info,message,guest,
+        "\nFATAL %s; pid=%lu tid=%lu; routine=%s\nBuild image SHA256: %s\nEmbedded function index: %u symbols\n%s%s\n%sGuest context: %s\nWindows exception: 0x%08lx; instruction 0x%llx [%s]\nAnother error report held the writer; native stack unavailable.\n",
+        category,GetCurrentProcessId(),GetCurrentThreadId(),routine,build_id,symbol_count,system_info,message,runtime,guest,
         exception&&exception->ExceptionRecord?exception->ExceptionRecord->ExceptionCode:0,(unsigned long long)pc,function);
     size_t length=n>0?size_t(n)<sizeof emergency_record?size_t(n):sizeof emergency_record-1:0;
     if(TryAcquireSRWLockShared(&gpu_lock)){n=snprintf(emergency_record+length,sizeof emergency_record-length,"%s",gpu_info);if(n>0)length+=size_t(n)<sizeof emergency_record-length?size_t(n):sizeof emergency_record-length-1;ReleaseSRWLockShared(&gpu_lock);}
@@ -220,6 +230,7 @@ static void write(const char *category,const char *routine,const char *message,E
     }
     if(TryAcquireSRWLockShared(&gpu_lock)){append("%s",gpu_info);ReleaseSRWLockShared(&gpu_lock);}
     append("%s\n",message);
+    char runtime[3072]{};runtime_context(runtime,sizeof runtime);append("%s",runtime);
     if(guest_provider){char guest[1024]{};guest_provider(guest,sizeof guest);append("Guest context: %s\n",guest);}
     if(exception&&exception->ExceptionRecord&&exception->ContextRecord){
         const EXCEPTION_RECORD &e=*exception->ExceptionRecord;const CONTEXT &c=*exception->ContextRecord;
@@ -274,6 +285,10 @@ extern "C" void catherine_error_fatal(const char *category,const char *routine,c
 // explicit non-Windows errors also stay separate from asset/stdout diagnostics.
 #include <mutex>
 #include <sys/utsname.h>
+#if defined(__linux__)
+#include <sys/uio.h>
+#include <unistd.h>
+#endif
 #include "launcher_paths.h"
 namespace {std::mutex error_mutex;char error_gpu[2048]="not initialized";}
 extern "C" void catherine_error_init(void){}
@@ -282,7 +297,18 @@ extern "C" void catherine_error_gpu(const char *text){std::lock_guard guard(erro
 extern "C" void catherine_error_reportv(const char *category,const char *routine,const char *format,va_list args){
     std::lock_guard guard(error_mutex);FILE *file=std::fopen((catherine_data_root()/"catherine-error.log").c_str(),"a");if(!file)return;
     utsname os{};uname(&os);std::fprintf(file,"ERROR %s routine=%s; %s %s %s; GPU/driver %s\n",category,routine,os.sysname,os.release,os.machine,error_gpu);
-    std::vfprintf(file,format,args);std::fputc('\n',file);std::fclose(file);
+    std::vfprintf(file,format,args);std::fputc('\n',file);
+    auto reader=[](uint64_t address,void* out,size_t size) {
+#if defined(__linux__)
+        if(address<0x10000||size>0x7fffffffffffULL||address>0x7fffffffffffULL-size)return false;
+        iovec local{out,size},remote{reinterpret_cast<void*>(uintptr_t(address)),size};
+        return process_vm_readv(getpid(),&local,1,&remote,1,0)==ssize_t(size);
+#else
+        return false;
+#endif
+    };
+    char runtime[3072]{};catherine::error_context::format(runtime,sizeof runtime,reader);std::fputs(runtime,file);
+    std::fclose(file);
 }
 extern "C" void catherine_error_report(const char *category,const char *routine,const char *format,...){va_list args;va_start(args,format);catherine_error_reportv(category,routine,format,args);va_end(args);}
 extern "C" void catherine_error_fatal(const char *category,const char *routine,const char *format,...){va_list args;va_start(args,format);catherine_error_reportv(category,routine,format,args);va_end(args);}

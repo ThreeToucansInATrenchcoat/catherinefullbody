@@ -85,8 +85,7 @@ Saving the Config menu writes this INI. Save slots and story progress use save.d
 
 [Catherine]
 devmenu=false is the default. Set devmenu=true and restart to enable F8.
-GPU skinning is enabled by default. Uncomment NativeGpuSkinning=false in the
-generated INI to use CPU skinning instead; restart after changing it.
+Character skinning runs on the CPU. No GPU skinning option or automatic switching is used.
 ShadowResolution=Auto uses 4096 shadow maps at 720p/1080p and 8192 at
 1440p/4K. Fixed values 2048 (original), 4096 and 8192 are also supported.
 Restart after editing ShadowResolution. Auto follows internal resolution changes.

@@ -5,6 +5,10 @@
 // Every name-based resource API must agree with the file-open identity.
 static const char* catherine_regional_asset_path(const char* source) {
     const int language = catherine_text_language_index();
+    // Regional packages keep the Japanese voice configuration under sound/.
+    // Without it CRI cannot resolve CatherineVoiceChange switch labels.
+    if (language >= 5 && language <= 7 && source &&
+        !strcmp(source, "sound_JP/catherineFB.acf")) return "sound/catherineFB.acf";
     if (language == 5) return catherine_japanese_asset_path(source);
     if (language == 6 || language == 7) return catherine_asian_asset_path(source);
     return source;

@@ -1,4 +1,4 @@
-"""Read the actual private game's title in automatic/AVX and GPU/CPU modes."""
+"""Read the actual private game's version title in automatic/AVX modes."""
 from types import SimpleNamespace
 import argparse, ctypes, json, re, struct
 import test_localized_ui as ui
@@ -9,10 +9,8 @@ q.u.GetWindowTextW.argtypes=[q.W.HWND,q.W.LPWSTR,ctypes.c_int]
 q.u.GetWindowTextW.restype=ctypes.c_int
 rows=[]
 for name,environment,cpu,skinning in [
-    ('automatic',['CATHERINE_CPU_MODE=auto'],None,'GPU'),
-    ('forced-avx',['CATHERINE_CPU_MODE=avx'],1,'GPU'),
-    ('manual-cpu',['CATHERINE_NATIVE_SKIN=0'],None,'CPU'),
-    ('fallback',['CATHERINE_TEST_SKIN_FAILURE=live'],None,'CPU'),
+    ('automatic',['CATHERINE_CPU_MODE=auto'],None,'CPU'),
+    ('forced-avx',['CATHERINE_CPU_MODE=avx'],1,'CPU'),
 ]:
     if a.cases and name not in a.cases.split(','):continue
     ui.a=SimpleNamespace(prefix=a.prefix+'-'+name,exe=a.exe)
@@ -32,15 +30,18 @@ for name,environment,cpu,skinning in [
         assert q.u.GetWindowTextW(hwnd,text,len(text))>0
         title=text.value
         assert ('[AVX2]' if selected==2 else '[AVX]') in title,title
-        assert '['+skinning+' Skinning]' in title,title
+        version_header=(q.R/'Source/platform/app_version.h').read_text()
+        version=re.search(r'#define CATHERINE_APP_VERSION "([^"]+)"',version_header)[1]
+        assert '[v'+version+']' in title,title
+        assert '[CPU Skinning]'not in title and '[GPU Skinning]'not in title,title
         assert re.search(r'\d+\.\d FPS\s+-\s+Cap ',title),title
         assert 'Stage 5 / Floor 1' in title,title
-        assert (s.folder/'catherine-error.log').exists()==(name=='fallback'),s.folder
+        assert not (s.folder/'catherine-error.log').exists(),s.folder
         rows.append(dict(name=name,title=title,cpu_selected=selected,passed=True))
         print(name,title,flush=True)
     finally:
         if probe:probe.close()
         s.close()
-report=q.B/'skin-health-checks'/(a.prefix+'.json')
+report=q.B/'cpu-skin-checks'/(a.prefix+'.json')
 report.parent.mkdir(exist_ok=True);report.write_text(json.dumps(dict(passed=True,checks=rows),indent=2))
-print('PASS title matches selected CPU mode and effective skinning path:',report)
+print('PASS title matches selected CPU mode and application version:',report)

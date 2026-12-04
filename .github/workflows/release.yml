@@ -92,8 +92,7 @@ jobs:
         run: |
           python -m pip install capstone==5.0.7 pefile==2024.8.26
           python Source/tools/native_renderer_checks.py --compatible
-          python Source/tools/gather_pack_check.py --compatible
-          python Source/tools/compat_admission_check.py
+          python Source/tests/cpu_only_skinning_test.py
           python Source/tests/cpu_build_profile_test.py
           python Source/tools/cpu_dispatch_check.py
           python Source/tools/cpu_compat_check.py Build/Catherine.exe --allow-avx --allow-dispatched-avx2 --allow-dispatched-fma --report Build/automatic-cpu-verified.json

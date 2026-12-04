@@ -4,8 +4,8 @@ import json,subprocess
 ROOT=Path(__file__).resolve().parents[2]
 SOURCE=ROOT/'Source/native-renderer/nvn_written_sheep.cpp'
 s=SOURCE.read_text()
-admission=s[s.index('bool cpu_compute_opt_in('):s.index('\nstruct CpuShaderSignature')]
-morph=s[s.index('__attribute__((target("avx,fma"))) void run_cpu_morph'):s.index('\nbool cpu_compute_opt_in(')]
+admission=''
+morph=s[s.index('__attribute__((target("avx,fma"))) void run_cpu_morph'):s.index('\nstruct CpuShaderSignature')]
 extra=s[s.index('bool bounded_skin_floats('):s.index('\nusing SkinJoints')]
 validator=s[s.index('bool valid_skin_inputs('):s.index('\nstruct SkinMatrix')]
 enum=s[s.index('enum class SkinReject {'):s.index('constexpr const char* kSkinRejectNames')]
@@ -127,11 +127,9 @@ int main(int argc,char**argv){
  assert(catherine_cpu_compute_capable(all_features,6));
  for(unsigned bit:{12u,26u,27u,28u})assert(!catherine_cpu_compute_capable(all_features&~(1u<<bit),6));
  for(uint64_t state:{0u,2u,4u})assert(!catherine_cpu_compute_capable(all_features,state));
- _putenv_s("NX_CPU_SKIN","1");_putenv_s("NX_CPU_MORPH","1");
- bool expected=true;assert(cpu_compute_opt_in("NX_CPU_SKIN")==expected);assert(cpu_compute_opt_in("NX_CPU_MORPH")==expected);assert(gpu_queries==0);
- cpu_async=false;assert(!cpu_compute_opt_in("NX_CPU_SKIN"));cpu_async=true;separate=true;assert(!cpu_compute_opt_in("NX_CPU_SKIN"));separate=false;
- _putenv_s("NX_CPU_SKIN","0");assert(!cpu_compute_opt_in("NX_CPU_SKIN"));_putenv_s("NX_CPU_SKIN","");assert(!cpu_compute_opt_in("NX_CPU_SKIN"));
- arithmetic();canonical_cases();puts("GPU-independent admission and CPU/OS safety checks passed");
+ // CPU-only arithmetic must work in every simulated CPU/OS feature mode.
+ assert(gpu_queries==0);
+ arithmetic();canonical_cases();puts("CPU-only arithmetic selection and CPU/OS safety checks passed");
 }
 '''
 out=ROOT/'Build/cpu-compute-fallback-test';out.mkdir(exist_ok=True)

@@ -1,3 +1,4 @@
+#include "C:/catherine/recomp/Source/platform/screenshot.h"
 #include <algorithm>
 #include <array>
 #include <atomic>
@@ -144,6 +145,7 @@ void update_window_title(uint64_t now) {
     if (now-last<1000) return;
     const uint64_t frames=presented_frames.load(std::memory_order_relaxed);
     const double fps=double(frames-last_frames)*1000/double(now-last);
+    catherine::render_status::fps.store(unsigned(fps+.5),std::memory_order_relaxed);
     last=now;
     last_frames=frames;
 
@@ -163,10 +165,10 @@ void update_window_title(uint64_t now) {
         return "[AVX2]";
 #endif
     }();
-    const char* skinning=catherine::render_status::gpu_skinning.load(std::memory_order_relaxed)?"[GPU Skinning]":"[CPU Skinning]";
+    const char* version=catherine::app_version::label;
     char title[320];
     std::snprintf(title,sizeof title,"%s%s%s  -  %.1f FPS  -  Cap %s  -  %s %s",nx::game::kInfo.title,
-                  area.empty()?"":"  -  ",area.c_str(),fps,cap.c_str(),cpu_mode,skinning);
+                  area.empty()?"":"  -  ",area.c_str(),fps,cap.c_str(),cpu_mode,version);
     SDL_SetWindowTitle(window,title);
 }
 
@@ -620,7 +622,8 @@ extern "C" int catherine_linux_run(int (*guest)()) {
             if (event.type==SDL_KEYUP) keys[event.key.keysym.scancode]=false;
             if (event.type==SDL_KEYDOWN && !consumed) {
                 const auto sym=event.key.keysym.sym;
-                if (sym==SDLK_F9 || sym==SDLK_F10) {
+                if(sym==SDLK_F12){if(!event.key.repeat)catherine::screenshot::request();}
+                else if (sym==SDLK_F9 || sym==SDLK_F10) {
                     if (event.key.repeat) continue;
                     std::lock_guard lock(window_lock);
                     if (preview) continue;

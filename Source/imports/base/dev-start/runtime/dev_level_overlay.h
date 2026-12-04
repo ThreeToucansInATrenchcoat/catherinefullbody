@@ -12,14 +12,14 @@
 
 namespace dev_level_picker {
 constexpr uint32_t white=0xffffffffu,pink=0xff3698ffu,muted=0xbcb8beffu;
-enum Field { Search,Area,Group,Results,Karma,Difficulty,Close,Load,LevelsTab,CutscenesTab,FieldCount };
+enum Field { Search,Area,Group,Results,Karma,Difficulty,Intoxication,Close,Load,LevelsTab,CutscenesTab,FieldCount };
 struct Box {
     float x,y,w,h;
     bool contains(int px,int py)const{return px>=x&&px<x+w&&py>=y&&py<y+h;}
 };
 constexpr Box boxes[]={
     {340,172,594,62},{950,172,301,62},{1267,172,313,62},{340,283,1240,460},
-    {340,796,402,60},{762,796,402,60},{1140,925,182,65},{1342,925,238,65},
+    {340,796,390,60},{762,796,390,60},{1184,796,396,60},{1140,925,182,65},{1342,925,238,65},
     {340,78,160,59},{510,78,216,59}
 };
 constexpr int visible_rows=8;
@@ -29,6 +29,11 @@ constexpr const char* books[]={"Classic","Classic Extra","Remix","Remix Extra"};
 constexpr const char* difficulties[]={"Keep earned","Hard","Normal","Easy","Safety"};
 constexpr int karma_values[]={0,0,32,64,96,128,160,192,224,255};
 constexpr const char* karma_labels[]={"Keep earned","0","32","64","96","128","160","192","224","255"};
+static const std::vector<int>& intoxication_values(){
+    static const auto values=[] {std::vector<int> result{-1,0,12,24,36};
+        for(int value=1;value<36;++value)if(value%12)result.push_back(value);return result;}();
+    return values;
+}
 struct Entry {CatherineDevTarget target;std::string key,label;};
 struct Stage {int day,stage;std::string label;};
 struct Model {
@@ -38,7 +43,7 @@ struct Model {
     std::string query,notice;
     Field focus=Results,popup=Results;
     bool cutscenes=false,replace_query=false;
-    int area=0,scene_type=0,group=0,selected=0,scroll=0,karma=0,difficulty=0,popup_row=0,popup_scroll=0;
+    int area=0,scene_type=0,group=0,selected=0,scroll=0,karma=0,difficulty=0,intoxication=0,popup_row=0,popup_scroll=0;
     int move=0,click=0,back=0,wheel=0;
     unsigned generation=0;
 };
@@ -190,6 +195,7 @@ static bool enabled(Field field){
     const auto* t=target();
     if(field==Group)return !model.stages.empty();
     if(field==Karma)return t&&(t->capabilities&CATHERINE_DEV_CAN_KARMA);
+    if(field==Intoxication)return t&&t->kind!=CATHERINE_DEV_MOVIE;
     if(field==Difficulty)return t&&(t->capabilities&CATHERINE_DEV_CAN_DIFFICULTY);
     if(field==Load)return t&&(t->capabilities&CATHERINE_DEV_CAN_LOAD);
     return true;
@@ -198,6 +204,7 @@ static int option_count(Field field){
     switch(field){
     case Area:return model.cutscenes?int(sizeof(scene_types)/sizeof(*scene_types)):CATHERINE_DEV_MOVIE;
     case Group:return 1+int(model.stages.size());
+    case Intoxication:return 38; // Keep earned, then every native value 0..36.
     case Karma:return int(sizeof(karma_labels)/sizeof(*karma_labels));
     case Difficulty:return int(sizeof(difficulties)/sizeof(*difficulties));
     default:return 0;
@@ -207,6 +214,11 @@ static const char* option(Field field,int i){
     switch(field){
     case Area:return model.cutscenes?scene_types[i]:areas[i];
     case Group:return i?model.stages[i-1].label.c_str():"All";
+    case Intoxication:{
+        static const auto labels=[] {std::vector<std::string> result{"Keep earned","0 (0 bottles)","12 (1 bottle)","24 (2 bottles)","36 (3 bottles)"};
+            for(int value=1;value<36;++value)if(value%12)result.push_back(std::to_string(value));return result;}();
+        return labels[i].c_str();
+    }
     case Karma:return karma_labels[i];
     case Difficulty:return difficulties[i];
     default:return "";
@@ -215,6 +227,7 @@ static const char* option(Field field,int i){
 static int value(Field field){
     if(field==Area)return model.cutscenes?model.scene_type:model.area;
     if(field==Group)return model.group;
+    if(field==Intoxication)return model.intoxication;
     if(field==Karma)return model.karma;
     return model.difficulty;
 }
@@ -245,6 +258,7 @@ static void choose(){
     else if(which==Group){model.group=selected;filter();}
     else if(which==Karma)model.karma=selected;
     else if(which==Difficulty)model.difficulty=selected;
+    else if(which==Intoxication)model.intoxication=selected;
     model.focus=Results;
 }
 static void load(){
@@ -255,6 +269,8 @@ static void load(){
     request.karma_enabled=enabled(Karma)&&model.karma!=0;
     request.karma_value=request.karma_enabled?karma_values[model.karma]:0;
     request.difficulty=enabled(Difficulty)?model.difficulty-1:-1;request.route=-1;
+    request.reserved[0]=enabled(Intoxication)&&model.intoxication!=0;
+    request.reserved[1]=request.reserved[0]?unsigned(intoxication_values()[model.intoxication]):0;
     if(catherine_dev_loader_request(&request))catherine_dev_overlay_close();
     else model.notice="This destination could not be loaded.";
 }
@@ -393,6 +409,7 @@ static void draw(void* ctx,CatherineOverlayRect rect,CatherineOverlayText text){
     }
     if(enabled(Karma))box(Karma,"Karma",option(Karma,model.karma));
     if(enabled(Difficulty))box(Difficulty,"Difficulty",option(Difficulty,model.difficulty));
+    if(enabled(Intoxication))box(Intoxication,"Intoxication",option(Intoxication,model.intoxication));
     const char* note=model.notice.empty()?"Loads use a temporary save until restart.":model.notice.c_str();
     CatherineDevLoadStatus status{};status.version=CATHERINE_DEV_LOADER_VERSION;catherine_dev_loader_status(&status);
     if(model.notice.empty()&&(status.busy||status.phase==CATHERINE_DEV_ERROR))note=status.message;

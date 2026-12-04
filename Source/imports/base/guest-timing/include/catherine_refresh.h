@@ -21,7 +21,6 @@ int catherine_ui_canvas_arcade(void);
 int catherine_ui_canvas_piano(void);
 int catherine_requested_movie_interpolation(void);
 // Startup renderer choice; false uses the CPU skinning fallback.
-int catherine_native_gpu_skinning_enabled(void);
 // INI-only startup choice: render 16:9 and fit it inside the host window.
 int catherine_black_bar_ultrawide_enabled(void);
 // INI-only picture aspect; zero follows the window/display.

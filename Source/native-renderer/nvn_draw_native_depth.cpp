@@ -17,6 +17,7 @@
 #include "C:/catherine/recomp/Source/imports/base/guest-timing/include/catherine_resolution_live.h"
 
 #include "nvn_draw_state.h"
+#include "nvn_controller_art.h"
 #include "C:/catherine/recomp/Source/native-renderer/screen_effect_quality.h"
 #include "engine_vk_indexed.h"
 namespace nx::nvn::replay { void raster_dynamic_values(VkCommandBuffer, const uint32_t*); }
@@ -38,11 +39,10 @@ namespace nx::nvn::replay { void raster_dynamic_values(VkCommandBuffer, const ui
 #include "C:/catherine/native-gpu-experiment/Source/shadow_quality.h"
 
 namespace nx::nvn {
-namespace replay {bool try_native_skin(VkCommandBuffer,const ShaderInfo&,uint32_t,uint32_t,uint32_t);}
-namespace replay {void native_compute_flush(VkCommandBuffer);bool native_compute_bind_needed(VkCommandBuffer,VkPipeline);}
-namespace replay {bool try_native_morph(VkCommandBuffer,const ShaderInfo&,uint32_t,uint32_t,uint32_t);}
+namespace replay {bool native_compute_bind_needed(VkCommandBuffer,VkPipeline);}
 namespace replay {
 void cpu_character_dispatch_begin();
+bool cpu_skin_shader(const ShaderInfo&);
 bool cpu_indirect_dispatch_groups(const uint8_t*,uint32_t&,uint32_t&,uint32_t&);
 void report_cpu_character_fallback(const ShaderInfo&,const char*);
 }
@@ -79,7 +79,7 @@ bool cache_pipeline_attachments() {
     return enabled;
 }
 
-PipelineAttachmentKey pipeline_attachments(const Targets& targets, const Targets& effective) {
+__attribute__((always_inline)) inline PipelineAttachmentKey pipeline_attachments(const Targets& targets, const Targets& effective) {
     auto resolve = [&] {
         return resolve_pipeline_attachment_key(targets, effective,
             [](uint64_t guest) { return image_of(guest); },
@@ -300,6 +300,7 @@ void set_dynamic(VkCommandBuffer cb, const VkViewport& vp, const VkRect2D& sc) {
 #include "C:/catherine/recomp/Source/native-renderer/screen_gradient_fit.inc"
 
 #include "C:/catherine/recomp/Source/native-renderer/ultrawide_ui_raster.inc"
+#include "C:/catherine/recomp/Source/native-renderer/controller_prompt_uv.inc"
 
 // cmd148: lazy MSAA resolves (see build148.py).
 namespace lazy148 {
@@ -631,7 +632,7 @@ bool multisample_feedback(const Targets& t, const std::vector<const ShaderInfo*>
 uint64_t g_dump_draws = 0, g_dump_request = 0;
 // Optional, explicitly armed captures of the post chain's inputs and outputs.
 // Captures happen after ordinary sampled-resource resolves and before the draw.
-uint32_t post_snapshot_stage(const ShaderInfo* fs) {
+__attribute__((always_inline)) inline uint32_t post_snapshot_stage(const ShaderInfo* fs) {
     static const bool enabled=std::getenv("CATHERINE_POST_SNAP")!=nullptr;
     static bool armed=false;
     static uint64_t polled=~0ull;
@@ -671,23 +672,21 @@ void dispatch(VkCommandBuffer cb, const Cmd& c) {
     draw_end_rendering(cb,2);
     replay::cpu_character_dispatch_begin();
     written_pose_dispatch_begin();
-    if (!gpu_args && replay::try_native_skin(cb,*cs,x,y,z)) {
-        written_pose_dispatch_complete(*cs,x,false);
-        draw_end_rendering(cb,2);++g_stats.dispatches;return;
-    }
-    const uint32_t pose_qa = catherine::visual::pose_qa_options(catherine::visual::pose_replay_frame());
-    if (!gpu_args &&
-        ((!(pose_qa & catherine::visual::PoseQaNoCpuMorph) && [&]{ perf22::Scope ps(perf22::DispMorph); const bool r = try_cpu_morph(*cs, x, y, z); if (r) perf22::seq('m'); return r; }()) ||
-         replay::try_native_morph(cb,*cs,x,y,z) ||
-         (!(pose_qa & catherine::visual::PoseQaNoCpuSkin) && [&]{ perf22::Scope ps(perf22::DispSkin); const bool r = try_cpu_skin(*cs, x, y, z); if (r) perf22::seq('s'); return r; }()))) {
-        written_pose_dispatch_complete(*cs, x, false);
-        draw_end_rendering(cb, 2);
+    if (replay::cpu_skin_shader(*cs)) {
+        // CPU-only is unconditional, including when old diagnostic environment
+        // variables or pose-QA options request another path.
+        if (!gpu_args && [&]{ perf22::Scope ps(perf22::DispSkin); return try_cpu_skin(*cs,x,y,z); }()) {
+            perf22::seq('s');written_pose_dispatch_complete(*cs,x,false);
+        }
+        else replay::report_cpu_character_fallback(*cs,gpu_args?"indirect arguments require an unfinished GPU result":nullptr);
         ++g_stats.dispatches;
         return;
     }
-    replay::report_cpu_character_fallback(*cs,gpu_args ? "indirect arguments require an unfinished GPU result" : nullptr);
+    if (!gpu_args && [&]{ perf22::Scope ps(perf22::DispMorph); return try_cpu_morph(*cs,x,y,z); }()) {
+        perf22::seq('m');written_pose_dispatch_complete(*cs,x,false);++g_stats.dispatches;return;
+    }
+    replay::report_cpu_character_fallback(*cs,gpu_args?"indirect arguments require an unfinished GPU result":nullptr);
     perf22::seq('c');
-    replay::native_compute_flush(cb);
     std::vector<const ShaderInfo*> stages{cs};
     const ProgramLayout& layout = program_layout(stages);
     VkPipeline pipeline = compute_pipeline(cs, layout);
@@ -710,7 +709,7 @@ void dispatch(VkCommandBuffer cb, const Cmd& c) {
     g_stats.dispatches++;
 }
 
-void vertex_read_barrier(VkCommandBuffer cb, const ShaderInfo* vs) {
+__attribute__((always_inline)) inline void vertex_read_barrier(VkCommandBuffer cb, const ShaderInfo* vs) {
     if (!g_vertex_pending || !vs) return;
     bool reads = false;
     for (size_t k = 0; k < g_textures.bindings.size() && !reads; k++)
@@ -750,9 +749,9 @@ PipelineKey compatibility_pipeline_key(const ShaderInfo* vs,const ShaderInfo* fs
 #include "C:/catherine/recomp/Source/native-renderer/native_raw_pipeline_memo.h"
 #include "fast89.inc"
 #include "batch91.inc"
+#include "C:/catherine/recomp/Source/native-renderer/individual_template64.inc"
 
 bool draw(VkCommandBuffer cb, const Targets& t, uint32_t mode, bool indexed, const Cmd& c) {
-    replay::native_compute_flush(cb);
     perf22::Scope ps_draw(perf22::Draw);
     perf22::seq('D');
     const uint64_t ps_pre = perf22::start();
@@ -773,6 +772,8 @@ bool draw(VkCommandBuffer cb, const Targets& t, uint32_t mode, bool indexed, con
         g_stats.no_vertex++;
         return false;
     }
+    PromptUvAttribute prompt_attribute;
+    controller_art_hd_draw((mode==4||mode==5||mode==7)&&prompt_uv_attribute(*vs,prompt_attribute));
     perf22::add(perf22::PreHead, ps_pre);
     std::vector<const ShaderInfo*> swapped;  // NX_SWAP_FS / NX_SKIP_FS (nvn_draw_trace.cpp)
     const uint64_t ps_dbg = perf22::start();
@@ -956,19 +957,20 @@ bool draw(VkCommandBuffer cb, const Targets& t, uint32_t mode, bool indexed, con
     const auto native_raster = producer_raster::prepare(g_state,g_pass_extent);
     VkViewport ui_viewport = native_raster.viewport;
     VkRect2D ui_scissor = native_raster.scissor;
+    controller_prompt_uv(in,c,mode,indexed,*vs,quad_indices);
     ultrawide_ui_raster(in, c, mode, indexed, *vs, ui_viewport, ui_scissor, fs);
 
     perf22::add(perf22::DrawMid2, ps_mid2);
     // Pipeline.
     const uint64_t ps_pipe = perf22::start();
     const auto attachments=pipeline_attachments(t,tt);
-    const bool native_ready=native_pipeline::ready(c);
+    const bool native_ready=native_ready64(c);
     const native_pipeline::Definition* definition=nullptr;
     std::optional<native_pipeline::Definition> prepared;
     std::optional<PipelineKey> key;
     const bool raw_eligible=!native_ready&&!producer_pipeline::mode()&&!producer_fixed::mode();
-    auto* raw_entry=raw_eligible?raw_pipeline_memo::find(vs,fs,layout,mode,t,attachments):nullptr;
-    if((!raw_entry&&!native_ready)||native_pipeline::comparing()||(raw_entry&&raw_pipeline_memo::mode()==2))
+    auto* raw_entry=raw_eligible&&raw_pipeline_memo::mode()?raw_pipeline_memo::find(vs,fs,layout,mode,t,attachments):nullptr;
+    if((!raw_entry&&!native_ready)||native_comparing64()||(raw_entry&&raw_pipeline_memo::mode()==2))
         key.emplace(compatibility_pipeline_key(vs,fs,mode,t,attachments));
     VkPipeline pipeline;
     if(raw_entry) {
@@ -995,7 +997,7 @@ bool draw(VkCommandBuffer cb, const Targets& t, uint32_t mode, bool indexed, con
             ?graphics_pipeline_native_fixed(*key,layout,producer_pipeline::prepare(*key,c),producer_fixed::prepare(*key))
             :producer_pipeline::mode()?graphics_pipeline_native(*key,layout,producer_pipeline::prepare(*key,c)):graphics_pipeline(*key,layout);
     }
-    if(raw_eligible&&!raw_entry&&key)raw_pipeline_memo::store(*key,layout,pipeline);
+    if(raw_eligible&&!raw_entry&&key&&raw_pipeline_memo::mode())raw_pipeline_memo::store(*key,layout,pipeline);
     raw_pipeline_memo::report();
     native_pipeline::report();
     perf22::add(perf22::DrawPipeline, ps_pipe);
@@ -1061,6 +1063,432 @@ bool draw(VkCommandBuffer cb, const Targets& t, uint32_t mode, bool indexed, con
     perf22::add(perf22::BdCmd, ps_cmd);
     perf22::Scope ps_post(perf22::BdPost);
     g_stats.done++;
+    static const bool aa_trace=std::getenv("CATHERINE_AA_TRACE")!=nullptr;
+    if(aa_trace) {
+        struct AaCensus {uint64_t draws=0,vertices=0;};
+        using AaKey=std::tuple<uint32_t,uint32_t,unsigned,bool,bool,std::string>;
+        static std::map<AaKey,AaCensus> census;
+        static uint64_t last=0;
+        auto& row=census[{g_pass_extent.width,g_pass_extent.height,unsigned(g_pass_samples),bool(tt.depth),feedback,fs?fs->hash:"-"}];
+        ++row.draws;row.vertices+=uint32_t(c.i[1]);
+        const auto frame=nx::g_frame.load(std::memory_order_relaxed);
+        if(frame>=last+120) {
+            for(const auto& [key,n]:census) {
+                const auto& [w,h,samples,depth,fb,hash]=key;
+                log("aa-census frame=%llu extent=%ux%u samples=%u depth=%u feedback=%u fs=%s draws=%llu vertices=%llu",(unsigned long long)frame,w,h,samples,unsigned(depth),unsigned(fb),hash.c_str(),(unsigned long long)n.draws,(unsigned long long)n.vertices);
+            }
+            census.clear();last=frame;
+        }
+        static std::set<std::string> pass_graph;
+        if(uint32_t(c.i[indexed?0:1])==4 && fs && g_pass_images[0]) {
+            std::string signature=fs->hash+":"+std::to_string(uintptr_t(g_pass_images[0]));
+            for(const auto& texture:g_textures.resolved)if(texture.texture)signature+=":"+std::to_string(uintptr_t(image_of(texture.texture)));
+            if(pass_graph.insert(signature).second) {
+                log("aa-pass fs=%s target=%p extent=%ux%u format=%u samples=%u",fs->hash.c_str(),(void*)g_pass_images[0],g_pass_extent.width,g_pass_extent.height,unsigned(g_pass_images[0]->format),unsigned(g_pass_samples));
+                for(const auto& texture:g_textures.resolved)if(texture.texture) {
+                    const auto* src=image_of(texture.texture);if(!src)continue;
+                    log("aa-pass-input fs=%s image=%p extent=%ux%u levels=%u format=%u rendered=%u min=%u mag=%u viewlevel=%u",fs->hash.c_str(),(const void*)src,src->width,src->height,src->levels,unsigned(src->format),unsigned(src->rendered),texture.sampler.min_filter,texture.sampler.mag_filter,texture.view.base_level);
+                }
+            }
+        }
+        static std::set<std::tuple<unsigned,unsigned,unsigned,unsigned,int,int,int>> samplers;
+        if(native_draw_depth::read(g_state.depth).test)for(const auto& texture:g_textures.resolved) {
+            if(!texture.texture)continue;const auto* image=image_of(texture.texture);if(!image || image->rendered)continue;
+            const auto& a=texture.sampler;
+            const auto key=std::make_tuple(image->width,image->height,image->levels,a.min_filter,int(a.lod_bias*100),int(a.max_anisotropy*100),int(a.lod_max*100));
+            if(samplers.insert(key).second)log("aa-sampler image=%ux%u levels=%u min=%u mag=%u bias=%g aniso=%g minlod=%g maxlod=%g fs=%s",image->width,image->height,image->levels,a.min_filter,a.mag_filter,double(a.lod_bias),double(a.max_anisotropy),double(a.lod_min),double(a.lod_max),fs?fs->hash.c_str():"-");
+        }
+    }
+    static unsigned msaa_reported = 0;
+    if (g_pass_samples != VK_SAMPLE_COUNT_1_BIT && !(msaa_reported & g_pass_samples)) {
+        msaa_reported |= g_pass_samples;
+        log("nvn/vk: %ux MSAA resolving %ux%u geometry into guest targets", unsigned(g_pass_samples),
+            g_pass_extent.width, g_pass_extent.height);
+    }
+    if (g_attachment_only && (!shader_scope_cached(vs) || !shader_scope_cached(fs)))
+        g_attachment_only = false;
+    g_pass_written |= ((1u << t.color_count) - 1) | (native_draw_depth::writes(g_state.depth) ? 1u << 8 : 0);
+    // NX_SNAP_FS=<hash>,<hash>[@<first draw>]: also snapshot after draws with those fragment shaders (8 at most, or
+    // NX_SNAP_FS_MAX).
+    static const std::string snap_fs = std::getenv("NX_SNAP_FS") ? std::getenv("NX_SNAP_FS") : "";
+    if(post_stage && t.color_count && t.colors[0])if(GpuImage* image=image_of(t.colors[0])) {
+        draw_end_rendering(cb,6);lazy148::flush_all(cb,lazy148::Sampled);
+        debug_snapshot(cb,*image,0xd0000000ull+post_stage*16+15);
+        log("post-snapshot stage=%u output texture=%llx size=%ux%u format=%u",post_stage,(unsigned long long)t.colors[0],image->width,image->height,unsigned(image->format));
+    }
+    static const uint64_t snap_from = snap_fs.find('@') != std::string::npos
+                                          ? std::strtoull(snap_fs.c_str() + snap_fs.find('@') + 1, nullptr, 10) : 0;
+    static int snap_count = 0;
+    static const int snap_max = std::getenv("NX_SNAP_FS_MAX") ? std::atoi(std::getenv("NX_SNAP_FS_MAX")) : 8;
+    bool snap_by_fs = !snap_fs.empty() && g_stats.done >= snap_from && snap_count < snap_max &&
+                      ((fs && snap_fs.find(fs->hash) != std::string::npos) ||
+                       snap_fs.find(vs->hash) != std::string::npos) &&
+                      ++snap_count;  // the vertex shader's hash matches too
+    if ((snap_by_fs || snap_follow(t, vs, fs, g_textures.handles) || debug_snap_wanted(g_stats.done)) && t.color_count && t.colors[0])
+        if (GpuImage* snap = image_of(t.colors[0])) draw_end_rendering(cb, 6), debug_snapshot(cb, *snap, g_stats.done);
+    // NX_DUMP_ON_TARGET=<hex NVNtexture*>: every NX_DUMP_FRAMES-th draw into it asks for NX_DUMP_TEXTURES to be read
+    // back right after this submit (before later frames change them).
+    static const char* dump_env = std::getenv("NX_DUMP_ON_TARGET");
+    static const uint64_t dump_target = dump_env ? std::strtoull(dump_env, nullptr, 16) : 0;
+    if (dump_target && t.colors[0] == dump_target) g_dump_request = ++g_dump_draws;
+    // NX_DUMP_ON_FS=<fs hash>[,...]: a draw with one of these fragment shaders dumps its target 0 and what it samples.
+    static const std::string dump_fs = [] { const char* e = std::getenv("NX_DUMP_ON_FS"); return std::string(e ? e : ""); }();
+    static const uint64_t dump_from = [] { const char* e = std::getenv("NX_DUMP_FROM"); return e ? std::strtoull(e, nullptr, 10) : 0; }();
+    if (!dump_fs.empty() && fs && g_frame >= dump_from && dump_fs.find(fs->hash) != std::string::npos && g_dump_draws < 400 &&
+        t.colors[0] && image_of(t.colors[0]) && (std::getenv("NX_DUMP_ANY") || image_of(t.colors[0])->view_type == VK_IMAGE_VIEW_TYPE_CUBE ||
+                                                           image_of(t.colors[0])->view_type == VK_IMAGE_VIEW_TYPE_CUBE_ARRAY)) {
+        debug_dump_add(t.colors[0]);
+        for (const ResolvedTexture& r : g_textures.resolved) debug_dump_add(r.texture);
+        g_dump_request = ++g_dump_draws;
+    }
+    if (batch91_block && !fast89_t) {
+        perf22::Scope ps(perf22::F89Capture);
+        fast89::capture(cb, t, mode, indexed, c, *shaders, vs, fs, layout, pipeline, in, gathered, quad_draw);
+        batch91::after_capture(vs, fs, layout, raw_pipeline_memo::capture_key(key?&*key:nullptr,raw_entry),definition,mode,indexed,c);
+    }
+    trace_draw(t, mode, indexed, c, vs, fs, g_textures.bindings, g_textures.handles);
+    return true;
+}
+
+__attribute__((noinline)) bool draw_native64(VkCommandBuffer cb, const Targets& t, uint32_t mode, bool indexed, const Cmd& c) {
+    perf22::Scope ps_draw(perf22::Draw);
+    perf22::seq('D');
+    const uint64_t ps_pre = perf22::start();
+    g_stats.total++;
+    if (g_state.rasterizer_discard || !g_state.render_enable) return false;  // nothing reaches the targets
+    const auto* shaders = &g_state.graphics_shaders;
+    if (shaders->empty()) {
+        g_stats.no_program++;
+        return false;
+    }
+    const ShaderInfo* vs = nullptr;
+    const ShaderInfo* fs = nullptr;
+    for (const ShaderInfo* s : *shaders) {
+        if (s->stage == ShaderStage::Vertex) vs = s;
+        if (s->stage == ShaderStage::Fragment) fs = s;
+    }
+    if (!vs) {
+        g_stats.no_vertex++;
+        return false;
+    }
+    PromptUvAttribute prompt_attribute;
+    controller_art_hd_draw((mode==4||mode==5||mode==7)&&prompt_uv_attribute(*vs,prompt_attribute));
+    perf22::add(perf22::PreHead, ps_pre);
+    std::vector<const ShaderInfo*> swapped;  // NX_SWAP_FS / NX_SKIP_FS (nvn_draw_trace.cpp)
+    const uint64_t ps_dbg = perf22::start();
+    const bool dbg_ok = debug_shader_overrides(shaders, fs, swapped);
+    perf22::add(perf22::PreDebug, ps_dbg);
+    if (!dbg_ok) return false;
+    const uint64_t ps_lay = perf22::start();
+    const ProgramLayout& layout = program_layout(*shaders);
+    perf22::add(perf22::PreLayout, ps_lay);
+    const uint64_t ps_blk = perf22::start();
+    const bool batch91_block = batch91::on() && batch91::active() && batch91::block_shader(vs);
+    perf22::add(perf22::PreBlock, ps_blk);
+    fast89::Template* fast89_t;
+    { perf22::Scope ps(perf22::F89Match); fast89_t = batch91_block ? fast89::match(cb, t, mode, indexed, c, *shaders, vs, fs, layout) : nullptr; }
+    if (fast89_t && batch91::enqueue(cb, *fast89_t)) return true;
+    const uint64_t ps_pend = perf22::start();
+    bool flushed64=false;
+    if (batch91::any_pending()) {
+        // This draw is recorded now: batches must go first if it is order-sensitive, or if it is about to
+        // recapture the template slot that holds pending matrices.
+        if (!batch91::order_free_state(g_state) ||
+            (batch91_block && !batch91::g_buckets[fast89::choose97(fast89::key97(vs, fs, &layout, mode, indexed, c))].pending.empty()))
+            { batch91::flush(cb);flushed64=true; }
+    }
+
+    fast89::Template* individual64=nullptr;
+    const int individual_mode64=fast89_t&&!fast89_t->legacy&&indexed&&mode!=7&&
+        !batch91::g_buckets[size_t(fast89_t-fast89::g_templates)].batchable?individual_template_mode64():0;
+    if(individual_mode64) {
+        if(flushed64)fast89_t=fast89::match(cb,t,mode,indexed,c,*shaders,vs,fs,layout);
+        if(fast89_t&&!fast89_t->legacy&&!batch91::g_buckets[size_t(fast89_t-fast89::g_templates)].batchable) {
+            individual64=fast89_t;
+            if(individual_mode64==1){
+                if(fast89_replay(cb,t,mode,indexed,c,vs,fs,layout,*individual64)){
+                    ++frame_prep_individual_replayed;return true;
+                }
+                individual64=nullptr;fast89_t=nullptr;
+            }
+        }
+    }
+    perf22::add(perf22::PreFlush, ps_pend);
+    const uint64_t ps_snap = perf22::start();
+    // NX_SNAP_FS_BEFORE=<hash>[@<first draw>]: snapshot colour target 0 before draws with that fragment shader
+    // (what a feedback pass like a tonemap reads), 8 at most.
+    {
+        static const std::string before = std::getenv("NX_SNAP_FS_BEFORE") ? std::getenv("NX_SNAP_FS_BEFORE") : "";
+        static const uint64_t from = before.find('@') != std::string::npos
+                                         ? std::strtoull(before.c_str() + before.find('@') + 1, nullptr, 10) : 0;
+        static int taken = 0;
+        bool match = (fs && before.compare(0, 16, fs->hash) == 0) || before.compare(0, 16, vs->hash) == 0;
+        if (!before.empty() && match && g_stats.total >= from && taken < 8 &&
+            t.color_count && t.colors[0])
+            if (GpuImage* img = image_of(t.colors[0])) {
+                taken++;
+                draw_end_rendering(cb, 6);
+                debug_snapshot(cb, *img, 0xB0000000ull + g_stats.total);
+            }
+    }
+    // Textures first: an upload or a layout change cannot happen inside the render pass.
+    perf22::add(perf22::PreSnap, ps_snap);
+    perf22::add(perf22::DrawPre, ps_pre);
+    // The verified CoC builder and its separable DOF blur ping-pong use the
+    // internal pixel grid. Bloom keeps its original half/quarter proportions.
+    static const bool full_dof=[] {const auto* e=std::getenv("CATHERINE_DOF_RESOLUTION");return !e || e[0]!='0';}();
+    if(full_dof && fs && (fs->hash=="21f3d80fbce18c4b" || fs->hash=="3bc3359118809e08")) {
+        draw_end_rendering(cb,7);
+        for(uint32_t i=0;i<t.color_count;++i)if(t.colors[i] && !t.views.level[i])prepare_depth_of_field_texture(t.colors[i]);
+    }
+    uint32_t gathered;
+    { perf22::Scope ps(perf22::DrawGather); gathered = gather_textures(*shaders); }
+    const uint64_t ps_mid1 = perf22::start();
+    if (lazy148::on() && !lazy148::g_groups.empty()) {
+        bool hit153 = false;
+        for (const ShaderInfo* sh : *shaders) {
+            for (const DescriptorBinding& b : sh->refl.bindings) if (b.set == 3) { hit153 = true; break; }
+            if (hit153) break;
+        }
+        for (size_t r = 0; !hit153 && r < g_textures.resolved.size(); r++) {
+            if (!g_textures.resolved[r].texture) continue;
+            GpuImage* img = image_of(g_textures.resolved[r].texture);
+            if (!img) continue;
+            for (const lazy148::Group& g : lazy148::g_groups) {
+                for (uint32_t k = 0; k < 10 && !hit153; k++)
+                    hit153 = (g.pending >> k & 1) && g.images[k < 8 ? k : 8] == img;
+                if (hit153) break;
+            }
+        }
+        if (hit153) {
+            if (g_rendering) { draw_end_rendering(cb, 1); ++lazy148::g_draw_breaks153; }
+            lazy148::flush_all(cb, lazy148::Sampled);
+        }
+    }
+    // A pass that neither tests nor writes depth but keeps its depth image bound while sampling that same image (the
+    // world map's depth-to-colour linearization, fs 0aa56d1b): on Metal the image is then attached and read in one
+    // encoder, which is undefined, and the copy came out 0 everywhere; the composite then took the player for
+    // occluded (a flat silhouette, issue #50; DEBUG-2.md #67). The depth is unused: the pass runs without it.
+    // NX_KEEP_SAMPLED_DEPTH=1: as before.
+    Targets detached;
+    const Targets& tt = [&]() -> const Targets& {
+        static const bool keep = std::getenv("NX_KEEP_SAMPLED_DEPTH") != nullptr;
+        const auto d = native_draw_depth::read(g_state.depth);
+        if (keep || !t.depth || d.test || d.write || d.stencil) return t;
+        GpuImage* dimg = image_of(t.depth);
+        if (!dimg) return t;
+        for (const ResolvedTexture& r : g_textures.resolved)
+            if (r.texture && image_of(r.texture) == dimg) {
+                static uint64_t n = 0;
+                if (n++ == 0) log("nvn: a pass samples its own unused depth image: drawn without it (#50)");
+                detached = t, detached.depth = 0;
+                return detached;
+            }
+        return t;
+    }();
+    vertex_read_barrier(cb, vs);  // G4
+    bool need_break = gathered & kNeedBreak;
+    const bool feedback = multisample_feedback(tt, *shaders);
+    need_break |= feedback && g_pass_samples != VK_SAMPLE_COUNT_1_BIT;
+    if (gathered & kSampledPending) clears_flush(cb);  // cleared (and stored) before it is sampled
+    static const bool bytes = std::getenv("NX_TARGETS_MEMCMP") != nullptr;  // bisecting
+    bool targets_changed = !g_rendering || (bytes ? std::memcmp(&g_pass, &tt, sizeof tt) != 0 : !targets_same(g_pass, tt));
+    if (g_rendering && (need_break || targets_changed)) {
+        (targets_changed ? g_stats.breaks_targets : g_stats.breaks_textures)++;
+        draw_end_rendering(cb, 1);
+    }
+
+    perf22::add(perf22::DrawMid1, ps_mid1);
+    { perf22::Scope ps(perf22::DrawSets); build_sets(cb, *shaders, layout); }
+    const uint32_t post_stage=post_snapshot_stage(fs);
+    if(post_stage) {
+        draw_end_rendering(cb,6);
+        lazy148::flush_all(cb,lazy148::Sampled);
+        unsigned index=0;
+        for(const ResolvedTexture& source:g_textures.resolved) {
+            if(index==14)break;
+            if(GpuImage* image=source.texture?image_of(source.texture):nullptr) {
+                if(image->aspect!=VK_IMAGE_ASPECT_COLOR_BIT)continue;
+                log("post-snapshot stage=%u input=%u texture=%llx size=%ux%u format=%u",post_stage,index,(unsigned long long)source.texture,image->width,image->height,unsigned(image->format));
+                debug_snapshot(cb,*image,0xd0000000ull+post_stage*16+index++);
+            }
+        }
+    }
+    // Vertex and index data before the pass begins: a range a dispatch of this submit wrote may need a GPU copy
+    // (nvn_written.cpp), which cannot be recorded inside a pass.
+    DrawInputs in;
+    bool inputs_ok;
+    { perf22::Scope ps(perf22::DrawInputs); inputs_ok = draw_inputs_shared(cb, vs, indexed, c, in); }
+    const uint64_t ps_mid2 = perf22::start();
+    if (!inputs_ok) {
+        g_stats.no_indices++;
+        return false;
+    }
+    check_vertex_ranges(vs, fs, indexed, c, in);  // NX_CHECK_VERTS (nvn_written.cpp)
+    // Vulkan has no quad topology. Both array and indexed quads must expand;
+    // passing four indices to TRIANGLE_LIST silently drops the second half (boss eye glow).
+    const bool quad_draw = mode == 7;
+    uint32_t quad_indices = 0;
+    if (quad_draw) {
+        const uint32_t quads = uint32_t(std::max(0, c.i[indexed ? 0 : 1])) / 4;
+        const Upload source_indices = in.index;
+        const VkIndexType source_type = in.index_type;
+        if (indexed && !source_indices.ptr) return false;
+        if (!quads) return false;
+        quad_indices = quads * 6;
+        in.index = upload_alloc(uint64_t(quad_indices) * sizeof(uint32_t), alignof(uint32_t));
+        in.index_type = VK_INDEX_TYPE_UINT32;
+        auto* index = reinterpret_cast<uint32_t*>(in.index.ptr);
+        for (uint32_t quad = 0; quad < quads; ++quad, index += 6) {
+            const uint32_t v = quad * 4;
+            uint32_t corners[4] = {v, v + 1, v + 2, v + 3};
+            if (indexed) {
+                const uint32_t width = source_type == VK_INDEX_TYPE_UINT16 ? 2 :
+                                       source_type == VK_INDEX_TYPE_UINT8_EXT ? 1 : 4;
+                for (uint32_t j = 0; j < 4; ++j) {
+                    corners[j] = 0;
+                    std::memcpy(&corners[j], source_indices.ptr + uint64_t(v + j) * width, width);
+                }
+            }
+            index[0] = corners[0];
+            index[1] = corners[1];
+            index[2] = corners[2];
+            index[3] = corners[0];
+            index[4] = corners[2];
+            index[5] = corners[3];
+        }
+    }
+    if (!g_rendering) {
+        if (gpu_profile_on()) {
+            GpuImage* img = t.color_count && t.colors[0] ? image_of(t.colors[0]) : nullptr;
+            char label[128];
+            std::snprintf(label, sizeof label, "%ux%u L%u fs %s", img ? img->width : 0, img ? img->height : 0,
+                          t.views.level[0], fs ? fs->hash.c_str() : "-");
+            gpu_profile_mark(cb, label);
+        }
+        begin_rendering(cb, tt, !feedback);
+    }
+    fit_screen_gradient(in, c, mode, indexed, *vs, fs, g_pass_extent);
+    const auto native_raster = producer_raster::prepare(g_state,g_pass_extent);
+    VkViewport ui_viewport = native_raster.viewport;
+    VkRect2D ui_scissor = native_raster.scissor;
+    controller_prompt_uv(in,c,mode,indexed,*vs,quad_indices);
+    ultrawide_ui_raster(in, c, mode, indexed, *vs, ui_viewport, ui_scissor, fs);
+
+    perf22::add(perf22::DrawMid2, ps_mid2);
+    // Pipeline.
+    const uint64_t ps_pipe = perf22::start();
+    const auto attachments=pipeline_attachments(t,tt);
+    const bool native_ready=native_ready64(c);
+    const native_pipeline::Definition* definition=nullptr;
+    std::optional<native_pipeline::Definition> prepared;
+    std::optional<PipelineKey> key;
+    const bool raw_eligible=!native_ready&&!producer_pipeline::mode()&&!producer_fixed::mode();
+    auto* raw_entry=raw_eligible&&raw_pipeline_memo::mode()?raw_pipeline_memo::find(vs,fs,layout,mode,t,attachments):nullptr;
+    if((!raw_entry&&!native_ready)||native_comparing64()||(raw_entry&&raw_pipeline_memo::mode()==2))
+        key.emplace(compatibility_pipeline_key(vs,fs,mode,t,attachments));
+    VkPipeline pipeline;
+    if(raw_entry) {
+        pipeline=raw_entry->pipeline;
+        if(raw_pipeline_memo::mode()==2)raw_pipeline_memo::compare(pipeline,graphics_pipeline(*key,layout));
+    } else if(native_ready) {
+        ++native_pipeline::ordinary_requests;
+        if(native_pipeline::memo_mode()){
+            const auto selected=graphics_pipeline_current(vs,fs,c,layout,attachments.colors.data(),attachments.depth,t.color_count,attachments.ufloat,g_pass_samples,key?&*key:nullptr);
+            pipeline=selected.pipeline;definition=selected.definition;
+        }else{
+            prepared.emplace(native_pipeline::current(vs,fs,c));
+            std::copy(attachments.colors.begin(),attachments.colors.end(),prepared->color_formats);
+            prepared->depth_format=attachments.depth;prepared->ufloat_colors=attachments.ufloat;
+            prepared->color_count=t.color_count;prepared->samples=g_pass_samples;
+            definition=&*prepared;
+            if(key)native_pipeline::validate(*definition,*key,layout);
+            pipeline=graphics_pipeline_definition(*definition,layout);
+        }
+        if(key)++native_pipeline::compared_requests;
+    } else {
+        ++native_pipeline::compatibility_requests;
+        pipeline=producer_fixed::mode()
+            ?graphics_pipeline_native_fixed(*key,layout,producer_pipeline::prepare(*key,c),producer_fixed::prepare(*key))
+            :producer_pipeline::mode()?graphics_pipeline_native(*key,layout,producer_pipeline::prepare(*key,c)):graphics_pipeline(*key,layout);
+    }
+    if(raw_eligible&&!raw_entry&&key&&raw_pipeline_memo::mode())raw_pipeline_memo::store(*key,layout,pipeline);
+    raw_pipeline_memo::report();
+    native_pipeline::report();
+    perf22::add(perf22::DrawPipeline, ps_pipe);
+    perf22::Scope ps_bind(perf22::DrawBind);
+    if (!pipeline) {
+        g_stats.no_pipeline++;
+        return false;
+    }
+
+    if (g_bound.cb != cb || draw_slow(kSlowState)) g_bound = Bound{}, g_bound.cb = cb;
+    if (g_bound.pipeline != pipeline) {
+        p_vkCmdBindPipeline(cb, VK_PIPELINE_BIND_POINT_GRAPHICS, pipeline);
+        g_bound.pipeline = pipeline, g_state_set++;
+    } else {
+        g_state_kept++;
+    }
+    { perf22::Scope ps(perf22::BdSets); bind_sets(cb, VK_PIPELINE_BIND_POINT_GRAPHICS, layout); }
+    const uint64_t ps_vx = perf22::start();
+
+    // The vertex buffers resolved above, plus the zero stream (binding 15).
+    for (uint32_t s = 0; s < 15; s++)
+        if (in.used >> s & 1) bind_vertex(cb, s, in.vertex[s]);
+    bind_vertex(cb, 15, zero_stream());
+
+    perf22::add(perf22::BdVertex, ps_vx);
+    const uint64_t ps_rs = perf22::start();
+    // Values were converted and owned on the game producer. Pass extents stay late-bound.
+    set_vulkan_dynamic(cb,ui_viewport,ui_scissor,native_raster.dynamic);
+
+    perf22::add(perf22::BdRaster, ps_rs);
+    const uint64_t ps_cmd = perf22::start();
+    trace_skin(indexed, c, vs, fs);
+    if (indexed || quad_draw) {
+        uint32_t count = quad_draw ? quad_indices : uint32_t(c.i[0]);
+        int32_t vertex_offset = quad_draw && !indexed ? c.i[0] : c.i[1];
+        if (g_bound.has_index && g_bound.index.buffer == in.index.buffer && g_bound.index.offset == in.index.offset &&
+            g_bound.index_type == in.index_type) {
+            g_state_kept++;
+        } else {
+            p_vkCmdBindIndexBuffer(cb, in.index.buffer, in.index.offset, in.index_type);
+            g_bound.has_index = true, g_bound.index = in.index, g_bound.index_type = in.index_type, g_state_set++;
+        }
+        bool q = zero_draws_on() && zero_draws_begin(cb, vs->hash + " " + (fs ? fs->hash : std::string("-")));
+        if (!quad_draw && engine_vk::present(c) && engine_vk::decode(c).index_type == in.index_type) {
+            const auto native = engine_vk::decode(c);
+            const auto& args = native.args;
+            p_vkCmdDrawIndexed(cb, args.indexCount, args.instanceCount, args.firstIndex,
+                              args.vertexOffset, args.firstInstance);
+        } else {
+            p_vkCmdDrawIndexed(cb, count, uint32_t(std::max(1, c.i[3])), 0, vertex_offset, uint32_t(c.i[2]));
+        }
+        if (q) zero_draws_end(cb);
+    } else {
+        bool q = zero_draws_on() && zero_draws_begin(cb, vs->hash + " " + (fs ? fs->hash : std::string("-")));
+        if (engine_vk::arrays_present(c)) {
+            const auto args = engine_vk::decode_arrays(c);
+            p_vkCmdDraw(cb, args.vertexCount, args.instanceCount, args.firstVertex, args.firstInstance);
+        } else {
+            p_vkCmdDraw(cb, uint32_t(c.i[1]), uint32_t(std::max(1, c.i[3])), uint32_t(c.i[0]), uint32_t(c.i[2]));
+        }
+        if (q) zero_draws_end(cb);
+    }
+    perf22::add(perf22::BdCmd, ps_cmd);
+    perf22::Scope ps_post(perf22::BdPost);
+    g_stats.done++;
+    if(individual64&&individual_mode64==2) {
+        if(!g_rendering||individual64->epoch!=fast89::g_epoch||individual64->pass!=g_pass_serial||
+           individual64->ring!=replay::memo87::g_epoch.load(std::memory_order_relaxed)||gathered)
+            fatal("Individual block template changed pass/ring/resource lifetime on normal path");
+        const auto planned64=producer_raster::prepare(g_state,g_pass_extent);
+        if(!same_bytes(planned64.viewport,ui_viewport)||!same_bytes(planned64.scissor,ui_scissor))
+            fatal("Individual block template requires a rewritten viewport/scissor");
+        const auto bad64=fast89::g_verify_bad;fast89::verify(*individual64,pipeline,in);
+        if(fast89::g_verify_bad!=bad64)fatal("Individual block template differs from normal descriptor/pipeline inputs");
+        ++frame_prep_individual_verified;
+    }
     static const bool aa_trace=std::getenv("CATHERINE_AA_TRACE")!=nullptr;
     if(aa_trace) {
         struct AaCensus {uint64_t draws=0,vertices=0;};
@@ -1337,6 +1765,7 @@ uint64_t submit_start_ns() { return g_submit_ns; }
 
 // Entry points of the draws and dispatches for draw_command (nvn_draw_state.cpp).
 bool draw_call(VkCommandBuffer cb, const Targets& t, uint32_t mode, bool indexed, const Cmd& c) {
+    if(batch91::active()&&individual_template_mode64())return draw_native64(cb,t,mode,indexed,c);
     return draw(cb, t, mode, indexed, c);
 }
 void dispatch_call(VkCommandBuffer cb, const Cmd& c) { perf22::Scope ps(perf22::Dispatch); batch91::flush(cb); fast89::invalidate(); dispatch(cb, c); }

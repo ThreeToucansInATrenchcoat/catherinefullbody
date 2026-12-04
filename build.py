@@ -1,6 +1,6 @@
 """The sole game build entry point. All outputs stay under Build/."""
 from pathlib import Path
-import os,sys,argparse,json,subprocess,concurrent.futures,time,hashlib,functools,shutil
+import os,sys,argparse,json,subprocess,concurrent.futures,time,hashlib,functools,shutil,re
 R=Path(__file__).resolve().parent;S=R/'Source';B=R/'Build';M=json.loads((S/'build-manifest.json').read_text());p=argparse.ArgumentParser();p.add_argument('--rebuild',action='store_true');p.add_argument('--check-dependencies',action='store_true');p.add_argument('--output');p.add_argument('--jobs',type=int,default=4);p.add_argument('--pgo',action='store_true',help='then rebuild with Build/perf/pgo/merged.profdata + ThinLTO (the release configuration)');p.add_argument('--cpu',choices=['automatic','standard','compatible'],default='automatic',help='Default: AVX base with automatic AVX2 kernels on Windows and Linux; standard: legacy AVX2; compatible: Windows developer AVX-only build');p.add_argument('--tune',choices=['generic','sandybridge','ivybridge'],default='generic');a=p.parse_args()
 compatible=a.cpu=='compatible'
 automatic=a.cpu=='automatic'
@@ -93,9 +93,11 @@ if M.get('native_release'):
  symbols=embed(B/a.output,B/('Catherine.map' if primary else stem+'.map'))
  print('Embedded crash function index:',symbols['symbols'],'functions',flush=True)
  report=dict(M['native_release'],exe_sha256=hashlib.sha256((B/a.output).read_bytes()).hexdigest(),compiled_units=len(M['units']),default_native_source=True)
+ version=re.search(r'#define CATHERINE_APP_VERSION \"([^\"]+)\"',(S/'platform/app_version.h').read_text())[1]
+ report.update(version=version,gpu_skinning=False,extra_recording_thread=False)
  if automatic:report.update(cpu_baseline='x86-64-v2 + AVX',requires_avx=True,requires_avx2=False,requires_fma=False,automatic_avx2=True,avx2_kernels=5,cpu_tuning='generic')
  if compatible:report.update(cpu_baseline='x86-64-v2 + AVX',requires_avx=True,requires_avx2=False,requires_fma=False,cpu_tuning=a.tune)
  (B/(Path(a.output).stem+'.build.json')).write_text(json.dumps(report,indent=2))
  if primary:
   (B/'native-verification.json').write_text(json.dumps(report,indent=2))
-  (B/'BUILD-INFO.txt').write_text('Catherine Full Body - default native source build\nSHA256 '+report['exe_sha256']+'\nO3 + ThinLTO + selected PGO profile.\nCPU: '+('AVX base with automatic AVX2 kernels' if automatic else 'AVX-only' if compatible else 'AVX2 standard target')+'.\nGPU skinning enabled by default; NativeGpuSkinning=false selects CPU fallback.\nAutomatic/manual shadow quality and the high-refresh sheep-push fix included.\n')
+  (B/'BUILD-INFO.txt').write_text('Catherine Full Body - default native source build\nVersion '+report['version']+'\nSHA256 '+report['exe_sha256']+'\nO3 + ThinLTO + selected PGO profile.\nCPU: '+('AVX base with automatic AVX2 kernels' if automatic else 'AVX-only' if compatible else 'AVX2 standard target')+'.\nCPU skinning only; Extra Vulkan recording worker disabled by default.\nAutomatic/manual shadow quality and the high-refresh sheep-push fix included.\n')

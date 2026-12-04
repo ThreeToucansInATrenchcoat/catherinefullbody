@@ -197,6 +197,11 @@ uint32_t frame_dump_every();
 bool frame_dump_due(uint64_t presents);  // NX_DUMP_FRAMES, or a dump_frames file in the data folder
 bool frame_dump_record(VkCommandBuffer cb, GpuImage& img);
 void frame_dump_write(const GpuImage& img, uint64_t frame);
+void screenshot_prepare_frame();
+bool screenshot_capture_due(const GpuImage& src);
+void screenshot_capture_failed();
+void screenshot_write(const GpuImage& src);
+GpuImage* present_pass_clean_source(GpuImage* fallback);
 bool debug_snapshots_pending();  // NX_SNAP_*: this submit recorded snapshots (it is then waited for)
 
 // nvn_draw.cpp: replays one draw-related command; ends the render pass it may have open when asked.

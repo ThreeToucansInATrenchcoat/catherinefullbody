@@ -60,6 +60,7 @@ struct HostSettings : InputProfile {
     bool shadow_filtering = true; // Wider comparison filter; apply in Config.
     bool supersampling = false; // Double both internal dimensions; apply in Config.
     int shadow_resolution = 0; // Auto or an explicit shadow-map edge size.
+    int fps_counter = 0; // Off / top left / top right / bottom left / bottom right.
 };
 inline void copy_graphics_settings(HostSettings& to,const HostSettings& from) {
     to.anti_aliasing=from.anti_aliasing;to.movie_interpolation=from.movie_interpolation;
@@ -67,15 +68,18 @@ inline void copy_graphics_settings(HostSettings& to,const HostSettings& from) {
     to.shadow_filtering=from.shadow_filtering;to.anisotropic_filtering=from.anisotropic_filtering;
     to.anisotropic_filtering_level=from.anisotropic_filtering_level;to.depth_of_field_scale=from.depth_of_field_scale;
     to.distortion_filter=from.distortion_filter;to.supersampling=from.supersampling;
-    to.vsync=from.vsync;to.triple_buffering=from.triple_buffering;
+    to.vsync=from.vsync;to.triple_buffering=from.triple_buffering;to.fps_counter=from.fps_counter;
 }
 inline bool same_graphics_settings(const HostSettings& a,const HostSettings& b) {
     return a.anti_aliasing==b.anti_aliasing&&a.movie_interpolation==b.movie_interpolation&&
         a.internal_upscaling==b.internal_upscaling&&a.shadow_resolution==b.shadow_resolution&&
         a.shadow_filtering==b.shadow_filtering&&a.anisotropic_filtering==b.anisotropic_filtering&&
         a.anisotropic_filtering_level==b.anisotropic_filtering_level&&a.depth_of_field_scale==b.depth_of_field_scale&&
-        a.distortion_filter==b.distortion_filter&&a.supersampling==b.supersampling&&a.vsync==b.vsync&&a.triple_buffering==b.triple_buffering;
+        a.distortion_filter==b.distortion_filter&&a.supersampling==b.supersampling&&a.vsync==b.vsync&&a.triple_buffering==b.triple_buffering&&a.fps_counter==b.fps_counter;
 }
+struct FpsCounterStyle { int size=28; uint32_t color=0xffff00ffu; std::string font="Fraps"; };
+const FpsCounterStyle& fps_counter_style();
+int requested_fps_counter();
 HostSettings active_graphics_settings();
 bool graphics_settings_pending();
 void apply_graphics_settings();

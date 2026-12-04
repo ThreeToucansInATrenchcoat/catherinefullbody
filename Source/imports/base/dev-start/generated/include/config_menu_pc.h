@@ -139,7 +139,7 @@ static inline int pc_config_graphics_page(unsigned tab) {
 static inline unsigned pc_config_graphics_field(unsigned tab,unsigned row) {
     static const unsigned fields[]={PC_ANISOTROPIC_FILTERING,PC_AA,PC_DOF_QUALITY,PC_DISTORTION_FILTER,
         PC_MOVIES,PC_INTERNAL_RESOLUTION,PC_SHADOW_FILTERING,PC_SHADOW_RESOLUTION,PC_SUPERSAMPLING};
-    return tab==CATHERINE_CONFIG_ADVANCED_DISPLAY?fields[row]:row==3?PC_VSYNC:row;
+    return tab==CATHERINE_CONFIG_ADVANCED_DISPLAY?fields[row]:row==3?PC_VSYNC:row==4?PC_FPS_COUNTER:row;
 }
 
 static inline int catherine_config_bindings_visible(uint64_t menu) {
@@ -1729,15 +1729,16 @@ static inline void catherine_config_pc_draw(Cpu *c, uint64_t menu) {
         return;
     }
     static const char *const labels[]={"Frame-rate Limit","Display Mode","Resolution","Anti-aliasing","VSync","FMV Interpolation",
-        "Internal Resolution","Shadow Resolution","Shadow Filtering","Anisotropic Filtering","Depth of Field Quality","Distortion Filter","Supersampling"};
-    static const unsigned display_choices[]={0,1,2,4},graphics_choices[]={9,3,10,11,5,6,8,7,12};
+        "Internal Resolution","Shadow Resolution","Shadow Filtering","Anisotropic Filtering","Depth of Field Quality","Distortion Filter","Supersampling","FPS Counter"};
+    static const unsigned display_choices[]={0,1,2,4,13},graphics_choices[]={9,3,10,11,5,6,8,7,12};
     static const char *const values[][7]={
         {"Auto","30 FPS","40 FPS","60 FPS","120 FPS","240 FPS","Unlimited"},
         {"Windowed","Borderless","Exclusive Fullscreen"},{"Auto","720p","1080p","1440p","2160p","Desktop"},
         {"Off","FXAA","SMAA","MSAA 2x","MSAA 4x","MSAA 8x","MSAA 8x + SMAA"},{"Off","On"},
         {"Off","60 FPS","120 FPS","240 FPS","Match"},{"Auto","720p","1080p","1440p","2160p"},
         {"Auto","2048","4096","8192","16384"},{"Original","Enhanced"},{"Auto","Off","2x","4x","8x","16x"},
-        {"Auto","Quarter","Half","Full"},{"Off","On"},{"Off","On"}
+        {"Auto","Quarter","Half","Full"},{"Off","On"},{"Off","On"},
+        {"Off","Top Left","Top Right","Bottom Left","Bottom Right"}
     };
     const unsigned tab = catherine_config_pc_tab(menu);
     if(tab==CATHERINE_CONFIG_ADVANCED_DISPLAY){
@@ -1853,7 +1854,7 @@ static inline void catherine_config_pc_draw(Cpu *c, uint64_t menu) {
             "Adds frames to smooth cutscene videos; may cause artifacts.","Sets the resolution used to render the game.",
             "Higher values make shadow edges more detailed.","Enhanced filtering softens shadow edges.",
             "Keeps textures clearer when viewed at an angle.","Sets the resolution of the depth-of-field blur effect.",
-            "Toggles the nightmare edge distortion effect.","Renders twice the width and height, then downsamples."
+            "Toggles the nightmare edge distortion effect.","Renders twice the width and height, then downsamples.","Shows the frame-rate counter in the selected screen corner."
         };
         const unsigned choice=graphics_page?graphics_choices[catherine_config_pc.row]:display_choices[catherine_config_pc.row];
         // Slot18 is occupied by the ninth graphics row. Keep help in spare slots.

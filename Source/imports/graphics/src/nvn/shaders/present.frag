@@ -5,6 +5,7 @@
 // This implementation uses a bounded eight-texel span and contrast rejection.
 layout(set = 0, binding = 0) uniform sampler2D src;
 layout(set = 0, binding = 2) uniform sampler2D dev_ui;
+layout(set = 0, binding = 3) uniform sampler2D fps_ui;
 layout(set = 0, binding = 1) uniform Overlay { vec4 shape[32]; } ov;
 layout(push_constant) uniform P {
     vec4 rot;     // mat2 columns
@@ -12,6 +13,8 @@ layout(push_constant) uniform P {
     vec4 box;     // upright destination rectangle
     vec4 crop;    // source rectangle in normalized texture coordinates
     vec4 aa;  // source texel width/height, FXAA enabled, DEV overlay visible
+    vec4 fps_box;
+    vec4 fps_uv;
 } p;
 layout(location = 0) in vec2 uv;
 layout(location = 0) out vec4 color;
@@ -72,6 +75,13 @@ void main() {
         // Continue the canvas backdrop into the margins without stretching UI.
         vec4 menu = inside_menu ? texture(dev_ui, menu_uv) : vec4(0.0, 0.0, 0.0, 128.0 / 255.0);
         c = menu.rgb + c * (1.0-menu.a);
+    }
+    if(p.fps_box.z>0.0 && p.fps_box.w>0.0){
+        vec2 counter_uv=(up-p.fps_box.xy)/p.fps_box.zw;
+        if(all(greaterThanEqual(counter_uv,vec2(0.0)))&&all(lessThan(counter_uv,vec2(1.0)))){
+            vec4 counter=texture(fps_ui,counter_uv*p.fps_uv.xy);
+            c=counter.rgb+c*(1.0-counter.a);
+        }
     }
     color = vec4(c, 1.0);
 }

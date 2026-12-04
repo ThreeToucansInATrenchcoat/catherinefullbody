@@ -14,7 +14,6 @@
 extern "C" unsigned catherine_legacy_intro_flags(void);
 extern "C" int catherine_title_mouse_enabled();
 extern "C" void catherine_menu_cursor_set(unsigned, int);
-extern "C" int catherine_native_gpu_skinning_enabled();
 static uint64_t fixture_romfs_size;
 extern "C" uint64_t asset_pak_romfs_size(void) { return fixture_romfs_size; }
 using namespace catherine;
@@ -46,6 +45,19 @@ int main(int argc, char** argv) {
     if(mode=="japanese-profile")fixture_romfs_size=12277427360ull;
     if(mode.rfind("asian-profile-",0)==0)fixture_romfs_size=12973168572ull;
     auto s = host_settings();
+    if(mode=="fps-default"||mode=="fps-invalid"||mode=="fps-custom"){
+        const bool custom=mode=="fps-custom";
+        assert(s.fps_counter==(custom?4:0));
+        assert(requested_fps_counter()==s.fps_counter);
+        const auto style=fps_counter_style();
+        assert(style.size==(custom?36:28)&&style.color==(custom?0x00ffffffu:0xffff00ffu));
+        assert(style.font==(custom?"Consolas":"Fraps"));
+        begin_config_settings();auto edited=s;edited.fps_counter=2;assert(store_host_settings(edited));
+        assert(requested_fps_counter()==s.fps_counter);apply_graphics_settings();assert(requested_fps_counter()==2);
+        assert(end_config_settings());assert(requested_fps_counter()==s.fps_counter);
+        assert(store_host_settings(s));
+        return 0;
+    }
     auto game = native_fixture();
     if(mode=="graphics-live-draft") {
         const auto original=active_graphics_settings();const auto version=graphics_settings_version();
@@ -290,18 +302,11 @@ int main(int argc, char** argv) {
         assert(catherine_shadow_resolution_with_limit(4096, 8192) == 4096);
         return 0;
     }
-    if (mode == "native-skinning-startup") {
-        assert(catherine_native_gpu_skinning_enabled());
-        return 0;
-    }
-    if (mode == "native-skinning-0" || mode == "native-skinning-1") {
-        const bool expected = mode.back() == '1';
-        assert(bool(catherine_native_gpu_skinning_enabled()) == expected);
-        // An unrelated menu change must preserve the startup renderer choice.
-        s.button_prompts = (s.button_prompts + 1) % 5;
-        assert(store_host_settings(s));
-        assert(bool(catherine_native_gpu_skinning_enabled()) == expected);
-        return 0;
+    if (mode == "cpu-skinning-startup") return 0;
+    if (mode == "cpu-skinning") {
+        // Persisting settings must retire legacy GPU-skinning keys/comments.
+        s.button_prompts=(s.button_prompts+1)%5;
+        assert(store_host_settings(s));return 0;
     }
     if (mode == "upscale-policy") {
         for(int mode=0;mode<=4;++mode) {

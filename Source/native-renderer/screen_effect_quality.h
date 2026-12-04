@@ -3,6 +3,7 @@
 #include <cmath>
 #include <cstdlib>
 #include "catherine_resolution_live.h"
+#include "C:/catherine/recomp/Source/platform/render_status.h"
 #include "catherine_refresh.h"
 
 namespace nx::nvn::screen_effect_quality {
@@ -18,6 +19,7 @@ inline void begin_submit() {
     render_width=catherine_resolution_applied_width();
     render_height=catherine_resolution_applied_height();
     if(!render_width || !render_height) {render_width=1280;render_height=720;}
+    catherine::render_status::render_extent.store((uint64_t(render_width)<<32)|render_height,std::memory_order_release);
 }
 inline unsigned divisor(unsigned width,unsigned height) {
     if(!width || !height || width>=1280 || 1280%width)return 0;

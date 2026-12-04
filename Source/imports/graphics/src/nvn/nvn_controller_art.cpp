@@ -30,6 +30,9 @@ constexpr uint8_t phone_ps_icons[4][32 * 32] = {
 struct Stored {
     std::vector<uint8_t> original, replacement;
     uint64_t version = 0;
+    GpuImage hd;
+    uint64_t hd_version = 0;
+    bool hd_failed = false;
 };
 std::array<Stored, std::size(identities)> stored;
 struct Configuration {
@@ -153,6 +156,21 @@ std::vector<Patch> patches(unsigned kind,bool keyboard) {
             add(bottom[i], x[i], 36, 32, 32);
         }
     }
+    if (kind == 16) {
+        // Rin's drink selector uses a separate bar atlas. Both native rows
+        // must follow the selected prompt family and current face bindings.
+        // The active drink choices use the compact X/A/B/Y and X/B/A/Y
+        // sprites near the labels, rather than the spare face rows below.
+        constexpr unsigned compact_buttons[] = {2, 0, 1, 3, 2, 1, 0, 3};
+        constexpr int compact_xs[] = {1080, 1111, 1143, 1174, 1206, 1237, 1269, 1300};
+        for (unsigned i = 0; i < 8; ++i)
+            add(compact_buttons[i], compact_xs[i], 67, 30, 30);
+        constexpr unsigned buttons[] = {0, 2, 3, 1};
+        constexpr int xs[] = {1305, 1347, 1389, 1431};
+        for (int y : {617, 659})
+            for (unsigned i = 0; i < 4; ++i)
+                add(buttons[i], xs[i], y, 38, 38);
+    }
     if (kind == 15) {
         // Character/stage selection has its own face-button atlas, with both
         // lettered and positional rows. Use the same CathAssets substitutions.
@@ -169,11 +187,102 @@ std::vector<Patch> patches(unsigned kind,bool keyboard) {
         // Question & Answer has its own Confirm badge and two platform rows.
         // Shoulder hints follow the same controller artwork and bindings as
         // the Confirm badge, including both native platform rows.
-        add(0, 644, 688, 36, 32);
-        add(0, 644, 728, 36, 32);
-        for(int y:{688,728}){add(6,692,y,28,32);add(7,736,y,28,32);}
+        // Use the complete native 40x40 sprite bounds, including transparent
+        // padding. Patching only the centre left the old A/L/R outlines visible.
+        add(0, 642, 684, 40, 40);
+        add(0, 642, 726, 40, 40);
+        for(int y:{685,727}){add(6,684,y,40,40);add(7,726,y,40,40);}
     }
     return p;
+}
+
+
+// Native artwork retains its dimensions and pixels. Each prompt gets a
+// separate uncompressed cell populated from the original CathAssets image.
+constexpr unsigned hd_cell=256,hd_pad=32;
+struct HdLayout {unsigned width,height,columns;std::vector<Patch> edits;};
+const HdLayout& hd_layout(unsigned index,bool keyboard) {
+    static std::array<std::array<HdLayout,2>,std::size(identities)> layouts{};
+    auto& result=layouts[index][keyboard?1:0];if(result.columns)return result;
+    const auto& id=identities[index];result={id.w,id.h,id.w/hd_cell,{}};
+    if(id.kind<5)return result;
+    for(const auto& p:patches(id.kind,keyboard)) {
+        if(id.kind==9&&p.button>=16)continue; // Native direction triangles.
+        result.edits.push_back(p);
+    }
+    if(id.kind==5||id.kind==12)
+        result.edits.push_back({keyboard?20u:0u,360,604,40,40});
+    result.height+=unsigned((result.edits.size()+result.columns-1)/result.columns)*hd_cell;
+    return result;
+}
+Patch hd_slot(const HdLayout& layout,unsigned i,unsigned base_height) {
+    const auto& p=layout.edits[i];const float scale=float(hd_cell-2*hd_pad)/std::max(p.w,p.h);
+    const int w=std::max(1,int(p.w*scale+.5f)),h=std::max(1,int(p.h*scale+.5f));
+    return {p.button,int((i%layout.columns)*hd_cell)+(int(hd_cell)-w)/2,
+        int(base_height+(i/layout.columns)*hd_cell)+(int(hd_cell)-h)/2,w,h};
+}
+bool hd_supported(unsigned index){return identities[index].kind>=5&&!hd_layout(index,false).edits.empty();}
+controller_art::Canvas hd_canvas(unsigned index,const Configuration& config) {
+    const auto& id=identities[index];const auto& state=stored[index];
+    const auto& layout=hd_layout(index,config.keyboard);
+    controller_art::Canvas canvas(layout.width,layout.height);
+    // Use the existing replacement as the base so composite HUD sprites and
+    // fixed direction arrows keep their established appearance as well.
+    bc_decode(0x44,state.replacement.data(),id.w,id.h,1,canvas.pixels.data());
+    for(unsigned i=0;i<layout.edits.size();++i) {
+        const auto& p=layout.edits[i];const auto cell=hd_slot(layout,i,id.h);
+        const auto* art=supplied_art::find(config.keyboard?supplied_art::keyboard(config.keys[p.button]):supplied_art::gamepad(config.layout,config.physical[p.button]));
+        if(supplied_art::draw(canvas,art,cell.x,cell.y,cell.w,cell.h))continue;
+        if(config.keyboard)controller_art::key_glyph(canvas,catherine::keyboard_badge(config.keys[p.button]),cell.x,cell.y,cell.w,cell.h);
+        else controller_art::glyph(canvas,config.physical[p.button],config.ps,cell.x,cell.y,cell.w,cell.h);
+    }
+    return canvas;
+}
+bool make_hd_image(Stored& state,VkFormat original_format,const HdLayout& layout) {
+    if(state.hd.image)return true;
+    auto& img=state.hd;const VkDevice d=vk_device();
+    VkImageCreateInfo ci{VK_STRUCTURE_TYPE_IMAGE_CREATE_INFO};
+    ci.imageType=VK_IMAGE_TYPE_2D;
+    ci.format=original_format==VK_FORMAT_BC3_SRGB_BLOCK?VK_FORMAT_R8G8B8A8_SRGB:VK_FORMAT_R8G8B8A8_UNORM;
+    ci.extent={layout.width,layout.height,1};ci.mipLevels=ci.arrayLayers=1;
+    ci.samples=VK_SAMPLE_COUNT_1_BIT;ci.tiling=VK_IMAGE_TILING_OPTIMAL;
+    ci.usage=VK_IMAGE_USAGE_SAMPLED_BIT|VK_IMAGE_USAGE_TRANSFER_DST_BIT;
+    VkResult result=p_vkCreateImage(d,&ci,nullptr,&img.image);
+    if(result==VK_SUCCESS) {
+        VkMemoryRequirements req{};p_vkGetImageMemoryRequirements(d,img.image,&req);
+        VkMemoryAllocateInfo ai{VK_STRUCTURE_TYPE_MEMORY_ALLOCATE_INFO};
+        ai.allocationSize=req.size;ai.memoryTypeIndex=memory_type(req.memoryTypeBits,VK_MEMORY_PROPERTY_DEVICE_LOCAL_BIT);
+        result=p_vkAllocateMemory(d,&ai,nullptr,&img.memory);
+        if(result==VK_SUCCESS)result=p_vkBindImageMemory(d,img.image,img.memory,0);
+    }
+    if(result==VK_SUCCESS) {
+        VkImageViewCreateInfo vi{VK_STRUCTURE_TYPE_IMAGE_VIEW_CREATE_INFO};
+        vi.image=img.image;vi.viewType=VK_IMAGE_VIEW_TYPE_2D;vi.format=ci.format;
+        vi.subresourceRange={VK_IMAGE_ASPECT_COLOR_BIT,0,1,0,1};
+        result=p_vkCreateImageView(d,&vi,nullptr,&img.view);
+    }
+    if(result!=VK_SUCCESS) {
+        if(img.image)p_vkDestroyImage(d,img.image,nullptr);
+        if(img.memory)p_vkFreeMemory(d,img.memory,nullptr);
+        img={};state.hd_failed=true;
+        log("nvn: high-resolution button prompts unavailable (VkResult %d); retaining ordinary prompts",int(result));
+        return false;
+    }
+    img.width=layout.width;img.height=layout.height;img.format=ci.format;img.usage=ci.usage;
+    return true;
+}
+void refresh_hd(VkCommandBuffer cb,unsigned index,VkFormat format) {
+    auto& state=stored[index];if(state.hd_failed||state.hd_version==state.version)return;
+    const auto& layout=hd_layout(index,configuration().keyboard);
+    if(!make_hd_image(state,format,layout))return;
+    auto canvas=hd_canvas(index,configuration());auto staging=upload(canvas.pixels.data(),canvas.pixels.size(),16);
+    if(!staging.ptr)return;
+    transition(cb,state.hd,VK_IMAGE_LAYOUT_TRANSFER_DST_OPTIMAL);
+    VkBufferImageCopy copy{};copy.bufferOffset=staging.offset;
+    copy.imageSubresource={VK_IMAGE_ASPECT_COLOR_BIT,0,0,1};copy.imageExtent={layout.width,layout.height,1};
+    p_vkCmdCopyBufferToImage(cb,staging.buffer,state.hd.image,VK_IMAGE_LAYOUT_TRANSFER_DST_OPTIMAL,1,&copy);
+    transition(cb,state.hd,VK_IMAGE_LAYOUT_SHADER_READ_ONLY_OPTIMAL);
+    state.hd.uploaded=true;state.hd_version=state.version;
 }
 
 void replace_grab_mark(controller_art::Canvas &canvas, std::vector<uint8_t> &blocks, const Configuration &config) {
@@ -321,11 +430,50 @@ void controller_art_identify(GpuImage &image, uint8_t *blocks, size_t size) {
         return;
     }
 }
+GpuImage* controller_art_hd_image(const GpuImage& image) {
+    if(!image.controller_art_id||image.controller_art_id>std::size(identities)||image.rendered||image.storage)return nullptr;
+    const unsigned i=image.controller_art_id-1;if(!hd_supported(i))return nullptr;
+    auto& state=stored[i];return state.hd.uploaded&&state.hd_version==image.controller_art_version?&state.hd:nullptr;
+}
+namespace {bool hd_draw_enabled=false;}
+void controller_art_hd_draw(bool enabled){hd_draw_enabled=enabled;}
+GpuImage* controller_art_hd_sampled_image(const GpuImage& image){return hd_draw_enabled?controller_art_hd_image(image):nullptr;}
+int controller_art_hd_region(const GpuImage& image,float u0,float v0,float u1,float v1) {
+    if(!controller_art_hd_image(image))return -1;
+    const unsigned index=image.controller_art_id-1;const auto& id=identities[index];
+    const auto& layout=hd_layout(index,configuration().keyboard);
+    const float x0=std::min(u0,u1)*id.w,y0=std::min(v0,v1)*id.h;
+    const float x1=std::max(u0,u1)*id.w,y1=std::max(v0,v1)*id.h;
+    for(unsigned i=0;i<layout.edits.size();++i) {
+        const auto& p=layout.edits[i];
+        if(x0>=p.x-3&&x1<=p.x+p.w+3&&y0>=p.y-3&&y1<=p.y+p.h+3&&
+           x1-x0>=p.w*.4f&&y1-y0>=p.h*.4f)return int(i);
+    }
+    return -1;
+}
+bool controller_art_hd_uv(const GpuImage& image,float& u,float& v,int region) {
+    if(!controller_art_hd_image(image))return false;
+    const unsigned index=image.controller_art_id-1;const auto& id=identities[index];
+    const auto& layout=hd_layout(index,configuration().keyboard);const float x=u*id.w,y=v*id.h;
+    if(region==-2)for(unsigned i=0;i<layout.edits.size();++i) {
+        const auto& p=layout.edits[i];if(x>=p.x-.1f&&x<=p.x+p.w+.1f&&y>=p.y-.1f&&y<=p.y+p.h+.1f){region=int(i);break;}
+    }
+    if(region>=0&&unsigned(region)<layout.edits.size()) {
+        const auto& p=layout.edits[region];
+        const auto cell=hd_slot(layout,unsigned(region),id.h);
+        u=(cell.x+(x-p.x)*cell.w/p.w)/layout.width;
+        v=(cell.y+(y-p.y)*cell.h/p.h)/layout.height;
+    }else v*=float(id.h)/layout.height;
+    return true;
+}
 bool controller_art_changed(const GpuImage &image) {
     if(image.controller_art_id>=0x10000u)
         return !image.rendered && !image.storage && image.controller_art_version!=uint64_t(catherine_text_language_index())+1;
+    const bool hd_pending=image.controller_art_id && image.controller_art_id<=std::size(identities) &&
+        hd_supported(image.controller_art_id-1) && !stored[image.controller_art_id-1].hd_failed &&
+        stored[image.controller_art_id-1].hd_version!=image.controller_art_version;
     return image.controller_art_id && !image.rendered && !image.storage &&
-           image.controller_art_version != configuration().version;
+           (image.controller_art_version != configuration().version || hd_pending);
 }
 void controller_art_refresh(VkCommandBuffer cb, GpuImage &image) {
     if (!controller_art_changed(image))
@@ -359,6 +507,8 @@ void controller_art_refresh(VkCommandBuffer cb, GpuImage &image) {
     p_vkCmdCopyBufferToImage(cb,staging.buffer,image.image,VK_IMAGE_LAYOUT_TRANSFER_DST_OPTIMAL,unsigned(copies.size()),copies.data());
     image.controller_art_version = version;
     image.uploaded = true;
+    if(image.controller_art_id && image.controller_art_id<=std::size(identities) &&
+       hd_supported(image.controller_art_id-1))refresh_hd(cb,image.controller_art_id-1,image.format);
     transition(cb, image, VK_IMAGE_LAYOUT_SHADER_READ_ONLY_OPTIMAL);
 }
 } // namespace nx::nvn

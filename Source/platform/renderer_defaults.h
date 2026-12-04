@@ -3,6 +3,8 @@
 static const char *const catherine_renderer_defaults[][2] = {
         {"CATHERINE_Q1_NATIVE_SEMAPHORES", "1"},
         {"CATHERINE_FAST_NVN_DRIVER", "1"},
+        {"CATHERINE_NATIVE_SMALL_BINDINGS", "1"},
+        {"CATHERINE_PARALLEL86", "0"},
         {"CATHERINE_NVN_ATTACHMENT_BARRIERS", "1"},
         {"CATHERINE_GUEST_PRECISE_SLEEP", "1"},
         {"CATHERINE_NVN_LIST_RESERVE", "1"},
@@ -20,8 +22,6 @@ static const char *const catherine_renderer_defaults[][2] = {
         {"NX_DEFERRED_SNAPSHOT", "1"},
         {"NX_GPU_TIMELINE_SYNC", "1"},
         {"NX_CPU_ASYNC", "1"},
-        {"NX_CPU_MORPH", "1"},
-        {"NX_CPU_SKIN", "1"},
         {"NX_CPU_SKIN_FUSE_VALIDATION", "1"},
         {"NX_CPU_SKIN_NAN_TANGENTS", "1"},
         {"NX_CPU_SKIN_NAN_POSITIONS", "1"},

@@ -147,7 +147,7 @@ The header clone is a one-time setup step. If LLVM is installed separately, set 
 
 The executable is `Build\catherine.exe`.
 
-The default build now includes native GPU skinning, the selected CPU/rendering
+The default build uses CPU-only character skinning, the selected CPU/rendering
 optimizations and higher-resolution shadows. The O3 + ThinLTO compiler profile is
 included in the repository; a separate experimental source folder is unnecessary.
 See [the native renderer build notes](Source/native-renderer/README.md) for source

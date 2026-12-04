@@ -71,3 +71,25 @@
 {13, 1024, 1024, "85e8d23c91049810d2140829ebfa94acedec3d59", {2864,121568,301280,508576}, 0x5ef206af21087d8dull},
 // japanese makaimura/makaimura.APK -> makaimura/makai_qa01sp2.spd
 {13, 1024, 1024, "dc13de2641d55708f85bba9d2efd6d1509202c85", {2864,121568,301280,508576}, 0x40b0019fa1ac0ef9ull},
+// western keyfree/kfsprite/E/cath_main02sp2.spd
+{16, 2048, 1024, "f1906500e626d847be692a41afc9e6ce6d6000f4", {0,524288,1048576,1572864}, 0x52455b04d444589full},
+// western keyfree/kfsprite/F/cath_main02sp2.spd
+{16, 2048, 1024, "8602629d876755b55ac7c4d308cb3af255d340b6", {0,524288,1048576,1572864}, 0x52455b04d444589full},
+// western keyfree/kfsprite/G/cath_main02sp2.spd
+{16, 2048, 1024, "ed383f6c242c36f10ad50a1eb1e3a1ad4f7be51f", {0,524288,1048576,1572864}, 0x52455b04d444589full},
+// western keyfree/kfsprite/I/cath_main02sp2.spd
+{16, 2048, 1024, "b935a4bfe110f91dd8750bf7608d3d944ac8820d", {0,524288,1048576,1572864}, 0x52455b04d444589full},
+// western keyfree/kfsprite/S/cath_main02sp2.spd
+{16, 2048, 1024, "84b0b82333deafeef64d32e9316e96e62e80e7b1", {0,524288,1048576,1572864}, 0x52455b04d444589full},
+// japanese keyfree/kfsprite/cath_main02sp2.spd
+{16, 2048, 1024, "419b1c096d3f5c2e2f937b00d58787e6d4ef1e18", {0,524288,1048576,1572864}, 0x1d2af0226609cc9cull},
+// asian keyfree/kfsprite/C/cath_main02sp2.spd
+{16, 2048, 1024, "500419af2c60b0debbe444331abfc33689b9f5ef", {0,524288,1048576,1572864}, 0x52455b04d444589full},
+// asian keyfree/kfsprite/K/cath_main02sp2.spd
+{16, 2048, 1024, "cbb449a178e9ad22879014dfa728f0ab52f15e24", {0,524288,1048576,1572864}, 0x52455b04d444589full},
+// japanese cellphone/cellphone.APK -> cellphone/catherine_keitai01sp2.spd
+{11, 1024, 1024, "6e654b8a364c06629f5df40ea46f5430ece75fca", {848,262992,525136,787280}, 0xa4291d8ae900b6cfull},
+// asian cellphone/C_cellphone.APK -> cellphone/catherine_keitai01sp2.spd
+{11, 1024, 1024, "5b8d171d7af5602570bda8dee60522d36e3c1778", {848,262992,525136,787280}, 0xcee8ef8cab54305full},
+// asian cellphone/K_cellphone.APK -> cellphone/catherine_keitai01sp2.spd
+{11, 1024, 1024, "6e9681349cc37212d4729113e9bc9139192751d3", {848,262992,525136,787280}, 0xaf2afd8d40717e8bull},

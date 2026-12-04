@@ -1503,6 +1503,60 @@
       "ja": "縦横2倍で描画し、縮小して表示します。",
       "zh-TW": "以兩倍寬高渲染後縮小顯示。",
       "ko": "가로와 세로를 두 배로 렌더링한 뒤 축소합니다."
+    },
+    "FPS Counter": {
+      "fr": "Compteur FPS",
+      "de": "FPS-Anzeige",
+      "it": "Contatore FPS",
+      "es": "Contador de FPS",
+      "ja": "FPSカウンター",
+      "zh-TW": "FPS 計數器",
+      "ko": "FPS 표시"
+    },
+    "Top Left": {
+      "fr": "En haut à gauche",
+      "de": "Oben links",
+      "it": "In alto a sinistra",
+      "es": "Arriba a la izquierda",
+      "ja": "左上",
+      "zh-TW": "左上",
+      "ko": "왼쪽 위"
+    },
+    "Top Right": {
+      "fr": "En haut à droite",
+      "de": "Oben rechts",
+      "it": "In alto a destra",
+      "es": "Arriba a la derecha",
+      "ja": "右上",
+      "zh-TW": "右上",
+      "ko": "오른쪽 위"
+    },
+    "Bottom Left": {
+      "fr": "En bas à gauche",
+      "de": "Unten links",
+      "it": "In basso a sinistra",
+      "es": "Abajo a la izquierda",
+      "ja": "左下",
+      "zh-TW": "左下",
+      "ko": "왼쪽 아래"
+    },
+    "Bottom Right": {
+      "fr": "En bas à droite",
+      "de": "Unten rechts",
+      "it": "In basso a destra",
+      "es": "Abajo a la derecha",
+      "ja": "右下",
+      "zh-TW": "右下",
+      "ko": "오른쪽 아래"
+    },
+    "Shows the frame-rate counter in the selected screen corner.": {
+      "fr": "Affiche les FPS dans le coin choisi.",
+      "de": "Zeigt die FPS in der ausgewählten Bildschirmecke.",
+      "it": "Mostra gli FPS nell’angolo selezionato.",
+      "es": "Muestra los FPS en la esquina seleccionada.",
+      "ja": "選択した画面の隅にFPSを表示します。",
+      "zh-TW": "在選取的螢幕角落顯示 FPS。",
+      "ko": "선택한 화면 모서리에 FPS를 표시합니다."
     }
   }
 }

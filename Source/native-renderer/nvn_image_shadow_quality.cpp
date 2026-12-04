@@ -1,5 +1,6 @@
 // The VkImage behind an NVN texture, and its layout transitions (split from nvn_vk.cpp). Under the GPU lock.
 #include <algorithm>
+#include <atomic>
 #include <cstdlib>
 #include <map>
 #include <memory>
@@ -93,7 +94,7 @@ struct StorageKey {
 };
 std::map<StorageKey, std::weak_ptr<GpuImage>> g_live_images;
 
-GpuImage* image_from_texture_scaled(uint64_t guest,Texture& texture,bool effect_target,bool full_resolution=false) {
+GpuImage* image_from_texture_scaled_original(uint64_t guest,Texture& texture,bool effect_target,bool full_resolution=false) {
     Texture* t=&texture;
     auto distortion_source=t->image?t->image->distortion_source:nullptr;
     const unsigned shadow = shadow_quality::target(*t) ? shadow_quality::requested() : 0;
@@ -312,6 +313,31 @@ GpuImage* image_from_texture_scaled(uint64_t guest,Texture& texture,bool effect_
     t->image = img;
     if (t->memory) g_live_images[key] = img;
     return img.get();
+}
+bool image_fast_eligible(const Texture& t,bool effect_target) {
+    // Only the four authored screen-effect dimensions can acquire a promoted
+    // alias. Other existing images need only the live shadow/distortion checks.
+    return t.image && !effect_target && !t.image->effect_base_width &&
+           !screen_effect_quality::divisor(t.width,t.height) &&
+           (!shadow_quality::target(t)||t.image->shadow_requested==shadow_quality::requested()) &&
+           distortion_settings_current(*t.image);
+}
+
+std::atomic<int> frame_prep_image_mode{-1};
+uint64_t frame_prep_image_fast_hits=0,frame_prep_image_oracle_hits=0;
+GpuImage* image_from_texture_scaled(uint64_t guest,Texture& texture,bool effect_target,bool full_resolution=false) {
+    int mode=frame_prep_image_mode.load(std::memory_order_relaxed);
+    if(mode<0) {const auto* e=std::getenv("CATHERINE_FRAME_PREP_IMAGE");mode=e?std::atoi(e):1;frame_prep_image_mode.store(mode,std::memory_order_relaxed);}
+    if(mode && image_fast_eligible(texture,effect_target)) {
+        auto* candidate=texture.image.get();
+        if(mode==2) {
+            auto* reference=image_from_texture_scaled_original(guest,texture,effect_target,full_resolution);
+            if(reference!=candidate)fatal("Frame preparation image oracle differs from original allocation");
+            ++frame_prep_image_oracle_hits;
+        } else ++frame_prep_image_fast_hits;
+        return candidate;
+    }
+    return image_from_texture_scaled_original(guest,texture,effect_target,full_resolution);
 }
 
 GpuImage* image_from_texture_native(uint64_t guest,Texture& texture) {

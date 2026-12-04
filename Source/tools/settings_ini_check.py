@@ -31,6 +31,14 @@ def main():
     protected = {name: (BUILD / name).read_bytes() for name in ("save.dat", "catherine-settings.ini")
                  if (BUILD / name).is_file()}
     try:
+        for mode,text in [
+            ("fps-default","[Catherine]\n"),
+            ("fps-invalid","[Catherine]\n[FPSCounter]\nPosition=9\nSize=-1\nColor=oops\nFont=\n"),
+            ("fps-custom","[Catherine]\n[FPSCounter]\nPosition=4\nSize=36\nColor=#00FFFF\nFont=Consolas\n")]:
+            INI.write_text(text);check(mode)
+            counter=load()["FPSCounter"]
+            assert counter.getint("Position")== (4 if mode=="fps-custom"else 0)
+            assert counter.get("Font")== ("Consolas"if mode=="fps-custom"else "Fraps")
         INI.write_text("[Catherine]\n")
         check("graphics-live-draft")
         for value,expected in [(None,1),(0,0),(1,1),("true",1),("FALSE",0),(2,1),(-1,1),("bad",1)]:
@@ -74,7 +82,7 @@ def main():
         # Existing keys still receive their explanations when an older INI lacks them.
         text=INI.read_text()
         INI.write_text("\n".join(line for line in text.splitlines() if not line.startswith(("; BlackBarUltrawide:","; AspectRatio:")))+"\n")
-        check("native-skinning-startup")
+        check("cpu-skinning-startup")
         assert "BlackBarUltrawide: false (default)" in INI.read_text()
         assert "AspectRatio: 0=Auto (default)" in INI.read_text()
         for value, code in [(None,"en-US"),("en","en-US"),("FR","fr"),("de","de"),("it","it"),("es","es"),("invalid","en-US")]:
@@ -125,36 +133,18 @@ def main():
             check("shadow-resolution-" + str(expected))
             assert load()["Catherine"]["ShadowResolution"] == (str(expected) if expected else "Auto")
             check("shadow-resolution-" + str(expected))
-        for text, expected in (("", True), ("true", True), ("TRUE", True),
-                               ("1", True), ("false", False), ("FALSE", False),
-                               ("0", False), ("invalid", True)):
-            INI.write_text("[Catherine]\n" + ("NativeGpuSkinning=" + text + "\n" if text else ""))
-            check("native-skinning-" + str(int(expected)))
-            assert load()["Catherine"].getboolean("NativeGpuSkinning", fallback=True) == expected
-            if expected:
-                assert not load()["Catherine"].get("NativeGpuSkinning")
-                assert "; NativeGpuSkinning=false" in INI.read_text()
-            check("native-skinning-" + str(int(expected)))
-        # First launch supplies the commented switch; subsequent launches leave
-        # an already documented default INI alone, including personal comments.
-        INI.write_text("[Catherine]\n")
-        check("native-skinning-startup")
-        text = INI.read_text()
-        assert "; Uncomment this line to disable GPU skinning (restart required):\n; NativeGpuSkinning=false" in text
-        assert not load()["Catherine"].get("NativeGpuSkinning")
-        text += "\n; personal note kept on launch\n"
-        INI.write_text(text)
-        unchanged = INI.read_bytes()
-        check("native-skinning-startup")
-        assert INI.read_bytes() == unchanged
-        # The documented edit must really activate CPU skinning and survive save.
-        INI.write_text(text.replace("; NativeGpuSkinning=false", "NativeGpuSkinning=false", 1))
-        check("native-skinning-0")
-        assert not load()["Catherine"].getboolean("NativeGpuSkinning")
-        # A comment in a different section does not document [Catherine].
-        INI.write_text("[Catherine]\n[Game]\n; NativeGpuSkinning=false\n")
-        check("native-skinning-startup")
-        assert "; NativeGpuSkinning=false" in INI.read_text().split("[Game]")[0]
+        # Legacy toggle values can never re-enable GPU skinning, and saving
+        # settings removes both the old key and its commented instructions.
+        for old in ('true','false','1','0','invalid'):
+            INI.write_text('[Catherine]\nNativeGpuSkinning='+old+'\n')
+            check('cpu-skinning')
+            assert 'nativegpuskinning' not in INI.read_text().lower()
+        INI.write_text('[Catherine]\n; NativeGpuSkinning=false\n')
+        check('cpu-skinning-startup')
+        assert 'nativegpuskinning' not in INI.read_text().lower()
+        INI.write_text('[Catherine]\n');check('cpu-skinning-startup')
+        text=INI.read_text()+'\n; personal note kept on launch\n';INI.write_text(text);unchanged=INI.read_bytes()
+        check('cpu-skinning-startup');assert INI.read_bytes()==unchanged
         check("upscale-policy")
         for value in range(5):
             INI.write_text(f"[Catherine]\nInternalUpscaling={value}\n")
@@ -274,9 +264,9 @@ vOiCeLaNgUaGe=1
             data_ini = Path(directory) / "catherine-settings.ini"
             data_ini.write_text("[Catherine]\nNativeGpuSkinning=false\nInternalUpscaling=4\n", encoding="utf-8")
             environment = dict(os.environ, RECOMPLAUNCHER_DATA=directory)
-            for mode in ("native-skinning-0", "upscale-4"):
+            for mode in ("cpu-skinning", "upscale-4"):
                 subprocess.run([str(EXE), mode], cwd=OUT, env=environment, check=True, timeout=15)
-            assert "NativeGpuSkinning=false" in data_ini.read_text(encoding="utf-8")
+            assert "NativeGpuSkinning" not in data_ini.read_text(encoding="utf-8")
             assert INI.read_bytes() == ordinary_ini
         print("Launcher data path keeps settings isolated, including Unicode and spaces.")
     finally:

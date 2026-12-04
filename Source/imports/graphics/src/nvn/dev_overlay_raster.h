@@ -39,13 +39,15 @@ static void blend(int x,int y,uint32_t color,unsigned coverage=255){
 struct Glyph {int w=0,h=0;std::vector<unsigned char> mask;};
 static std::unordered_map<std::string,Glyph> glyphs;
 #if defined(_WIN32)
-static Glyph make_glyph(const std::string& value,int size){
+static Glyph make_glyph(const std::string& value,int size,const char* family="Segoe UI",bool bold=false){
  Glyph result;
  int count=MultiByteToWideChar(CP_UTF8,0,value.c_str(),-1,nullptr,0);
  if(count<2)return result;
  std::wstring wide(size_t(count),L'\0');MultiByteToWideChar(CP_UTF8,0,value.c_str(),-1,wide.data(),count);
  HDC dc=CreateCompatibleDC(nullptr);
- HFONT font=CreateFontW(-size,0,0,0,FW_NORMAL,FALSE,FALSE,FALSE,DEFAULT_CHARSET,OUT_DEFAULT_PRECIS,CLIP_DEFAULT_PRECIS,ANTIALIASED_QUALITY,DEFAULT_PITCH,L"Segoe UI");
+ const int family_count=MultiByteToWideChar(CP_UTF8,0,family,-1,nullptr,0);
+ std::wstring face(size_t(std::max(1,family_count)),L'\0');if(family_count)MultiByteToWideChar(CP_UTF8,0,family,-1,face.data(),family_count);
+ HFONT font=CreateFontW(-size,0,0,0,bold?FW_BOLD:FW_NORMAL,FALSE,FALSE,FALSE,DEFAULT_CHARSET,OUT_DEFAULT_PRECIS,CLIP_DEFAULT_PRECIS,ANTIALIASED_QUALITY,DEFAULT_PITCH,face.c_str());
  auto old_font=SelectObject(dc,font);SIZE extent{};GetTextExtentPoint32W(dc,wide.c_str(),count-1,&extent);
  result.w=std::min(width,int(extent.cx)+4);result.h=std::max(size+8,int(extent.cy)+4);
  BITMAPINFO info{};info.bmiHeader.biSize=sizeof(BITMAPINFOHEADER);info.bmiHeader.biWidth=result.w;info.bmiHeader.biHeight=-result.h;

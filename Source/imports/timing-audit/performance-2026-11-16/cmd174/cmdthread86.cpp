@@ -936,10 +936,24 @@ void VKAPI_CALL thunk_vkCmdBindTransformFeedbackBuffersEXT(VkCommandBuffer comma
     return real_vkCmdBindTransformFeedbackBuffersEXT(commandBuffer, firstBinding, bindingCount, pBuffers, pOffsets, pSizes);
 }
 
+std::atomic<int> frame_prep_vertex_packet_mode{1};
+uint64_t frame_prep_vertex_packet_checks=0;
 void VKAPI_CALL thunk_vkCmdBindVertexBuffers(VkCommandBuffer commandBuffer, uint32_t firstBinding, uint32_t bindingCount, const VkBuffer* pBuffers, const VkDeviceSize* pOffsets) {
     if (!t_replay) return real_vkCmdBindVertexBuffers(commandBuffer, firstBinding, bindingCount, pBuffers, pOffsets);
     auto drain_call = [&]() -> void { g_fallbacks.fetch_add(1, std::memory_order_relaxed); g_fn_drains[38]++; drain(); return real_vkCmdBindVertexBuffers(commandBuffer, firstBinding, bindingCount, pBuffers, pOffsets); };
     if (bindingCount > 16) return drain_call();
+    if(bindingCount==1&&frame_prep_vertex_packet_mode.load(std::memory_order_relaxed)) {
+        struct One {VkCommandBuffer cb;uint32_t first;VkBuffer buffer;VkDeviceSize offset;} a{commandBuffer,firstBinding,pBuffers[0],pOffsets[0]};
+        static_assert(sizeof(One)==32);
+        if(frame_prep_vertex_packet_mode.load(std::memory_order_relaxed)==2) {
+            struct Original {VkCommandBuffer cb;uint32_t first,n;VkBuffer b[16];VkDeviceSize o[16];} old{commandBuffer,firstBinding,bindingCount};
+            std::memcpy(old.b,pBuffers,bindingCount*sizeof(VkBuffer));std::memcpy(old.o,pOffsets,bindingCount*sizeof(VkDeviceSize));
+            if(old.cb!=a.cb||old.first!=a.first||old.n!=1||old.b[0]!=a.buffer||old.o[0]!=a.offset)std::abort();
+            ++frame_prep_vertex_packet_checks;
+        }
+        push(a,[](const One& a){real_vkCmdBindVertexBuffers(a.cb,a.first,1,&a.buffer,&a.offset);});return;
+    }
+
     struct A { VkCommandBuffer cb; uint32_t first, n; VkBuffer b[16]; VkDeviceSize o[16]; } a{commandBuffer, firstBinding, bindingCount};
     std::memcpy(a.b, pBuffers, bindingCount * sizeof(VkBuffer)); std::memcpy(a.o, pOffsets, bindingCount * sizeof(VkDeviceSize));
     push(a, [](const A& a) { real_vkCmdBindVertexBuffers(a.cb, a.first, a.n, a.b, a.o); });
@@ -3847,7 +3861,8 @@ void install_on_replay_thread() {
         return;
     }
     const char* e = std::getenv("CATHERINE_PARALLEL86");
-    if (e && e[0] == '0') { g_installed = true; return; }
+    // Keep Vulkan recording inline unless explicitly enabled for diagnostics.
+    if (!e || e[0] != '1') { g_installed = true; return; }
 #ifdef _WIN32
     g_ring = static_cast<uint8_t*>(VirtualAlloc(nullptr, kRing, MEM_COMMIT | MEM_RESERVE, PAGE_READWRITE));
 #else
@@ -4246,7 +4261,9 @@ void install_on_replay_thread() {
     t_replay = true;
 }
 
-bool installed() { return g_installed; }  // perf 2026-11-22
+// Presentation may run separately only when the Vulkan queue wrappers and
+// recorder worker were actually installed, including allocation-failure cases.
+bool installed() { return g_installed && g_owner != 0; }  // perf 2026-11-22
 
 // The deferred commands so far, and how many calls drained the queue or fell back.
 void stats(uint64_t& deferred, uint64_t& drains, uint64_t& fallbacks) {

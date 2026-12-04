@@ -35,6 +35,7 @@ int catherine_dev_loader_read_record(void *record, uint32_t capacity);
 int catherine_dev_loader_difficulty(int32_t *value);
 int catherine_dev_loader_recipe(uint32_t *request_id,int32_t *recipe_id);
 int catherine_dev_loader_karma(int32_t *enabled,int32_t *raw_value);
+int catherine_dev_loader_intoxication(int32_t *enabled,int32_t *raw_value);
 int catherine_dev_loader_begin(char *archive_path, uint32_t capacity, int32_t *slot);
 void catherine_dev_loader_release_archive(void);
 void catherine_dev_loader_progress(uint32_t phase, const char *message);

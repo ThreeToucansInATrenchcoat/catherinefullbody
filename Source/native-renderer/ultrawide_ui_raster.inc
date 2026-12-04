@@ -7,7 +7,7 @@ bool pixel_space_ui(const ShaderInfo& shader) {
            h == "81aee33294d6263a" || h == "f772736a5b6f7087";
 }
 
-void ultrawide_ui_raster(DrawInputs& in, const Cmd& cmd, uint32_t mode, bool indexed,
+__attribute__((always_inline)) inline void ultrawide_ui_raster(DrawInputs& in, const Cmd& cmd, uint32_t mode, bool indexed,
                          const ShaderInfo& shader, VkViewport& vp, VkRect2D& sc,
                          const ShaderInfo* fragment = nullptr) {
     const float height = std::fabs(vp.height), width = vp.width;

@@ -48729,6 +48729,16 @@ void f_70000af560(Cpu *c) {
     x1 = (uint32_t)(0u | (uint32_t)x2);
     x2 = (uint32_t)(0u | (uint32_t)c->x[6]);
     x3 = (uint32_t)(0u | (uint32_t)x8);
+    // Keyboard keycaps need more room than the original circular face marks.
+    // Scale the drink selector's icon quads, keeping their source UVs intact.
+    // This lets long labels extend past the circle without sampling neighbours.
+    if (x1 >= 20u && x1 <= 27u && c->x[30] >= 0x70000a61a0ull &&
+        c->x[30] < 0x70000a6b80ull && catherine_config_setting(PC_INPUT_LAYOUT, 0) == 0) {
+        c->v[2] = 0x40000000ull;
+        fp_op_s(c, FOP_MUL, 6, 6, 2);
+        fp_op_s(c, FOP_MUL, 7, 7, 2);
+        c->v[2] = 0u;
+    }
     c->x[0] = x0; c->x[1] = x1; c->x[2] = x2; c->x[3] = x3; c->x[8] = x8; __attribute__((musttail)) return f_7000090030(c);
 }
 

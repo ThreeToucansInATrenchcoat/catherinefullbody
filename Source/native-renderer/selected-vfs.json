@@ -385,36 +385,6 @@
     },
     {
       "type": "file",
-      "name": "C:/catherine/native-gpu-experiment/Source/native_skin.comp",
-      "external-contents": "C:/catherine/recomp/Source/native-renderer/native_skin.comp"
-    },
-    {
-      "type": "file",
-      "name": "C:/catherine/native-gpu-experiment/Source/native_skin_integration.inc",
-      "external-contents": "C:/catherine/recomp/Source/native-renderer/native_skin_integration.inc"
-    },
-    {
-      "type": "file",
-      "name": "C:/catherine/native-gpu-experiment/Source/native_skin_memory.h",
-      "external-contents": "C:/catherine/recomp/Source/native-renderer/native_skin_memory.h"
-    },
-    {
-      "type": "file",
-      "name": "C:/catherine/native-gpu-experiment/Source/native_skin_pipeline.h",
-      "external-contents": "C:/catherine/recomp/Source/native-renderer/native_skin_pipeline.h"
-    },
-    {
-      "type": "file",
-      "name": "C:/catherine/native-gpu-experiment/Source/native_skin_source_alloc.inc",
-      "external-contents": "C:/catherine/recomp/Source/native-renderer/native_skin_source_alloc.inc"
-    },
-    {
-      "type": "file",
-      "name": "C:/catherine/native-gpu-experiment/Source/native_skin_spirv.h",
-      "external-contents": "C:/catherine/recomp/Source/native-renderer/native_skin_spirv.h"
-    },
-    {
-      "type": "file",
       "name": "C:/catherine/native-gpu-experiment/Source/native_state_values.h",
       "external-contents": "C:/catherine/recomp/Source/native-renderer/native_state_values.h"
     },

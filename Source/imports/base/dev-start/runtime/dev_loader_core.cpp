@@ -22,7 +22,7 @@ const Preset *selected=nullptr;
 std::atomic<bool> has_deferred{false};
 const Preset *deferred_preset=nullptr;
 CatherineDevLoadRequest deferred_request{};
-int32_t selected_karma_enabled=0,selected_karma_value=0,selected_difficulty=-1;
+int32_t selected_karma_enabled=0,selected_karma_value=0,selected_difficulty=-1,selected_intoxication_enabled=0,selected_intoxication=0;
 void message(const char *s){std::snprintf(state.message,sizeof(state.message),"%s",s?s:"");}
 const Preset *find(uint32_t id){for(const auto &p:presets)if(p.target.id==id)return &p;return nullptr;}
 void release_prepared() {
@@ -34,6 +34,7 @@ void start_locked(const Preset *preset,const CatherineDevLoadRequest &request) {
  release_prepared();
  selected=preset;
  selected_difficulty=request.difficulty;
+ selected_intoxication_enabled=int32_t(request.reserved[0]);selected_intoxication=int32_t(request.reserved[1]);
  selected_karma_enabled=request.karma_enabled;
  selected_karma_value=request.karma_value;
  state.target_id=request.target_id;
@@ -62,7 +63,7 @@ extern "C" int catherine_dev_loader_describe(uint32_t i,CatherineDevTarget *out)
 extern "C" void catherine_dev_loader_status(CatherineDevLoadStatus *out){if(out){catherine_dev_puzzle_poll();std::lock_guard<std::mutex> g(lock);*out=state;}}
 extern "C" int catherine_dev_loader_request(const CatherineDevLoadRequest *r){
  if(!r||r->version!=1)return 0;
- for(auto x:r->reserved)if(x)return 0;
+ if(r->reserved[0]>1||r->reserved[1]>36||r->reserved[2]||r->reserved[3])return 0;
  if((r->karma_enabled!=0&&r->karma_enabled!=1)||(r->karma_enabled&&(r->karma_value<0||r->karma_value>255))||(r->difficulty < -1 || r->difficulty > 3)||r->route!=-1)return 0;
  const auto *p=find(r->target_id);if(!p||!(p->target.capabilities&CATHERINE_DEV_CAN_LOAD))return 0;
  if(r->karma_enabled && !(p->target.capabilities&CATHERINE_DEV_CAN_KARMA))return 0;
@@ -118,6 +119,10 @@ extern "C" int catherine_dev_loader_skip_movie(void) {
  std::lock_guard<std::mutex> guard(lock);
  return state.busy && state.phase==CATHERINE_DEV_TRANSITION && selected &&
         selected->target.kind!=CATHERINE_DEV_ROOM && selected->target.kind!=CATHERINE_DEV_MOVIE;
+}
+extern "C" int catherine_dev_loader_intoxication(int32_t *enabled,int32_t *value){
+ std::lock_guard<std::mutex>g(lock);if(!state.busy||!enabled||!value)return 0;
+ *enabled=selected_intoxication_enabled;*value=selected_intoxication;return 1;
 }
 extern "C" int catherine_dev_loader_difficulty(int32_t *value){std::lock_guard<std::mutex>g(lock);if(!state.busy||!value)return 0;*value=selected_difficulty;return 1;}
 extern "C" int catherine_dev_loader_recipe(uint32_t *request_id,int32_t *recipe_id){std::lock_guard<std::mutex>g(lock);if(!state.busy||!selected||!request_id||!recipe_id)return 0;*request_id=state.request_id;*recipe_id=(selected->target.capabilities&CATHERINE_DEV_CAN_STAGE_RECIPE)?(selected->target.id==40001 ? 10101 : (int32_t)selected->target.id):0;return 1;}

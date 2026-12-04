@@ -47,11 +47,10 @@
 #include "nvn_vk.h"
 #include "nvn_descriptor_bytes.h"
 #include "C:/catherine/recomp/Source/imports/timing-audit/performance-2026-11-16/texture-watch14-integrated/shared_texture_watch.h"
-#include "C:/catherine/native-gpu-experiment/Source/native_skin_memory.h"
 #include "platform.h"
 
 namespace nx::nvn {
-namespace replay {void written_wait_async_skin_jobs();void native_skin_verify(const WriteBack&);bool native_skin_early_submit();void native_skin_flush_readbacks(VkCommandBuffer);}
+namespace replay {void written_wait_async_skin_jobs();}
 uint64_t pending_write_back_serial();  // perf 2026-11-22 (nvn_written.cpp)
 bool write_backs_complete();
 void join_host_write_backs();
@@ -74,12 +73,6 @@ struct SkinMirrorBlock {
     uint64_t capacity=0,used=0;
 };
 
-struct NativeSourceEntry {
-    VkBuffer buffer=VK_NULL_HANDLE;VkDeviceMemory memory=VK_NULL_HANDLE;
-    uint8_t* ptr=nullptr;VkDeviceAddress address=0;uint64_t used_epoch=0;bool validated=false;bool gpu_uploaded=false;
-    uint64_t watch_since=0,watch_allocation=0;
-    VkBuffer gpu_buffer=VK_NULL_HANDLE;VkDeviceMemory gpu_memory=VK_NULL_HANDLE;
-};
 struct Slot {
     VkCommandPool pool = VK_NULL_HANDLE;  // its own (the parts reset together), unless NX_CB_RESET=1
     bool pool_used = false;               // parts were begun since the pool's last reset
@@ -100,8 +93,6 @@ struct Slot {
     bool replay = false;  // a submit's replay (not a present)
     uint64_t binds_at_split = 0;  // replay::written_bind_count() at the split
     uint64_t begin_ns = 0;
-    std::map<std::tuple<uintptr_t,uint64_t,uint32_t,bool>,NativeSourceEntry> native_sources;
-    uint64_t native_source_bytes=0,native_source_epoch=0;
     std::vector<SkinMirrorBlock> skin_mirrors;  // retained for the device lifetime, bounded to 64 MiB per slot
 };
 
@@ -208,7 +199,6 @@ void wait_fences(const VkFence* fences, uint32_t n) {
 void apply_write_backs(Slot& s) {
     for (const WriteBack& w : s.write_backs) {
         replay::trace_nan_write_back(w.from, w.to, w.size);
-        replay::native_skin_verify(w);
         apply_write_back(w);
     }
     s.write_backs.clear();
@@ -371,23 +361,20 @@ int env_int(const char* name) {
     return e ? std::atoi(e) : 0;
 }
 
-void invalidate_native_cache_residency(Slot& slot) {
-    for(auto& [key,entry]:slot.native_sources)entry.gpu_uploaded=false;
-}
 
 // Ends the part being recorded (and its render pass; pending clears stay pending, as they are not tied to a command
 // buffer: the next pass on their targets takes them as load operations), queues it, and begins the next one.
 VkCommandBuffer next_part(Slot& s) {
     // The worker opt-in excludes chunks and pipelining. Preserve the fence path if a multipart submit appears.
-    if(!replay::native_skin_early_submit())disable_timeline("multipart submit");
+    disable_timeline("multipart submit");
     pass_end_only(s.cbs[s.part], 0);
     gpu_busy_part_end(uint32_t(&s - g_slots), s.part, s.cbs[s.part]);
     if (s.ok && submit_part(s.cbs[s.part], s.fences[s.part], VK_NULL_HANDLE, VK_NULL_HANDLE)) s.queued |= 1u << s.part;
-    else {invalidate_native_cache_residency(s);disable_timeline("native prefix submission failed");}
+    else {disable_timeline("multipart submission failed");}
     s.part++;
     s.ok = begin_part(s.cbs[s.part]);
     if (s.ok) gpu_busy_part_begin(uint32_t(&s - g_slots), s.part, s.cbs[s.part]);
-    if (!s.ok) {invalidate_native_cache_residency(s);log("nvn/vk: a part of a submit could not begin: it is lost");}
+    if (!s.ok) {log("nvn/vk: a part of a submit could not begin: it is lost");}
     g_chunk_from = UINT64_MAX;
     return s.cbs[s.part];
 }
@@ -451,7 +438,6 @@ FrameTimes& frame_times() { return g_times; }
 uint64_t frame_completed() { return g_completed; }
 
 #include "skin_device_mirror_alloc.inc"
-#include "C:/catherine/native-gpu-experiment/Source/native_skin_source_alloc.inc"
 
 void frame_init(VkCommandPool pool, uint32_t family, VkBuffer ring, uint8_t* ring_ptr, uint64_t ring_size) {
     // NX_ASYNC_GPU=1 (or 2): two frames in flight; 3 or 4: that many. A frame is a submit and a present, a slot each.
@@ -506,7 +492,6 @@ VkCommandBuffer frame_begin(bool replay) {
     Slot& s = g_slots[g_next];
     if (s.serial) retire_through(s.serial);
     janitor_wait(s.reset_done);
-    ++s.native_source_epoch;
     for(auto& block:s.skin_mirrors) block.used=0; // prior slot serial was fully retired above
     if (g_slot_pools && s.pool_used) p_vkResetCommandPool(vk_device(), s.pool, 0);  // none of its parts is in flight
     s.pool_used = true;
@@ -532,7 +517,7 @@ size_t frame_plan_split(const std::vector<std::shared_ptr<CmdList>>& lists) {
     g_plan_dispatches = g_seen_dispatches = 0;
     g_chunking = g_chunk_draws && g_current, g_chunk_from = UINT64_MAX;  // not with the profile (not called then)
     // NX_COMPUTE_SEPARATE's write-backs are not counted by written_bind_count(): such a submit is waited for whole.
-    if ((!pipelined()&&!replay::native_skin_early_submit()) || off || !g_current || replay::written_separate()) return SIZE_MAX;
+    if (!pipelined() || off || !g_current || replay::written_separate()) return SIZE_MAX;
     size_t last = SIZE_MAX;
     for (size_t k = 0; k < lists.size(); k++)
         if (uint32_t n = count_dispatches(*lists[k], 0)) g_plan_dispatches += n, last = k;
@@ -543,10 +528,9 @@ VkCommandBuffer frame_cb(VkCommandBuffer cb) { return g_current ? g_current->cbs
 
 VkCommandBuffer frame_split(VkCommandBuffer cb) {
     Slot* s = g_current;
-    if ((!pipelined()&&!replay::native_skin_early_submit()) || !s || s->split_part >= 0 || cb != s->cbs[s->part] || s->part + 1 >= kMaxParts)
+    if (!pipelined() || !s || s->split_part >= 0 || cb != s->cbs[s->part] || s->part + 1 >= kMaxParts)
         return frame_cb(cb);
     pass_end_only(cb,0);
-    replay::native_skin_flush_readbacks(cb);
     s->split_part = int(s->part);
     s->binds_at_split = replay::written_bind_count();
     g_stats.splits++, g_stats.first_ns += plat::monotonic_ns() - s->begin_ns;
@@ -596,14 +580,13 @@ void frame_submit(VkSemaphore wait, VkSemaphore signal, std::vector<WriteBack> w
         if (s.split_part >= 0) g_stats.replay_ns += plat::monotonic_ns() - s.begin_ns;
     }
     if (s.ok) gpu_busy_part_end(uint32_t(&s - g_slots), s.part, s.cbs[s.part]);
-    const uint64_t timeline_value = ((s.part == 0 && s.split_part < 0)||replay::native_skin_early_submit()) && g_completion_timeline.load() &&
+    const uint64_t timeline_value = (s.part == 0 && s.split_part < 0) && g_completion_timeline.load() &&
                                             !g_timeline_disabled.load()
                                         ? g_submitted.load(std::memory_order_relaxed) + 1
                                         : 0;
     const bool has_last = s.ok && submit_part(s.cbs[s.part], s.fences[s.part], wait, signal, timeline_value);
     if (has_last) s.queued |= 1u << s.part;
-    else invalidate_native_cache_residency(s);
-    if (!s.queued) {invalidate_native_cache_residency(s);return;}  // nothing ran: no results to copy back, the slot stays free
+    if (!s.queued) return;  // nothing ran: no results to copy back, the slot stays free
     if (has_last && s.queued==((1u<<(s.part+1))-1) && async_cpu_compute()) {
         if (!wait_done) {
             // The whole submit was accepted. The GPU can only read host-ready uploads, so diffing them to the
@@ -651,24 +634,6 @@ void frame_submit(VkSemaphore wait, VkSemaphore signal, std::vector<WriteBack> w
             }
         }
         return;
-    }
-    // Native prefix completion publishes guest bytes, while slot memory remains
-    // owned by the final graphics fence. Later storage writers force the full path.
-    static const bool prefix_writeback=[] {const auto* e=std::getenv("CATHERINE_NATIVE_PREFIX_WRITEBACK");return !e||std::strcmp(e,"0");}();
-    const bool all_parts=s.queued==((1u<<(s.part+1))-1);
-    if(prefix_writeback&&replay::native_skin_early_submit()&&!wait_done&&all_parts&&has_first&&has_last&&
-       replay::written_bind_count()==s.binds_at_split&&!s.write_backs.empty()) {
-        VkFence fences[kMaxParts];
-        wait_fences(fences,queued_fences(s,uint32_t(s.split_part)+1,fences));
-        static const bool async_readback=[] {const auto* e=std::getenv("CATHERINE_NATIVE_ASYNC_READBACK");return !e||std::strcmp(e,"0");}();
-        if(async_readback) {
-            // The prefix fence has made these buffers host-ready. Existing host
-            // visibility and slot-retirement guards now own their asynchronous copy.
-            for(auto& w:s.write_backs){replay::native_skin_verify(w);w.host_ready=true;}
-            if(async_write_backs_on())apply_host_write_backs_async(s.write_backs,s.serial);
-            else apply_host_write_backs(s.write_backs);
-        } else apply_write_backs(s);
-        ++g_stats.waited_first;
     }
     if (!s.write_backs.empty()) g_barrier = s.serial;
     advance_host_visible();

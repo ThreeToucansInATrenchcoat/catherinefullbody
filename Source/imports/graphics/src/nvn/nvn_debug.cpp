@@ -1,3 +1,9 @@
+#include "C:/catherine/recomp/Source/platform/screenshot.h"
+#include "C:/catherine/recomp/Source/platform/screenshot_png.h"
+#include "catherine_settings_win.h"
+#include "catherine_internal_resolution.h"
+#include <thread>
+#include <chrono>
 // Debug readback of any NVN texture (docs/NVN.md): NX_DUMP_TEXTURES=<hex NVNtexture*>[,...] writes, at every frame
 // NX_DUMP_FRAMES dumps, each listed texture's level 0 / layer 0 to <data root>/frames/NNNNN_<texture>.ppm. The image
 // is blitted to RGBA8 first, so float and packed formats come out as the GPU would display them (clamped to 0..1).
@@ -422,6 +428,8 @@ void frame_dump_write(const GpuImage& img, uint64_t frame) {
     }
     p_vkUnmapMemory(vk_device(), g_readback.memory);
 }
+
+#include "C:/catherine/recomp/Source/platform/screenshot_capture.inc"
 
 // ---- GPU profile (NX_GPU_PROFILE=1) --------------------------------------------------------------------------------
 // A timestamp at the start of every render pass and at the end of each submit; the time between two marks goes to

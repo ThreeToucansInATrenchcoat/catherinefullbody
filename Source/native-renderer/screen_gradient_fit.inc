@@ -1,4 +1,4 @@
-void fit_screen_gradient(DrawInputs& in, const Cmd& cmd, uint32_t mode, bool indexed,
+__attribute__((always_inline)) inline void fit_screen_gradient(DrawInputs& in, const Cmd& cmd, uint32_t mode, bool indexed,
                          const ShaderInfo& vs, const ShaderInfo* fs, VkExtent2D extent) {
     constexpr float width = 1920.0f, height = 1080.0f;
     const bool ultrawide = uint64_t(extent.width) * 9 > uint64_t(extent.height) * 16 + 4;

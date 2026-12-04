@@ -30,7 +30,13 @@ def sha(p):
  with Path(p).open('rb')as f:return hashlib.file_digest(f,'sha256').hexdigest()
 
 def hardlink(src,dst):
- if not Path(dst).exists():os.link(src,dst)
+ if not Path(dst).exists():
+  try:os.link(src,dst)
+  except OSError as error:
+   if getattr(error,'winerror',None)!=1142:raise
+   # NTFS limits links per file. Preserve existing shared assets and copy only
+   # this new private test destination when the link limit has been reached.
+   shutil.copyfile(src,dst)
  return str(dst)
 
 class Probe:

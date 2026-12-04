@@ -16,6 +16,7 @@ typedef struct CatherineDevTarget {
 typedef struct CatherineDevLoadRequest {
  uint32_t version,target_id;
  int32_t karma_enabled,karma_value,difficulty,route;
+ /* reserved[0]: intoxication override enabled; [1]: native value 0..36; [2..3]: zero. */
  uint32_t reserved[4];
 } CatherineDevLoadRequest;
 typedef struct CatherineDevLoadStatus {
