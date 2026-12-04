@@ -193,6 +193,18 @@ std::vector<Patch> patches(unsigned kind,bool keyboard) {
         add(0, 642, 726, 40, 40);
         for(int y:{685,727}){add(6,684,y,40,40);add(7,726,y,40,40);}
     }
+    if(kind==17){
+        // Rapunzel menu face buttons: two platform columns, including the
+        // alternate Title/Quit and pause cards.
+        for(int x:{1450,1486})for(unsigned i=0;i<4;++i)
+            add(std::array<unsigned,4>{0,2,1,3}[i],x,1+36*i,34,34);
+    }
+    if(kind==18){
+        // Help is baked into the cabinet background rather than drawn as badges.
+        add(6,1610,502,52,40);
+        add(27,1610,557,52,42); // Mouse camera / right stick.
+        add(10,1610,615,52,42);
+    }
     return p;
 }
 
@@ -212,6 +224,7 @@ const HdLayout& hd_layout(unsigned index,bool keyboard) {
     }
     if(id.kind==5||id.kind==12)
         result.edits.push_back({keyboard?20u:0u,360,604,40,40});
+    if(id.kind==18){result.width=id.w*2;result.height=id.h*2;return result;}
     result.height+=unsigned((result.edits.size()+result.columns-1)/result.columns)*hd_cell;
     return result;
 }
@@ -221,20 +234,48 @@ Patch hd_slot(const HdLayout& layout,unsigned i,unsigned base_height) {
     return {p.button,int((i%layout.columns)*hd_cell)+(int(hd_cell)-w)/2,
         int(base_height+(i/layout.columns)*hd_cell)+(int(hd_cell)-h)/2,w,h};
 }
+const supplied_art::Image* prompt_art(const Configuration& config,unsigned button) {
+    if(button==27){
+        if(config.keyboard)return supplied_art::find("Keyboard_Mouse/White/T_Mouse_Simple_Key_White.png");
+        return supplied_art::find(config.layout==2?"P5Gamepad/Default/T_P5_R.png":config.layout==4?"P4Gamepad/Default/T_P4_R.png":config.layout==3?"SGamepad/Default/T_S_R_2D.png":"XGamepad/Default/T_X_R.png");
+    }
+    return supplied_art::find(config.keyboard?supplied_art::keyboard(config.keys[button]):supplied_art::gamepad(config.layout,config.physical[button]));
+}
+void prompt_glyph(controller_art::Canvas& canvas,const Configuration& config,const Patch& p,int x,int y,int w,int h,bool opaque=false) {
+    controller_art::Color matte{};
+    if(opaque){const auto at=(size_t(y)*canvas.w+x)*4;matte={canvas.pixels[at],canvas.pixels[at+1],canvas.pixels[at+2],canvas.pixels[at+3]};}
+    if(!supplied_art::draw(canvas,prompt_art(config,p.button),x,y,w,h)) {
+        if(config.keyboard)controller_art::key_glyph(canvas,p.button==27?"MOUSE":catherine::keyboard_badge(config.keys[p.button]),x,y,w,h);
+        else controller_art::glyph(canvas,p.button==27?5:config.physical[p.button],config.ps,x,y,w,h);
+    }
+    if(opaque)for(int j=y;j<y+h;++j)for(int i=x;i<x+w;++i){
+        auto* q=&canvas.pixels[(size_t(j)*canvas.w+i)*4];const unsigned a=q[3];
+        q[0]=uint8_t((unsigned(q[0])*a+unsigned(matte.r)*(255-a))/255);
+        q[1]=uint8_t((unsigned(q[1])*a+unsigned(matte.g)*(255-a))/255);
+        q[2]=uint8_t((unsigned(q[2])*a+unsigned(matte.b)*(255-a))/255);q[3]=matte.a;
+    }
+}
 bool hd_supported(unsigned index){return identities[index].kind>=5&&!hd_layout(index,false).edits.empty();}
 controller_art::Canvas hd_canvas(unsigned index,const Configuration& config) {
     const auto& id=identities[index];const auto& state=stored[index];
     const auto& layout=hd_layout(index,config.keyboard);
     controller_art::Canvas canvas(layout.width,layout.height);
+    if(id.kind==18){
+        // A single cabinet quad samples these baked controls. Keep normalized
+        // UVs unchanged and render its replacement badges at double resolution.
+        controller_art::Canvas base(id.w,id.h);bc_decode(0x44,state.replacement.data(),id.w,id.h,1,base.pixels.data());
+        for(unsigned y=0;y<canvas.h;++y)for(unsigned x=0;x<canvas.w;++x)
+            std::memcpy(&canvas.pixels[(size_t(y)*canvas.w+x)*4],&base.pixels[(size_t(y/2)*id.w+x/2)*4],4);
+        for(const auto& p:layout.edits)prompt_glyph(canvas,config,p,p.x*2,p.y*2,p.w*2,p.h*2,true);
+        return canvas;
+    }
+
     // Use the existing replacement as the base so composite HUD sprites and
     // fixed direction arrows keep their established appearance as well.
     bc_decode(0x44,state.replacement.data(),id.w,id.h,1,canvas.pixels.data());
     for(unsigned i=0;i<layout.edits.size();++i) {
         const auto& p=layout.edits[i];const auto cell=hd_slot(layout,i,id.h);
-        const auto* art=supplied_art::find(config.keyboard?supplied_art::keyboard(config.keys[p.button]):supplied_art::gamepad(config.layout,config.physical[p.button]));
-        if(supplied_art::draw(canvas,art,cell.x,cell.y,cell.w,cell.h))continue;
-        if(config.keyboard)controller_art::key_glyph(canvas,catherine::keyboard_badge(config.keys[p.button]),cell.x,cell.y,cell.w,cell.h);
-        else controller_art::glyph(canvas,config.physical[p.button],config.ps,cell.x,cell.y,cell.w,cell.h);
+        prompt_glyph(canvas,config,p,cell.x,cell.y,cell.w,cell.h);
     }
     return canvas;
 }
@@ -329,6 +370,7 @@ const std::vector<uint8_t> &replacement(unsigned index, const Configuration &con
         state.replacement = state.original;
         const auto edits = patches(id.kind,config.keyboard);
         for (const auto &p : edits) {
+            if(id.kind==18){prompt_glyph(canvas,config,p,p.x,p.y,p.w,p.h,true);continue;}
             if (id.kind == 9 && p.button >= 16) {
                 // Reuse this native Config atlas's filled left triangle. Its
                 // mirrored copy gives the right hint on every input device.
@@ -342,7 +384,7 @@ const std::vector<uint8_t> &replacement(unsigned index, const Configuration &con
             }
             // The original atlas includes a complete PS L1 mark. Keep its
             // compressed pixels and reuse them in the Switch L slot below.
-            const auto* supplied=supplied_art::find(config.keyboard?supplied_art::keyboard(config.keys[p.button]):supplied_art::gamepad(config.layout,config.physical[p.button]));
+            const auto* supplied=prompt_art(config,p.button);
             if(supplied_art::draw(canvas,supplied,p.x,p.y,p.w,p.h))continue;
             if (id.kind == 5 && p.button == 6 && config.ps && !config.keyboard && config.physical[6] == 6)
                 continue;
@@ -441,6 +483,7 @@ GpuImage* controller_art_hd_sampled_image(const GpuImage& image){return hd_draw_
 int controller_art_hd_region(const GpuImage& image,float u0,float v0,float u1,float v1) {
     if(!controller_art_hd_image(image))return -1;
     const unsigned index=image.controller_art_id-1;const auto& id=identities[index];
+    if(id.kind==18)return -1;
     const auto& layout=hd_layout(index,configuration().keyboard);
     const float x0=std::min(u0,u1)*id.w,y0=std::min(v0,v1)*id.h;
     const float x1=std::max(u0,u1)*id.w,y1=std::max(v0,v1)*id.h;
@@ -454,6 +497,7 @@ int controller_art_hd_region(const GpuImage& image,float u0,float v0,float u1,fl
 bool controller_art_hd_uv(const GpuImage& image,float& u,float& v,int region) {
     if(!controller_art_hd_image(image))return false;
     const unsigned index=image.controller_art_id-1;const auto& id=identities[index];
+    if(id.kind==18)return true;
     const auto& layout=hd_layout(index,configuration().keyboard);const float x=u*id.w,y=v*id.h;
     if(region==-2)for(unsigned i=0;i<layout.edits.size();++i) {
         const auto& p=layout.edits[i];if(x>=p.x-.1f&&x<=p.x+p.w+.1f&&y>=p.y-.1f&&y<=p.y+p.h+.1f){region=int(i);break;}
@@ -474,6 +518,16 @@ bool controller_art_changed(const GpuImage &image) {
         stored[image.controller_art_id-1].hd_version!=image.controller_art_version;
     return image.controller_art_id && !image.rendered && !image.storage &&
            (image.controller_art_version != configuration().version || hd_pending);
+}
+extern "C" const char* catherine_controller_prompt_label(unsigned button) {
+    if(button>=16)return "BUTTON";
+    const auto layout=plat::prompt_input_layout();
+    if(layout==plat::InputLayout::KeyboardMouse)return catherine::keyboard_key_name(plat::keyboard_binding(button));
+    const unsigned physical=unsigned((plat::controller_binding_map()>>(button*4))&15);
+    static const char*const xbox[]={"B","A","Y","X","LS","RS","LB","RB","LT","RT","MENU","VIEW","LEFT","UP","RIGHT","DOWN"};
+    static const char*const ps[]={"CIRCLE","CROSS","TRIANGLE","SQUARE","L3","R3","L1","R1","L2","R2","OPTIONS","SHARE","LEFT","UP","RIGHT","DOWN"};
+    static const char*const sw[]={"A","B","X","Y","L","R","L","R","ZL","ZR","PLUS","MINUS","LEFT","UP","RIGHT","DOWN"};
+    return (layout==plat::InputLayout::Switch?sw:layout==plat::InputLayout::PlayStation||layout==plat::InputLayout::PS4?ps:xbox)[physical];
 }
 void controller_art_refresh(VkCommandBuffer cb, GpuImage &image) {
     if (!controller_art_changed(image))

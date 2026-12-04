@@ -28,12 +28,12 @@ static int mouse[8],raw,owners,hidden,sounds,skip_enabled;
 static uint64_t confirmation_model, cursor_model, confirmation_brush;
 int catherine_pc_mouse(unsigned f){return f<8?mouse[f]:0;}
 int catherine_config_setting(unsigned f,int v){if(f==PC_RAW_KEY)return raw;if(f==PC_CURSOR_HIDDEN)hidden=v&&!owners;return 0;}
-static unsigned navigation_owners;
+static unsigned navigation_owners, marker_layer;
 void catherine_menu_navigation_set(unsigned o,int v){if(v)navigation_owners|=o;else navigation_owners&=~o;}
 void catherine_menu_cursor_set(unsigned o,int v){if(v)owners|=o;else owners&=~o;}
 int catherine_menu_cursor_visible(void){return owners!=0;}
 void f_7000277ff0(Cpu*c){++sounds;}
-void f_700008fd00(Cpu*c){assert(c->x[0] && c->x[1]==0x17 && c->x[3]==0x36);}
+void f_700008fd00(Cpu*c){assert(c->x[0] && c->x[1]==0x17 && (c->x[3]==0x36 || c->x[3]==0x37));marker_layer=(unsigned)c->x[3];}
 void f_7000278010(Cpu*c){assert(!c->x[0]&&!c->x[1]&&!c->x[2]);++sounds;}
 void f_700021a0e0(Cpu*c){c->x[0]=skip_enabled;}
 void f_70001af290(Cpu*c){c->x[0]=1;}
@@ -131,11 +131,21 @@ int main(void){
     assert(!catherine_rap_title_input(title,0));assert(catherine_rap_stage_direction(chooser,0)==4);
     mouse[0]=1650;mouse[1]=220;mouse[2]++;mouse[3]++;
     assert(catherine_rap_title_input(title,0)==0x4000);
+    /* A replacement card is interactive before another mouse move occurs. */
+    mouse[0]=1600;mouse[1]=101;mouse[7]=0;
     ST32(title+0x1c,14);catherine_rap_title_update(title,14);
+    assert(catherine_rap_title_hover==RAP_PRIMARY);
+    assert(!catherine_rap_title_input(title,0));
+    assert(catherine_rap_title_hover==RAP_PRIMARY);
+    c.x[20]=0x75000;catherine_rap_title_mark(&c,title);assert(marker_layer==0x37);
+    mouse[1]=220;assert(!catherine_rap_title_input(title,0));
+    assert(catherine_rap_title_hover==RAP_QUIT);
+    mouse[3]++;assert(catherine_rap_title_input(title,0)==0x4000);
+
     mouse[1]=101;mouse[2]++;mouse[3]++;assert(catherine_rap_title_input(title,0)==0x1000);
     ST32(title+0x1c,10);catherine_rap_title_update(title,10);
     mouse[2]++;mouse[3]++;assert(catherine_rap_title_input(title,0)==0x2000);
-    c.x[20]=0x75000;catherine_rap_title_mark(&c,title);
+    c.x[20]=0x75000;catherine_rap_title_mark(&c,title);assert(marker_layer==0x36);
     catherine_rap_title_update(0,0);assert(!(owners&16));
 
     /* Drive each side of the arcade pause frame and the two Continue choices.

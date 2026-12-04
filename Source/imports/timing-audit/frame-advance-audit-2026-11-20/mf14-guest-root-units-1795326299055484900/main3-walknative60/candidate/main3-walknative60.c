@@ -1653,12 +1653,13 @@ L_7000087b8c:;
     { uint64_t ea = x19 + 0x670ull; c->v[0] = LD32(ea); }
     F.nz = cmp_s(c, VSF32(0), 0);
     if (fc_nz(&F, CC_LE)) { goto L_7000087bd4; }
-    // Puzzle sheep and Vincent clones commit block displacement before the
+    // Rapunzel prince, puzzle sheep and Vincent clones commit displacement before the
     // queued idle clip is consumed. Their one-update handoff must run on the
     // next model evaluation, including an intermediate render; retaining old
     // root motion there applies the block displacement twice for one frame.
     const int block_motion_handoff =
-        (LD32(x19 + 0x5a0ull) == 21u || LD32(x19 + 0x5a0ull) == 22u ||
+        (LD32(x19 + 0x5a0ull) == 13u || LD32(x19 + 0x5a0ull) == 21u ||
+         LD32(x19 + 0x5a0ull) == 22u ||
          LD32(x19 + 0x5a0ull) == 28u) &&
         LD32(x19 + 0x5a4ull) == 0u && LD32(x19 + 0x5a8ull) == 1u &&
         LD32(x19 + 0x660ull) == 0u && VS32(0) == 0x3f800000u;

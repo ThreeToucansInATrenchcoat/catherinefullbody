@@ -93,3 +93,9 @@
 {11, 1024, 1024, "5b8d171d7af5602570bda8dee60522d36e3c1778", {848,262992,525136,787280}, 0xcee8ef8cab54305full},
 // asian cellphone/K_cellphone.APK -> cellphone/catherine_keitai01sp2.spd
 {11, 1024, 1024, "6e9681349cc37212d4729113e9bc9139192751d3", {848,262992,525136,787280}, 0xaf2afd8d40717e8bull},
+
+// Rapunzel native menu badges and cabinet help, including regional artwork.
+// western puzzle/panel/E/RAPUNZEL_01sp2.spd
+{17,2048,1024,"ab5fe83c3867101f73b9daccbbbf3e0a22d38a67",{0,524288,1048576,1572864},0x029b3babe0913a40ull},
+// western puzzle/panel/E/RAPUNZEL_bg_ps3sp2.spd
+{18,2048,2048,"53a510cdb6f64ddb9fb891a66797234359c50755",{0,1048576,2097152,3145728},0xb8abcc80809320efull},

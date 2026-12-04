@@ -12112,6 +12112,7 @@ void f_70001f4670(Cpu *c) {
 }
 
 void f_70001f46d0(Cpu *c) {
+    catherine_rap_start_prompt(c);
     FN_ENTER(0x70001f46d0ull);
     Flags F = {0};
     uint64_t x8 = c->x[8], x9 = c->x[9], x10 = c->x[10], x11 = c->x[11], x30 = c->x[30], sp_ = c->sp;
