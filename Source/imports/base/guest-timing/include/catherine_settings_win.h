@@ -31,6 +31,7 @@ struct InputProfile {
     uint64_t bindings = kDefaultBindings;
     std::array<uint16_t,kKeyboardBindings> keyboard = kDefaultKeyboard;
     int movement_preset = 0;
+    int camera_preset = 0; // Mouse / Arrow keys / Numpad 4,8,6,2.
     bool swap_sticks = false;
     bool operator==(const InputProfile&) const = default;
 };

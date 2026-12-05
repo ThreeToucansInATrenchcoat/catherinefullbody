@@ -1,15 +1,16 @@
 """Small regression checks for the Alpha 2 fixes; no game assets or saves needed."""
 import json
+import sys
 import subprocess
 from pathlib import Path
 root = Path(__file__).resolve().parents[2]
 m = json.loads((root / 'Source/build-manifest.json').read_text())
 include = root / 'Source/imports/base/guest-timing/include'
 piano = root / 'Source/imports/timing-audit/frame-advance-audit-2026-11-20/icon-babel-mouse-1795344580423916400'
-for source in ['Source/tests/menu_navigation_test.cpp', 'Source/tests/menu_mouse_test.c', 'Source/tests/puzzle_player_timing.cpp', 'Source/tests/frontend_timing_input.cpp', 'Source/tests/regional_phone_mail_test.cpp', 'Source/tools/multiplayer_input_scope_check.cpp']:
+for source in ['Source/tests/menu_navigation_test.cpp', 'Source/tests/camera_keyboard_test.cpp', 'Source/tests/window_voice_title_test.cpp', 'Source/tests/config_native_localization_test.cpp', 'Source/tests/menu_mouse_test.c', 'Source/tests/phone_mouse_test.c', 'Source/tests/puzzle_player_timing.cpp', 'Source/tests/frontend_timing_input.cpp', 'Source/tests/regional_phone_mail_test.cpp', 'Source/tools/multiplayer_input_scope_check.cpp']:
     exe = root / 'Build' / (Path(source).stem + '.exe')
     compiler = m['compiler'] if source.endswith('.c') else m['linker']
-    subprocess.run([compiler, *(['-std=c++17'] if source.endswith('.cpp') else []), '-O2', '-I'+str(include), '-I'+str(piano), '-I'+str(root/'Source/imports/graphics/src'), str(root/source), '-o', str(exe)], check=True)
+    subprocess.run([compiler, *(['-std=c++20'] if source.endswith('.cpp') else []), '-O2', '-I'+str(include), '-I'+str(root/'Source/imports/base'), '-I'+str(piano), '-I'+str(root/'Source/imports/graphics/src'), str(root/source), '-o', str(exe)], check=True)
     subprocess.run([str(exe)], check=True)
 subprocess.run(['python', str(root/'Source/tests/question_animation_stack_test.py')], check=True)
 subprocess.run(["python", str(root/"Source/tests/piano_language_stack_test.py")], check=True)
@@ -35,3 +36,13 @@ subprocess.run(["python", str(root/"Source/tests/puzzle_orbit_clock_test.py")], 
 subprocess.run(["python", str(root/"Source/tools/test_lounge_clone_cleanup.py")], check=True)
 
 subprocess.run(["python", str(root/"Source/tests/dev_intoxication_test.py")], check=True)
+
+subprocess.run(["python", str(root/"Source/tests/fused_skin_snapshot_test.py")], check=True)
+
+subprocess.run(["python", str(root/"Source/tests/stencil_dynamic_test.py")], check=True)
+
+subprocess.run(["python", str(root/"Source/tests/asset_decoder_test.py")], check=True)
+subprocess.run(["python", str(root/"Source/tests/asset_decoder_cpu_test.py")], check=True)
+
+subprocess.run([sys.executable, str(root/"Source/tests/ideal_voice_selection_test.py")], check=True)
+subprocess.run([sys.executable, str(root/"Source/tests/head_attachment_geometry_test.py")], check=True)

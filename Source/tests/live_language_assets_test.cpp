@@ -150,10 +150,8 @@ int main(int argc,char** argv) {
 #endif
     }
     selected=5;
-    for(const auto& caption:catherine_japanese_raw_captions) {
-        const auto result=catherine_language_raw_text(uint64_t(uintptr_t(caption.source)));
-        assert(result==uint64_t(uintptr_t(caption.translated)));
-    }
+    for(const char16_t* native:{u"Confirm",u"Return",u"Default Settings",u"On",u"Off",u"Normal",u"Reverse"})
+        assert(!catherine_language_raw_text(uint64_t(uintptr_t(native))));
     const char16_t unknown[]=u"Confirm selection";
     const char16_t japanese[]=u"\u78ba\u5b9a";
     assert(!catherine_language_raw_text(uint64_t(uintptr_t(unknown))));

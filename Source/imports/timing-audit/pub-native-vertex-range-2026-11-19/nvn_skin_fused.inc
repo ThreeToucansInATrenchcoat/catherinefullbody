@@ -78,6 +78,7 @@ __attribute__((target("avx,fma"))) bool run_cpu_skin_fused_original(const uint8_
     const __m128i negative_qnan_position = _mm_set_epi32(0x3f800000, -0x400000, -0x400000, -0x400000);
     const __m128 canonical_xyz = _mm_castsi128_ps(_mm_set1_epi32(0x7fffffff));
 
+    [[clang::code_align(32)]]
     for (uint32_t i = 0; i < count; ++i) {
         const uint8_t* s = source + uint64_t(i) * (Tangent ? 80 : 64);
         const float* src = reinterpret_cast<const float*>(s);

@@ -65,5 +65,22 @@ int main(){
         one[0].state.ly=kStickMax;
         for(int i=0;i<hz*2;++i)assert(f.sample(true,{},one,identity,false).combined.ly==kStickMax);
     }
+    // Idle/standing bar scopes can be marked as menu navigation. Mouse look
+    // must survive every filtered sample, including simultaneous WASD movement,
+    // without changing the controller-only overlay or ordinary menu behavior.
+    for(int hz:{30,60,240}){
+        MenuNavigationFilter f;std::vector<MenuControllerInput> none;
+        for(int i=0;i<hz*2;++i){
+            PadState mouse{};mouse.rx=(i%2?1:-1)*12345;mouse.ry=6789;
+            if(i%3==0){mouse.buttons=kDown;mouse.ly=-kStickMax;}
+            const auto ordinary=f.sample(true,mouse,none,identity,false);
+            const auto bar=f.sample(true,mouse,none,identity,false,true);
+            assert(!ordinary.combined.rx&&!ordinary.combined.ry);
+            assert(bar.combined.rx==mouse.rx&&bar.combined.ry==mouse.ry);
+            assert(bar.combined.buttons==ordinary.combined.buttons);
+            assert(bar.combined.lx==ordinary.combined.lx&&bar.combined.ly==ordinary.combined.ly);
+            assert(!bar.controllers.rx&&!bar.controllers.ry);
+        }
+    }
     std::cout<<"Menu drift, arming, hysteresis, digital priority, identities, mappings, ownership and rates passed.\n";
 }

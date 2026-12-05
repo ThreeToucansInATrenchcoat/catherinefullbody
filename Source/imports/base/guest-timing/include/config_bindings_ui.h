@@ -4,6 +4,7 @@ enum CatherineBindingRowKind {
     CATHERINE_BINDING_KEY,
     CATHERINE_BINDING_PAD,
     CATHERINE_BINDING_MOVEMENT,
+    CATHERINE_BINDING_CAMERA,
     CATHERINE_BINDING_SWAP,
     CATHERINE_BINDING_RESET_KEYBOARD,
     CATHERINE_BINDING_RESET_CONTROLLER
@@ -14,11 +15,12 @@ typedef struct {
     const char *label;
 } CatherineBindingRow;
 
-enum { CATHERINE_BINDING_VISIBLE = 8, CATHERINE_BINDING_KEYBOARD_ROWS = 17,
+enum { CATHERINE_BINDING_VISIBLE = 8, CATHERINE_BINDING_KEYBOARD_ROWS = 18,
        CATHERINE_BINDING_CONTROLLER_ROWS = 14 };
 
 static const CatherineBindingRow catherine_keyboard_rows[] = {
     {CATHERINE_BINDING_MOVEMENT, 0, "Movement"},
+    {CATHERINE_BINDING_CAMERA, 0, "Camera"},
     {CATHERINE_BINDING_KEY, 0, "Grab / Talk / Select"},
     {CATHERINE_BINDING_KEY, 1, "Drop / Cancel"},
     {CATHERINE_BINDING_KEY, 2, "Open Phone / Apply"},

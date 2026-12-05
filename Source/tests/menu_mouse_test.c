@@ -313,6 +313,27 @@ int main(void){
         assert(owners & 1);
     }
     catherine_puzzle_pause_hide(menu);assert(!(owners & 1));
+    assert(catherine_pc_question_mouse_eligible(0x59));
+    assert(catherine_pc_question_mouse_count(0x59)==1);
+    /* Ideal Voice shares the native Yes/No handler, including cursor ownership. */
+    const uint64_t voice_question=0x22000;
+    LD16(0x70007a1210ull+0x18*0x14+4)=2;
+    LD16(0x70007a1210ull+0x18*0x14+0xa)=1;
+    ST32(voice_question+0xc,0x18);ST32(voice_question+0xe8,30);
+    float base=46.f;memcpy(AT(voice_question+0x5c),&base,4);
+    assert(catherine_pc_question_mouse_eligible(0x18));
+    catherine_pc_question_cursor(0x18,4);assert(owners&4);assert(!hidden);
+    catherine_pc_question_mouse_begin();
+    mouse[0]=965;mouse[1]=419;mouse[4]=1;mouse[2]++;
+    assert(!(catherine_pc_question_mouse_input(&c,voice_question,0)&0x2000));
+    assert(LD32(voice_question+0xec)==1);
+    mouse[3]++;assert(catherine_pc_question_mouse_input(&c,voice_question,0)&0x2000);
+    mouse[0]=50;mouse[1]=50;mouse[2]++;mouse[3]++;raw=1;
+    assert(!(catherine_pc_question_mouse_input(&c,voice_question,0x2000)&0x2000));
+    mouse[0]=965;mouse[1]=384;mouse[2]++;mouse[3]++;
+    assert(catherine_pc_question_mouse_input(&c,voice_question,0)&0x2000);
+    assert(LD32(voice_question+0xec)==0);raw=0;
+    catherine_pc_question_cursor(0x18,0);assert(!(owners&4));
     assert(c.sp==0x10000);
     puts("Menu mouse tests passed: visibility ownership, hover, fresh clicks, outside clicks, back, disabled Skip and projected rows.");
 }

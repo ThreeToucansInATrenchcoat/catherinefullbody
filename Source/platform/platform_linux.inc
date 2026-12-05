@@ -44,6 +44,7 @@
 #include "controller_prompt_policy.h"
 extern "C" int catherine_dev_overlay_visible();
 extern "C" void catherine_freeze_saves();
+extern "C" int catherine_menu_cursor_visible(void);
 
 
 namespace {
@@ -166,9 +167,11 @@ void update_window_title(uint64_t now) {
 #endif
     }();
     const char* version=catherine::app_version::label;
+    const auto wide_voice=catherine::window_area::voice_label(reader,catherine_text_language_index()>=5);
+    const std::string voice(wide_voice.begin(),wide_voice.end());
     char title[320];
-    std::snprintf(title,sizeof title,"%s%s%s  -  %.1f FPS  -  Cap %s  -  %s %s",nx::game::kInfo.title,
-                  area.empty()?"":"  -  ",area.c_str(),fps,cap.c_str(),cpu_mode,version);
+    std::snprintf(title,sizeof title,"%s%s%s  -  %.1f FPS  -  Cap %s  -  %s %s%s",nx::game::kInfo.title,
+                  area.empty()?"":"  -  ",area.c_str(),fps,cap.c_str(),cpu_mode,version,voice.c_str());
     SDL_SetWindowTitle(window,title);
 }
 
@@ -326,6 +329,10 @@ bool key_held(unsigned key) {
     case 34: return keys[SDL_SCANCODE_PAGEDOWN];
     case 35: return keys[SDL_SCANCODE_END];
     case 36: return keys[SDL_SCANCODE_HOME];
+    case 100:return keys[SDL_SCANCODE_KP_4];
+    case 104:return keys[SDL_SCANCODE_KP_8];
+    case 102:return keys[SDL_SCANCODE_KP_6];
+    case 98:return keys[SDL_SCANCODE_KP_2];
     case 37: return keys[SDL_SCANCODE_LEFT];
     case 38: return keys[SDL_SCANCODE_UP];
     case 39: return keys[SDL_SCANCODE_RIGHT];
@@ -381,7 +388,7 @@ void update_input() {
     keyboard_glyph_player.store(0,std::memory_order_release);
     PadState keyboard;
     keyboard_mouse_pad(keyboard,catherine::input_profile(config,key_owner).keyboard,key_held,
-                       MouseLookFilter::axis(mouse_look.x),MouseLookFilter::axis(mouse_look.y));
+                       MouseLookFilter::axis(mouse_look.x),MouseLookFilter::axis(mouse_look.y),catherine::input_profile(config,key_owner).camera_preset);
     std::vector<PadState> live;
     static std::array<uint64_t,2> previous_buttons{};
     for (unsigned i=0;i<2;++i) {
@@ -394,7 +401,9 @@ void update_input() {
     for(unsigned i=0;i<2;++i)if(controllers[i])menu_controllers.push_back({controller_identity[i].id,raw[i]});
     const bool navigation=menu_navigation.load();
     static catherine::MenuNavigationFilter menu_filter;
-    const auto menu_sample=menu_filter.sample(menus||navigation||catherine_dev_overlay_visible(),keyboard,menu_controllers,config.bindings,config.swap_sticks);
+    const bool gameplay_keyboard_look=(owners[0]=="keyboard" || (owners[0]=="auto" && input_layout.load()==unsigned(InputLayout::KeyboardMouse))) &&
+        !catherine_menu_cursor_visible() && !catherine_dev_gui_input_blocked();
+    const auto menu_sample=menu_filter.sample(menus||navigation||catherine_dev_overlay_visible(),keyboard,menu_controllers,config.bindings,config.swap_sticks,gameplay_keyboard_look);
     const PadState menu_pad=menu_sample.controllers;
     const auto all_buttons=catherine::raw_capture_buttons(live);
     for (unsigned player=0;player<2;++player) {
@@ -423,7 +432,7 @@ void update_input() {
         for(const auto&device:menu_controllers)if(owners[player]=="auto"||owners[player]==device.identity)assigned.push_back(device);
         const auto&profile=catherine::input_profile(config,player);
         const bool use_keyboard=owners[player]=="auto"||owners[player]=="keyboard";
-        const auto filtered=assigned_filters[player].sample(navigation&&!menus,use_keyboard?keyboard:PadState{},assigned,profile.bindings,profile.swap_sticks);
+        const auto filtered=assigned_filters[player].sample(navigation&&!menus,use_keyboard?keyboard:PadState{},assigned,profile.bindings,profile.swap_sticks,player==0&&gameplay_keyboard_look);
         if(navigation&&!menus)pad_state[player]=filtered.combined;
     }
     if (owners[0] == "keyboard") input_layout.store(unsigned(InputLayout::KeyboardMouse));
@@ -927,7 +936,8 @@ extern "C" int catherine_config_setting(unsigned field,int change) {
     if (field==PC_CURSOR_HIDDEN) {change = change && !catherine_menu_cursor_visible();hide_cursor.store(change!=0);return change!=0;}
     if (field==PC_MENU_KEYBOARD_ALLOWED) return 1;
     if (field==PC_CONNECTED_PLAYERS) return connected_player_count();
-    if (field==PC_INPUT_LAYOUT || field==PC_CAMERA_INPUT_LAYOUT) return input_layout.load();
+    if (field==PC_INPUT_LAYOUT) return input_layout.load();
+    if (field==PC_CAMERA_INPUT_LAYOUT) return input_layout.load()==0&&host_settings().camera_preset!=0?1:input_layout.load();
     if (field==PC_DUALSENSE) return prompt_input_layout()==InputLayout::PlayStation || prompt_input_layout()==InputLayout::PS4;
     if (field==PC_RAW_KEY) return catherine_dev_gui_input_blocked()?0:raw_key.load();
     if (field==PC_APPLY_BUTTON || field==PC_RAW_PAD) {
@@ -1016,7 +1026,7 @@ extern "C" int catherine_config_setting(unsigned field,int change) {
     if (field>=PC_KEY_BINDING && field<PC_RESET_KEYBOARD) {
         const unsigned index=field-PC_KEY_BINDING;
         if (!change) return profile.keyboard[index];
-        return rebind_keyboard(profile.keyboard,index,change,profile.movement_preset) && store_bindings_draft(draft);
+        return rebind_keyboard(profile.keyboard,index,change,profile.movement_preset,profile.camera_preset) && store_bindings_draft(draft);
     }
     if (field==PC_SWAP_STICKS) {
         if (!change) return profile.swap_sticks;
@@ -1028,7 +1038,16 @@ extern "C" int catherine_config_setting(unsigned field,int change) {
         const int next=change>=100?std::clamp(change-100,0,2):(profile.movement_preset+(change<0?2:1))%3;
         if (!change_movement_preset(profile.keyboard,profile.movement_preset,next)) return 0;
         profile.movement_preset=next;
+        if(!valid_camera_preset(profile.camera_preset,next))profile.camera_preset=0;
+        if(!change_camera_preset(profile.keyboard,next,profile.camera_preset))return 0;
         return store_bindings_draft(draft);
+    }
+    if(field==PC_CAMERA_PRESET){
+        if(!change)return profile.camera_preset;
+        int next=change>=100?std::clamp(change-100,0,2):(profile.camera_preset+(change<0?2:1))%3;
+        if(change<100&&!valid_camera_preset(next,profile.movement_preset))next=(next+(change<0?2:1))%3;
+        if(!change_camera_preset(profile.keyboard,profile.movement_preset,next))return 0;
+        profile.camera_preset=next;return store_bindings_draft(draft);
     }
     if (field==PC_RESET_BINDINGS || field==PC_RESET_KEYBOARD) {
         if (!change) return 0;

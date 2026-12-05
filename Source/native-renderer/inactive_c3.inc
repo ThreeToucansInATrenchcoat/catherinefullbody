@@ -24,7 +24,9 @@ const uint8_t* transform(const uint8_t* bytes,uint64_t size,const uint8_t* verti
     auto original=[&] {
         uint64_t geometry;bool rigid;unsigned sectors;
         {perf22::Scope timing(perf22::GenericGeometry);geometry=geometry_identity98(vertices,vertex_size,stride);rigid=!written_overlaps(vertices,vertex_size);sectors=rigid?catherine::visual::chain_rotation_sectors(geometry,vertices,vertex_size,stride):1;}
-        return puzzle_model_transform88(bytes,size,geometry,shader,rigid,sectors,batch_value);
+        static catherine::visual::HeadAttachmentGeometryCache head_geometry;
+        return puzzle_model_transform88(bytes,size,geometry,shader,rigid,sectors,batch_value,
+            head_geometry.candidate(geometry,vertices,vertex_size,stride));
     };
     const int selected=mode();if(!selected)return original();
     ++census.requests;

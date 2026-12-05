@@ -114,7 +114,7 @@ bool raster_command(const Cmd& c) {
 }
 
 // Before each draw (every pipeline declares these dynamic, nvn_pipeline.cpp, so they must all be set).
-void raster_dynamic_values(VkCommandBuffer cb, const uint32_t* raster) {
+void raster_dynamic_values_masked(VkCommandBuffer cb, const uint32_t* raster,uint32_t stencil_mask) {
     const uint8_t ref[2] = {uint8_t(raster[0]), uint8_t(raster[1])};
     const uint8_t compare[2] = {uint8_t(raster[2]), uint8_t(raster[3])};
     const uint8_t write[2] = {uint8_t(raster[4]), uint8_t(raster[5])};
@@ -133,9 +133,9 @@ void raster_dynamic_values(VkCommandBuffer cb, const uint32_t* raster) {
     };
     static const bool old = std::getenv("NX_OLD_STENCIL") != nullptr;  // bisecting: reference 0, masks 0xFF
     static const uint8_t zero[2] = {0, 0}, all[2] = {0xFF, 0xFF};
-    set(p_vkCmdSetStencilReference, old ? zero : ref);
-    set(p_vkCmdSetStencilCompareMask, old ? all : compare);
-    set(p_vkCmdSetStencilWriteMask, old ? all : write);
+    if(stencil_mask&1u)set(p_vkCmdSetStencilReference, old ? zero : ref);
+    if(stencil_mask&2u)set(p_vkCmdSetStencilCompareMask, old ? all : compare);
+    if(stencil_mask&4u)set(p_vkCmdSetStencilWriteMask, old ? all : write);
     // Depth bias. NVN's call has glPolygonOffsetClamp's meaning, which is Vulkan's: units in minimum resolvable
     // depth differences (r), factor per unit of slope. Ryujinx and yuzu halve the units, but that is of the Maxwell
     // register the driver writes (units * 2); the API value needs no scaling. What does differ: D24 targets are
@@ -149,6 +149,10 @@ void raster_dynamic_values(VkCommandBuffer cb, const uint32_t* raster) {
     float units = bias_units * units_scale, factor = bias_factor;
     if (slack) units -= equal_slack_units(), factor -= equal_slack_units() / 4.0f, clamp = 0.0f;
     p_vkCmdSetDepthBias(cb, units, clamp, factor);
+}
+
+void raster_dynamic_values(VkCommandBuffer cb,const uint32_t* raster) {
+    raster_dynamic_values_masked(cb,raster,7u);
 }
 
 void raster_dynamic(VkCommandBuffer cb, bool slack) {

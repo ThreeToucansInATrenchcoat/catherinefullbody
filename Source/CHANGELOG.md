@@ -1,5 +1,91 @@
 # Changelog
 
+## 1.1.2
+
+## Mouse and keyboard
+
+- Added phone mouse controls for messages, replies, send confirmations, awards and movie options.
+- Fixed reply hitboxes selecting the wrong answer or missing the last option.
+- Improved phone scrolling and added button hover highlights and sounds.
+- Added direct mouse selection for active Config choices, including vibration, camera axes, subtitles and voice language.
+- Added **Camera** below Movement, cycling between Mouse, Arrow Keys and Numpad 4/8/6/2.
+- Key camera modes use full-stick input and snap-back. Mouse camera movement is disabled while menu hover and clicks remain available.
+- Arrow movement reserves those keys and resets an active arrow-camera selection to Mouse.
+- Fixed bar mouse-camera ownership and walking camera follow.
+
+**Scott note:** Scott can now operate his phone with a mouse. We're hoping this eventually extends to his actual phone, but the cable keeps getting caught in his pocket.
+
+## Audio, voices and prompts
+
+- Enabled voice-language switching during gameplay.
+- Fixed switching languages restarting music or leaving dialogue silent.
+- Preserved the saved Catherine voice when switching back to Japanese.
+- Fixed Ideal Voice selections being ignored, including Aoi Yuki, and ensured selections survive saving and loading.
+- Fixed voice sample playback.
+- Added correct keyboard and controller prompts to the bathroom and Ideal Voice screens, including the Sample Voice action.
+- Added mouse selection to the Ideal Voice confirmation.
+- Added the selected Catherine voice to the title bar when using Japanese audio.
+
+**Scott note:** Scott went to the bathroom to hear voices and complained when nothing happened. For once, this was a software problem.
+
+## Menus and presentation
+
+- Restored original Config wording instead of applying extra translations over existing interface text.
+- Made added translations follow the original interface's language conventions.
+- Added a matching heart-and-brush Text Language heading and compacted Japanese-only layouts.
+- Shortened Config selection backgrounds and centred their text.
+- Added custom brush-lettered AUDIO artwork for Japanese, Chinese and Korean.
+- Added an INI option to skip startup logos and opening videos, going straight to the Press Any Button screen.
+
+To enable logo skipping, close the game and open your `catherine-settings.ini`. Under its existing `[Catherine]` section, add or change:
+
+```ini
+[Catherine]
+SkipStartupLogos=1
+```
+
+Save the file and relaunch the game. Set `SkipStartupLogos=0` to restore the normal startup sequence. If the settings file does not exist yet, launch the game once to create it.
+
+**Scott note:** Scott spent several hours explaining that the word "Audio" needed to look more like the word "Audio." Unfortunately, he was right.
+
+## Animation fixes
+
+- Fixed Rin's and Katherine's animations.
+- Fixed remaining sheep climb-to-idle snapping, including giant, hammer and axe sheep.
+- Fixed boss-door scenery incorrectly moving with Vincent's head while preserving his face and head corrections.
+
+**Scott note:** The doors no longer follow Vincent's head. Scott briefly considered calling it head tracking and putting it on the feature list.
+
+## 1.1.1
+
+## Gameplay and controls
+
+- Fixed the Rapunzel prince snapping forward and back when landing after climbing or dropping between blocks.
+- Fixed the missing hover indicators and mouse interaction on Rapunzel's alternating Title/Quit card.
+- Updated Rapunzel's menu, cabinet instructions and flashing start prompt to match the active controls.
+- Fixed drink-selection prompts in the bar and regional phone prompts to match the active keyboard or controller.
+- Improved keyboard and controller prompt rendering at high resolutions.
+- Removed overlapping original button artwork from question-and-answer prompts.
+- Fixed missing Catherine voice lines caused by incorrect voice-resource configuration in Japanese and Asian versions.
+
+**Scott note:** Scott couldn't operate an imaginary arcade machine without technical support.
+
+## Performance and stability
+
+- Removed GPU skinning and disabled the extra renderer recording thread for stability. Character processing now uses the CPU.
+- Reduced CPU rendering overhead. In our comparisons, these optimisations made the build faster than the older build with GPU skinning enabled.
+- Expanded error logs with the current location, stage/floor and graphics settings.
+
+**Scott note:** Scott bought a 5090, then gave its homework to the CPU. Somehow, the CPU finished first.
+
+## Display tools
+
+- Added an optional FPS counter with four corner positions, saved between launches.
+- Added FPS counter size, colour and font customisation through the INI.
+- Added F12 screenshots saved as clean PNGs in the screenshots folder, without the FPS counter.
+
+**Scott note:** Scott can now measure his bad decisions in frames per second.
+
 ## 1.1.0 (pre-release)
 
 Changes since 1.0.1d-BETA3, combining the recent Windows test build and the latest local fixes.

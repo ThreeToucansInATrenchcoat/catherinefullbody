@@ -42,9 +42,29 @@ static void check_persisted(const HostSettings& s) {
 int main(int argc, char** argv) {
     assert(argc == 2);
     const std::string mode = argv[1];
+    if(mode=="camera-save"){
+        auto start=host_settings();assert(start.camera_preset==0);
+        begin_bindings_settings();auto draft=bindings_settings();draft.camera_preset=2;draft.player2.camera_preset=1;
+        assert(store_bindings_draft(draft)&&bindings_settings_dirty());
+        assert(host_settings().camera_preset==0);discard_bindings_settings();assert(!bindings_settings_dirty());
+        begin_bindings_settings();assert(store_bindings_draft(draft));assert(save_bindings_settings());
+        assert(host_settings().camera_preset==2&&host_settings().player2.camera_preset==0);
+        discard_bindings_settings();begin_bindings_settings(1);draft=bindings_settings();draft.player2.camera_preset=1;
+        assert(store_bindings_draft(draft)&&save_bindings_settings());return 0;
+    }
+    if(mode=="camera-load"){
+        const auto loaded=host_settings();assert(loaded.camera_preset==2&&loaded.player2.camera_preset==1);return 0;
+    }
     if(mode=="japanese-profile")fixture_romfs_size=12277427360ull;
     if(mode.rfind("asian-profile-",0)==0)fixture_romfs_size=12973168572ull;
     auto s = host_settings();
+    if(mode.rfind("skip-startup-",0)==0){
+        const bool expected=mode.back()=='1';
+        assert(bool(catherine_skip_startup_logos())==expected);
+        auto edited=s;edited.fps=120;assert(store_host_settings(edited));
+        assert(bool(catherine_skip_startup_logos())==expected);
+        return 0;
+    }
     if(mode=="fps-default"||mode=="fps-invalid"||mode=="fps-custom"){
         const bool custom=mode=="fps-custom";
         assert(s.fps_counter==(custom?4:0));

@@ -376,7 +376,10 @@ void f_700028ff40(Cpu *c) {
     FN_ENTER(0x700028ff40ull);
     dev_title_owned = 1;
     dev_title_retiring = 0;
+    // Skip the startup logos, then enter the normal Press Any Button title screen.
+    // Returning from a movie retains its separate direct-menu continuation.
     const int return_from_movie=dev_return_to_piano;
+    const int skip_startup_logos=catherine_skip_startup_logos();
     dev_return_to_piano=0;
     Flags F = {0};
     uint64_t x0 = c->x[0], x1 = c->x[1], x2 = c->x[2], x8 = c->x[8], x30 = c->x[30], sp_ = c->sp;
@@ -434,7 +437,7 @@ L_700028fff8:;
     { uint64_t ea = c->x[27] + 0x0ull; uint64_t v = LD32(ea); x8 = (uint64_t)(v); }
     c->x[9] = (uint32_t)((uint32_t)x8 | 0x4ull);
     (void)(fsub32(&F, (uint32_t)c->x[9], 0x7ull));
-    if (return_from_movie) {
+    if (return_from_movie || skip_startup_logos) {
         c->x[22]=0;
         goto L_7000290454;
     }
@@ -827,7 +830,7 @@ L_700029053c:;
     { uint64_t ea = c->x[19] + 0x130ull; ST64(ea, x0); }
     { uint64_t ea = c->x[26] + 0x0ull; uint64_t v = (uint64_t)(int64_t)(int16_t)LD16(ea); x8 = (uint32_t)(v); }
     (void)(fadd32(&F, (uint32_t)x8, 0x1ull));
-    if (fc_add32(&F, CC_EQ) && !return_from_movie) { goto L_70002905cc; }
+    if ((skip_startup_logos || fc_add32(&F, CC_EQ)) && !return_from_movie) { goto L_70002905cc; }
     { uint64_t ea = c->x[19] + 0x2f0ull; uint64_t v = LD64(ea); x0 = (uint64_t)(v); }
     x1 = (uint32_t)(0u | 0u);
     x2 = (uint32_t)(0u | 0u);

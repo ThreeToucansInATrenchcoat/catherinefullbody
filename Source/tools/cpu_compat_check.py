@@ -6,9 +6,11 @@ symbol, rather than treating their presence as an unconditional requirement.
 from pathlib import Path
 import argparse,bisect,collections,hashlib,json,re
 import capstone,pefile
+from asset_decoder_isa import guarded_asset_kernel
 from capstone.x86_const import X86_GRP_AVX2,X86_GRP_AVX512,X86_GRP_F16C,X86_GRP_FMA,X86_GRP_FMA4,X86_GRP_XOP
 
-p=argparse.ArgumentParser();p.add_argument('exe',type=Path);p.add_argument('--report',type=Path,required=True);p.add_argument('--allow-avx',action='store_true');p.add_argument('--allow-dispatched-avx2',action='store_true',help='allow AVX2 only in the dedicated runtime-dispatched kernel object');p.add_argument('--allow-dispatched-fma',action='store_true',help='allow FMA only in the CPU/OS-guarded skin/morph kernel functions');a=p.parse_args()
+p=argparse.ArgumentParser();p.add_argument('exe',type=Path);p.add_argument('--report',type=Path,required=True);p.add_argument('--allow-avx',action='store_true');p.add_argument('--allow-dispatched-avx2',action='store_true',help='allow AVX2 only in the dedicated runtime-dispatched kernel object');p.add_argument('--allow-dispatched-fma',action='store_true',help='allow FMA only in the CPU/OS-guarded skin/morph kernel functions');p.add_argument("--allow-dispatched-assets",action="store_true",help="allow only the pinned libdeflate CPUID-dispatched kernels");a=p.parse_args()
+if a.allow_dispatched_assets and not a.allow_avx:p.error('--allow-dispatched-assets requires --allow-avx')
 if a.allow_dispatched_avx2 and not a.allow_avx:p.error('--allow-dispatched-avx2 requires --allow-avx')
 if a.allow_dispatched_fma and not a.allow_avx:p.error('--allow-dispatched-fma requires --allow-avx')
 pe=pefile.PE(str(a.exe));symbols={};origins={}
@@ -41,13 +43,13 @@ for section in pe.sections:
  data=section.get_data();base=pe.OPTIONAL_HEADER.ImageBase+section.VirtualAddress
  for address,size,mnemonic,operands in dis.disasm_lite(data,base):
   total+=1;skipped+=mnemonic=='.byte'
-  if not(mnemonic.startswith('v')and mnemonic not in {'verr','verw'})and mnemonic not in extra:continue
-  if mnemonic not in extra and not newer_vector(mnemonic,data[address-base:address-base+size]):continue
+  if not(mnemonic.startswith('v')and mnemonic not in {'verr','verw'})and mnemonic not in extra and 'pclmul'not in mnemonic:continue
+  if mnemonic not in extra and 'pclmul'not in mnemonic and not newer_vector(mnemonic,data[address-base:address-base+size]):continue
   index=bisect.bisect_right(addresses,address)-1
   symbol=symbols[addresses[index]]if index>=0 else hex(address)
   encoded=data[address-base:address-base+size]
   if not mnemonic.startswith(('vfm','vfnm')):non_fma.add(symbol)
-  if mnemonic in extra or mnemonic.startswith(('vfm','vfnm'))or encoded[0]==0x62:forbidden_dispatch.add(symbol)
+  if mnemonic in extra or 'pclmul'in mnemonic or mnemonic.startswith(('vfm','vfnm'))or encoded[0]==0x62:forbidden_dispatch.add(symbol)
   elif mnemonic.startswith('v'):
    instruction=next(details.disasm(encoded,0,count=1))
    if {X86_GRP_AVX512,X86_GRP_F16C,X86_GRP_FMA,X86_GRP_FMA4,X86_GRP_XOP}.intersection(instruction.groups):forbidden_dispatch.add(symbol)
@@ -58,6 +60,10 @@ dispatched=[]
 if a.allow_dispatched_avx2:
  dispatched=[name for name in project if name not in forbidden_dispatch and functions[name]['origin'].lower().endswith('265-cpu_avx2.obj')]
  project=[name for name in project if name not in dispatched]
+assets=[]
+if a.allow_dispatched_assets:
+ assets=[name for name in project if guarded_asset_kernel(name,functions[name]['instructions'],functions[name]['origin'])]
+ project=[name for name in project if name not in assets]
 fma=[]
 if a.allow_dispatched_fma:
  stems=('?run_cpu_morph_fast@','?skin_dot@','?run_cpu_skin@','?$run_cpu_skin_fused_original@','?$run_cpu_skin_fused_repeated@','?$run_cpu_skin_fused@','?$run_cpu_skin_compact_preserved@')
@@ -65,7 +71,7 @@ if a.allow_dispatched_fma:
       functions[name]['origin'].lower().endswith('210-written-candidate.obj') and
       '@replay@nvn@nx@@'in name and any(stem in name for stem in stems)]
  project=[name for name in project if name not in fma]
-report=dict(passed=not project,dispatched_avx2_functions=dispatched,dispatched_fma_functions=fma,cpu_baseline='x86-64-v2 + AVX'if a.allow_avx else 'x86-64-v2',exe=str(a.exe.resolve()),exe_sha256=hashlib.sha256(a.exe.read_bytes()).hexdigest(),decoded_instructions=total,skipped_bytes=skipped,functions=functions,project_functions_with_newer_instructions=project)
+report=dict(passed=not project,dispatched_avx2_functions=dispatched,dispatched_asset_decoder_functions=assets,dispatched_fma_functions=fma,cpu_baseline='x86-64-v2 + AVX'if a.allow_avx else 'x86-64-v2',exe=str(a.exe.resolve()),exe_sha256=hashlib.sha256(a.exe.read_bytes()).hexdigest(),decoded_instructions=total,skipped_bytes=skipped,functions=functions,project_functions_with_newer_instructions=project)
 a.report.parent.mkdir(parents=True,exist_ok=True);a.report.write_text(json.dumps(report,indent=2))
 print(json.dumps(dict(decoded=total,runtime_dispatch_functions=len(found)-len(project),project_functions=project,report=str(a.report))),flush=True)
 raise SystemExit(bool(project))

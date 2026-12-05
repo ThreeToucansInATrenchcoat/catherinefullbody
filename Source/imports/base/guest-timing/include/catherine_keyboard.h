@@ -12,6 +12,15 @@ inline constexpr std::array<uint16_t, kKeyboardBindings> kDefaultKeyboard = {
 inline constexpr bool keyboard_binding_editable(unsigned index) {
     return index < 12 || index == 20 || index == 21 || index == 26;
 }
+inline constexpr bool valid_camera_preset(int camera,int movement=0) { return camera>=0&&camera<=2&&!(camera==1&&movement==2); }
+inline constexpr std::array<uint16_t,4> camera_keys(int camera) {
+    return camera==1?std::array<uint16_t,4>{37,38,39,40}:camera==2?std::array<uint16_t,4>{100,104,102,98}:std::array<uint16_t,4>{};
+}
+inline bool camera_key(int camera,unsigned key) {
+    if(!camera)return false;
+    for(auto reserved:camera_keys(camera))if(reserved==key)return true;
+    return false;
+}
 inline constexpr bool valid_movement_preset(int preset) { return preset >= 0 && preset <= 2; }
 inline constexpr std::array<uint16_t,4> movement_keys(int preset) {
     return preset == 1 ? std::array<uint16_t,4>{'S','E','F','D'} :
@@ -32,24 +41,24 @@ inline std::array<uint16_t,kKeyboardBindings> default_keyboard(int preset=0) {
     if(preset==1){keys[7]='R';keys[8]='W';}
     return keys;
 }
-inline bool valid_keyboard(const std::array<uint16_t,kKeyboardBindings>& keys,int preset=0) {
-    if(!valid_movement_preset(preset))return false;
+inline bool valid_keyboard(const std::array<uint16_t,kKeyboardBindings>& keys,int preset=0,int camera=0) {
+    if(!valid_camera_preset(camera,preset)||!valid_movement_preset(preset))return false;
     const auto movement=movement_keys(preset);
     for(unsigned i=0;i<4;++i)if(keys[12+i]!=movement[i])return false;
     for (unsigned i=0;i<keys.size();++i) {
         if(!keyboard_binding_editable(i))continue;
-        if (!keys[i] || keys[i]>kWheelDown || movement_key(preset,keys[i])) return false;
+        if (!keys[i] || keys[i]>kWheelDown || (movement_key(preset,keys[i])||camera_key(camera,keys[i]))) return false;
         for (unsigned j=0;j<i;++j)
             if(keyboard_binding_editable(j)&&keys[j]==keys[i])return false;
     }
     return true;
 }
-inline bool rebind_keyboard(std::array<uint16_t,kKeyboardBindings>& keys,unsigned index,unsigned key,int preset) {
-    if(!keyboard_binding_editable(index)||!key||key>kWheelDown||movement_key(preset,key))return false;
+inline bool rebind_keyboard(std::array<uint16_t,kKeyboardBindings>& keys,unsigned index,unsigned key,int preset,int camera=0) {
+    if(!keyboard_binding_editable(index)||!key||key>kWheelDown||(movement_key(preset,key)||camera_key(camera,key)))return false;
     auto next=keys;const auto old=next[index];
     for(unsigned i=0;i<next.size();++i)if(keyboard_binding_editable(i)&&next[i]==key)next[i]=old;
     next[index]=uint16_t(key);
-    if(!valid_keyboard(next,preset))return false;
+    if(!valid_keyboard(next,preset,camera))return false;
     keys=next;return true;
 }
 inline bool change_movement_preset(std::array<uint16_t,kKeyboardBindings>& keys,int old_preset,int next_preset) {
@@ -78,6 +87,22 @@ inline bool change_movement_preset(std::array<uint16_t,kKeyboardBindings>& keys,
         next[i]=uint16_t(preferred);remap[i]=false;
     }
     if(!valid_keyboard(next,next_preset))return false;
+    keys=next;return true;
+}
+inline bool change_camera_preset(std::array<uint16_t,kKeyboardBindings>& keys,int movement,int camera) {
+    if(!valid_camera_preset(camera,movement))return false;
+    auto next=keys;
+    for(unsigned i=0;i<next.size();++i)if(keyboard_binding_editable(i)&&camera_key(camera,next[i])) {
+        unsigned key;
+        for(key='A';key<='Z';++key) {
+            if(movement_key(movement,key)||camera_key(camera,key))continue;
+            bool used=false;for(unsigned j=0;j<next.size();++j)if(j!=i&&keyboard_binding_editable(j)&&next[j]==key)used=true;
+            if(!used)break;
+        }
+        if(key>'Z')return false;
+        next[i]=uint16_t(key);
+    }
+    if(!valid_keyboard(next,movement,camera))return false;
     keys=next;return true;
 }
 inline const char* keyboard_key_name(unsigned key) {

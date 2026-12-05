@@ -1,4 +1,4 @@
-"""Run the real queued-animation branch across puzzle sheep and Vincent clone block handoffs."""
+"""Check actual queued-animation timing for block climbers, followers and unrelated rigs."""
 from pathlib import Path
 import argparse,json,subprocess
 
@@ -36,23 +36,28 @@ static void check(unsigned kind,unsigned variant,unsigned resource,unsigned moti
  float actual;memcpy(&actual,model+0x670,4);assert(actual==expected_delay);assert(model[0x684]==(pending&&!expected));
 }
 int main(void){
- for(unsigned index=0;index<4;++index){
-  unsigned kind=index==3?13:index==2?28:21+index;
-  high=1;tick=legacy=0;
-  check(kind,0,1,0,1,1,1,0); // Next render consumes the block-to-idle handoff.
-  check(kind,0,1,0,1,0,0,1); // No pending request.
-  check(kind,0,1,0,2,1,0,2); // Longer authored waits keep their clock.
-  check(kind,0,1,2,1,1,0,1); // Other clips keep their clock.
-  check(kind,0,1,10,1,1,0,1); // Hanging transitions retain their authored delay.
-  check(kind,1,1,0,1,1,0,1);check(kind,0,2,0,1,1,0,1);
-  tick=1;check(kind,0,1,0,1,1,1,0);check(kind,0,1,0,2,1,0,1);
-  tick=0;high=0;check(kind,0,1,0,1,1,1,0);
-  high=1;legacy=1;check(kind,0,1,0,1,1,1,0);
+ unsigned count=0;
+ for(unsigned kind=0;kind<32;++kind)for(unsigned variant=0;variant<=31;++variant)
+ for(unsigned resource=1;resource<=2;++resource)for(unsigned motion=0;motion<=2;++motion)
+ for(unsigned delay=1;delay<=2;++delay)for(int mode=0;mode<4;++mode){
+  high=mode!=2;tick=mode==1;legacy=mode==3;
+  int actor=(((kind==13||kind==21||kind==22||kind==23||kind==24||kind==25||kind==28)&&variant==0)||((kind==4||kind==20)&&variant==10));
+  int advance=mode!=0||(actor&&resource==1&&motion==0&&delay==1);
+  check(kind,variant,resource,motion,(float)delay,1,advance&&delay==1,(float)(delay-(advance?1:0)));++count;
  }
  high=1;tick=legacy=0;
- for(unsigned kind=0;kind<30;++kind)if(kind!=13&&kind!=21&&kind!=22&&kind!=28)check(kind,0,1,0,1,1,0,1);
- puts("70 actual-source prince/sheep/clone handoff and animation-delay cases passed.");
+ check(4,10,1,0,1,0,0,1);check(20,10,1,0,1,0,0,1);count+=2;
+ // Hanging and attack clips must retain their native delays, including giants.
+ const unsigned kinds[]={13,21,22,23,24,25,28,4,20};
+ const unsigned clips[]={9,10,19,20,51,75,76,77};
+ for(unsigned k=0;k<9;++k){
+  unsigned variant=kinds[k]==4||kinds[k]==20?10:0;
+  for(unsigned j=0;j<sizeof(clips)/sizeof(clips[0]);++j){check(kinds[k],variant,1,clips[j],1,1,0,1);++count;}
+  check(kinds[k],variant,1,0,0,1,1,0);++count;
+ }
+ printf("%u actual-source animation handoff cases passed.\n",count);
 }
+
 '''
 out=ROOT/'Build/sheep-handoff-test';out.mkdir(exist_ok=True)
 fixture=out/'handoff.c';fixture.write_text(code,encoding='utf-8')

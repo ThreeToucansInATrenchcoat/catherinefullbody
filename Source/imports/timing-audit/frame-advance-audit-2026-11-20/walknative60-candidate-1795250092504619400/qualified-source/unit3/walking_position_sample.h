@@ -106,3 +106,25 @@ static void catherine_walking_model_published(CatherineWalkingSample *sample) {
     }
     history->model_valid=1;
 }
+
+/* The bar camera follows the same presented position as Vincent's walking
+   model. Keep its target separate from authoritative collision coordinates. */
+int catherine_bar_walk_camera_position(uint64_t actor,uint32_t output[3]) {
+    if(!output || !catherine_high_refresh_active() || (LD8(0x7000d06360ull)&1u))return 0;
+    const uint64_t cell=LD64(0x7000cca2c8ull),root=cell?LD64(cell):0;
+    if(!root || actor!=root+0x80ull || !catherine_walking_owner(actor+0x10ull,0x70000b7d40ull))return 0;
+    const uint32_t epoch=(uint32_t)(catherine_announcement_frame_clock()>>32);
+    for(unsigned i=0;i<4;i++) {
+        const CatherineWalkingHistory *history=&catherine_walking_histories[i];
+        if(!history->valid || !history->model_valid || history->owner!=actor+0x10ull || history->epoch!=epoch)continue;
+        if(history->root_class!=LD64(actor) || history->child_class!=LD64(actor+0x10ull) ||
+           history->wrapper!=LD64(actor+0x20ull) || !history->wrapper ||
+           history->wrapper_class!=LD64(history->wrapper) || !history->model)return 0;
+        for(unsigned j=0;j<3;j++) {
+            uint32_t value=history->last_model_position[j];float f;memcpy(&f,&value,4);
+            if(!isfinite(f) || LD32(history->model+0x5d0+4*j)!=value)return 0;
+        }
+        memcpy(output,history->last_model_position,3*sizeof *output);return 1;
+    }
+    return 0;
+}

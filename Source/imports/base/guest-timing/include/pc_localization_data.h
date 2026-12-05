@@ -174,12 +174,8 @@ static const CatherinePcTranslation catherine_pc_translations[] = {
     {"Bottom Left", {"En bas \u00e0 gauche", "Unten links", "In basso a sinistra", "Abajo a la izquierda", "\u5de6\u4e0b", "\u5de6\u4e0b", "\uc67c\ucabd \uc544\ub798"}},
     {"Bottom Right", {"En bas \u00e0 droite", "Unten rechts", "In basso a destra", "Abajo a la derecha", "\u53f3\u4e0b", "\u53f3\u4e0b", "\uc624\ub978\ucabd \uc544\ub798"}},
     {"Shows the frame-rate counter in the selected screen corner.", {"Affiche les FPS dans le coin choisi.", "Zeigt die FPS in der ausgew\u00e4hlten Bildschirmecke.", "Mostra gli FPS nell\u2019angolo selezionato.", "Muestra los FPS en la esquina seleccionada.", "\u9078\u629e\u3057\u305f\u753b\u9762\u306e\u9685\u306bFPS\u3092\u8868\u793a\u3057\u307e\u3059\u3002", "\u5728\u9078\u53d6\u7684\u87a2\u5e55\u89d2\u843d\u986f\u793a FPS\u3002", "\uc120\ud0dd\ud55c \ud654\uba74 \ubaa8\uc11c\ub9ac\uc5d0 FPS\ub97c \ud45c\uc2dc\ud569\ub2c8\ub2e4."}},
-};
-struct CatherineJapaneseRawCaption { const char16_t *source, *translated; };
-static const CatherineJapaneseRawCaption catherine_japanese_raw_captions[] = {
-    {u"Confirm", u"\u78ba\u5b9a"},
-    {u"Return", u"\u623b\u308b"},
-    {u"Default Settings", u"\u521d\u671f\u8a2d\u5b9a\u306b\u623b\u3059"},
-    {u"On", u"\u30aa\u30f3"},
-    {u"Off", u"\u30aa\u30d5"},
+    {"Camera", {"Cam\u00e9ra", "Kamera", "Telecamera", "C\u00e1mara", "\u30ab\u30e1\u30e9", "\u93e1\u982d", "\uce74\uba54\ub77c"}},
+    {"Mouse", {"Souris", "Maus", "Mouse", "Rat\u00f3n", "\u30de\u30a6\u30b9", "\u6ed1\u9f20", "\ub9c8\uc6b0\uc2a4"}},
+    {"Numpad", {"Pav\u00e9 num.", "Nummernblock", "Tast. num.", "Tecl. num.", "\u30c6\u30f3\u30ad\u30fc", "\u6578\u5b57\u9375\u76e4", "\uc22b\uc790 \ud0a4\ud328\ub4dc"}},
+    {"Mouse holds the camera. Keys use snap-back. Numpad: 4, 8, 6, 2.", {"Souris : cam\u00e9ra fixe. Touches : retour auto. Pav\u00e9 : 4, 8, 6, 2.", "Maus h\u00e4lt die Kamera. Tasten mit R\u00fcckstellung. Num: 4, 8, 6, 2.", "Mouse: camera fissa. Tasti: ritorno auto. Num: 4, 8, 6, 2.", "Rat\u00f3n: c\u00e1mara fija. Teclas: retorno auto. Num: 4, 8, 6, 2.", "\u30de\u30a6\u30b9\u306f\u8996\u70b9\u3092\u7dad\u6301\u3002\u30ad\u30fc\u306f\u81ea\u52d5\u5fa9\u5e30\u3002\u30c6\u30f3\u30ad\u30fc\uff1a4\u30018\u30016\u30012\u3002", "\u6ed1\u9f20\u4fdd\u6301\u8996\u89d2\uff1b\u6309\u9375\u653e\u958b\u5f8c\u81ea\u52d5\u56de\u6b63\u3002\u6578\u5b57\u9375\u76e4\uff1a4\u30018\u30016\u30012\u3002", "\ub9c8\uc6b0\uc2a4\ub294 \uc2dc\uc810 \uc720\uc9c0. \ud0a4\ub294 \uc790\ub3d9 \ubcf5\uadc0. \uc22b\uc790 \ud0a4: 4, 8, 6, 2."}},
 };

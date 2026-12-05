@@ -20,20 +20,26 @@ static volatile uint64_t catherine_pc_question_mouse_owner;
  * Relinquish its cursor ownership once, on dismissal. */
 static inline void catherine_pc_question_cursor(unsigned type, unsigned phase) {
     static CatherineMenuPointer pointer;
-    if (type != 0x3a && type != 0x19 && !pointer.active) return;
-    const int visible = (type == 0x3a || type == 0x19) && phase == 4;
+    if (type != 0x3a && type != 0x19 && type != 0x18 && !pointer.active) return;
+    // Ideal Voice (0x18) uses the shared Yes/No input handler too. Its
+    // modal must own the cursor so the bar's mouse-look capture yields.
+    const int visible = (type == 0x3a || type == 0x19 || type == 0x18) && phase == 4;
     catherine_menu_pointer_show(&pointer, 4, visible);
 }
 
 /* Use the same authored choice count as the native Up/Down handler. This
  * includes New Game and other Yes/No questions, not just Config questions.
- * One-button notices and questions with other layouts remain untouched. */
+ * The phone's Safety-awards notice (0x59) also has a clickable OK button. */
 static inline int catherine_pc_question_mouse_eligible(unsigned type) {
-    return type == 0x19 || (int16_t)LD16(0x70007a1210ull + (uint64_t)type * 0x14ull + 4) == 2;
+    return type == 0x59 || type == 0x19 || (int16_t)LD16(0x70007a1210ull + (uint64_t)type * 0x14ull + 4) == 2;
 }
 
 /* Call when an eligible question opens, before its opening animation.
  * The click which opened it belongs to the previous screen. */
+static inline unsigned catherine_pc_question_mouse_count(unsigned type) {
+    return type==0x59 ? 1u : type==0x19 ? 3u : 2u;
+}
+
 static inline void catherine_pc_question_mouse_begin(void) {
     catherine_pc_question_mouse.move_serial = (unsigned)catherine_pc_mouse(2);
     catherine_pc_question_mouse.click_serial = (unsigned)catherine_pc_mouse(3);
@@ -61,7 +67,7 @@ static inline int catherine_pc_question_mouse_row(uint64_t dialog, int x, int y)
     const float left = wide ? 428.f : 565.f, width = wide ? 430.f : 156.f;
     /* A selected brush extends beyond its label's half-pitch band. Hit the
      * actual native sprite before considering an adjacent inactive label. */
-    const unsigned selected=LD32(dialog+0xec), count=type==0x19 ? 3u : 2u;
+    const unsigned selected=LD32(dialog+0xec), count=catherine_pc_question_mouse_count(type);
     if (selected<count && LD32(dialog+0xf8+selected*4)) {
         static const float narrow_shape[][2]={
             {155,-1},{149,28},{29,37},{1,30},{0,6},{5,2}
@@ -91,7 +97,7 @@ static inline int catherine_pc_question_mouse_row(uint64_t dialog, int x, int y)
     if (x < left * 1.5f || x > (left + width) * 1.5f) return -1;
     const float first = (191.f + base + 19.f) * 1.5f;
     const float pitch = 23.f * 1.5f;
-    for (int row = 0; row < (type == 0x19 ? 3 : 2); ++row) {
+    for (int row = 0; row < (int)catherine_pc_question_mouse_count(type); ++row) {
         const float centre = first + row * pitch;
         if (y >= centre - pitch * .5f && y < centre + pitch * .5f) return row;
     }
@@ -100,7 +106,7 @@ static inline int catherine_pc_question_mouse_row(uint64_t dialog, int x, int y)
 
 static inline void catherine_pc_question_mouse_select(Cpu *c, uint64_t dialog, unsigned row) {
     const unsigned old = LD32(dialog + 0xec);
-    const unsigned count = LD32(dialog + 0xc) == 0x19 ? 3 : 2;
+    const unsigned count = catherine_pc_question_mouse_count(LD32(dialog + 0xc));
     if (old == row || old >= count || row >= count) return;
 
     /* Mirror the native Up/Down branch, including its brush fade and cursor
@@ -160,7 +166,7 @@ static inline uint32_t catherine_pc_question_mouse_input(Cpu *c, uint64_t dialog
             if (LD32(dialog + 0xe8) >= 15 && !LD32(dialog + 0xf0)) pressed |= 0x4000u;
             return pressed;
         }
-        catherine_pc_question_mouse_select(c, dialog, 1);
+        catherine_pc_question_mouse_select(c, dialog, catherine_pc_question_mouse_count(LD32(dialog + 0xc))-1);
         if (LD32(dialog + 0xe8) >= 15 && !LD32(dialog + 0xf0)) pressed |= confirm;
         return pressed;
     }

@@ -54,4 +54,18 @@ inline std::wstring label(Area area) {
  default:break;
  }return text;
 }
+template<class Reader> std::wstring voice_label(Reader& read,bool japanese_only=false) {
+ Probe<Reader> p{read};
+ const auto holder=p.pointer(0x7000cc9f60ull);if(!address(holder))return {};
+ const auto config=p.pointer(holder);if(!address(config))return {};
+ uint8_t japanese=0;if(!p.value(config+0x301,japanese)||(!japanese_only&&!japanese))return {};
+ const unsigned voice=p.number(config+0xc914);
+ // Native Ideal Voice order, including the three additional Switch voices.
+ static constexpr const wchar_t* names[]={L"Miyuki Sawashiro",L"Mamiko Noto",L"Kana Asumi",L"Rina Sato",
+  L"Nana Mizuki",L"Megumi Toyoguchi",L"Haruka Tomatsu",L"Ami Koshimizu",L"Yui Horie",L"Aoi Yuki",
+  L"Rie Kugimiya",L"Kana Hanazawa",L"Ayana Taketatsu",L"Marina Inoue"};
+ if(voice>=14||!p.stable())return {};
+ uint8_t current=0;if(!p.value(config+0x301,current)||current!=japanese||p.number(config+0xc914)!=voice||!p.valid)return {};
+ return std::wstring(L" [")+names[voice]+L"]";
+}
 }

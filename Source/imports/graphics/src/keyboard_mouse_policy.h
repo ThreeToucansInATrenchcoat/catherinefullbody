@@ -15,7 +15,7 @@ struct MouseLookFilter {
     }
     static int axis(double v){return int(std::clamp(v*(0.35/900.),-1.,1.)*kStickMax);}
 };
-template<class Held> inline void keyboard_mouse_pad(PadState& p,const std::array<uint16_t,catherine::kKeyboardBindings>& keys,Held held,int mouse_x,int mouse_y){
+template<class Held> inline void keyboard_mouse_pad(PadState& p,const std::array<uint16_t,catherine::kKeyboardBindings>& keys,Held held,int mouse_x,int mouse_y,int camera=0){
     for(unsigned i=0;i<16;++i)if(held(keys[i]))p.buttons|=uint64_t{1}<<i;
     if(held(keys[20])||held(keys[26]))p.buttons|=kA;
     if(held(keys[21]))p.buttons|=kB;
@@ -23,8 +23,12 @@ template<class Held> inline void keyboard_mouse_pad(PadState& p,const std::array
     const auto direction=[&](unsigned i){return (p.buttons&(kLeft<<i))!=0;};
     p.lx=(int(direction(2))-int(direction(0)))*kStickMax;
     p.ly=(int(direction(1))-int(direction(3)))*kStickMax;
-    // Keyboard camera-direction bindings are retired; mouse controls look.
-    p.rx=mouse_x;p.ry=mouse_y;
+    if(!camera){p.rx=mouse_x;p.ry=mouse_y;}
+    else {
+        const auto look=catherine::camera_keys(camera);
+        p.rx=(int(held(look[2]))-int(held(look[0])))*kStickMax;
+        p.ry=(int(held(look[1]))-int(held(look[3])))*kStickMax;
+    }
 }
 inline void swap_controller_sticks(PadState& p,bool swap) {
     if(swap){std::swap(p.lx,p.rx);std::swap(p.ly,p.ry);}

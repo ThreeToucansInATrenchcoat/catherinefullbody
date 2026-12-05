@@ -31,6 +31,14 @@ def main():
     protected = {name: (BUILD / name).read_bytes() for name in ("save.dat", "catherine-settings.ini")
                  if (BUILD / name).is_file()}
     try:
+        INI.write_text("[Catherine]\n")
+        check("camera-save");check("camera-load")
+        assert load()["Catherine"].getint("CameraPreset")==2
+        assert load()["Catherine"].getint("P2CameraPreset")==1
+        for value,expected in [(None,False),("true",True),("FALSE",False),("1",True),("0",False),("bad",False),("2",False)]:
+            INI.write_text("[Catherine]\n"+("SkipStartupLogos="+value+"\n" if value is not None else ""))
+            check("skip-startup-"+str(int(expected)))
+            assert load()["Catherine"].getboolean("SkipStartupLogos")==expected
         for mode,text in [
             ("fps-default","[Catherine]\n"),
             ("fps-invalid","[Catherine]\n[FPSCounter]\nPosition=9\nSize=-1\nColor=oops\nFont=\n"),

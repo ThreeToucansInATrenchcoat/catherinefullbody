@@ -35,7 +35,7 @@ class MenuNavigationFilter {
     bool was_active=false,swapped=false;
 public:
     template<class Controllers> MenuInputSample sample(bool enabled,nx::plat::PadState keyboard,
-            const Controllers& controllers,uint64_t bindings,bool swap_sticks) {
+            const Controllers& controllers,uint64_t bindings,bool swap_sticks,bool keep_keyboard_look=false) {
         using namespace nx::plat;
         if(!enabled){devices.clear();active.clear();was_active=false;return {};}
         if(!was_active || mapping!=bindings || swapped!=swap_sticks){devices.clear();active.clear();}
@@ -84,6 +84,10 @@ public:
             result.combined.ly=(int(bool(bits&kUp))-int(bool(bits&kDown)))*kStickMax;
             result.combined.rx=result.combined.ry=0;
         }
+        // Gameplay cameras can share native menu/input scopes (bar, landing, booth).
+        // Preserve owned keyboard camera axes while no menu cursor is visible.
+        // Controller-only overlay/navigation samples remain unchanged.
+        if(keep_keyboard_look){result.combined.rx=keyboard.rx;result.combined.ry=keyboard.ry;}
         return result;
     }
 };

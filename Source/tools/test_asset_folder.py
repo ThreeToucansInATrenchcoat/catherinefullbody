@@ -28,7 +28,13 @@ def compile_reader():
     command = unit["command"][:unit["command"].index("-c")]
     if manifest.get("native_release"):
         command += ["-flto=thin", "-fuse-ld=lld"]
-    objects = [u["object"] for u in manifest["units"] if "/third_party/miniz/" in u["source"]]
+    objects = []
+    for decoder in (u for u in manifest["units"] if "/third_party/miniz/" in u["source"] or u.get("native_asset_decoder")):
+        args = list(decoder["command"])
+        obj = OUT / Path(decoder["object"]).name
+        args[args.index("-o") + 1] = str(obj)
+        subprocess.run(args, check=True, cwd=ROOT)
+        objects.append(str(obj))
     subprocess.run(command + ["-DCATHERINE_PAK_TESTING", "-UNDEBUG",
         "-I" + str(ROOT / "Source/imports/base"), str(ROOT / "Source/tests/asset_folder_reader_test.cpp"),
         *objects, "-o", str(NATIVE)], check=True, cwd=ROOT)

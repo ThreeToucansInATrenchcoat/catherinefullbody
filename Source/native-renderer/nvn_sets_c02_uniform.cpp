@@ -22,6 +22,7 @@
 #include "native_pool_publisher.h"
 #include "watched-geometry.h"
 #include "vincent_pose_upload.h"
+#include "head_attachment_geometry.h"
 #include "rigid_late_sample_interpolation.h"
 #include "spike_pose_upload.h"
 #include "campaign_block_pose_upload.h"

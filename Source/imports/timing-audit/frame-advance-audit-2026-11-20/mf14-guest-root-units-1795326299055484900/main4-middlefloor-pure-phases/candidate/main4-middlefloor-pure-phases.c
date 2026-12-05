@@ -9,6 +9,7 @@
 #include "camera_filter_clock.h"
 #include "rocket_camera_sample.h"
 #include "lounge_clone_cleanup.h"
+int catherine_bar_walk_camera_position(uint64_t actor,uint32_t output[3]);
 
 void f_70000001c0(Cpu *c);
 void f_70000272d0(Cpu *c);
@@ -9368,6 +9369,10 @@ void f_70000bae20(Cpu *c) {
 L_70000baeb0:;
     { uint64_t ea = x19 + 64; u128 a = LD32(ea), b = LD32(ea + 4); c->v[9] = a; c->v[10] = b; }
     { uint64_t ea = x19 + 0x48ull; c->v[11] = LD32(ea); }
+    { uint32_t presented[3];
+      if(catherine_bar_walk_camera_position(x19,presented)) {
+          c->v[9]=presented[0];c->v[10]=presented[1];c->v[11]=presented[2];
+      } }
     x30 = 0x70000baebcull; c->x[0] = x0; c->x[30] = x30; f_70000c77b0(c); x0 = c->x[0]; x8 = c->x[8]; x30 = c->x[30];
     x8 = (uint32_t)(0x7aa0ull);
     x20 = (uint64_t)(x0 + x8);

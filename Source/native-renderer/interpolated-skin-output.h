@@ -316,13 +316,16 @@ public:
         kept.clear(); // Release removed snapshots immediately, retain only vector capacity.
         prune_dirty = true;
     }
-    void produced(const uint8_t* p, uint64_t count, uint64_t stride, const uint8_t* cpu_bytes) {
+    void produced(const uint8_t* p, uint64_t count, uint64_t stride, const uint8_t* cpu_bytes, std::vector<uint8_t>* prepared_xyz=nullptr) {
         ++memo_epoch105;
         if (!valid(p, count, stride)) return;
         produced_pages.mark(reinterpret_cast<uintptr_t>(p),count*stride);
         overwrite(p, count * stride);
         Record record{reinterpret_cast<uintptr_t>(p), count, stride, submit, ++serial, true, {}};
-        if (cpu_bytes) capture(record, cpu_bytes);
+        if (cpu_bytes) {
+            if(prepared_xyz && prepared_xyz->size()==count*12)record.xyz=std::move(*prepared_xyz);
+            else capture(record, cpu_bytes);
+        }
         records.push_back(std::move(record));
         shape_changed();
         prune_dirty = true;

@@ -71,21 +71,22 @@ bool valid_bindings(uint64_t bindings) {
 }
 
 bool valid_input_settings(const HostSettings& value) {
-    return valid_bindings(value.bindings) && valid_keyboard(value.keyboard,value.movement_preset) &&
-           valid_bindings(value.player2.bindings) && valid_keyboard(value.player2.keyboard,value.player2.movement_preset);
+    return valid_bindings(value.bindings) && valid_keyboard(value.keyboard,value.movement_preset,value.camera_preset) &&
+           valid_bindings(value.player2.bindings) && valid_keyboard(value.player2.keyboard,value.player2.movement_preset,value.player2.camera_preset);
 }
 
 void copy_input_settings(HostSettings& target,const HostSettings& source) {
     target.bindings=source.bindings;
     target.keyboard=source.keyboard;
     target.movement_preset=source.movement_preset;
+    target.camera_preset=source.camera_preset;
     target.swap_sticks=source.swap_sticks;
     target.player2=source.player2;
 }
 
 bool same_input_settings(const HostSettings& a,const HostSettings& b) {
     return a.bindings==b.bindings && a.keyboard==b.keyboard &&
-           a.movement_preset==b.movement_preset && a.swap_sticks==b.swap_sticks && a.player2==b.player2;
+           a.camera_preset==b.camera_preset && a.movement_preset==b.movement_preset && a.swap_sticks==b.swap_sticks && a.player2==b.player2;
 }
 
 struct DisplayMode {
@@ -279,6 +280,8 @@ void load_profile(const Ini& ini, HostSettings& settings, unsigned player, int v
     auto& profile = input_profile(settings, player);
     const auto preset = parse_integer<int>(legacy("MovementPreset")).value_or(0);
     profile.movement_preset = valid_movement_preset(preset) ? preset : 0;
+    profile.camera_preset = parse_integer<int>(legacy("CameraPreset")).value_or(0);
+    if(!valid_camera_preset(profile.camera_preset,profile.movement_preset))profile.camera_preset=0;
     profile.swap_sticks = boolean(legacy("SwapSticks"), false);
     profile.keyboard = default_keyboard(profile.movement_preset);
 
@@ -317,7 +320,7 @@ void load_profile(const Ini& ini, HostSettings& settings, unsigned player, int v
         }
     }
     set_owned_movement_keys(keys, profile.movement_preset);
-    if (valid_keyboard(keys, profile.movement_preset)) profile.keyboard = keys;
+    if (change_camera_preset(keys,profile.movement_preset,profile.camera_preset)) profile.keyboard = keys;
     if (valid_bindings(pad)) profile.bindings = pad;
 }
 
@@ -450,6 +453,8 @@ bool write_settings(const std::filesystem::path& path, const HostSettings& value
     if (path.empty()) return false;
     std::ostringstream out;
     out << "[Catherine]\nVersion=7\ndevmenu=" << (devmenu ? "true" : "false")
+        << "\n; SkipStartupLogos: true skips startup logos and opening videos to the Press Any Button screen. Restart required."
+        << "\nSkipStartupLogos=" << (boolean(field(read_ini(path),"Catherine","SkipStartupLogos"),false)?"true":"false")
         << "\nFps=" << value.fps << "\nFullscreen=" << int(value.fullscreen)
         << "\n; Fullscreen=true uses borderless by default; enable ExclusiveFullscreen for driver-managed exclusive mode."
         << "\nExclusiveFullscreen=" << int(value.exclusive_fullscreen)
@@ -501,6 +506,7 @@ bool write_settings(const std::filesystem::path& path, const HostSettings& value
         const auto& profile = input_profile(value, player);
         const char* prefix = player ? "P2" : "";
         out << "\n" << prefix << "MovementPreset=" << profile.movement_preset
+            << "\n" << prefix << "CameraPreset=" << profile.camera_preset
             << "\n" << prefix << "SwapSticks=" << int(profile.swap_sticks)
             << "\nP" << player + 1 << "Device=" << value.input_devices[player];
     }
@@ -574,6 +580,7 @@ struct RuntimeSettings {
     HostSettings values = load_settings(initial_ini(path));
     HostSettings active_graphics=values;
     const FpsCounterStyle fps_style=load_fps_style(initial_ini(path));
+    const bool skip_startup_logos=boolean(field(initial_ini(path),"Catherine","SkipStartupLogos"),false);
     std::atomic<int> fps_counter{values.fps_counter};
     std::atomic<uint64_t> graphics_version{1};
     std::atomic<unsigned> presentation{unsigned(values.vsync)|(unsigned(values.triple_buffering)<<1)};
@@ -605,6 +612,7 @@ struct RuntimeSettings {
            !field(initial_ini(path),"Catherine","NativeGpuSkinning").empty() ||
            field(initial_ini(path),"Catherine","ShadowResolution").empty() ||
            field(initial_ini(path),"Catherine","ExclusiveFullscreen").empty() ||
+           field(initial_ini(path),"Catherine","SkipStartupLogos").empty() ||
            field(initial_ini(path),"Catherine","BlackBarUltrawide").empty() ||
            field(initial_ini(path),"Catherine","AspectRatio").empty() ||
            field(initial_ini(path),"Catherine","TextLanguage").empty() ||
@@ -916,6 +924,10 @@ uint64_t pad_binding_map() {
 
 extern "C" int catherine_requested_refresh_rate(void) {
     return catherine::runtime().effective.load(std::memory_order_acquire);
+}
+
+extern "C" int catherine_skip_startup_logos(void) {
+    return catherine::runtime().skip_startup_logos;
 }
 
 extern "C" int catherine_requested_movie_interpolation(void) {

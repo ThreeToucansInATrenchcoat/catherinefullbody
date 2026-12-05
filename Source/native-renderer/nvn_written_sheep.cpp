@@ -109,6 +109,13 @@ void trim_async_skin_arena();
 WrittenPagePresence g_written_pages;
 VerifiedSkinOutputs g_verified_skin_outputs;
 bool g_dispatch_palette_interpolated = false, g_dispatch_world_morph_base = false;
+namespace skin_snapshot111 {
+struct Prepared {const uint8_t* output=nullptr;uint64_t count=0,stride=0;std::vector<uint8_t> xyz;bool ready=false;};
+Prepared prepared;
+uint64_t consumed=0,compared=0;
+int mode(){static const int value=[] {const char*e=std::getenv("CATHERINE_SKIN_SNAPSHOT_FUSED");return e?std::atoi(e):1;}();return value;}
+}
+
 VkCommandBuffer g_native_compute_bound_cb=VK_NULL_HANDLE;
 VkPipeline g_native_compute_bound_pipeline=VK_NULL_HANDLE;
 uint64_t g_native_compute_bind_calls=0,g_native_compute_bind_skips=0;
@@ -697,7 +704,7 @@ __attribute__((target("avx,fma"))) void run_cpu_skin(const float* source, const 
 template<bool Tangent>
 bool run_cpu_skin_fused80(const uint8_t* source, const std::vector<SkinMatrix>& matrices, float* dest,
                           const float* preserved, uint32_t count, bool allow_canonical, SkinReject& reason,
-                          uint32_t& element, SkinJoints& bad_joints, uint64_t& canonical_count) {
+                          uint32_t& element, SkinJoints& bad_joints, uint64_t& canonical_count, uint8_t* snapshot=nullptr) {
     // perf 2026-11-22: CATHERINE_SKIN_CHUNK (vertices per parallel chunk; default 256 as before).
     static const uint32_t kChunk = [] { const char* e = std::getenv("CATHERINE_SKIN_CHUNK"); const int v = e ? std::atoi(e) : 256; return uint32_t(v >= 16 && v <= 4096 ? v : 256); }();
     parallel80::Pool& pool = parallel80::Pool::get();
@@ -710,8 +717,10 @@ bool run_cpu_skin_fused80(const uint8_t* source, const std::vector<SkinMatrix>& 
             (unsigned long long)parallel80::g_stats.serial_jobs.load());
     if (!pool.on() || count < 2 * kChunk) {
         perf22::Scope ps(perf22::SkSerial);
-        return run_cpu_skin_fused<Tangent>(source, matrices, dest, preserved, count, allow_canonical, reason, element,
+        const bool ok=run_cpu_skin_fused<Tangent>(source, matrices, dest, preserved, count, allow_canonical, reason, element,
                                            bad_joints, canonical_count);
+        if(ok&&snapshot)experimental_xyz::native(snapshot,reinterpret_cast<const uint8_t*>(dest),count,Tangent?48:32);
+        return ok;
     }
     perf22::Scope ps_par(perf22::SkParallel);
     struct Part {
@@ -732,7 +741,8 @@ bool run_cpu_skin_fused80(const uint8_t* source, const std::vector<SkinMatrix>& 
         uint32_t count;
         bool allow_canonical;
         Part* parts;
-    } ctx{source, &matrices, dest, preserved, count, allow_canonical, parts.data()};
+        uint8_t* snapshot;
+    } ctx{source, &matrices, dest, preserved, count, allow_canonical, parts.data(),snapshot};
     pool.run(chunks, [](void* c, uint32_t k) {
         const Ctx& x = *static_cast<const Ctx*>(c);
         const uint32_t first = k * kChunk, left = x.count - first, n = left < kChunk ? left : kChunk;
@@ -741,6 +751,8 @@ bool run_cpu_skin_fused80(const uint8_t* source, const std::vector<SkinMatrix>& 
         part.ok = run_cpu_skin_fused<Tangent>(x.source + first * in, *x.matrices, x.dest + first * out,
                                               x.preserved + first * out, n, x.allow_canonical, part.reason,
                                               part.element, part.bad, part.canonical);
+        if(part.ok&&x.snapshot)experimental_xyz::native(x.snapshot+uint64_t(first)*12,
+            reinterpret_cast<const uint8_t*>(x.dest+uint64_t(first)*out),n,out*4);
     }, &ctx);
     uint64_t canonical = 0;
     for (uint32_t k = 0; k < chunks; ++k) {
@@ -1114,11 +1126,18 @@ bool try_cpu_skin(const ShaderInfo& cs, uint32_t x, uint32_t y, uint32_t z) {
         const uint64_t ps_kernel = perf22::start();
         SkinJoints bad_joints;
         uint64_t canonical_count = 0;
+        auto& snapshot111=skin_snapshot111::prepared;
+        uint8_t* snapshot_bytes111=nullptr;
+        if(skin_snapshot111::mode()&&(g_dispatch_palette_interpolated||root12_changed||root9_changed)){
+            snapshot111.xyz.resize(uint64_t(count)*12);snapshot111.output=dst_bytes;
+            snapshot111.count=count;snapshot111.stride=tangent?48:32;snapshot_bytes111=snapshot111.xyz.data();
+        }
         const bool ok = tangent
             ? run_cpu_skin_fused80<true>(src_view, matrices, destination, preserved, count, allow_canonical, reason, element,
-                                         bad_joints, canonical_count)
+                                         bad_joints, canonical_count,snapshot_bytes111)
             : run_cpu_skin_fused80<false>(src_view, matrices, destination, preserved, count, allow_canonical, reason, element,
-                                          bad_joints, canonical_count);
+                                          bad_joints, canonical_count,snapshot_bytes111);
+        snapshot111.ready=ok&&snapshot_bytes111;
         perf22::add(perf22::SkKernel, ps_kernel);
         if (!ok) return reject(reason, nullptr, 0, element, reason == SkinReject::JointIndex ? &bad_joints : nullptr);
         if(root12_changed||root9_changed)written_pose_palette_interpolated();
@@ -1165,6 +1184,7 @@ bool written_separate() {
 }
 
 void written_pose_dispatch_begin() {
+    skin_snapshot111::prepared.ready=false;
     g_dispatch_palette_interpolated = g_dispatch_world_morph_base = false;
     const ShaderInfo* cs = g_state.compute_shader;
     if (!cs) return;
@@ -1238,7 +1258,17 @@ void written_pose_dispatch_complete(const ShaderInfo& cs, uint32_t groups_x, boo
     const bool world_output = skin ? g_dispatch_palette_interpolated : g_dispatch_world_morph_base;
     if (exact_prefix && world_output) {
         const uint64_t stride = skin ? (cs.hash == "01c7cddd0aab2b5c" ? 48 : 32) : (morph64 ? 64 : 32);
-        g_verified_skin_outputs.produced(output, produced / stride, stride, skin_readable_view(output, produced));
+        const auto* cpu_bytes=skin_readable_view(output,produced);
+        auto& snapshot=skin_snapshot111::prepared;
+        const bool prepared=skin&&cpu_bytes&&snapshot.ready&&snapshot.output==output&&snapshot.count==produced/stride&&snapshot.stride==stride;
+        if(prepared&&skin_snapshot111::mode()==2){
+            std::vector<uint8_t> oracle(snapshot.count*12);experimental_xyz::native(oracle.data(),cpu_bytes,snapshot.count,stride);
+            if(oracle!=snapshot.xyz)fatal("Fused CPU skin position snapshot differs from original capture");
+            ++skin_snapshot111::compared;
+        }
+        g_verified_skin_outputs.produced(output,produced/stride,stride,cpu_bytes,prepared?&snapshot.xyz:nullptr);
+        if(prepared)++skin_snapshot111::consumed;
+        snapshot.ready=false;
     }
 }
 

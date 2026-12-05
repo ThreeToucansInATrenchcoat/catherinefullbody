@@ -1653,15 +1653,20 @@ L_7000087b8c:;
     { uint64_t ea = x19 + 0x670ull; c->v[0] = LD32(ea); }
     F.nz = cmp_s(c, VSF32(0), 0);
     if (fc_nz(&F, CC_LE)) { goto L_7000087bd4; }
-    // Rapunzel prince, puzzle sheep and Vincent clones commit displacement before the
-    // queued idle clip is consumed. Their one-update handoff must run on the
-    // next model evaluation, including an intermediate render; retaining old
-    // root motion there applies the block displacement twice for one frame.
+    // Block climbers commit displacement before consuming the queued idle clip.
+    // Consume that one-update handoff on the next model evaluation, including
+    // an intermediate render, so stale root motion cannot add it a second time.
+    // Katherine/Rin use follower variant 10; their bar and playable rigs differ.
+    const uint32_t block_motion_kind = LD32(x19 + 0x5a0ull);
+    const uint32_t block_motion_variant = LD32(x19 + 0x5a4ull);
+    const int block_motion_actor =
+        ((block_motion_kind == 13u || block_motion_kind == 21u ||
+          block_motion_kind == 22u || block_motion_kind == 23u || block_motion_kind == 24u || block_motion_kind == 25u || block_motion_kind == 28u) &&
+         block_motion_variant == 0u) ||
+        ((block_motion_kind == 4u || block_motion_kind == 20u) &&
+         block_motion_variant == 10u && LD32(x19 + 0x5acull) == 0u);
     const int block_motion_handoff =
-        (LD32(x19 + 0x5a0ull) == 13u || LD32(x19 + 0x5a0ull) == 21u ||
-         LD32(x19 + 0x5a0ull) == 22u ||
-         LD32(x19 + 0x5a0ull) == 28u) &&
-        LD32(x19 + 0x5a4ull) == 0u && LD32(x19 + 0x5a8ull) == 1u &&
+        block_motion_actor && LD32(x19 + 0x5a8ull) == 1u &&
         LD32(x19 + 0x660ull) == 0u && VS32(0) == 0x3f800000u;
     if (fc_nz(&F, CC_GT) && catherine_high_refresh_active() && !(LD8(0x7000d06360ull) & 1u) && !catherine_timing_tick() && !block_motion_handoff)
         goto L_7000087bf0;

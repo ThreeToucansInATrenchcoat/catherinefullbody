@@ -78,19 +78,7 @@ inline uint64_t raw_text(uint64_t raw){
  if(!data||uint64_t(row.offset[language])+2ull*row.words[language]>data->size())return 0;
  return uint64_t(uintptr_t(data->data()+row.offset[language]));
  }
- // Captions created by the PC menu can already be in either regional locale.
- static std::array<std::array<std::vector<uint16_t>,2>,std::size(catherine_pc_translations)> captions;
- for(const auto& row:catherine_pc_translations){
-  for(unsigned language=0;language<3;++language){
-   const char* text=language?row.translated[4+language]:row.english;uint16_t match[256];unsigned used=0;
-   const auto* p=reinterpret_cast<const unsigned char*>(text);
-   while(*p&&used+1<256){uint32_t code=*p++;if(code>=0xc0){unsigned n=code<0xe0?1:code<0xf0?2:3;code&=(1u<<(6-n))-1;for(unsigned i=0;i<n&&*p;++i)code=(code<<6)|(*p++&63);}match[used++]=uint16_t(code);}
-   match[used]=0;unsigned i=0;while(i<used&&source[i]==match[i])++i;if(i!=used||source[i])continue;
-   auto& translated=captions[&row-catherine_pc_translations][selected()];
-   if(translated.empty()){translated.resize(256);const auto n=catherine_pc_text_utf16(translated.data(),256,row.english);translated.resize(n+1);}
-   return uint64_t(uintptr_t(translated.data()));
-  }
- }
+ // Native literals must never fall through to our added-options catalog.
  return 0;
 }
 inline unsigned texture_match(const uint8_t* pixels,unsigned size,unsigned width,unsigned height){

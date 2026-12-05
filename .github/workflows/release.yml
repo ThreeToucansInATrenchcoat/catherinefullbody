@@ -80,7 +80,7 @@ jobs:
           python -m pip install capstone==5.0.7
           python Source/tests/cpu_build_profile_test.py
           python Source/tools/cpu_dispatch_check.py
-          python Source/tools/cpu_linux_compat_check.py Build/catherine --report Build/automatic-cpu-verified.json
+          python Source/tools/cpu_linux_compat_check.py Build/catherine --allow-dispatched-assets --report Build/automatic-cpu-verified.json
       - name: Check Linux setup window
         if: runner.os == 'Linux'
         run: python Source/tests/linux_setup_window_test.py
@@ -95,7 +95,7 @@ jobs:
           python Source/tests/cpu_only_skinning_test.py
           python Source/tests/cpu_build_profile_test.py
           python Source/tools/cpu_dispatch_check.py
-          python Source/tools/cpu_compat_check.py Build/Catherine.exe --allow-avx --allow-dispatched-avx2 --allow-dispatched-fma --report Build/automatic-cpu-verified.json
+          python Source/tools/cpu_compat_check.py Build/Catherine.exe --allow-avx --allow-dispatched-avx2 --allow-dispatched-fma --allow-dispatched-assets --report Build/automatic-cpu-verified.json
       - name: Fetch unchanged Windows video libraries
         if: runner.os == 'Windows'
         env:

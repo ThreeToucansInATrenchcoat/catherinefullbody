@@ -288,3 +288,9 @@
 "C:/catherine/recomp/Build/obj/263-cpu_dispatch.obj"
 "C:/catherine/recomp/Build/obj/264-cpu_avx.obj"
 "C:/catherine/recomp/Build/obj/265-cpu_avx2.obj"
+
+"C:/catherine/recomp/Build/obj/266-libdeflate-lib-deflate_decompress.obj"
+"C:/catherine/recomp/Build/obj/267-libdeflate-lib-crc32.obj"
+"C:/catherine/recomp/Build/obj/268-libdeflate-lib-utils.obj"
+"C:/catherine/recomp/Build/obj/269-libdeflate-lib-x86-cpu_features.obj"
+"C:/catherine/recomp/Build/obj/270-libdeflate-lib-arm-cpu_features.obj"

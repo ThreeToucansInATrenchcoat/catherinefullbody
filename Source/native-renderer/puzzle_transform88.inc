@@ -3,7 +3,7 @@
 const uint8_t *puzzle_model_transform88(const uint8_t *bytes,
                                              uint64_t size, uint64_t mesh,
                                              const ShaderInfo &shader,
-                                             bool rigid_geometry = true, unsigned rotation_sectors = 1, bool batch_value = false) {
+                                             bool rigid_geometry = true, unsigned rotation_sectors = 1, bool batch_value = false, bool head_geometry = true) {
 #if defined(CATHERINE_HIGH_REFRESH_BUILD)
   if (!bytes || size != 64 || shader.stage != ShaderStage::Vertex) return bytes;
   {  // cmd110: world_model_shaders membership cached per shader (hash re-checked)
@@ -52,7 +52,7 @@ const uint8_t *puzzle_model_transform88(const uint8_t *bytes,
   const unsigned batch_before=predicted?_mm_getcsr():0;
   bool far_miss=false;
   const uint8_t* attached=nullptr;
-  {perf22::Scope timing(perf22::GenericHead);if(!(qa_options&1u))attached=character_poses().head_model(reinterpret_cast<const uint8_t*>(m),frame,clock,mesh,batch_eligible?&far_miss:nullptr);}
+  {perf22::Scope timing(perf22::GenericHead);if(head_geometry&&!(qa_options&1u))attached=character_poses().head_model(reinterpret_cast<const uint8_t*>(m),frame,clock,mesh,batch_eligible?&far_miss:nullptr);}
   if(attached) {
     if(predicted)fatal("Native batch head certificate changed without an epoch");
 #ifdef CATHERINE_POSE_DIAGNOSTICS

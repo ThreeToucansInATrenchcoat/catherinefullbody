@@ -8,16 +8,22 @@
 #include <string>
 #include <vector>
 
+// These package-reader fixtures use the Western text profile.
+extern "C" int catherine_text_language_index(void){return 0;}
+
 int wmain(int argc, wchar_t** argv) {
     assert(argc == 4);
     const std::wstring mode = argv[1];
     int initialized = mode.starts_with(L"pak") ? asset_pak_initialize_for_test(argv[2]) : asset_folder_initialize_for_test(argv[2]);
     if (mode == L"invalid") { assert(initialized == -1); return 0; }
     if (initialized != 1) { std::cerr << asset_pak_error() << '\n'; return 1; }
-    if (mode == L"badmodule") {
+    if (mode == L"badmodule" || mode == L"pakbadmodule") {
         void* data = nullptr; size_t size = 0;
         assert(!asset_pak_read_alloc("main.image", &data, &size));
         assert(data == nullptr && size == 0);
+        assert(asset_pak_read_alloc("sdk.image", &data, &size) && size == 256);
+        for(size_t i=0;i<size;++i)assert(static_cast<unsigned char*>(data)[i]==i);
+        asset_pak_free(data);
         return 0;
     }
     if (mode.ends_with(L"samples")) {
@@ -42,7 +48,7 @@ int wmain(int argc, wchar_t** argv) {
                 return 1;
             }
         }
-        std::cout << count << " real RomFS samples matched through the native asset reader.\n";
+        std::cout << count << " RomFS samples matched through the native asset reader; fast=" << asset_pak_decoder_count_for_test(0) << " oracle=" << asset_pak_decoder_count_for_test(1) << " fallback=" << asset_pak_decoder_count_for_test(2) << "\n";
         return 0;
     }
     std::ifstream input(std::filesystem::path(argv[3]), std::ios::binary);
@@ -70,5 +76,6 @@ int wmain(int argc, wchar_t** argv) {
     for (size_t i = 0; i < size; ++i) assert(static_cast<unsigned char*>(data)[i] == i);
     asset_pak_free(data);
     assert(!asset_pak_read("main.image", entire.data(), 255));
-    std::cout << "Native asset reads, boundaries, padding, modules and shader lookup passed.\n";
+    if(mode==L"pakfallback")assert(asset_pak_decoder_count_for_test(2)>0);
+    std::cout << "Native asset reads, boundaries, padding, modules and shader lookup passed; fast=" << asset_pak_decoder_count_for_test(0) << " oracle=" << asset_pak_decoder_count_for_test(1) << " fallback=" << asset_pak_decoder_count_for_test(2) << "\n";
 }

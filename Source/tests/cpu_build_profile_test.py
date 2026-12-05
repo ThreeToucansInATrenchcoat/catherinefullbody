@@ -47,3 +47,9 @@ with tempfile.TemporaryDirectory(dir=ROOT/'Build',prefix='cpu-recipe-check-')as 
         assert '--target=x86_64-pc-windows-msvc'not in command
         assert '-DCATHERINE_CPU_DISPATCH=1'not in command
 print('PASS Windows/Linux automatic AVX recipes, legacy comparison target, object isolation, CI remapping and guarded AVX2 kernels')
+
+from asset_decoder_isa import guarded_asset_kernel
+assert guarded_asset_kernel('deflate_decompress_bmi2',{'bzhi':1},'266-libdeflate-lib-deflate_decompress.obj')
+assert not guarded_asset_kernel('libdeflate_deflate_decompress',{'bzhi':1},'266-libdeflate-lib-deflate_decompress.obj')
+assert not guarded_asset_kernel('deflate_decompress_bmi2',{'bzhi':1},'259-asset_pak.obj')
+assert not guarded_asset_kernel('crc32_x86_vpclmulqdq_avx2',{'vfmadd132ps':1},'267-libdeflate-lib-crc32.obj')

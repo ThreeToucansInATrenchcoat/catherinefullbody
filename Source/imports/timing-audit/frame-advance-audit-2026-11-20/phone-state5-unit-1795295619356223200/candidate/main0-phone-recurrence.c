@@ -7,6 +7,7 @@
 #include "regional_phone_mail.h"
 #include "phone_save_mouse_pc.h"
 #include "save_dialog_mouse_pc.h"
+#include "phone_mouse_pc.h"
 
 void f_7000000210(Cpu *c);
 void f_7000000220(Cpu *c);
@@ -12464,7 +12465,13 @@ L_700000a1f8:;
     c->x[0] = x0; c->x[8] = x8; c->x[9] = x9; rt_udf(c, 0x700000a22cull);
 }
 
+static void catherine_phone_footer_draw_native(Cpu *c);
 void f_700000a230(Cpu *c) {
+    const int index=catherine_phone_mouse_footer_index(c->x[0]);
+    if(index>=0)catherine_phone_mouse_footer_layout(c,index);
+    catherine_phone_footer_draw_native(c);
+}
+static void catherine_phone_footer_draw_native(Cpu *c) {
     FN_ENTER(0x700000a230ull);
     Flags F = {0};
     uint64_t x0 = c->x[0], x8 = c->x[8], x19 = c->x[19], x20 = c->x[20], x30 = c->x[30], sp_ = c->sp;
@@ -12533,6 +12540,10 @@ void f_700000a230(Cpu *c) {
     c->x[5] = (uint32_t)(0u | 0xffull);
     x0 = (uint64_t)(0ull | x19);
     x30 = 0x700000a334ull; c->x[0] = x0; c->x[8] = x8; c->x[30] = x30; f_7000000580(c); x0 = c->x[0]; x8 = c->x[8]; x30 = c->x[30];
+    // Replace the button face before the native prompt and label are drawn.
+    { const int index=catherine_phone_mouse_footer_index(x19);
+      if(index>=0)catherine_phone_mouse_footer_mark(c,(unsigned)index); }
+
     { uint64_t ea = x19 + 0x15ull; uint64_t v = LD8(ea); x8 = (uint64_t)(v); }
     (void)(fsub32(&F, (uint32_t)x8, 0xcull));
     if (fc_sub32(&F, CC_NE)) { goto L_700000a350; }
@@ -20537,6 +20548,7 @@ L_7000011098:;
 }
 
 void f_7000011160(Cpu *c) {
+    catherine_phone_mouse_send_layout(c);
     FN_ENTER(0x7000011160ull);
     Flags F = {0};
     uint64_t x0 = c->x[0], x1 = c->x[1], x8 = c->x[8], x19 = c->x[19], x30 = c->x[30], sp_ = c->sp;
@@ -21195,6 +21207,7 @@ L_7000011a54:;
 }
 
 void f_7000011a70(Cpu *c) {
+    catherine_phone_mouse_reply_layout(c);
     FN_ENTER(0x7000011a70ull);
     Flags F = {0};
     uint64_t x1 = c->x[1], x8 = c->x[8], x19 = c->x[19], x20 = c->x[20], x21 = c->x[21], sp_ = c->sp;
@@ -46567,6 +46580,7 @@ void f_70000275f0(Cpu *c) {
 }
 
 void f_70000277b0(Cpu *c) {
+    catherine_phone_mouse_close(c->x[0]);
     FN_ENTER(0x70000277b0ull);
     Flags F = {0};
     uint64_t x0 = c->x[0], x8 = c->x[8], x9 = c->x[9], x19 = c->x[19], x30 = c->x[30], sp_ = c->sp;
@@ -46713,7 +46727,13 @@ void f_7000027990(Cpu *c) {
     c->x[0] = x0; c->x[19] = x19; c->x[29] = x29; c->x[30] = x30; c->sp = sp_; rt_udf(c, 0x70000279bcull);
 }
 
+static void catherine_phone_update_native(Cpu *c);
 void f_70000279c0(Cpu *c) {
+    const CatherinePhoneMouseFrame pointer=catherine_phone_mouse_begin(c,c->x[0]);
+    catherine_phone_update_native(c);
+    catherine_phone_mouse_end(&pointer);
+}
+static void catherine_phone_update_native(Cpu *c) {
     FN_ENTER(0x70000279c0ull);
     Flags F = {0};
     int phone_authored_clock=0, phone_hold=0;

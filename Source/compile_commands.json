@@ -7768,5 +7768,85 @@
       "-o",
       "C:/catherine/recomp/Build/obj/262-miniz_zip.obj"
     ]
+  },
+  {
+    "directory": "C:/catherine/recomp",
+    "file": "C:/catherine/recomp/Source/imports/base/third_party/libdeflate/lib/deflate_decompress.c",
+    "arguments": [
+      "C:/Program Files/Microsoft Visual Studio/18/Community/VC/Tools/Llvm/x64/bin/clang.EXE",
+      "-std=c11",
+      "-O3",
+      "-fms-runtime-lib=static",
+      "-D_CRT_SECURE_NO_WARNINGS",
+      "-IC:/catherine/recomp/Source/imports/base/third_party/libdeflate",
+      "C:/catherine/recomp/Source/imports/base/third_party/libdeflate/lib/deflate_decompress.c",
+      "-c",
+      "-o",
+      "C:/catherine/recomp/Build/obj/266-libdeflate-lib-deflate_decompress.obj"
+    ]
+  },
+  {
+    "directory": "C:/catherine/recomp",
+    "file": "C:/catherine/recomp/Source/imports/base/third_party/libdeflate/lib/crc32.c",
+    "arguments": [
+      "C:/Program Files/Microsoft Visual Studio/18/Community/VC/Tools/Llvm/x64/bin/clang.EXE",
+      "-std=c11",
+      "-O3",
+      "-fms-runtime-lib=static",
+      "-D_CRT_SECURE_NO_WARNINGS",
+      "-IC:/catherine/recomp/Source/imports/base/third_party/libdeflate",
+      "C:/catherine/recomp/Source/imports/base/third_party/libdeflate/lib/crc32.c",
+      "-c",
+      "-o",
+      "C:/catherine/recomp/Build/obj/267-libdeflate-lib-crc32.obj"
+    ]
+  },
+  {
+    "directory": "C:/catherine/recomp",
+    "file": "C:/catherine/recomp/Source/imports/base/third_party/libdeflate/lib/utils.c",
+    "arguments": [
+      "C:/Program Files/Microsoft Visual Studio/18/Community/VC/Tools/Llvm/x64/bin/clang.EXE",
+      "-std=c11",
+      "-O3",
+      "-fms-runtime-lib=static",
+      "-D_CRT_SECURE_NO_WARNINGS",
+      "-IC:/catherine/recomp/Source/imports/base/third_party/libdeflate",
+      "C:/catherine/recomp/Source/imports/base/third_party/libdeflate/lib/utils.c",
+      "-c",
+      "-o",
+      "C:/catherine/recomp/Build/obj/268-libdeflate-lib-utils.obj"
+    ]
+  },
+  {
+    "directory": "C:/catherine/recomp",
+    "file": "C:/catherine/recomp/Source/imports/base/third_party/libdeflate/lib/x86/cpu_features.c",
+    "arguments": [
+      "C:/Program Files/Microsoft Visual Studio/18/Community/VC/Tools/Llvm/x64/bin/clang.EXE",
+      "-std=c11",
+      "-O3",
+      "-fms-runtime-lib=static",
+      "-D_CRT_SECURE_NO_WARNINGS",
+      "-IC:/catherine/recomp/Source/imports/base/third_party/libdeflate",
+      "C:/catherine/recomp/Source/imports/base/third_party/libdeflate/lib/x86/cpu_features.c",
+      "-c",
+      "-o",
+      "C:/catherine/recomp/Build/obj/269-libdeflate-lib-x86-cpu_features.obj"
+    ]
+  },
+  {
+    "directory": "C:/catherine/recomp",
+    "file": "C:/catherine/recomp/Source/imports/base/third_party/libdeflate/lib/arm/cpu_features.c",
+    "arguments": [
+      "C:/Program Files/Microsoft Visual Studio/18/Community/VC/Tools/Llvm/x64/bin/clang.EXE",
+      "-std=c11",
+      "-O3",
+      "-fms-runtime-lib=static",
+      "-D_CRT_SECURE_NO_WARNINGS",
+      "-IC:/catherine/recomp/Source/imports/base/third_party/libdeflate",
+      "C:/catherine/recomp/Source/imports/base/third_party/libdeflate/lib/arm/cpu_features.c",
+      "-c",
+      "-o",
+      "C:/catherine/recomp/Build/obj/270-libdeflate-lib-arm-cpu_features.obj"
+    ]
   }
 ]

@@ -51,7 +51,7 @@ static void pc_bindings_cancel_display_save(){}
 static CatherineConfigPcInput pc_bindings_commit_save(){return CATHERINE_CONFIG_INPUT_HANDLED;}
 static Cpu cpu;
 static void frame(){pc_bindings_input(&cpu,0,100);}
-static void fresh(){std::memset(&catherine_bindings_ui,0,sizeof catherine_bindings_ui);std::memset(mouse,0,sizeof mouse);edge=repeat=keys=pads=dirty=question=sounds=back_sounds=dialog_ready=dialog_result=reset_keyboard=reset_controller=captured=0;catherine_bindings_ui.open=1;catherine_bindings_ui.focus.row[0]=1;}
+static void fresh(){std::memset(&catherine_bindings_ui,0,sizeof catherine_bindings_ui);std::memset(mouse,0,sizeof mouse);edge=repeat=keys=pads=dirty=question=sounds=back_sounds=dialog_ready=dialog_result=reset_keyboard=reset_controller=captured=0;catherine_bindings_ui.open=1;catherine_bindings_ui.focus.row[0]=2;}
 int main(){
  fresh();edge=1<<13;keys=32;frame();assert(catherine_bindings_ui.capturing==1&&!question);
  edge=keys=0;frame();pads=1<<10;catherine_bindings_ui.focus.column=1;frame();assert(captured==11&&!question);

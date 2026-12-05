@@ -188,17 +188,8 @@ extern "C" uint64_t catherine_language_raw_text(uint64_t raw) {
     using namespace catherine::live_language;
     if(!raw)return 0;
     const auto* source=reinterpret_cast<const uint8_t*>(uintptr_t(raw));unsigned words=0;
-    if(catherine_text_language_index()==5) {
-        // These native footer/option literals use the canonical module's English
-        // table. Translate only complete, catalogued captions for this profile.
-        for(const auto& caption:catherine_japanese_raw_captions) {
-            unsigned i=0;
-            while(caption.source[i] && word16(source+2*i)==caption.source[i])++i;
-            if(!caption.source[i] && !word16(source+2*i))
-                return uint64_t(uintptr_t(caption.translated));
-        }
-        return 0;
-    }
+    // Preserve original raw UI literals, including ON/OFF and NORMAL/REVERSE.
+    if(catherine_text_language_index()==5)return 0;
     while(words<4096 && word16(source+2*words))++words;
     if(words==4096)return 0;++words;
     const auto h=hash(source,2u*words);

@@ -19,7 +19,7 @@ int main() {
         const char* expected = language >= 5 ? "sound/catherineFB.acf" : original;
         assert(!strcmp(catherine_regional_asset_path(original), expected));
         assert(!strcmp(catherine_regional_asset_path("sound/catherineFB.acf"),
-                       "sound/catherineFB.acf"));
+                       language >= 5 ? "sound/catherineFB.acf" : original));
         assert(!strcmp(catherine_regional_asset_path("sound/voice.acb"), "sound/voice.acb"));
     }
     puts("All eight language routes passed; existing voice-bank paths are preserved.");

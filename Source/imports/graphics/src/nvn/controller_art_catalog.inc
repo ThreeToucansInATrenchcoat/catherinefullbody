@@ -99,3 +99,19 @@
 {17,2048,1024,"ab5fe83c3867101f73b9daccbbbf3e0a22d38a67",{0,524288,1048576,1572864},0x029b3babe0913a40ull},
 // western puzzle/panel/E/RAPUNZEL_bg_ps3sp2.spd
 {18,2048,2048,"53a510cdb6f64ddb9fb891a66797234359c50755",{0,1048576,2097152,3145728},0xb8abcc80809320efull},
+
+// Ideal Voice face-button prompts (all installed regions).
+// data/Base.cpk config/E_voice_01.spd
+{19,2048,1024,"dd82f9682dbf41a60c13e82b8ac0aa7da632f72e",{0,524288,1048576,1572864},0xab0e164cac7376d3ull},
+// data/Base.cpk config/F_voice_01.spd
+{19,2048,1024,"1b07fa6447aa17c0745685fe49619974bf6fb25f",{0,524288,1048576,1572864},0xab0e164cac7376d3ull},
+// data/Base.cpk config/G_voice_01.spd
+{19,2048,1024,"c7804a35796a0f449c6e53f06fe180e047f8d390",{0,524288,1048576,1572864},0xab0e164cac7376d3ull},
+// data/Base.cpk config/I_voice_01.spd
+{19,2048,1024,"1f806c19b71ca05a280664024766b8a1002e531b",{0,524288,1048576,1572864},0xab0e164cac7376d3ull},
+// data/Base.cpk config/S_voice_01.spd
+{19,2048,1024,"42ecc871808df37e0a305b403aa4885e7121e882",{0,524288,1048576,1572864},0xab0e164cac7376d3ull},
+// japanese/Base.cpk config/voice_01.spd
+{19,2048,1024,"54fe5dce325164e3a9b524e04267ac6feedf323a",{0,524288,1048576,1572864},0xe9ff5ad85ecb6ab3ull},
+// asian/Base.cpk config/voice_01.spd
+{19,2048,1024,"54fe5dce325164e3a9b524e04267ac6feedf323a",{0,524288,1048576,1572864},0xe9ff5ad85ecb6ab3ull},

@@ -1,0 +1,16 @@
+{
+  "source": "Generated original artwork with imagegen",
+  "reference": "Brush lettering style reference only; no game pixels embedded",
+  "text": "AUDIO",
+  "transparent": true,
+  "atlas_cell": [
+    742,
+    624,
+    280,
+    80
+  ],
+  "drawn_extent": [
+    204,
+    59
+  ]
+}

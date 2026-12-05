@@ -1557,6 +1557,42 @@
       "ja": "選択した画面の隅にFPSを表示します。",
       "zh-TW": "在選取的螢幕角落顯示 FPS。",
       "ko": "선택한 화면 모서리에 FPS를 표시합니다."
+    },
+    "Camera": {
+      "fr": "Caméra",
+      "de": "Kamera",
+      "it": "Telecamera",
+      "es": "Cámara",
+      "ja": "カメラ",
+      "zh-TW": "鏡頭",
+      "ko": "카메라"
+    },
+    "Mouse": {
+      "fr": "Souris",
+      "de": "Maus",
+      "it": "Mouse",
+      "es": "Ratón",
+      "ja": "マウス",
+      "zh-TW": "滑鼠",
+      "ko": "마우스"
+    },
+    "Numpad": {
+      "fr": "Pavé num.",
+      "de": "Nummernblock",
+      "it": "Tast. num.",
+      "es": "Tecl. num.",
+      "ja": "テンキー",
+      "zh-TW": "數字鍵盤",
+      "ko": "숫자 키패드"
+    },
+    "Mouse holds the camera. Keys use snap-back. Numpad: 4, 8, 6, 2.": {
+      "fr": "Souris : caméra fixe. Touches : retour auto. Pavé : 4, 8, 6, 2.",
+      "de": "Maus hält die Kamera. Tasten mit Rückstellung. Num: 4, 8, 6, 2.",
+      "it": "Mouse: camera fissa. Tasti: ritorno auto. Num: 4, 8, 6, 2.",
+      "es": "Ratón: cámara fija. Teclas: retorno auto. Num: 4, 8, 6, 2.",
+      "ja": "マウスは視点を維持。キーは自動復帰。テンキー：4、8、6、2。",
+      "zh-TW": "滑鼠保持視角；按鍵放開後自動回正。數字鍵盤：4、8、6、2。",
+      "ko": "마우스는 시점 유지. 키는 자동 복귀. 숫자 키: 4, 8, 6, 2."
     }
   }
 }

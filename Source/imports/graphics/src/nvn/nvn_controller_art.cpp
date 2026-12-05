@@ -27,6 +27,9 @@ const Identity identities[] = {
 constexpr uint8_t phone_ps_icons[4][32 * 32] = {
 #include "controller_art_phone_ps.inc"
 };
+static constexpr uint8_t audio_heading_alpha[280*80]={
+#include "audio_heading_alpha.inc"
+};
 struct Stored {
     std::vector<uint8_t> original, replacement;
     uint64_t version = 0;
@@ -141,6 +144,14 @@ std::vector<Patch> patches(unsigned kind,bool keyboard) {
         // Fixed direction art; these are not remappable Menu/View actions.
         add(16, 316, 632, 48, 44);
         add(17, 316, 676, 48, 44);
+    }
+    if(kind==19){
+        // Ideal Voice has its own pair of face-button rows.
+        for(unsigned row=0;row<2;++row)
+            for(unsigned i=0;i<4;++i)
+                // Logical Npad X is the top face: Switch X / Xbox Y / PS
+                // Triangle, and default keyboard Z. Y is the left face.
+                add(std::array<unsigned,4>{0,2,3,1}[i],6+42*i,824+42*row,32,32);
     }
     if (kind == 10) {
         row(556, 100);
@@ -428,6 +439,15 @@ const std::vector<uint8_t> &replacement(unsigned index, const Configuration &con
                     controller_art::encode_block(
                         &canvas.pixels[(size_t(y) * id.w + x) * 4], id.w * 4,
                         &state.replacement[(size_t(y / 4) * (id.w / 4) + x / 4) * 16]);
+        }
+        if(id.kind==9&&catherine_text_language_index()>=5){
+            // The regional atlas reserves this unused heading cell. Populate it
+            // with our generated lettering, without importing any game artwork.
+            for(unsigned y=0;y<80;++y)for(unsigned x=0;x<280;++x)
+                canvas.put(742+x,624+y,{255,255,255,audio_heading_alpha[y*280+x]});
+            for(unsigned y=624;y<704;y+=4)for(unsigned x=740;x<1024;x+=4)
+                controller_art::encode_block(&canvas.pixels[(size_t(y)*id.w+x)*4],id.w*4,
+                    &state.replacement[(size_t(y/4)*(id.w/4)+x/4)*16]);
         }
         if (id.kind == 5 || id.kind == 12) replace_grab_mark(canvas, state.replacement, config);
     }

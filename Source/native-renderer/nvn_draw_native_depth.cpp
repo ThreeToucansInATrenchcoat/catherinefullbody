@@ -20,7 +20,7 @@
 #include "nvn_controller_art.h"
 #include "C:/catherine/recomp/Source/native-renderer/screen_effect_quality.h"
 #include "engine_vk_indexed.h"
-namespace nx::nvn::replay { void raster_dynamic_values(VkCommandBuffer, const uint32_t*); }
+namespace nx::nvn::replay { void raster_dynamic_values(VkCommandBuffer, const uint32_t*); void raster_dynamic_values_masked(VkCommandBuffer,const uint32_t*,uint32_t); }
 #include "nvn_descriptor_bytes.h"
 #include <array>
 #include <map>
@@ -289,8 +289,14 @@ void set_vulkan_dynamic(VkCommandBuffer cb, VkViewport vp, VkRect2D sc,
     if (differs(!same_bytes(b.scissor, sc))) p_vkCmdSetScissor(cb, 0, 1, &sc), b.scissor = sc;
     if (differs(std::memcmp(b.blend, state.blend, sizeof b.blend) != 0))
         p_vkCmdSetBlendConstants(cb, state.blend), std::memcpy(b.blend, state.blend, sizeof b.blend);
-    if (differs(std::memcmp(b.raster, state.raster, sizeof b.raster) != 0))
-        raster_dynamic_values(cb, state.raster), std::memcpy(b.raster, state.raster, sizeof b.raster);
+    if (differs(std::memcmp(b.raster, state.raster, sizeof b.raster) != 0)) {
+        const uint32_t stencil_mask=all?7u:
+            (std::memcmp(b.raster,state.raster,8)?1u:0u)|
+            (std::memcmp(b.raster+2,state.raster+2,8)?2u:0u)|
+            (std::memcmp(b.raster+4,state.raster+4,8)?4u:0u);
+        raster_dynamic_values_masked(cb,state.raster,stencil_mask);
+        std::memcpy(b.raster,state.raster,sizeof b.raster);
+    }
 }
 
 void set_dynamic(VkCommandBuffer cb, const VkViewport& vp, const VkRect2D& sc) {

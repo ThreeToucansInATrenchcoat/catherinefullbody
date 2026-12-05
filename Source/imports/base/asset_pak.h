@@ -27,6 +27,7 @@ int asset_pak_romfs_file_exists(const char* relative_path);
 int catherine_movie_asset_route(unsigned movie_id, int log_failure);
 void catherine_movie_log_error(unsigned movie_id, const char* reason);
 #ifdef CATHERINE_PAK_TESTING
+uint64_t asset_pak_decoder_count_for_test(unsigned which);
 int asset_pak_initialize_for_test(const wchar_t* path);
 int asset_folder_initialize_for_test(const wchar_t* path);
 #endif

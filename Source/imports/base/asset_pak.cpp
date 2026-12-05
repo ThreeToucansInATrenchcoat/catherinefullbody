@@ -14,6 +14,7 @@
 #include <unistd.h>
 #endif
 #include "asset_pak.h"
+#include "third_party/libdeflate/libdeflate.h"
 #include "../../platform/launcher_paths.h"
 #include <filesystem>
 #include <fstream>
@@ -24,6 +25,7 @@
 #include <cstring>
 #include <map>
 #include <mutex>
+#include <new>
 #include <stdexcept>
 #include <string>
 #include <vector>
@@ -46,6 +48,7 @@
 #endif
 #include "third_party/miniz/miniz.h"
 namespace {
+uint64_t asset_decoder_fast_blocks136=0,asset_decoder_verified_blocks136=0,asset_decoder_fallbacks136=0;
 constexpr uint64_t block_size=256*1024, max_entry=512ull*1024*1024;
 constexpr char manifest_name[]="catherine-pak.manifest";
 struct Entry { mz_uint index; uint64_t size; uint32_t crc; uint16_t method; std::string path; };
@@ -63,6 +66,9 @@ struct State {
 #endif
     uint64_t file_size=0,romfs_size=0,tick=0;
     mz_zip_archive zip{};
+    libdeflate_decompressor* inflater=nullptr;
+    std::vector<unsigned char> compressed;
+    const int decoder_mode=[] {const char* e=std::getenv("CATHERINE_ASSET_DECODER");return e?std::atoi(e):1;}();
     std::filesystem::path folder;
     std::vector<FolderRange> ranges;
     int mode=0;
@@ -121,9 +127,38 @@ const Entry& find(State& s,const char* name){
     if(it==s.entries.end())fail(std::string("Package entry missing: ")+(name?name:"(null)"));
     return it->second;
 }
+// Keep ZIP bounds/header validation in miniz; only replace whole-buffer decoding and CRC.
+bool extract_fast(State& s,const Entry& e,void* destination,size_t count){
+    if(!count||!s.decoder_mode||(e.method!=0&&e.method!=8))return false;
+    mz_zip_archive_file_stat stat{};
+    if(!mz_zip_reader_file_stat(&s.zip,e.index,&stat)||stat.m_comp_size>max_entry)return false;
+    if(e.method==0){
+        if(stat.m_comp_size!=count||!mz_zip_reader_extract_to_mem(&s.zip,e.index,destination,count,MZ_ZIP_FLAG_COMPRESSED_DATA))return false;
+    }else{
+        if(!s.inflater)s.inflater=libdeflate_alloc_decompressor();
+        if(!s.inflater)return false;
+        try{s.compressed.resize(size_t(stat.m_comp_size));}catch(const std::bad_alloc&){return false;}
+        if(!mz_zip_reader_extract_to_mem(&s.zip,e.index,s.compressed.data(),s.compressed.size(),MZ_ZIP_FLAG_COMPRESSED_DATA))return false;
+        size_t consumed=0,produced=0;
+        if(libdeflate_deflate_decompress_ex(s.inflater,s.compressed.data(),s.compressed.size(),destination,count,&consumed,&produced)!=LIBDEFLATE_SUCCESS||
+           consumed!=s.compressed.size()||produced!=count)return false;
+    }
+    if(libdeflate_crc32(0,destination,count)!=e.crc)return false;
+    if(s.decoder_mode==2){
+        std::vector<unsigned char> original;
+        try{original.resize(count);}catch(const std::bad_alloc&){return false;}
+        if(!mz_zip_reader_extract_to_mem(&s.zip,e.index,original.data(),count,0)||std::memcmp(original.data(),destination,count))
+            fail("Native asset decoder differs from the original reader");
+        ++asset_decoder_verified_blocks136;
+    }
+    ++asset_decoder_fast_blocks136;
+    return true;
+}
 void extract(State& s,const Entry& e,void* destination,size_t count){
     if(count!=e.size || (!destination&&count))fail("Package output size mismatch");
     if(!s.folder.empty()){folder_extract(s,e,destination,count);return;}
+    if(extract_fast(s,e,destination,count))return;
+    if(s.decoder_mode)++asset_decoder_fallbacks136;
     unsigned char dummy=0;
     if(!mz_zip_reader_extract_to_mem(&s.zip,e.index,count?destination:&dummy,count,0))
         fail(std::string("Package inflate/CRC failure: ")+mz_zip_get_error_string(mz_zip_get_last_error(&s.zip)));
@@ -247,6 +282,7 @@ extern "C" int asset_pak_initialize_from(const wchar_t* path){return initialize(
 extern "C" int asset_pak_initialize_from_native_path(const char* path){return initialize(nullptr,path);}
 #endif
 #ifdef CATHERINE_PAK_TESTING
+extern "C" uint64_t asset_pak_decoder_count_for_test(unsigned which){return which==0?asset_decoder_fast_blocks136:which==1?asset_decoder_verified_blocks136:asset_decoder_fallbacks136;}
 extern "C" int asset_pak_initialize_for_test(const wchar_t* path){return initialize(path);}
 extern "C" int asset_folder_initialize_for_test(const wchar_t* path){
     auto& s=state();std::call_once(s.initialized,[&]{try{open_folder(s,std::filesystem::path(path));}

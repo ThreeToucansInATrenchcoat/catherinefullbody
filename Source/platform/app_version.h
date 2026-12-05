@@ -3,7 +3,7 @@
 // Port release version, shared by the Windows and Linux title bars.
 // Build tooling may override the string for a tagged release.
 #ifndef CATHERINE_APP_VERSION
-#define CATHERINE_APP_VERSION "1.1.1"
+#define CATHERINE_APP_VERSION "1.1.2"
 #endif
 #define CATHERINE_VERSION_WIDE_INNER(value) L##value
 #define CATHERINE_VERSION_WIDE(value) CATHERINE_VERSION_WIDE_INNER(value)
