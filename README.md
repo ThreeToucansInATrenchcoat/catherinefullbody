@@ -64,7 +64,8 @@ ExtractedGame/
 ├── exefs/
 │   ├── ...
 └── romfs/
-    └── ...
+|   └── ...
+└── Patch/ (In the case of the Russian version)
 ```
 
 The Western 1.0.1 update is **optional** however if you choose to use it you **must** extract it together with the base game. 
