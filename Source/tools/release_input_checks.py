@@ -46,3 +46,9 @@ subprocess.run(["python", str(root/"Source/tests/asset_decoder_cpu_test.py")], c
 
 subprocess.run([sys.executable, str(root/"Source/tests/ideal_voice_selection_test.py")], check=True)
 subprocess.run([sys.executable, str(root/"Source/tests/head_attachment_geometry_test.py")], check=True)
+
+subprocess.run([sys.executable, str(root/"Source/tests/regional_voice_config_test.py")], check=True)
+
+subprocess.run([sys.executable, str(root/"Source/tests/regional_audio_loader_test.py")], check=True)
+
+subprocess.run([sys.executable, str(root/"Source/tests/phone_tutorial_lock_test.py")], check=True)

@@ -1,6 +1,7 @@
 #pragma once
 #include "japanese_asset_paths.h"
 #include "asian_asset_paths.h"
+#include "regional_voice_paths.h"
 
 // Every name-based resource API must agree with the file-open identity.
 static const char* catherine_regional_asset_path(const char* source) {
@@ -10,10 +11,9 @@ static const char* catherine_regional_asset_path(const char* source) {
     // superset from startup so changing voices can resolve all 14 labels.
     if (language < 5 && source && !strcmp(source,"sound/catherineFB.acf"))
         return "sound_JP/catherineFB.acf";
-    // Regional packages keep the Japanese voice configuration under sound/.
-    // Without it CRI cannot resolve CatherineVoiceChange switch labels.
-    if (language >= 5 && language <= 7 && source &&
-        !strcmp(source, "sound_JP/catherineFB.acf")) return "sound/catherineFB.acf";
+    // Use Japanese semantics in the canonical runtime, while regional archives
+    // keep the same Japanese ACF and voice banks in their sound/ directory.
+    source = catherine_regional_voice_path(source, language);
     if (language == 5) return catherine_japanese_asset_path(source);
     if (language == 6 || language == 7) return catherine_asian_asset_path(source);
     return source;

@@ -17237,6 +17237,8 @@ L_700027dbdc:;
     c->x[1] = (uint64_t)(x22 - 0x104ull);
     c->x[2] = (uint64_t)(0ull | 0ull);
     c->x[3] = (uint32_t)(0u | 0u);
+    // CRI bank/stream loads bypass the general resource-name APIs.
+    c->x[1] = (uint64_t)(uintptr_t)catherine_regional_asset_path((const char*)(uintptr_t)c->x[1]);
     x30 = 0x700027dbf0ull; c->x[30] = x30; f_700035ff80(c); x0 = c->x[0]; x8 = c->x[8]; x30 = c->x[30];
     { uint64_t ea = x22 + 0x18ull; ST64(ea, x0); }
     goto L_700027dc38;
@@ -17251,6 +17253,8 @@ L_700027dbf8:;
 L_700027dc14:;
     c->x[4] = (uint64_t)(0ull | 0ull);
     c->x[5] = (uint32_t)(0u | 0u);
+    // CRI bank/stream loads bypass the general resource-name APIs.
+    c->x[3] = (uint64_t)(uintptr_t)catherine_regional_asset_path((const char*)(uintptr_t)c->x[3]);
     x30 = 0x700027dc20ull; c->x[0] = x0; c->x[8] = x8; c->x[22] = x22; c->x[30] = x30; f_700038e1b0(c); x0 = c->x[0]; x8 = c->x[8]; x30 = c->x[30];
     goto L_700027dc34;
 L_700027dc24:;
@@ -17258,6 +17262,9 @@ L_700027dc24:;
 L_700027dc28:;
     c->x[4] = (uint64_t)(0ull | 0ull);
     c->x[5] = (uint32_t)(0u | 0u);
+    // CRI bank/stream loads bypass the general resource-name APIs.
+    c->x[1] = (uint64_t)(uintptr_t)catherine_regional_asset_path((const char*)(uintptr_t)c->x[1]);
+    c->x[3] = (uint64_t)(uintptr_t)catherine_regional_asset_path((const char*)(uintptr_t)c->x[3]);
     x30 = 0x700027dc34ull; c->x[0] = x0; c->x[30] = x30; f_700038e0b0(c); x0 = c->x[0]; x8 = c->x[8]; x30 = c->x[30];
 L_700027dc34:;
     { uint64_t ea = x22 + 0x10ull; ST64(ea, x0); }

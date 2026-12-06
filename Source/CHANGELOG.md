@@ -1,5 +1,11 @@
 # Changelog
 
+## 1.1.2b
+
+- Fixed mouse hover and clicks bypassing the phone tutorial's navigation locks, including hover changing the message opened by an automatic confirmation.
+- Fixed missing regional audio by routing CRI sound-bank and streaming-wave loads to the installed Japanese/Asian files.
+- Fixed Ideal Voice availability in Japanese and Asian bathroom menus, and phone-tutorial voice choices being ignored when Japanese is the only audio language.
+
 ## 1.1.2
 
 ## Mouse and keyboard

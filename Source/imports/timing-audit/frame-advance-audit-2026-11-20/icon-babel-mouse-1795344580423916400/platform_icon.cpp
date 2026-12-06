@@ -1487,7 +1487,7 @@ IXAudio2* g_xa = nullptr;
 IXAudio2SourceVoice* g_voice = nullptr;
 Voice g_callback;
 
-void trace_audio_submit(size_t bytes, const XAUDIO2_VOICE_STATE& before) {
+void trace_audio_submit(const void* data, size_t bytes, const XAUDIO2_VOICE_STATE& before) {
     const uint64_t total = g_audio_trace.submitted_frames.fetch_add(bytes / g_frame_bytes, std::memory_order_relaxed) + bytes / g_frame_bytes;
     if (!before.BuffersQueued) g_audio_trace.empty_submissions.fetch_add(1, std::memory_order_relaxed);
     const uint64_t now = monotonic_ns();
@@ -1502,13 +1502,19 @@ void trace_audio_submit(size_t bytes, const XAUDIO2_VOICE_STATE& before) {
         !g_audio_trace.next_report_ns.compare_exchange_strong(due, now + 2000000000, std::memory_order_relaxed)) return;
 
     g_audio_trace.reports.fetch_add(1, std::memory_order_relaxed);
+    unsigned peak = 0;
+    const auto* pcm = static_cast<const int16_t*>(data);
+    for (size_t i=0; i<bytes/sizeof(int16_t); ++i) {
+        const int sample=pcm[i];
+        peak=std::max(peak, unsigned(sample<0?-sample:sample));
+    }
     XAUDIO2_VOICE_STATE after{};
     g_voice->GetState(&after);
-    std::fprintf(stderr, "XAudio2 t=%.1fs frames=%zu submitted=%llu played=%llu depth=%u->%u empty=%u underruns=%u missing=%llu max_gap=%.1fms error=%#lx\n",
+    std::fprintf(stderr, "XAudio2 t=%.1fs frames=%zu submitted=%llu played=%llu depth=%u->%u empty=%u underruns=%u missing=%llu max_gap=%.1fms error=%#lx pcm_peak=%u\n",
                  double(now - g_audio_trace.opened_ns) / 1e9, bytes / g_frame_bytes, total, after.SamplesPlayed,
                  before.BuffersQueued, after.BuffersQueued, g_audio_trace.empty_submissions.exchange(0),
                  g_audio_trace.underruns.exchange(0), g_audio_trace.missing_frames.exchange(0),
-                 double(g_audio_trace.max_gap_ns.exchange(0)) / 1e6, g_audio_trace.error.load());
+                 double(g_audio_trace.max_gap_ns.exchange(0)) / 1e6, g_audio_trace.error.load(), peak);
 }
 
 }  // namespace
@@ -1590,7 +1596,7 @@ bool audio_submit(const void* data, size_t bytes, void* ctx) {
         delete p;
         return false;
     }
-    if (g_audio_trace.enabled) trace_audio_submit(bytes, before);
+    if (g_audio_trace.enabled) trace_audio_submit(data, bytes, before);
     return true;
 }
 

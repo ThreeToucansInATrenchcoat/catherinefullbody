@@ -58,6 +58,19 @@ int main(int argc, char** argv) {
     if(mode=="japanese-profile")fixture_romfs_size=12277427360ull;
     if(mode.rfind("asian-profile-",0)==0)fixture_romfs_size=12973168572ull;
     auto s = host_settings();
+    if(mode=="japanese-profile" || mode.rfind("asian-profile-",0)==0) {
+        // Old regional INIs used 0 to reach sound/. The runtime must now use
+        // Japanese semantics, without touching the save's Catherine choice.
+        unsigned char regional_game[0xd000]={};
+        regional_game[0xc914]=9;
+        catherine_load_native_config(regional_game,1);
+        assert(regional_game[0x301]==1 && regional_game[0xc914]==9);
+        assert(catherine_save_native_config(regional_game,1));
+        regional_game[0x301]=0;
+        catherine_load_native_config(regional_game,1);
+        assert(regional_game[0x301]==1 && regional_game[0xc914]==9);
+    }
+
     if(mode.rfind("skip-startup-",0)==0){
         const bool expected=mode.back()=='1';
         assert(bool(catherine_skip_startup_logos())==expected);

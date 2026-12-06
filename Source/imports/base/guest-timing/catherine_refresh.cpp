@@ -1032,10 +1032,10 @@ extern "C" void catherine_load_native_config(unsigned char* game, int load_campa
             state.native[i] = inherited;
             missing = true;
         }
-        // The Japanese package stores its original voice banks under sound/.
-        // Its canonical executable must use voice index 0, the same path.
-        if(option.offset==0x301 && catherine_text_language_index()>=5 && *state.native[i]!=0) {
-            state.native[i]=0;missing=true;
+        // The canonical executable uses 1 for Japanese, including Ideal Voice
+        // availability and CatherineVoiceChange. Regional path aliases handle sound/.
+        if(option.offset==0x301 && catherine_text_language_index()>=5 && *state.native[i]!=1) {
+            state.native[i]=1;missing=true;
         }
         if (i >= 2 || load_campaign_defaults) apply_native(game, option, *state.native[i]);
     }

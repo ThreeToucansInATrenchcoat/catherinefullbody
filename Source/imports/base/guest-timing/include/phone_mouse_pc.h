@@ -105,9 +105,27 @@ static void catherine_phone_mouse_footer_mark(Cpu *c,unsigned index) {
     }
 }
 
+static int catherine_phone_mouse_tutorial_navigation_locked(void) {
+    // Same gate as native f_7000027470, called by the list's keyboard handler.
+    // The list can remain locally enabled while a tutorial owns navigation.
+    const uint64_t state=LD64(0x7000cc9060ull);
+    return state&&(LD8(state+0x52)||LD8(state+0x53));
+}
+
+static int catherine_phone_mouse_list_selectable(uint64_t list,unsigned row) {
+    const unsigned count=LD8(list+0x6fc);
+    if(!count||count>7||row>=count)return 0;
+    // Native f_700000f8c0 checks +0x700 before changing rows. Tutorial
+    // emphasis disables navigation and dims every card except the current one.
+    // A mouse row setter must not bypass that restriction.
+    if(LD8(list+0x5fa)>=2)return 0;
+    if(row!=LD8(list+0x5a4)&&(!LD8(list+0x700)||catherine_phone_mouse_tutorial_navigation_locked()))return 0;
+    return LD8(list+0x18+row*0xc8+0x18)!=2;
+}
+
 static int catherine_phone_mouse_list_select(Cpu *c,uint64_t list,unsigned row) {
     const unsigned count=LD8(list+0x6fc),old=LD8(list+0x5a4);
-    if(!count||count>7||row>=count||old>=count)return 0;
+    if(!catherine_phone_mouse_list_selectable(list,row)||old>=count)return 0;
     if(old==row)return 1;
     // The brush is separate from the cards. The native setter moves it and
     // clears its previous movement tween, keeping visuals and input together.
@@ -207,7 +225,10 @@ static CatherinePhoneMouseFrame catherine_phone_mouse_begin(Cpu *c,uint64_t owne
         if(footer_hit&&(events&1))catherine_phone_mouse_sound(c);
         catherine_phone_mouse.footer_hover=footer_hit;
     }
-    if(inside&&(events&3)&&!catherine_phone_mouse.wheel_hover_lock){
+    // Keep native/tutorial confirmation bound to the selection it was issued
+    // for. A simultaneous hover must not retarget it; a deliberate click may.
+    if(inside&&(events&3)&&!catherine_phone_mouse.wheel_hover_lock&&
+       (!list_ready||clicked||!(frame.pressed&0x2000u))){
         if(send_confirmation){
             const float left=catherine_phone_mouse.send_left,top=catherine_phone_mouse.send_top;
             if(catherine_phone_mouse.send_widget==awards+0x210&&isfinite(left)&&isfinite(top)&&
@@ -285,7 +306,7 @@ static CatherinePhoneMouseFrame catherine_phone_mouse_begin(Cpu *c,uint64_t owne
             else if(y>1005&&y<=1031)nav|=1u<<6;
         }
     }
-    if(inside&&list_ready&&(catherine_phone_mouse.wheel_pending>=120||catherine_phone_mouse.wheel_pending<=-120)){
+    if(inside&&list_ready&&LD8(list+0x700)&&!catherine_phone_mouse_tutorial_navigation_locked()&&(catherine_phone_mouse.wheel_pending>=120||catherine_phone_mouse.wheel_pending<=-120)){
         const unsigned count=LD8(list+0x6fc),total=LD8(list+0x6fb);
         const unsigned first=LD8(list+0x6fd);
         const unsigned last=total>count?total-count:0;
@@ -303,6 +324,10 @@ static CatherinePhoneMouseFrame catherine_phone_mouse_begin(Cpu *c,uint64_t owne
             }
         }else catherine_phone_mouse.wheel_pending=0;
     }
+    if(list_ready&&(!LD8(list+0x700)||catherine_phone_mouse_tutorial_navigation_locked()))catherine_phone_mouse.wheel_pending=0;
+    // Footer Choose must obey the same disabled-card state as a row click.
+    if(clicked&&list_ready&&!catherine_phone_mouse_list_selectable(list,LD8(list+0x5a4)))
+        pressed&=~0x2000u;
     // Only the native phone update sees these pointer-generated button edges.
     // Restore the exact game input before returning to the surrounding scene.
     if(catherine_pc_mouse(7))ST32(pad,frame.held&~0x2000u);

@@ -39,11 +39,73 @@ int main(void){
     f=catherine_phone_mouse_begin(&c,owner);assert(!(LD32(pad)&0x2000));assert(LD32(pad+4)&0x2000);
     catherine_phone_mouse_end(&f);assert(LD32(pad)==0x2000&&LD32(pad+4)==0x2000&&LD32(pad+0x18)==0x20);
     // A held click cannot accept the newly opened list.
-    ST8(owner+0x10,6);ST8(list+0x10,2);ST8(list+0x6fc,7);ST32(pad+4,0);
+    ST8(owner+0x10,6);ST8(list+0x10,2);ST8(list+0x6fc,7);ST8(list+0x700,1);ST32(pad+4,0);
     f=catherine_phone_mouse_begin(&c,owner);assert(!LD32(pad+4));catherine_phone_mouse_end(&f);
     mouse[7]=0;f=catherine_phone_mouse_begin(&c,owner);catherine_phone_mouse_end(&f);
     mouse[0]=600;mouse[1]=320;mouse[2]++;mouse[3]++;
     f=catherine_phone_mouse_begin(&c,owner);assert(LD8(list+0x5a4)==1);assert(brush_moves==1);assert(LD8(list+0x18+0xc8+0x19)==1);assert(LD32(pad+4)&0x2000);catherine_phone_mouse_end(&f);
+#ifdef NATIVE_TUTORIAL_LOCK_TEST
+    // Use the game's own dimming routine rather than manufacturing its flag.
+    ST8(list+0x18+0x10,2);ST8(list+0x18+0xc8+0x10,2);
+    Cpu native={0};native.x[0]=list;native.x[1]=1;f_700000efd0(&native);
+    assert(!LD8(list+0x700)&&LD8(list+0x18+0x18)==1&&LD8(list+0x18+0xc8+0x18)==1);
+#endif
+    // Tutorial: the second card is dimmed/locked, not merely already read.
+    ST8(list+0x700,0);ST8(list+0x5a4,0);ST8(list+0x18+0x18,1);ST8(list+0x18+0xc8+0x18,1);
+    const int old_brush=brush_moves,old_sounds=sounds;
+    mouse[2]++;f=catherine_phone_mouse_begin(&c,owner);
+    assert(LD8(list+0x5a4)==0&&brush_moves==old_brush&&sounds==old_sounds);
+    assert(!(LD32(pad+4)&0x2000));catherine_phone_mouse_end(&f);
+    mouse[3]++;f=catherine_phone_mouse_begin(&c,owner);
+    assert(LD8(list+0x5a4)==0&&brush_moves==old_brush&&sounds==old_sounds);
+    assert(!(LD32(pad+4)&0x2000));catherine_phone_mouse_end(&f);
+    // Direct page scrolling must not bypass the same tutorial lock.
+    ST8(list+0x6fb,16);mouse[5]-=120;
+    f=catherine_phone_mouse_begin(&c,owner);assert(down==0&&!catherine_phone_mouse.wheel_pending);catherine_phone_mouse_end(&f);
+    mouse[5]+=120;catherine_phone_mouse.wheel=mouse[5];
+    // Clicking the pulsing first message still accepts it.
+    mouse[1]=215;mouse[3]++;f=catherine_phone_mouse_begin(&c,owner);
+    assert(LD32(pad+4)&0x2000);catherine_phone_mouse_end(&f);
+    ST8(list+0x5fa,2);mouse[3]++;
+    f=catherine_phone_mouse_begin(&c,owner);assert(!(LD32(pad+4)&0x2000));catherine_phone_mouse_end(&f);
+    ST8(list+0x5fa,1);
+    // A stale locked selection cannot be accepted through the footer either.
+    ST8(list+0x18+0xc8+0x18,2);ST8(list+0x5a4,1);mouse[0]=650;mouse[1]=980;mouse[3]++;
+    f=catherine_phone_mouse_begin(&c,owner);assert(!(LD32(pad+4)&0x2000));catherine_phone_mouse_end(&f);
+    // When the tutorial unlocks it, normal hover/click behavior returns.
+    ST8(list+0x700,1);ST8(list+0x5fa,0);ST8(list+0x18+0xc8+0x18,0);ST8(list+0x5a4,0);mouse[0]=600;mouse[1]=320;mouse[3]++;
+    f=catherine_phone_mouse_begin(&c,owner);assert(LD8(list+0x5a4)==1&&(LD32(pad+4)&0x2000));catherine_phone_mouse_end(&f);
+    // The tutorial also owns navigation through global flags even when the
+    // list has enabled itself again. Hover must not redirect an automatic Enter.
+    ST64(0x7000cc9060ull,0x880000);ST8(list+0x700,1);ST8(list+0x5fa,0);
+    ST8(list+0x5a4,0);ST8(list+0x18+0xc8+0x18,1);
+    for(unsigned flag=0x52;flag<=0x53;++flag){
+        ST8(0x880000+flag,1);mouse[0]=600;mouse[1]=320;mouse[2]++;
+        const int moves_before=brush_moves,sound_before=sounds;
+#ifdef NATIVE_TUTORIAL_LOCK_TEST
+        Cpu guard={0};f_7000027470(&guard);assert(guard.x[0]==1);
+#endif
+        // First hover without a confirmation: global tutorial ownership alone
+        // must keep the required first message selected.
+        f=catherine_phone_mouse_begin(&c,owner);
+        assert(LD8(list+0x5a4)==0&&brush_moves==moves_before);catherine_phone_mouse_end(&f);
+        mouse[2]++;
+        ST32(pad+4,0x2000u); // The tutorial's native confirmation, no mouse click.
+        f=catherine_phone_mouse_begin(&c,owner);
+        assert(LD8(list+0x5a4)==0&&brush_moves==moves_before&&sounds==sound_before);
+        assert(LD32(pad+4)&0x2000u);catherine_phone_mouse_end(&f);ST32(pad+4,0);
+        mouse[5]-=120;f=catherine_phone_mouse_begin(&c,owner);
+        assert(down==0&&!catherine_phone_mouse.wheel_pending);catherine_phone_mouse_end(&f);
+        mouse[5]+=120;catherine_phone_mouse.wheel=mouse[5];
+        ST8(0x880000+flag,0);
+    }
+    // Even without tutorial flags, a hover cannot redirect a pending Enter.
+    catherine_phone_mouse.wheel_hover_lock=0;mouse[2]++;ST32(pad+4,0x2000u);
+    f=catherine_phone_mouse_begin(&c,owner);assert(LD8(list+0x5a4)==0&&(LD32(pad+4)&0x2000u));catherine_phone_mouse_end(&f);ST32(pad+4,0);
+    // Release the tutorial: the same hovered read message is selectable again.
+    mouse[0]+=20;mouse[2]++;f=catherine_phone_mouse_begin(&c,owner);
+    assert(LD8(list+0x5a4)==1);catherine_phone_mouse_end(&f);
+    ST8(list+0x18+0xc8+0x18,0);
     mouse[0]=1800;mouse[3]++;f=catherine_phone_mouse_begin(&c,owner);assert(!LD32(pad+4));catherine_phone_mouse_end(&f);
     ST8(list+0x6fb,16);
     mouse[0]=600;mouse[5]=-120;f=catherine_phone_mouse_begin(&c,owner);catherine_phone_mouse_end(&f);assert(down==1);
