@@ -75,24 +75,13 @@ When you launch the game select `ExtractedGame`.
 
 ## Installation
 
-1. Please refer to the supported game versions above, You must decrypt and extract the game files in advance.
+1. Please refer to the supported game versions above, You must decrypt and extract the game files in advance. 
 
 2. Launch `Catherine.exe` on Windows or `./catherine` from the extracted Linux release folder, then select the extracted folder.
 
 3. Setup builds `assets.pak`, then generates the Vulkan shaders.
 
 Linux setup also needs SPIRV-Tools and either KDialog or Zenity. See the [Windows setup guide](Source/resources/INSTALL-ASSETS.txt) for more details.
-
-
-### Russian translation mod (FaceOff Team)
-
-The **FaceOff Team Russian translation for Switch** is supported as an unofficial variant, using the Western game files plus the translation patch.
-
-1. Extract a supported Western copy of the game as usual. Keep its `exefs` and `romfs` folders unchanged.
-2. Create a folder named `patch` inside that extracted game folder and extract the FaceOff Team translation into it. It must contain all five patch files: `Base.cpk`, `Keyfree.cpk`, `Model.cpk`, `Puzzle.cpk`, and the matching IPS patch. The mod's existing subfolders can remain inside `patch`.
-3. Launch `Catherine.exe` on Windows or `./catherine` on Linux, then select the **extracted game folder**, rather than the `patch` folder. Setup applies the translation automatically and builds the Russian asset package.
-
-If setup does not find the complete matching five-file patch set, it prepares the normal Western package instead.
 
 ## Launcher integration
 
