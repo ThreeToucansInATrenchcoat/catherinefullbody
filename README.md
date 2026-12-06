@@ -55,6 +55,7 @@ Why are you not decrypting the files yourself you ask? Good question! Nintendo a
 | Western (North America / Europe) | 1.0 base game + optional 1.0.1 update | 
 | Japanese | 1.0 base game only | 
 | Chinese / Korean | 1.0 base game only | 
+| Western + Russian patch (FaceOff Team) | Supported Western game files + the FaceOff Team Switch Russian translation mod (unofficial) |
 
 Example layout for the game:
 
@@ -81,6 +82,26 @@ When you launch the game select `ExtractedGame`.
 
 Linux setup also needs SPIRV-Tools and either KDialog or Zenity. See the [Windows setup guide](Source/resources/INSTALL-ASSETS.txt) for more details.
 
+
+### Russian translation mod (FaceOff Team)
+
+The **FaceOff Team Russian translation for Switch** is supported as an unofficial variant, using the Western game files plus the translation patch.
+
+1. Extract a supported Western copy of the game as usual. Keep its `exefs` and `romfs` folders unchanged.
+2. Create a folder named `patch` inside that extracted game folder and extract the FaceOff Team translation into it. It must contain all five patch files: `Base.cpk`, `Keyfree.cpk`, `Model.cpk`, `Puzzle.cpk`, and the matching IPS patch. The mod's existing subfolders can remain inside `patch`.
+3. Launch `Catherine.exe` on Windows or `./catherine` on Linux, then select the **extracted game folder**, rather than the `patch` folder. Setup applies the translation automatically and builds the Russian asset package.
+
+```text
+ExtractedGame/
+├── exefs/
+├── romfs/
+└── patch/
+    └── FaceOff Team translation files
+```
+
+Russian is added as a separate text language alongside the Western languages. It is selected by default unless you already have a saved text-language preference; change it in **Config → Audio → Text Language**. English and Japanese audio remain available.
+
+If setup does not find the complete matching five-file patch set, it prepares the normal Western package instead.
 
 ## Launcher integration
 
