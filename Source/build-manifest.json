@@ -374,7 +374,9 @@
         "C:/catherine/recomp/Source/platform/fps_counter_raster.h",
         "C:/catherine/recomp/Source/platform/screenshot.h",
         "C:/catherine/recomp/Source/platform/screenshot_png.h",
-        "C:/catherine/recomp/Source/platform/screenshot_capture.inc"
+        "C:/catherine/recomp/Source/platform/screenshot_capture.inc",
+        "C:/catherine/recomp/Source/imports/base/guest-timing/include/russian_asset_paths.h",
+        "C:/catherine/recomp/Source/imports/base/guest-timing/include/russian_asset_index.h"
       ]
     },
     {
@@ -577,7 +579,9 @@
         "C:/catherine/recomp/Source/platform/fps_counter_raster.h",
         "C:/catherine/recomp/Source/platform/screenshot.h",
         "C:/catherine/recomp/Source/platform/screenshot_png.h",
-        "C:/catherine/recomp/Source/platform/screenshot_capture.inc"
+        "C:/catherine/recomp/Source/platform/screenshot_capture.inc",
+        "C:/catherine/recomp/Source/imports/base/guest-timing/include/russian_asset_paths.h",
+        "C:/catherine/recomp/Source/imports/base/guest-timing/include/russian_asset_index.h"
       ]
     },
     {
@@ -746,7 +750,8 @@
         "C:/catherine/recomp/Source/platform/fps_counter_raster.h",
         "C:/catherine/recomp/Source/platform/screenshot.h",
         "C:/catherine/recomp/Source/platform/screenshot_png.h",
-        "C:/catherine/recomp/Source/platform/screenshot_capture.inc"
+        "C:/catherine/recomp/Source/platform/screenshot_capture.inc",
+        "C:/catherine/recomp/Source/imports/base/guest-timing/include/movie_voice_track.h"
       ]
     },
     {
@@ -1506,7 +1511,9 @@
         "C:/catherine/recomp/Source/platform/fps_counter_raster.h",
         "C:/catherine/recomp/Source/platform/screenshot.h",
         "C:/catherine/recomp/Source/platform/screenshot_capture.inc",
-        "C:/catherine/recomp/Source/platform/screenshot_png.h"
+        "C:/catherine/recomp/Source/platform/screenshot_png.h",
+        "C:/catherine/recomp/Source/imports/base/guest-timing/include/russian_asset_paths.h",
+        "C:/catherine/recomp/Source/imports/base/guest-timing/include/russian_asset_index.h"
       ]
     },
     {
@@ -1950,7 +1957,8 @@
         "C:/catherine/recomp/Source/platform/fps_counter_raster.h",
         "C:/catherine/recomp/Source/platform/screenshot.h",
         "C:/catherine/recomp/Source/platform/screenshot_png.h",
-        "C:/catherine/recomp/Source/platform/screenshot_capture.inc"
+        "C:/catherine/recomp/Source/platform/screenshot_capture.inc",
+        "C:/catherine/recomp/Source/imports/base/guest-timing/include/native_menu_exit_russian.h"
       ]
     },
     {
@@ -12299,7 +12307,11 @@
         "C:/catherine/recomp/Source/platform/fps_counter_raster.h",
         "C:/catherine/recomp/Source/platform/screenshot.h",
         "C:/catherine/recomp/Source/platform/screenshot_png.h",
-        "C:/catherine/recomp/Source/platform/screenshot_capture.inc"
+        "C:/catherine/recomp/Source/platform/screenshot_capture.inc",
+        "C:/catherine/recomp/Source/imports/base/guest-timing/include/russian_live_language.h",
+        "C:/catherine/recomp/Source/imports/base/guest-timing/include/russian_pointer_index.h",
+        "C:/catherine/recomp/Source/imports/base/guest-timing/include/russian_archive_index.h",
+        "C:/catherine/recomp/Source/imports/base/guest-timing/include/native_menu_exit_russian.h"
       ]
     },
     {
@@ -14431,7 +14443,8 @@
         "C:/catherine/recomp/Source/platform/fps_counter_raster.h",
         "C:/catherine/recomp/Source/platform/screenshot.h",
         "C:/catherine/recomp/Source/platform/screenshot_png.h",
-        "C:/catherine/recomp/Source/platform/screenshot_capture.inc"
+        "C:/catherine/recomp/Source/platform/screenshot_capture.inc",
+        "C:/catherine/recomp/Source/platform/app_version_default.h"
       ]
     },
     {
@@ -14634,7 +14647,8 @@
         "C:/catherine/recomp/Source/platform/fps_counter_raster.h",
         "C:/catherine/recomp/Source/platform/screenshot.h",
         "C:/catherine/recomp/Source/platform/screenshot_png.h",
-        "C:/catherine/recomp/Source/platform/screenshot_capture.inc"
+        "C:/catherine/recomp/Source/platform/screenshot_capture.inc",
+        "C:/catherine/recomp/Source/imports/graphics/src/nvn/controller_art_russian_catalog.inc"
       ]
     },
     {

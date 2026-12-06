@@ -74,6 +74,32 @@
           "sha256": "772bc61e48060bf0af561f1ab490f9334d3b888bed7a37fb8f50dad8f948821c"
         }
       ]
+    },
+    {
+      "id": "russian",
+      "label": "Western + Russian (unofficial translation)",
+      "package": "assets-russian.pak",
+      "manifest": "assets-required-russian.json",
+      "languages": [
+        "en",
+        "fr",
+        "de",
+        "it",
+        "es",
+        "ru"
+      ],
+      "packageBytes": [],
+      "romfsBytes": 15118344896,
+      "romfsProbeEntry": "romfs/blocks/000000.bin",
+      "romfsProbeSha256": "6c4bc6d934dd9068f6fe19ba804cef15620264681d5238bd30e61d663cceee34",
+      "sourceProbes": [
+        {
+          "name": "Base.cpk",
+          "bytes": 289361528,
+          "prefixBytes": 65536,
+          "sha256": "e96a0fc33660090e928d63cbf4919300bf7045b7938ff4dbd4b855a908465932"
+        }
+      ]
     }
   ]
 }

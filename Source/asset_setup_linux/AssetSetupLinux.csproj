@@ -21,6 +21,7 @@
     <EmbeddedResource Include="../resources/assets-required.json" LogicalName="Catherine.AssetSetup.Manifest" />
     <EmbeddedResource Include="../resources/assets-required-jpn.json" LogicalName="Catherine.AssetSetup.JapaneseManifest" />
     <EmbeddedResource Include="../resources/assets-required-asian.json" LogicalName="Catherine.AssetSetup.AsianManifest" />
+    <EmbeddedResource Include="../resources/assets-required-russian.json" LogicalName="Catherine.AssetSetup.RussianManifest" />
     <EmbeddedResource Include="../resources/assets-profiles.json" LogicalName="Catherine.AssetSetup.Profiles" />
     <EmbeddedResource Include="../resources/catherine.ico" LogicalName="Catherine.AssetSetup.GameIcon" />
     <EmbeddedResource Include="../asset_setup/vendor/licenses/*" LogicalName="licenses/%(Filename)%(Extension)" />

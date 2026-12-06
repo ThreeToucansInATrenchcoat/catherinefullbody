@@ -48,7 +48,7 @@ command = unit['command'][:unit['command'].index('-c')]
 command = [arg for arg in command if arg not in ('-DNDEBUG', unit['source']) and not arg.startswith('-fprofile')]
 exe = out / 'startup-test.exe'
 subprocess.run(command + [str(source), '-luser32', '-lshell32', '-o', str(exe)], check=True, cwd=ROOT)
-for resource in ['assets-required.json','assets-required-jpn.json','assets-required-asian.json','assets-profiles.json']:(out / resource).write_text('{}', encoding='utf-8')
+for resource in ['assets-required.json','assets-required-jpn.json','assets-required-asian.json','assets-required-russian.json','assets-profiles.json']:(out / resource).write_text('{}', encoding='utf-8')
 with tempfile.TemporaryDirectory(prefix='launcher paths ', dir=out) as temporary:
     base = Path(temporary)
     data, game, update = (base / name for name in ('data cafÃ©', 'game extracted', 'update 1.0.1'))
@@ -67,6 +67,8 @@ with tempfile.TemporaryDirectory(prefix='launcher paths ', dir=out) as temporary
     run(['--profile','japanese'],77,dict(env,EXPECT_PREPARE='0',EXPECT_CWD=str(data/'Japanese')),guest=True)
     run(['--prepare','--profile','asian'],0,dict(env,EXPECT_CWD=str(data/'Asian')))
     run(['--profile','asian'],77,dict(env,EXPECT_PREPARE='0',EXPECT_CWD=str(data/'Asian')),guest=True)
+    run(['--prepare','--profile','russian'],0,dict(env,EXPECT_CWD=str(data/'Russian')))
+    run(['--profile','russian'],77,dict(env,EXPECT_PREPARE='0',EXPECT_CWD=str(data/'Russian')),guest=True)
     run(['--profile','western'],77,dict(env,EXPECT_PREPARE='0'),guest=True)
     run(['--prepare', '--game=' + str(game), '--update=' + str(update)], 0,
         dict(env, EXPECT_GAME=str(game), EXPECT_UPDATE=str(update)))

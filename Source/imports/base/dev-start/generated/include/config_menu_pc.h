@@ -13,6 +13,8 @@ extern void f_70002abad0(Cpu *c);
 extern void f_7000277ff0(Cpu *c);
 extern void f_700008fd00(Cpu *c);
 extern void f_700008e4e0(Cpu *c);
+extern void f_700008e540(Cpu *c);
+extern void f_700008db30(Cpu *c);
 extern void f_7000034720(Cpu *c);
 extern void f_7000034100(Cpu *c);
 extern void f_7000031d70(Cpu *c);
@@ -38,7 +40,12 @@ static inline void pc_config_live_voice_begin(Cpu *c,uint64_t menu,unsigned japa
         char *acb=(char*)request+8,*awb=(char*)request+0x108;
         const char *relative=!strncmp(acb,"sound_JP/",9)?acb+9:
                              !strncmp(acb,"sound/",6)?acb+6:0;
-        if(!relative||(!strstr(relative,"voice")&&strncmp(relative,"evv_",4)&&strncmp(relative,"evv_acb/",8)))continue;
+        // Puzzle exertions and boss speech do not use "voice" in their names.
+        // Leave music, ambience and effect-only banks running throughout.
+        if(!relative||(!strstr(relative,"voice")&&strncmp(relative,"evv_",4)&&
+            strncmp(relative,"evv_acb/",8)&&strncmp(relative,"pzl_char_",9)&&
+            strncmp(relative,"pzl_boss_",9)&&strcmp(relative,"odoriba.acb")&&
+            strcmp(relative,"trial.acb")))continue;
         char path[256];
         snprintf(path,sizeof path,"%s%s",japanese?"sound_JP/":"sound/",relative);
         if(!strcmp(path,acb))continue;
@@ -51,8 +58,8 @@ static inline void pc_config_live_voice_begin(Cpu *c,uint64_t menu,unsigned japa
         f_700027b9a0(&reload);
         pc_voice_reload_slots|=1u<<slot;
     }
-    // The native title-menu path tears down every sound group and only reloads
-    // common banks. Gameplay instead retains its scene banks and music state.
+    // All Config contexts retain their existing music and scene bank IDs.
+    // The original title path tears down every sound group, restarting music.
     ST8(menu+0x17c,japanese);
 }
 
@@ -378,7 +385,7 @@ static inline float pc_list_top(uint64_t menu) {
 }
 
 static inline float pc_audio_text_choice_y(void) {
-    return catherine_text_language_index() >= 5 ? 421.5f : 561.5f;
+    return catherine_regional_text_language() ? 421.5f : 561.5f;
 }
 
 static inline float catherine_config_pc_y(uint64_t menu) {
@@ -410,7 +417,7 @@ static inline float catherine_config_pc_float(uint64_t address) {
 
 extern void f_700008e260(Cpu *c);
 static inline void pc_config_regional_heading(Cpu *c,uint64_t menu){
-    if(catherine_text_language_index()<5)return;
+    if(!catherine_regional_text_language())return;
     const uint64_t handle=LD64(menu+0x180),manager=LD64(0x7000d02388ull);
     if(!handle||!manager)return;
     Cpu lookup=*c;lookup.x[0]=LD64(manager);lookup.x[1]=LD32(handle+8);f_700008e260(&lookup);
@@ -568,7 +575,7 @@ static inline void catherine_config_pc_prepare(Cpu *c, uint64_t menu) {
     // Voice choice is live in every full Config context, including gameplay.
     // Regional packages contain Japanese voices only; omit their fixed row.
     for(unsigned mode=0;mode<6;++mode)
-        ST8(0x70007a0448ull+0xfc+mode,pc_config_text_language>=5?2:0);
+        ST8(0x70007a0448ull+0xfc+mode,(pc_config_text_language>=5&&pc_config_text_language<=7)?2:0);
     catherine_config_pc.previous_tab = (unsigned)-1;
     catherine_config_pc.mouse_move = catherine_pc_mouse(2);
     catherine_config_pc.mouse_click = catherine_pc_mouse(3);
@@ -1046,7 +1053,7 @@ static inline enum CatherineConfigPointerInput pc_config_pointer_input(Cpu *c, u
             if (clicked) {
                 if (tab == CATHERINE_CONFIG_CONTROL) pc_bindings_open(c);
                 else if (tab == CATHERINE_CONFIG_AUDIO && row == 1) {
-                    if(catherine_text_language_index()!=5){const int asian=catherine_text_language_index()>=6;const int step=asian?420:260,count=asian?2:5;catherine_config_setting(PC_TEXT_LANGUAGE,x>=332 && x<332+step*count?100+(x-332)/step:1);}
+                    if(catherine_text_language_index()!=5){const int asian=catherine_asian_text_language(),russian=catherine_russian_assets();const int step=asian?420:russian?220:260,count=asian?2:russian?6:5;catherine_config_setting(PC_TEXT_LANGUAGE,x>=332 && x<332+step*count?100+(x-332)/step:1);}
                 }
                 else if (pc_config_graphics_page(tab))
                     catherine_config_pc.notice = catherine_config_setting(pc_config_graphics_field(tab,row), 1) ? 0 : "This display setting could not be applied.";
@@ -1576,13 +1583,14 @@ static inline void pc_draw_text_encoded(Cpu *c, unsigned slot, const char *label
     char16_t text[64] = {0};
     if(localized==2) {
         // Choice words shared with stock Config use the stock caption table.
-        // Chinese technical values follow the original English-choice style.
+        // Regional technical values follow the original English-choice style.
         const int native=!strcmp(label,"On")?9:!strcmp(label,"Off")?10:!strcmp(label,"Normal")?11:-1;
         if(native>=0) {
             const uint16_t* original=(const uint16_t*)(uintptr_t)(0x700091f308ull+
                 0x780ull*catherine_config_native_caption_language()+0x80ull*(unsigned)native);
+            if(catherine_russian_assets()){uint64_t translated=catherine_language_raw_text((uint64_t)(uintptr_t)original);if(translated)original=(const uint16_t*)(uintptr_t)translated;}
             for(unsigned i=0;i<63&&original[i];++i)text[i]=original[i];
-        } else if(catherine_text_language_index()==6) {
+        } else if(catherine_regional_text_language()) {
             for(unsigned i=0;label[i]&&i<63;++i)text[i]=(unsigned char)label[i];
         } else catherine_pc_text_utf16((uint16_t*)text,64,label);
     } else if(localized)catherine_pc_text_utf16((uint16_t*)text,64,label);
@@ -1670,21 +1678,30 @@ static inline float pc_bindings_footer_width(Cpu *c, uint64_t label) {
 
 static inline void pc_draw_choice(Cpu *c,uint64_t menu,unsigned slot,const char *label,
                                   float x,float y,float width,float scale,int highlighted,unsigned alpha,int uniform) {
-    // Build/measure the localized label before placing it at the brush centre.
-    pc_draw_text_encoded(c,slot,label,x,y,scale,0,uniform,uniform?2:1);
+    // Regional language choices follow the same English-value style as PC options.
+    const int regional_name=catherine_regional_text_language()&&
+        (!strcmp(label,"Japanese")||!strcmp(label,"Traditional Chinese")||!strcmp(label,"Korean"));
+    const int localized=regional_name?0:uniform?2:1;
+    // Measure the displayed label before placing it at the brush centre.
+    pc_draw_text_encoded(c,slot,label,x,y,scale,0,uniform,localized);
     const float raw_width=pc_bindings_footer_width(c,pc_text[slot].handle);
-    if(uniform && raw_width*scale>width-24.f)scale=(width-24.f)/raw_width;
+    if(raw_width*scale*(uniform?1.f:scale)>width-24.f)
+        scale=uniform?(width-24.f)/raw_width:__builtin_sqrtf((width-24.f)/raw_width);
     const float label_width=raw_width*scale*(uniform?1.f:scale);
     if(highlighted)pc_choice_brush(c,menu,x+12.f,y,width-24.f,alpha);
-    pc_draw_text_encoded(c,slot,label,x+(width-label_width)*.5f,y,scale,0xffffff00u|alpha,uniform,uniform?2:1);
+    pc_draw_text_encoded(c,slot,label,x+(width-label_width)*.5f,y,scale,0xffffff00u|alpha,uniform,localized);
 }
 
 static inline uint64_t pc_bindings_footer_label(Cpu *c, unsigned slot, const char *label, const char *button) {
     char16_t text[64] = {0}, translated[64] = {0};
-    catherine_pc_text_utf16((uint16_t*)translated, 64, label);
-    unsigned n=0;text[n++]='[';
-    while(*button && n<60)text[n++]=(unsigned char)*button++;
-    text[n++]=']';text[n++]=' ';
+    // Reuse the original Confirm/Return captions, exactly as other Config pages.
+    // The physical shortcut names below remain independent of binding edits.
+    const unsigned caption = !strcmp(label,"Confirm") ? 0 : 1;
+    const uint16_t* original=(const uint16_t*)(uintptr_t)(0x700091f308ull+
+        0x780ull*catherine_config_native_caption_language()+0x80ull*caption);
+    for(unsigned i=0;i<63&&original[i];++i)translated[i]=original[i];
+    (void)button; // Shortcut names are drawn as keycaps, not bracketed text.
+    unsigned n=0;
     for(unsigned i=0;translated[i] && n<63;++i)text[n++]=translated[i];
     if (!pc_text[slot].handle || memcmp(pc_text[slot].text, text, sizeof text)) {
         pc_destroy_text(c, slot);
@@ -1722,7 +1739,8 @@ static inline void pc_bindings_footer_draw_colors(Cpu *c, uint64_t menu, uint64_
     draw.x[1] = glyph;
     draw.x[2] = glyph_rgba;
     draw.x[3] = 0x37;
-    draw.v[0] = catherine_config_pc_bits((left - 32.0f) * 1.5f);
+    const float gap=glyph==0x31?52.f:glyph==0x32?76.f:32.f;
+    draw.v[0] = catherine_config_pc_bits((left - gap) * 1.5f);
     draw.v[1] = catherine_config_pc_bits(994.5f);
     draw.v[2] = draw.v[3] = 0x3f800000u;
     f_700008fd00(&draw);
@@ -1739,9 +1757,28 @@ static inline void pc_bindings_confirm_draw(Cpu *c, uint64_t menu, uint32_t rgba
     pc_bindings_footer_draw(c, menu, label, left, 0x2d, rgba);
 }
 
+static inline void pc_bindings_shortcut_cells(Cpu *c,uint64_t menu) {
+    const uint64_t sprite=LD64(menu+0x180);
+    if(!sprite)return;
+    for(unsigned i=0;i<2;++i) {
+        Cpu select=*c;select.x[0]=LD32(sprite+8);select.x[1]=0x31+i;
+        f_700008db30(&select); // Resolve the sprite ID to its native table index.
+        if((uint32_t)select.x[0]==~0u)continue;
+        select.x[1]=select.x[0];select.x[0]=sprite;
+        f_700008e540(&select);
+        const uint64_t record=LD64(sprite+0x28);
+        if(!select.x[0]||!record||LD32(record)!=0x31+i)continue;
+        // Existing empty SPD records: source rectangle, origin and destination size.
+        const unsigned values[]={i?592u:512u,512u,i?96u:64u,48u,0u,0u,i?96u:64u,48u};
+        if(LD32(record+0x28)==0||LD32(record+0x20)==values[0])
+            for(unsigned n=0;n<8;++n)ST32(record+0x20+4*n,values[n]);
+    }
+}
+
 static inline void pc_bindings_draw(Cpu *c, uint64_t menu) {
     const uint32_t alpha = (uint32_t)(LD8(menu + 0x3c) * catherine_config_pc_float(menu + 0x9c));
     if (!alpha) return;
+    pc_bindings_shortcut_cells(c,menu);
     const CatherineBindingFocus *focus = &catherine_bindings_ui.focus;
     static const char *const presets[] = {"WASD", "ESDF", "Arrow Keys"};
     static const char *const xbox[] = {
@@ -1759,7 +1796,8 @@ static inline void pc_bindings_draw(Cpu *c, uint64_t menu) {
     const unsigned device = catherine_config_setting(PC_INPUT_LAYOUT, 0);
     const char *const *buttons = device == 3 ? nintendo : device == 2 || device == 4 ? playstation : xbox;
     pc_draw_text(c, 18, catherine_config_setting(PC_BINDING_PLAYER, 0) ? "Player 2: Keyboard & Mouse" : "Player 1: Keyboard & Mouse", 360.0f, 190.0f, 0xffffff00u | alpha);
-    pc_draw_text(c, 19, "Controller", 1160.0f, 190.0f, 0xffffff00u | alpha);
+    const int english_input_names = catherine_text_language_index() >= 5;
+    pc_draw_text(c,19,"Controller",1160.0f,190.0f,0xffffff00u|alpha);
 
     for (unsigned column = 0; column != 2; ++column) {
         const float left = column ? 1030.0f : 280.0f;
@@ -1774,7 +1812,7 @@ static inline void pc_bindings_draw(Cpu *c, uint64_t menu) {
             if (selected) pc_bindings_brush(c, menu, left - 20.0f, y - 8.0f, 1.15f, 0x76767600u | alpha);
             const uint32_t color = (selected ? 0xff369800u : 0xffffff00u) | alpha;
             const unsigned slot = 20 + column * CATHERINE_BINDING_VISIBLE * 2 + i * 2;
-            pc_draw_text_scaled(c, slot, row->label, left, y, .82f, 0xffffff00u | alpha);
+            pc_draw_text_scaled(c,slot,row->label,left,y,.82f,0xffffff00u|alpha);
             const char *value = 0;
             switch (row->kind) {
             case CATHERINE_BINDING_MOVEMENT: {
@@ -1796,7 +1834,10 @@ static inline void pc_bindings_draw(Cpu *c, uint64_t menu) {
             }
             default: break;
             }
-            if(value)pc_draw_text_encoded(c,slot+1,value,value_x,y,.82f,color,0,2);
+            // Regional control/key names stay English like WASD, Shift and keycap art.
+            const int literal=english_input_names&&(row->kind==CATHERINE_BINDING_KEY||
+                row->kind==CATHERINE_BINDING_PAD||row->kind==CATHERINE_BINDING_CAMERA||row->kind==CATHERINE_BINDING_MOVEMENT);
+            if(value)pc_draw_text_encoded(c,slot+1,value,value_x,y,.82f,color,0,literal?0:2);
         }
         const float x = column ? 1810.0f : 950.0f;
         for (unsigned segment = 0; segment <= 12; ++segment) {
@@ -1822,16 +1863,16 @@ static inline void pc_bindings_draw(Cpu *c, uint64_t menu) {
     const float confirm_width=pc_bindings_footer_width(c,confirm_label)*(2.0f/3.0f);
     const float discard_width=pc_bindings_footer_width(c,discard_label)*(2.0f/3.0f);
     const float confirm_left=1216.0f-confirm_width;
-    const float discard_left=confirm_left-28.0f-discard_width;
-    const float lefts[]={discard_left,confirm_left};
-    const float widths[]={discard_width,confirm_width};
+    const float discard_left=confirm_left-52.0f-28.0f-discard_width;
+    const float lefts[]={discard_left-76.f,confirm_left-52.f};
+    const float widths[]={discard_width+76.f,confirm_width+52.f};
     for(unsigned i=0;i<2;++i) {
         pc_bindings_footer_left[i]=(lefts[i]-4.0f)*1.5f;
         pc_bindings_footer_right[i]=(lefts[i]+widths[i]+4.0f)*1.5f;
     }
     pc_bindings_footer_left[2]=pc_bindings_footer_right[2]=0;
-    pc_bindings_footer_draw_colors(c,menu,discard_label,discard_left,~0u,back_rgba,glyph_rgba);
-    pc_bindings_footer_draw_colors(c,menu,confirm_label,confirm_left,~0u,confirm_rgba,glyph_rgba);
+    pc_bindings_footer_draw_colors(c,menu,discard_label,discard_left,0x32,back_rgba,glyph_rgba);
+    pc_bindings_footer_draw_colors(c,menu,confirm_label,confirm_left,0x31,confirm_rgba,glyph_rgba);
     const char *help = catherine_bindings_ui.notice;
     if (catherine_bindings_ui.capturing == 1)
         help = focus->column ? "Release the controller buttons, then press a new button."
@@ -1881,7 +1922,7 @@ static inline void pc_control_draw(Cpu *c, uint64_t menu) {
         const int selected = catherine_config_pc_selected(menu) && catherine_config_pc.control_player == player;
         pc_draw_text(c, 60 + player, player ? "Player 2" : "Player 1", left, 695.5f + offset, 0xffffff00u | alpha);
         pc_draw_text_encoded(c,62+player,catherine_input_device_label(player,device),left,745.5f+offset,.85f,
-            (selected&&!catherine_config_pc.row?0xff369800u:0xffffff00u)|alpha,0,catherine_text_language_index()!=6);
+            (selected&&!catherine_config_pc.row?0xff369800u:0xffffff00u)|alpha,0,catherine_text_language_index()<5);
         pc_draw_text(c, 72 + player, "v", left + 570.0f, 745.5f + offset, 0xffffff00u | alpha);
         if (catherine_config_pc.device_open != player + 1)
             pc_draw_text(c, 74 + player, "Config Bindings", left, 802.5f + offset,
@@ -1918,7 +1959,7 @@ static inline void pc_control_draw(Cpu *c, uint64_t menu) {
         const unsigned option = catherine_config_pc.device_scroll + row;
         pc_draw_text_encoded(c,64+row,catherine_input_device_label(player,option),left+20.f,
             popup.top+22.f+55.f*row,.85f,
-            (option==catherine_config_pc.device_row?0xff369800u:0xffffff00u)|alpha,0,catherine_text_language_index()!=6);
+            (option==catherine_config_pc.device_row?0xff369800u:0xffffff00u)|alpha,0,catherine_text_language_index()<5);
     }
 }
 
@@ -1993,7 +2034,7 @@ static inline void catherine_config_pc_draw(Cpu *c, uint64_t menu) {
             pc_bindings_brush(c,menu,249.f,y-74.5f,1.f,0x76767600u|alpha);
         f_700008fd00(&heading);
         pc_draw_text_impl(c,60,"Text Language",322.0f,y-70.f,1.5f,0xffffff00u|alpha,1);
-        static const char*const languages[]={"English","Français","Deutsch","Italiano","Español"};
+        static const char*const languages[]={"English","Français","Deutsch","Italiano","Español","Russian"};
         const unsigned chosen=catherine_config_setting(PC_TEXT_LANGUAGE,0);
         if(catherine_text_language_index()==5) {
             // This added Audio page has no heading in the four-page regional atlas.
@@ -2002,7 +2043,7 @@ static inline void catherine_config_pc_draw(Cpu *c, uint64_t menu) {
             if(catherine_config_pc_selected(menu)&&catherine_config_pc.row)pc_draw_text(c,16,"Text and voices are Japanese in this version.",247.f,915.f+offset,0xffffff00u|alpha);
             return;
         }
-        if(catherine_text_language_index()>=6) {
+        if(catherine_asian_text_language()) {
             // The added regional Audio/Text Language page needs its own title.
             // The native heading now draws our bundled AUDIO artwork.
             static const char*const regional[]={"Traditional Chinese","Korean"};
@@ -2014,11 +2055,12 @@ static inline void catherine_config_pc_draw(Cpu *c, uint64_t menu) {
             if(catherine_config_pc_selected(menu)&&catherine_config_pc.row)pc_draw_text(c,16,"Applies the text language when you save settings.",247.f,915.f+offset,0xffffff00u|alpha);
             return;
         }
-        for(unsigned i=0;i<5;++i) {
-            const int hovered=catherine_pc_mouse(4) && catherine_pc_mouse(0)>=332+260*(int)i &&
-                catherine_pc_mouse(0)<592+260*(int)i && catherine_pc_mouse(1)>=y-8 && catherine_pc_mouse(1)<y+65;
-            pc_draw_choice(c,menu,61+i,languages[i],332.f+260*i,y,220.f,.9f,i==chosen||hovered,alpha,0);
-            if(i<4)pc_draw_text_scaled(c,66+i,"/",562.0f+260*i,y,.9f,0xffffff00u|alpha);
+        const unsigned count=catherine_russian_assets()?6:5;const float step=count==6?220.f:260.f,width=count==6?180.f:220.f;
+        for(unsigned i=0;i<count;++i) {
+            const int hovered=catherine_pc_mouse(4) && catherine_pc_mouse(0)>=332+step*i &&
+                catherine_pc_mouse(0)<332+step*(i+1) && catherine_pc_mouse(1)>=y-8 && catherine_pc_mouse(1)<y+65;
+            pc_draw_choice(c,menu,61+i,languages[i],332.f+step*i,y,width,.9f,i==chosen||hovered,alpha,i==5);
+            if(i+1<count)pc_draw_text_scaled(c,61+count+i,"/",332.f+width+10.f+step*i,y,.9f,0xffffff00u|alpha);
         }
         if (catherine_config_pc_selected(menu)&&catherine_config_pc.row)
             pc_draw_text(c,16,"Applies the text language when you save settings.",247.0f,915.0f+offset,0xffffff00u|alpha);

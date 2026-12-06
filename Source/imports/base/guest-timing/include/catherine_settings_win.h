@@ -36,6 +36,11 @@ struct InputProfile {
     bool operator==(const InputProfile&) const = default;
 };
 
+inline void reset_keyboard_controls(InputProfile& profile) {
+    profile.camera_preset = 0;
+    profile.keyboard = default_keyboard(profile.movement_preset);
+}
+
 // Inherit P1's legacy fields so existing graphics/settings clients retain their ABI.
 struct HostSettings : InputProfile {
     int fps = 60;

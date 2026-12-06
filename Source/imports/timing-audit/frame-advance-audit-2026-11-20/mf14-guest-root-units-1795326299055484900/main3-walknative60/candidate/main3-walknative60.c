@@ -5,6 +5,7 @@
 #include "cpu.h"
 #include "japanese_asset_paths.h"
 #include "asian_asset_paths.h"
+#include "russian_asset_paths.h"
 #include "pc_localization.h"
 #include "landing_mouse_pc.h"
 #include "live_language_field_guest.h"
@@ -8759,7 +8760,8 @@ L_700008d730:;
 
 void f_700008d750(Cpu *c) {
     if(catherine_text_language_index()==5)c->x[0]=(uint64_t)(uintptr_t)catherine_japanese_asset_path((const char*)(uintptr_t)c->x[0]);
-    else if(catherine_text_language_index()>=6)c->x[0]=(uint64_t)(uintptr_t)catherine_asian_asset_path((const char*)(uintptr_t)c->x[0]);
+    else if(catherine_asian_text_language())c->x[0]=(uint64_t)(uintptr_t)catherine_asian_asset_path((const char*)(uintptr_t)c->x[0]);
+    else c->x[0]=(uint64_t)(uintptr_t)catherine_russian_asset_path((const char*)(uintptr_t)c->x[0]);
     FN_ENTER(0x700008d750ull);
     uint64_t x0 = c->x[0], x8 = c->x[8], x19 = c->x[19], x20 = c->x[20], x30 = c->x[30], sp_ = c->sp;
     sp_ = (uint64_t)(sp_ - 0x40ull);
@@ -26775,9 +26777,9 @@ void f_700009d210(Cpu *c) {
     FN_ENTER(0x700009d210ull);
     { const uint64_t language=LD64(0x7000cc9068ull);
       // The normalized executable uses its English resource table for Japanese aliases.
-      static const unsigned native_languages[8]={3,4,6,5,7,3,3,3};
+      static const unsigned native_languages[9]={3,4,6,5,7,3,3,3,3};
       const unsigned selected=(unsigned)catherine_text_language_index();
-      if(language && selected<8)ST32(language,native_languages[selected]); }
+      if(language && selected<9)ST32(language,native_languages[selected]); }
     Flags F = {0};
     uint64_t x0 = c->x[0], x8 = c->x[8], x9 = c->x[9], x19 = c->x[19], x30 = c->x[30], sp_ = c->sp;
     sp_ = (uint64_t)(sp_ - 0x30ull);

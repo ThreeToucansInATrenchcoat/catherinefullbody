@@ -5,7 +5,7 @@ R=Path(__file__).resolve().parents[2];D=R/'Build/main-compatibility/tests';D.mkd
 def main():
  sources=R/'Source/asset_setup'
  project='''<Project Sdk="Microsoft.NET.Sdk"><PropertyGroup><OutputType>Exe</OutputType><TargetFramework>net10.0-windows</TargetFramework><ImplicitUsings>enable</ImplicitUsings><Nullable>enable</Nullable><UseAppHost>false</UseAppHost></PropertyGroup><ItemGroup>'''
- for name in ['Models.cs','NsoImages.cs','ModuleCompatibility.cs']:
+ for name in ['Models.cs','NsoImages.cs','NsoTranslation.cs','ModuleCompatibility.cs']:
   project+=f'<Compile Include="{sources/name}" Link="{name}"/>'
  project+=f'<EmbeddedResource Include="{sources/"Compatibility/main-93a79c77.xor.zlib"}" LogicalName="Catherine.AssetSetup.Compatibility.Main93a79c77"/></ItemGroup></Project>'
  (D/'Tests.csproj').write_text(project)

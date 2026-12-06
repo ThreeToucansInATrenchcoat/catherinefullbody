@@ -245,7 +245,7 @@ static void update_window_fps(HWND window) {
 #endif
     }();
     const wchar_t* version=catherine::render_status::version_label();
-    const std::wstring voice=catherine::window_area::voice_label(reader,catherine_text_language_index()>=5);
+    const std::wstring voice=catherine::window_area::voice_label(reader,catherine_regional_text_language());
     wchar_t caption[320];
 #ifdef CATHERINE_HIGH_REFRESH_BUILD
     wchar_t limit[32];
@@ -581,7 +581,7 @@ static int config_setting(unsigned field, int change) {
             if(!change)return int(profile.keyboard[index]);
             if(!catherine::rebind_keyboard(profile.keyboard,index,unsigned(change),profile.movement_preset,profile.camera_preset))return 0;
         } else if(field==PC_RESET_KEYBOARD) {
-            profile.keyboard=catherine::default_keyboard(profile.movement_preset);
+            catherine::reset_keyboard_controls(profile);
         } else if(field>=PC_BINDING&&field<PC_RESET_BINDINGS) {
             const unsigned logical=field-PC_BINDING,shift=logical*4;
             const auto current=(profile.bindings>>shift)&15;
@@ -731,9 +731,9 @@ extern "C" int catherine_config_setting(unsigned field, int change) {
     if (field == PC_APPLY_BUTTON) return !catherine_dev_gui_input_blocked() && g_apply_button.load(std::memory_order_relaxed);
     if (field == PC_RAW_PAD) return catherine_dev_gui_input_blocked()?0:g_raw_player_pad[g_binding_player.load()].load(std::memory_order_relaxed);
     if (field == PC_DUALSENSE) return prompt_input_layout()==InputLayout::PlayStation||prompt_input_layout()==InputLayout::PS4;
-    if (field == PC_TEXT_LANGUAGE) {auto config=catherine::host_settings();const bool asian=catherine_text_language_index()>=6;
-        const int count=asian?2:5,base=asian?6:0;const int selected=asian?(config.text_language==7?1:0):std::clamp(config.text_language,0,4);
-        if(change){const int next=change>=100?std::clamp(change-100,0,count-1):(selected+(change<0?count-1:1))%count;config.text_language=base+next;return catherine::store_host_settings(config);}return selected;}
+    if (field == PC_TEXT_LANGUAGE) {auto config=catherine::host_settings();const bool asian=catherine_asian_text_language(),russian=catherine_russian_assets();
+        const int count=asian?2:russian?6:5,base=asian?6:0;const int selected=asian?(config.text_language==7?1:0):russian&&config.text_language==8?5:std::clamp(config.text_language,0,4);
+        if(change){const int next=change>=100?std::clamp(change-100,0,count-1):(selected+(change<0?count-1:1))%count;config.text_language=russian&&next==5?8:base+next;return catherine::store_host_settings(config);}return selected;}
     if (field == PC_BUTTON_PROMPTS) {auto config=catherine::host_settings();if(change){config.button_prompts=change>=100?std::clamp(change-100,0,4):(config.button_prompts+(change<0?4:1))%5;return catherine::store_host_settings(config);}return config.button_prompts;}
     if (field == PC_INPUT_LAYOUT) return int(active_input_layout());
     if (field == PC_CAMERA_INPUT_LAYOUT) {

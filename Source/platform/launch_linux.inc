@@ -144,14 +144,15 @@ static int run_asset_setup(const char *root, char **argv) {
 }
 
 static char* find_auto_asset_pack(const char* root) {
+    {char path[4096];struct stat info;if(snprintf(path,sizeof path,"%s/assets-russian.pak",root)<(int)sizeof path&&!stat(path,&info)&&S_ISREG(info.st_mode))return strdup(path);}
     for(unsigned priority=0;priority<3;++priority){DIR* directory=opendir(root);if(!directory)return NULL;struct dirent* entry;
         while((entry=readdir(directory))!=NULL){const size_t length=strlen(entry->d_name);if(length<4||strcmp(entry->d_name+length-4,".pak"))continue;
             char path[4096];struct stat info;if(snprintf(path,sizeof path,"%s/%s",root,entry->d_name)>=(int)sizeof path||stat(path,&info)||!S_ISREG(info.st_mode))continue;
             if(catherine_asset_pack_rank((uint64_t)info.st_size)==priority){closedir(directory);return strdup(path);}
         }closedir(directory);
     }
-    const char* names[]={"assets.pak","assets-jpn.pak","assets-asian.pak"};
-    for(unsigned i=0;i<3;++i){char path[4096];struct stat info;if(snprintf(path,sizeof path,"%s/%s",root,names[i])<(int)sizeof path&&!stat(path,&info)&&S_ISREG(info.st_mode))return strdup(path);}
+    const char* names[]={"assets.pak","assets-jpn.pak","assets-asian.pak","assets-russian.pak"};
+    for(unsigned i=0;i<4;++i){char path[4096];struct stat info;if(snprintf(path,sizeof path,"%s/%s",root,names[i])<(int)sizeof path&&!stat(path,&info)&&S_ISREG(info.st_mode))return strdup(path);}
     return NULL;
 }
 
@@ -162,21 +163,21 @@ int main(int argc, char **argv) {
     if (length <= 0 || length == sizeof(executable) - 1) return 2;
     executable[length] = 0;
     *strrchr(executable, '/') = 0;
-    int japanese_profile=0,asian_profile=0,profile_selected=0;
+    int japanese_profile=0,asian_profile=0,russian_profile=0,profile_selected=0;
     for(int i=1;i<argc;++i)if(!strcmp(argv[i],"--profile")){
-        if(profile_selected||++i>=argc||(strcmp(argv[i],"western")&&strcmp(argv[i],"japanese")&&strcmp(argv[i],"asian")))return asset_setup_error("Use --profile western, --profile japanese or --profile asian.");
-        profile_selected=1;japanese_profile=!strcmp(argv[i],"japanese");asian_profile=!strcmp(argv[i],"asian");
+        if(profile_selected||++i>=argc||(strcmp(argv[i],"western")&&strcmp(argv[i],"japanese")&&strcmp(argv[i],"asian")&&strcmp(argv[i],"russian")))return asset_setup_error("Use --profile western, --profile japanese --profile asian or --profile russian.");
+        profile_selected=1;japanese_profile=!strcmp(argv[i],"japanese");asian_profile=!strcmp(argv[i],"asian");russian_profile=!strcmp(argv[i],"russian");
     }
     const char *requested_data = getenv("RECOMPLAUNCHER_DATA");
     if((!requested_data||!*requested_data)&&!profile_selected){char current[4096];if(getcwd(current,sizeof current)){char* found=find_auto_asset_pack(current);if(found){free(found);if(setenv("RECOMPLAUNCHER_DATA",current,1))return 2;requested_data=getenv("RECOMPLAUNCHER_DATA");}}}
     char primary_pack[4096];struct stat primary_info;long long primary_bytes=0;
     if(snprintf(primary_pack,sizeof primary_pack,"%s/assets.pak",requested_data&&*requested_data?requested_data:executable)<(int)sizeof primary_pack&&!stat(primary_pack,&primary_info))primary_bytes=primary_info.st_size;
     int primary_profile=primary_bytes==12351598665ll?1:primary_bytes==13058654924ll?2:0;
-    int requested_profile=japanese_profile?1:asian_profile?2:0;
+    int requested_profile=japanese_profile?1:asian_profile?2:russian_profile?3:0;
     int separate_profile=profile_selected&&requested_profile!=primary_profile;
     if(separate_profile){
         char selected[4096];
-        if(snprintf(selected,sizeof selected,"%s/%s",requested_data&&*requested_data?requested_data:executable,japanese_profile?"Japanese":asian_profile?"Asian":"Western")>=(int)sizeof selected||(mkdir(selected,0700)&&errno!=EEXIST)||setenv("RECOMPLAUNCHER_DATA",selected,1))return asset_setup_error("Could not create the selected profile data folder.");
+        if(snprintf(selected,sizeof selected,"%s/%s",requested_data&&*requested_data?requested_data:executable,japanese_profile?"Japanese":asian_profile?"Asian":russian_profile?"Russian":"Western")>=(int)sizeof selected||(mkdir(selected,0700)&&errno!=EEXIST)||setenv("RECOMPLAUNCHER_DATA",selected,1))return asset_setup_error("Could not create the selected profile data folder.");
         requested_data=getenv("RECOMPLAUNCHER_DATA");
     }
     if (requested_data && *requested_data) {
@@ -242,7 +243,7 @@ int main(int argc, char **argv) {
 
     if (prepare_only && (target || menu))
         return asset_setup_error("--prepare cannot be combined with developer options.");
-    if((japanese_profile||asian_profile)&&separate_profile&&!pack){char selected[4096];if(snprintf(selected,sizeof selected,"%s/%s",executable,japanese_profile?"assets-jpn.pak":"assets-asian.pak")>=(int)sizeof selected)return asset_setup_error("The package path is too long.");pack=strdup(selected);if(!pack)return 2;}
+    if((japanese_profile||asian_profile||russian_profile)&&separate_profile&&!pack){char selected[4096];if(snprintf(selected,sizeof selected,"%s/%s",executable,japanese_profile?"assets-jpn.pak":asian_profile?"assets-asian.pak":"assets-russian.pak")>=(int)sizeof selected)return asset_setup_error("The package path is too long.");pack=strdup(selected);if(!pack)return 2;}
     if(!profile_selected&&!pack)pack=find_auto_asset_pack(executable);
     requested_pack=pack?strdup(pack):NULL;
     if (chdir(executable)) { perror("Could not enter the game data directory"); return 2; }

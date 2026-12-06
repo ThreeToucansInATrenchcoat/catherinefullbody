@@ -4601,7 +4601,7 @@ L_catherine_config_saved:;
     { uint64_t ea = x19 + 0x17cull; uint64_t v = LD8(ea); x9 = (uint64_t)(v); }
     (void)(fsub32(&F, (uint32_t)x8, (uint32_t)((uint32_t)x9)));
     if (fc_sub32(&F, CC_EQ)) { goto L_700003131c; }
-    if(LD32(x19+4)>0&&LD32(x19+4)<6) {
+    if(LD32(x19+4)<6) {
         pc_config_live_voice_begin(c,x19,(unsigned)x8);
         goto L_700003131c;
     }
@@ -8318,7 +8318,7 @@ L_7000034708:;
 
 void f_7000034720(Cpu *c) {
     // This package supplies a single Japanese voice bank.
-    if(catherine_text_language_index()>=5 && (c->x[1]&0xffffu)==12)return;
+    if(catherine_regional_text_language() && (c->x[1]&0xffffu)==12)return;
     FN_ENTER(0x7000034720ull);
     Flags F = {0};
     uint64_t x0 = c->x[0], x8 = c->x[8], x19 = c->x[19], x20 = c->x[20], x30 = c->x[30], sp_ = c->sp;

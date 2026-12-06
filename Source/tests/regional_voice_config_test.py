@@ -13,6 +13,7 @@ source.write_text(r'''#include <cassert>
 #include "regional_asset_paths.h"
 static int language;
 extern "C" int catherine_text_language_index(void) { return language; }
+extern "C" int catherine_russian_assets(void) { return 0; }
 int main() {
     const char* original = "sound_JP/catherineFB.acf";
     for (language = 0; language != 8; ++language) {

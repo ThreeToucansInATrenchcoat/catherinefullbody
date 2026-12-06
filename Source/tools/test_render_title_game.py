@@ -30,8 +30,7 @@ for name,environment,cpu,skinning in [
         assert q.u.GetWindowTextW(hwnd,text,len(text))>0
         title=text.value
         assert ('[AVX2]' if selected==2 else '[AVX]') in title,title
-        version_header=(q.R/'Source/platform/app_version.h').read_text()
-        version=re.search(r'#define CATHERINE_APP_VERSION "([^"]+)"',version_header)[1]
+        version=(s.folder/'version.txt').read_text(encoding='utf-8-sig').strip()
         assert '[v'+version+']' in title,title
         assert '[CPU Skinning]'not in title and '[GPU Skinning]'not in title,title
         assert re.search(r'\d+\.\d FPS\s+-\s+Cap ',title),title

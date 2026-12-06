@@ -50,8 +50,9 @@ sealed class AssetFolder
         DirectoryPath = Path.GetFullPath(directory ?? Path.Combine(root, "assets"));
         this.manifest = manifest; this.progress = progress; this.cancel = cancel;
         manifestHash = Hash(manifest.SourcePath.Length!=0?manifest.SourcePath:Path.Combine(root, "assets-required.json"));
-        expected = manifest.Files.Where(f => f.RomfsOffset >= 0).ToDictionary(f => f.Path, f => (f.Size, f.Sha256), StringComparer.Ordinal);
+        expected = manifest.Files.Where(f => f.RomfsOffset >= 0).ToDictionary(f => f.Path, f => (f.PackageSize, f.PackageHash), StringComparer.Ordinal);
         foreach (var m in manifest.Modules) expected.Add(m.Name + ".image", (m.Size, m.ImageSha256));
+        if(manifest.OriginalMainSha256.Length!=0)expected.Add("western/main.image",(manifest.Modules.Single(m=>m.Name=="main").Size,manifest.OriginalMainSha256));
         foreach (var shader in manifest.Shaders) expected.Add("spirv/" + shader.Hash + ".spv", (-1, ""));
         expected.Add("spirv/results.tsv", (-1, ""));
     }
@@ -165,7 +166,7 @@ sealed class AssetFolder
     {
         if (Padding.Count > 100000) throw new InvalidDataException("Invalid RomFS padding inventory.");
         long retained = 0;
-        var occupied = manifest.Files.Where(f => f.RomfsOffset >= 0).Select(f => (Offset: f.RomfsOffset, Size: f.Size))
+        var occupied = manifest.Files.Where(f => f.RomfsOffset >= 0).Select(f => (Offset: f.RomfsOffset, Size: f.PackageSize))
             .Concat(manifest.RomfsMetadata.Select(m => (Offset: m.Offset, Size: (long)Convert.FromBase64String(m.Data).Length))).ToList();
         foreach (var segment in Padding)
         {
@@ -203,7 +204,7 @@ sealed class AssetFolder
                 writer.Write((ushort)text.Length); writer.Write(text);
                 writer.Write((ulong)bytes.Length); writer.Write(Crc.Compute(bytes));
             }
-            var ranges = manifest.Files.Where(f => f.RomfsOffset >= 0).Select(f => (Offset: f.RomfsOffset, Size: f.Size, Path: f.Path, Data: Array.Empty<byte>()))
+            var ranges = manifest.Files.Where(f => f.RomfsOffset >= 0).Select(f => (Offset: f.RomfsOffset, Size: f.PackageSize, Path: f.Path, Data: Array.Empty<byte>()))
                 .Concat(manifest.RomfsMetadata.Concat(Padding).Select(m => { byte[] data = Convert.FromBase64String(m.Data); return (Offset: m.Offset, Size: (long)data.Length, Path: "", Data: data); }))
                 .OrderBy(r => r.Offset).ToList();
             writer.Write((uint)ranges.Count);
@@ -323,12 +324,12 @@ sealed class AssetFolder
                     WriteAtomic(stage.Resolve(module.Name + ".image"), image);
                 }
                 var inputs = manifest.Files.Where(f => f.RomfsOffset >= 0).OrderBy(f => f.RomfsOffset).ToList();
-                long total = inputs.Sum(f => f.Size), done = 0;
+                long total = inputs.Sum(f => f.PackageSize), done = 0;
                 foreach (var input in inputs)
                 {
                     contents.ExtractFile(input, stage.Resolve(input.Path), cancel,
                         copied => Report("Extracting assets.pak", input.Path, (done + copied) / (double)Math.Max(1, total)));
-                    done += input.Size;
+                    done += input.PackageSize;
                 }
                 foreach (string name in expected.Keys.Where(n => n.StartsWith("spirv/", StringComparison.Ordinal)))
                     WriteAtomic(stage.Resolve(name), contents.ReadEntry(name));
@@ -379,6 +380,9 @@ sealed class AssetFolder
         Report("Extracted assets ready", "Verified assets folder; removed assets.pak", 1);
     }
 
-    public Dictionary<string, byte[]> PreparedModules()
-        => manifest.Modules.ToDictionary(m => m.Name, m => File.ReadAllBytes(Resolve(m.Name + ".image")), StringComparer.Ordinal);
+    public Dictionary<string, byte[]> PreparedModules(){
+        var result=manifest.Modules.ToDictionary(m=>m.Name,m=>File.ReadAllBytes(Resolve(m.Name+".image")),StringComparer.Ordinal);
+        if(manifest.OriginalMainSha256.Length!=0)result["western/main"]=File.ReadAllBytes(Resolve("western/main.image"));
+        return result;
+    }
 }

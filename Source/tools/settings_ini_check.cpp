@@ -16,6 +16,9 @@ extern "C" int catherine_title_mouse_enabled();
 extern "C" void catherine_menu_cursor_set(unsigned, int);
 static uint64_t fixture_romfs_size;
 extern "C" uint64_t asset_pak_romfs_size(void) { return fixture_romfs_size; }
+extern "C" int asset_pak_contains(const char*) { return fixture_romfs_size==15118344896ull; }
+extern "C" uint64_t asset_pak_peek_romfs_size(void){return fixture_romfs_size;}
+extern "C" int asset_pak_peek_contains(const char* name){return asset_pak_contains(name);}
 using namespace catherine;
 using Game = std::array<unsigned char, 0x9b60>;
 
@@ -57,7 +60,9 @@ int main(int argc, char** argv) {
     }
     if(mode=="japanese-profile")fixture_romfs_size=12277427360ull;
     if(mode.rfind("asian-profile-",0)==0)fixture_romfs_size=12973168572ull;
+    if(mode.rfind("russian-profile-",0)==0)fixture_romfs_size=15118344896ull;
     auto s = host_settings();
+    if(mode.rfind("russian-profile-",0)==0){int expected=std::stoi(mode.substr(16));assert(catherine_text_language_index()==expected&&s.text_language==expected);if(expected==8)assert(std::string(catherine_pc_localize("Text Language"))=="\u042f\u0437\u044b\u043a \u0442\u0435\u043a\u0441\u0442\u0430");return 0;}
     if(mode=="japanese-profile" || mode.rfind("asian-profile-",0)==0) {
         // Old regional INIs used 0 to reach sound/. The runtime must now use
         // Japanese semantics, without touching the save's Catherine choice.
@@ -228,7 +233,7 @@ int main(int argc, char** argv) {
         assert(catherine_text_language_index()==applied);
         s=host_settings();s.text_language=original;assert(store_host_settings(s));
         s=host_settings();s.text_language=-1;assert(!store_host_settings(s));
-        s.text_language=8;assert(!store_host_settings(s));
+        s.text_language=9;assert(!store_host_settings(s));
         s.text_language=original;s.fps=60;assert(store_host_settings(s));
         assert(std::string(catherine_text_language_code())==mode.substr(14));
         return 0;

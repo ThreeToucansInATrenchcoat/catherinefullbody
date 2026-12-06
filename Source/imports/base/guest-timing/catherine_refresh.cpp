@@ -20,6 +20,7 @@
 #include <string>
 
 #include "../../../platform/launcher_paths.h"
+#include "../../../platform/app_version_default.h"
 #include "../../../platform/error_context.h"
 #include "catherine_refresh.h"
 #include "catherine_refresh_policy.h"
@@ -327,10 +328,11 @@ void load_profile(const Ini& ini, HostSettings& settings, unsigned player, int v
 // Each regional profile exposes only the text sets present in its verified archive.
 int text_language(const Ini& ini) {
     const auto value = lower(field(ini, "Catherine", "TextLanguage"));
-    const char* codes[]{"en", "fr", "de", "it", "es", "ja", "zh-tw", "ko"};
-    for (int index=0; index<8; ++index)
+    const char* codes[]{"en", "fr", "de", "it", "es", "ja", "zh-tw", "ko", "ru"};
+    for (int index=0; index<9; ++index)
         if (value == codes[index]) return index;
-    return 0;
+    return -1; // No explicit preference: choose the installed package default.
+
 }
 
 FpsCounterStyle load_fps_style(const Ini& ini) {
@@ -449,6 +451,26 @@ NativeValues load_native(const Ini& ini) {
     return values;
 }
 
+std::string app_version_value(std::string value) {
+    if(value.empty()||value.size()>64||value.find_first_not_of(
+       "0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz._+-")!=std::string::npos)
+        return CATHERINE_DEFAULT_APP_VERSION;
+    return value;
+}
+
+std::string load_app_version() {
+    // Bound the read before parsing. Never interpret file text as a format string.
+    std::ifstream file(catherine_executable_root()/"version.txt",std::ios::binary);
+    char buffer[129];file.read(buffer,sizeof buffer);
+    if(file.bad()||file.gcount()==sizeof buffer)return CATHERINE_DEFAULT_APP_VERSION;
+    std::string value(buffer,static_cast<size_t>(file.gcount()));
+    if(value.compare(0,3,"\xef\xbb\xbf")==0)value.erase(0,3);
+    const auto first=value.find_first_not_of(" \t\r\n");
+    if(first==std::string::npos)return CATHERINE_DEFAULT_APP_VERSION;
+    value=value.substr(first,value.find_last_not_of(" \t\r\n")-first+1);
+    return app_version_value(std::move(value));
+}
+
 bool write_settings(const std::filesystem::path& path, const HostSettings& value, bool devmenu, const NativeValues& native, bool black_bar_ultrawide) {
     if (path.empty()) return false;
     std::ostringstream out;
@@ -471,7 +493,7 @@ bool write_settings(const std::filesystem::path& path, const HostSettings& value
         << "\n; TextLanguage: Western=en (default), fr, de, it, es; Asian=zh-TW (Traditional Chinese, default), ko (Korean)."
         << "\n; Japanese profiles keep Japanese text. Each profile uses only its own installed language resources."
         << "\n; Text language applies after Save Settings is confirmed; no restart is needed. VoiceLanguage remains separate."
-        << "\nTextLanguage=" << (value.text_language == 7 ? "ko" : value.text_language == 6 ? "zh-TW" : value.text_language == 5 ? "ja" : value.text_language == 1 ? "fr" : value.text_language == 2 ? "de" : value.text_language == 3 ? "it" : value.text_language == 4 ? "es" : "en")
+        << (value.text_language<0 ? std::string() : std::string("\nTextLanguage=")+(value.text_language == 8 ? "ru" : value.text_language == 7 ? "ko" : value.text_language == 6 ? "zh-TW" : value.text_language == 5 ? "ja" : value.text_language == 1 ? "fr" : value.text_language == 2 ? "de" : value.text_language == 3 ? "it" : value.text_language == 4 ? "es" : "en"))
         << "\n; ShadowResolution: Auto (default), 2048 (original), 4096, 8192, or 16384."
         << "\n; Auto uses 4096 at 720p, 8192 at 1080p/1440p, and 16384 at 2160p and above."
         << "\n; Auto follows internal resolution changes. Changes apply through the graphics preview."
@@ -615,7 +637,6 @@ struct RuntimeSettings {
            field(initial_ini(path),"Catherine","SkipStartupLogos").empty() ||
            field(initial_ini(path),"Catherine","BlackBarUltrawide").empty() ||
            field(initial_ini(path),"Catherine","AspectRatio").empty() ||
-           field(initial_ini(path),"Catherine","TextLanguage").empty() ||
            field(initial_ini(path),"Catherine","AnisotropicFiltering").empty() ||
            field(initial_ini(path),"Catherine","AnisotropicFilteringLevel").empty() ||
            field(initial_ini(path),"Catherine","DepthOfFieldScale").empty() ||
@@ -717,7 +738,7 @@ bool supersampling_enabled() {return runtime().supersampling.load(std::memory_or
 HostSettings host_settings() {
     auto& state = runtime();
     std::lock_guard lock(state.mutex);
-    return state.values;
+    auto value=state.values;if(value.text_language<0)value.text_language=catherine_text_language_index();return value;
 }
 
 bool store_host_settings(const HostSettings& value, bool explicit_fps) {
@@ -726,7 +747,7 @@ bool store_host_settings(const HostSettings& value, bool explicit_fps) {
         value.anisotropic_filtering<0 || value.anisotropic_filtering>2 || value.anisotropic_filtering_level<1 ||
         value.depth_of_field_scale<0 || value.depth_of_field_scale>100 || value.fps_counter<0 || value.fps_counter>4 ||
         (value.shadow_resolution!=0&&value.shadow_resolution!=2048&&value.shadow_resolution!=4096&&value.shadow_resolution!=8192&&value.shadow_resolution!=16384) ||
-        !valid_input_settings(value)||value.button_prompts<0||value.button_prompts>4||value.internal_upscaling<0||value.internal_upscaling>4||value.text_language<0||value.text_language>7) return false;
+        !valid_input_settings(value)||value.button_prompts<0||value.button_prompts>4||value.internal_upscaling<0||value.internal_upscaling>4||value.text_language<0||value.text_language>8) return false;
     auto& state = runtime();
     std::lock_guard lock(state.mutex);
     // Config choices preview except text language, which applies after Save Settings succeeds.
@@ -926,6 +947,11 @@ extern "C" int catherine_requested_refresh_rate(void) {
     return catherine::runtime().effective.load(std::memory_order_acquire);
 }
 
+extern "C" const char* catherine_app_version(void) {
+    static const std::string value=catherine::load_app_version();
+    return value.c_str();
+}
+
 extern "C" int catherine_skip_startup_logos(void) {
     return catherine::runtime().skip_startup_logos;
 }
@@ -952,7 +978,7 @@ extern "C" int catherine_shadow_resolution_setting(void) {
 extern "C" const char* catherine_pc_localize(const char* english) {
     if (!english) return "";
     const int language=catherine_text_language_index();
-    if (language<1 || language>7) return english;
+    if (language<1 || language>8) return english;
     // These regional Config atlases retain English category headings.
     if (language>=5 && !std::strcmp(english,"Adv. Graphics")) return english;
     for (const auto& row : catherine_pc_translations)
@@ -993,11 +1019,14 @@ extern "C" const uint16_t* catherine_pc_localize_utf16(const char* english) {
     return text;
 }
 
+extern "C" int catherine_russian_assets(void){return asset_pak_peek_contains("western/main.image");}
+
 extern "C" int catherine_text_language_index(void) {
-    const auto size=asset_pak_romfs_size();
+    const auto size=asset_pak_peek_romfs_size();
     if (size==12277427360ull) return 5;
     const int selected=catherine::runtime().language.load(std::memory_order_acquire);
     if (size==12973168572ull) return selected==7 ? 7 : 6;
+    if(catherine_russian_assets())return selected==8||selected<0?8:selected<5?selected:8;
     return selected>=0 && selected<5 ? selected : 0;
 }
 
@@ -1034,7 +1063,7 @@ extern "C" void catherine_load_native_config(unsigned char* game, int load_campa
         }
         // The canonical executable uses 1 for Japanese, including Ideal Voice
         // availability and CatherineVoiceChange. Regional path aliases handle sound/.
-        if(option.offset==0x301 && catherine_text_language_index()>=5 && *state.native[i]!=1) {
+        if(option.offset==0x301 && catherine_regional_text_language() && *state.native[i]!=1) {
             state.native[i]=1;missing=true;
         }
         if (i >= 2 || load_campaign_defaults) apply_native(game, option, *state.native[i]);
@@ -1142,5 +1171,5 @@ extern "C" int catherine_ui_canvas_field_hud(void) {
 }
 
 extern "C" int catherine_alt_build_mode(void) {
-    return catherine::host_settings().alt_build_mode;
+    auto& state=catherine::runtime();std::lock_guard lock(state.mutex);return state.values.alt_build_mode;
 }

@@ -16,6 +16,7 @@
 static int selected;
 static std::string directory;
 extern "C" int catherine_text_language_index(void){return selected;}
+extern "C" int asset_pak_contains(const char*){return 0;}
 extern "C" int asset_pak_read_romfs(void* output,uint64_t offset,size_t size) {
     std::ifstream file(directory+"/"+std::to_string(offset)+".packed",std::ios::binary);
     return bool(file.read(static_cast<char*>(output),std::streamsize(size)));
@@ -45,6 +46,7 @@ int main(int argc,char** argv) {
     }
     selected=0;
     for(const auto& spec:catherine_language_banks) {
+        if(catherine_language_assets[spec.asset].layer)continue;
         const auto* data=cache.read(spec.asset);assert(data);
         const auto* bank=data->data()+spec.offset+24;
         const auto retained=catherine_language_bank(uint64_t(uintptr_t(bank)));assert(retained);

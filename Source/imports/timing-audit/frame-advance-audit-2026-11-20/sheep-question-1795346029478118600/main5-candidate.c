@@ -5,6 +5,7 @@
 #include "app_elapsed.h"
 #include "timing_clock.h"
 #include "movie_interpolation.h"
+#include "movie_voice_track.h"
 #include "qa_art_timing.h"
 #include <stdatomic.h>
 extern int catherine_dev_loader_skip_movie(void);
@@ -29796,19 +29797,10 @@ L_70000f9d50:;
     { uint64_t ea = x19 + 0x4ull; ST32(ea, (uint32_t)x8); }
     x30 = 0x70000f9d60ull; c->x[8] = x8; c->x[30] = x30; f_700009bed0(c); x0 = c->x[0]; x8 = c->x[8]; x9 = c->x[9]; x30 = c->x[30];
     { uint64_t ea = x0 + 0x301ull; uint64_t v = LD8(ea); x8 = (uint64_t)(v); }
-    if ((uint32_t)x8 == 0) { goto L_70000f9d84; }
-    { uint64_t ea = x19 + 0x6fcull; uint64_t v = LD32(ea); x9 = (uint64_t)(v); }
-    x8 = (uint32_t)((uint32_t)c->x[20] + 0x1ull);
-    (void)(fsub32(&F, (uint32_t)x9, 0x1ull));
-    if (fc_sub32(&F, CC_LT)) { goto L_70000f9d84; }
-    { uint64_t ea = sp_ + 0x4cull; uint64_t v = LD32(ea); x9 = (uint64_t)(v); }
-    (void)(fsub32(&F, (uint32_t)x9, 0x3ull));
-    x8 = (uint32_t)((fc_sub32(&F, CC_CS)) ? (uint32_t)x8 : (uint32_t)(0u + 1));
-L_70000f9d84:;
-    { uint64_t ea = sp_ + 0x4cull; uint64_t v = LD32(ea); x9 = (uint64_t)(v); }
+    // Choose from the movie's actual audio layout, not the text locale.
+    // A-N-only regional movies must not skip track A or wrap N back to A.
+    c->x[1] = catherine_movie_voice_track((unsigned)x8, (unsigned)c->x[20], LD32(sp_ + 0x4cull));
     { uint64_t ea = x19 + 0x8ull; uint64_t v = LD64(ea); x0 = (uint64_t)(v); }
-    (void)(fsub32(&F, (uint32_t)x8, (uint32_t)((uint32_t)x9)));
-    c->x[1] = (uint32_t)((fc_sub32(&F, CC_CC)) ? (uint32_t)x8 : (uint32_t)(0u));
     x30 = 0x70000f9d98ull; c->x[0] = x0; c->x[8] = x8; c->x[9] = x9; c->x[30] = x30; f_700033aef0(c); x0 = c->x[0]; x8 = c->x[8]; x9 = c->x[9]; x30 = c->x[30];
     goto L_70000f9ce4;
     c->x[0] = x0; c->x[8] = x8; c->x[9] = x9; c->x[19] = x19; c->x[30] = x30; c->sp = sp_; rt_udf(c, 0x70000f9d9cull);

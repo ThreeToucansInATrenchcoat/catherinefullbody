@@ -23,6 +23,7 @@ struct Identity {
 };
 const Identity identities[] = {
 #include "controller_art_catalog.inc"
+#include "controller_art_russian_catalog.inc"
 };
 constexpr uint8_t phone_ps_icons[4][32 * 32] = {
 #include "controller_art_phone_ps.inc"
@@ -77,9 +78,13 @@ const Configuration &configuration() {
     return cached;
 }
 bool supported(const GpuImage &image, size_t size) {
-    return image.layers == 1 && image.levels == 1 && image.depth == 1 && !image.rendered && !image.storage &&
+    if(!image.levels || image.levels>16)return false;
+    size_t expected=0;
+    for(unsigned level=0;level<image.levels;++level)
+        expected+=size_t((std::max(1u,image.width>>level)+3)/4)*((std::max(1u,image.height>>level)+3)/4)*16;
+    return image.layers == 1 && image.depth == 1 && !image.rendered && !image.storage &&
            (image.format == VK_FORMAT_BC3_UNORM_BLOCK || image.format == VK_FORMAT_BC3_SRGB_BLOCK) &&
-           size == size_t(image.width) * image.height;
+           (size == expected || size == size_t(image.width)*image.height);
 }
 uint64_t quick(const uint8_t *bytes, const Identity &id) {
     uint64_t hash = 1469598103934665603ull;
@@ -139,6 +144,8 @@ std::vector<Patch> patches(unsigned kind,bool keyboard) {
         add(10, 416, 344, 40, 40);
     }
     if (kind == 9) {
+        // Fixed binding-page shortcuts; these cells are unused in every Config atlas.
+        add(28,512,512,64,48);add(29,592,512,96,48);
         row(40, 180);
         row(40, 224);
         // Fixed direction art; these are not remappable Menu/View actions.
@@ -230,7 +237,7 @@ const HdLayout& hd_layout(unsigned index,bool keyboard) {
     const auto& id=identities[index];result={id.w,id.h,id.w/hd_cell,{}};
     if(id.kind<5)return result;
     for(const auto& p:patches(id.kind,keyboard)) {
-        if(id.kind==9&&p.button>=16)continue; // Native direction triangles.
+        if(id.kind==9&&(p.button==16||p.button==17))continue; // Native direction triangles.
         result.edits.push_back(p);
     }
     if(id.kind==5||id.kind==12)
@@ -246,6 +253,8 @@ Patch hd_slot(const HdLayout& layout,unsigned i,unsigned base_height) {
         int(base_height+(i/layout.columns)*hd_cell)+(int(hd_cell)-h)/2,w,h};
 }
 const supplied_art::Image* prompt_art(const Configuration& config,unsigned button) {
+    if(button==28||button==29)
+        return supplied_art::find(config.keyboard?supplied_art::keyboard(button==28?27:8):supplied_art::gamepad(config.layout,button==28?10:11));
     if(button==27){
         if(config.keyboard)return supplied_art::find("Keyboard_Mouse/White/T_Mouse_Simple_Key_White.png");
         return supplied_art::find(config.layout==2?"P5Gamepad/Default/T_P5_R.png":config.layout==4?"P4Gamepad/Default/T_P4_R.png":config.layout==3?"SGamepad/Default/T_S_R_2D.png":"XGamepad/Default/T_X_R.png");
@@ -256,8 +265,8 @@ void prompt_glyph(controller_art::Canvas& canvas,const Configuration& config,con
     controller_art::Color matte{};
     if(opaque){const auto at=(size_t(y)*canvas.w+x)*4;matte={canvas.pixels[at],canvas.pixels[at+1],canvas.pixels[at+2],canvas.pixels[at+3]};}
     if(!supplied_art::draw(canvas,prompt_art(config,p.button),x,y,w,h)) {
-        if(config.keyboard)controller_art::key_glyph(canvas,p.button==27?"MOUSE":catherine::keyboard_badge(config.keys[p.button]),x,y,w,h);
-        else controller_art::glyph(canvas,p.button==27?5:config.physical[p.button],config.ps,x,y,w,h);
+        if(config.keyboard)controller_art::key_glyph(canvas,p.button==27?"MOUSE":catherine::keyboard_badge(p.button==28?27:p.button==29?8:config.keys[p.button]),x,y,w,h);
+        else controller_art::glyph(canvas,p.button==27?5:p.button==28?10:p.button==29?11:config.physical[p.button],config.ps,x,y,w,h);
     }
     if(opaque)for(int j=y;j<y+h;++j)for(int i=x;i<x+w;++i){
         auto* q=&canvas.pixels[(size_t(j)*canvas.w+i)*4];const unsigned a=q[3];
@@ -363,6 +372,50 @@ void replace_grab_mark(controller_art::Canvas &canvas, std::vector<uint8_t> &blo
     }
 }
 
+// Russian atlases often include full mip chains. Update the prompt footprints
+// in every mip, retaining the supplied translated artwork everywhere else.
+void prompt_mips(Stored& state,const Identity& id,bool keyboard) {
+    const size_t base=size_t(id.w)*id.h;
+    if(state.original.size()<=base)return;
+    if(state.replacement.size()<state.original.size())
+        state.replacement.insert(state.replacement.end(),state.original.begin()+base,state.original.end());
+    controller_art::Canvas source(id.w,id.h);
+    bc_decode(0x44,state.replacement.data(),id.w,id.h,1,source.pixels.data());
+    auto regions=patches(id.kind,keyboard);
+    if(id.kind<=4)regions={{0,0,0,int(id.w),int(id.h)}};
+    if(id.kind==5||id.kind==12)regions.push_back({0,360,604,40,40});
+    if(id.kind==9&&catherine_regional_text_language())regions.push_back({0,740,624,284,80});
+    size_t offset=base;
+    for(unsigned level=1;offset<state.replacement.size()&&level<16;++level){
+        const unsigned w=std::max(1u,id.w>>level),h=std::max(1u,id.h>>level),bx=(w+3)/4;
+        const size_t length=size_t(bx)*((h+3)/4)*16;
+        if(offset+length>state.replacement.size())break;
+        std::vector<size_t> blocks;
+        for(const auto& p:regions){
+            const unsigned x0=unsigned(std::max(0,p.x))>>level,y0=unsigned(std::max(0,p.y))>>level;
+            const unsigned x1=std::min(w,(unsigned(std::max(0,p.x+p.w))+(1u<<level)-1)>>level);
+            const unsigned y1=std::min(h,(unsigned(std::max(0,p.y+p.h))+(1u<<level)-1)>>level);
+            for(unsigned y=y0/4;y<(y1+3)/4;++y)for(unsigned x=x0/4;x<(x1+3)/4;++x)blocks.push_back(size_t(y)*bx+x);
+        }
+        std::sort(blocks.begin(),blocks.end());blocks.erase(std::unique(blocks.begin(),blocks.end()),blocks.end());
+        for(size_t block:blocks){
+            uint8_t pixels[64];
+            for(unsigned y=0;y<4;++y)for(unsigned x=0;x<4;++x){
+                const unsigned px=std::min(w-1,unsigned(block%bx)*4+x),py=std::min(h-1,unsigned(block/bx)*4+y);
+                const unsigned left=px<<level,top=py<<level,right=std::min(id.w,(px+1)<<level),bottom=std::min(id.h,(py+1)<<level);
+                uint64_t sum[4]={};unsigned count=0;
+                for(unsigned sy=top;sy<bottom;++sy)for(unsigned sx=left;sx<right;++sx){
+                    const auto* pixel=&source.pixels[(size_t(sy)*id.w+sx)*4];
+                    for(unsigned c=0;c<4;++c)sum[c]+=pixel[c];++count;
+                }
+                for(unsigned c=0;c<4;++c)pixels[(y*4+x)*4+c]=uint8_t((sum[c]+count/2)/count);
+            }
+            controller_art::encode_block(pixels,16,state.replacement.data()+offset+block*16);
+        }
+        offset+=length;
+    }
+}
+
 const std::vector<uint8_t> &replacement(unsigned index, const Configuration &config) {
     auto &state = stored[index];
     const auto &id = identities[index];
@@ -382,7 +435,8 @@ const std::vector<uint8_t> &replacement(unsigned index, const Configuration &con
         const auto edits = patches(id.kind,config.keyboard);
         for (const auto &p : edits) {
             if(id.kind==18){prompt_glyph(canvas,config,p,p.x,p.y,p.w,p.h,true);continue;}
-            if (id.kind == 9 && p.button >= 16) {
+            if(id.kind==9&&p.button>=28){prompt_glyph(canvas,config,p,p.x,p.y,p.w,p.h);continue;}
+            if (id.kind == 9 && (p.button == 16 || p.button == 17)) {
                 // Reuse this native Config atlas's filled left triangle. Its
                 // mirrored copy gives the right hint on every input device.
                 for (int y = 0; y < p.h; ++y) for (int x = 0; x < p.w; ++x) {
@@ -440,7 +494,7 @@ const std::vector<uint8_t> &replacement(unsigned index, const Configuration &con
                         &canvas.pixels[(size_t(y) * id.w + x) * 4], id.w * 4,
                         &state.replacement[(size_t(y / 4) * (id.w / 4) + x / 4) * 16]);
         }
-        if(id.kind==9&&catherine_text_language_index()>=5){
+        if(id.kind==9&&catherine_regional_text_language()){
             // The regional atlas reserves this unused heading cell. Populate it
             // with our generated lettering, without importing any game artwork.
             for(unsigned y=0;y<80;++y)for(unsigned x=0;x<280;++x)
@@ -451,6 +505,7 @@ const std::vector<uint8_t> &replacement(unsigned index, const Configuration &con
         }
         if (id.kind == 5 || id.kind == 12) replace_grab_mark(canvas, state.replacement, config);
     }
+    prompt_mips(state,id,config.keyboard);
     state.version = config.version;
     return state.replacement;
 }
@@ -462,6 +517,8 @@ void controller_art_identify(GpuImage &image, uint8_t *blocks, size_t size) {
     return;
 #endif
     if (image.layers!=1 || image.depth!=1 || image.rendered || image.storage)return;
+    if(std::getenv("CATHERINE_TRACE_PROMPT_MATCH")&&image.width>=512&&image.height>=128&&image.height<=2048&&size>=size_t(image.width)*image.height)
+        log("Prompt texture: language=%d %ux%u levels=%u bytes=%zu format=%u supported=%d sha1=%s",catherine_text_language_index(),image.width,image.height,image.levels,size,unsigned(image.format),supported(image,size),sha1_hex(blocks,size_t(image.width)*image.height).c_str());
     if(const unsigned id=catherine_language_texture_match(blocks,unsigned(size),image.width,image.height)) {
         unsigned bytes=0;const auto* data=catherine_language_texture_data(id,&bytes);
         if(data && bytes>=size) {
@@ -474,11 +531,13 @@ void controller_art_identify(GpuImage &image, uint8_t *blocks, size_t size) {
         const auto &id = identities[i];
         if (image.width != id.w || image.height != id.h || quick(blocks, id) != id.quick)
             continue;
-        if (sha1_hex(blocks, size) != id.sha1)
+        if (sha1_hex(blocks, size_t(id.w)*id.h) != id.sha1)
             continue;
         auto &state = stored[i];
-        if (state.original.empty())
+        if (state.original.size()!=size) {
             state.original.assign(blocks, blocks + size);
+            state.version=0;
+        }
         const auto &config = configuration();
         const auto &data = replacement(i, config);
         std::memcpy(blocks, data.data(), size);
@@ -571,9 +630,13 @@ void controller_art_refresh(VkCommandBuffer cb, GpuImage &image) {
     for(unsigned level=0;level<image.levels;++level) {
         const unsigned width=std::max(1u,image.width>>level),height=std::max(1u,image.height>>level);
         VkBufferImageCopy copy{};copy.bufferOffset=total;copy.imageSubresource={image.aspect,level,0,1};copy.imageExtent={width,height,1};
-        copies.push_back(copy);total+=size_t((width+3)/4)*((height+3)/4)*block;
+        const size_t bytes=size_t((width+3)/4)*((height+3)/4)*block;
+        // The native DDS loader also uploads level zero on its own after
+        // allocating a mipmapped image. Refresh the supplied prefix only.
+        if(total+bytes>size)break;
+        copies.push_back(copy);total+=bytes;
     }
-    if(total>size)return;
+    if(copies.empty())return;
     Upload staging=upload(bytes,total,16);for(auto& copy:copies)copy.bufferOffset+=staging.offset;
     if (image.layout == VK_IMAGE_LAYOUT_TRANSFER_DST_OPTIMAL)
         transition(cb, image, VK_IMAGE_LAYOUT_GENERAL);

@@ -6,9 +6,9 @@ import ultrawide_game_check as q
 B=q.B
 ap=argparse.ArgumentParser();ap.add_argument('--tag',required=True);ap.add_argument('--aspect',default='21:9');ap.add_argument('--level',type=int);ap.add_argument('--p2',action='store_true');ap.add_argument('--black-bars',action='store_true');ap.add_argument('--aa',type=int,choices=[0,1,2,3,4,8,16],default=0);ap.add_argument('--exe',default='Catherine.exe');ap.add_argument('--save-from',type=Path);ap.add_argument('--trace-gradient',action='store_true');ap.add_argument('--height',type=int,choices=[720,1080,1440,2160],default=720);ap.add_argument('--renderer-env',action='append',default=[])
 ap.add_argument("--fps",type=int,choices=[30,60,240],default=30);ap.add_argument("--auto-upscale",action="store_true");ap.add_argument("--auto-window",action="store_true");ap.add_argument("--picture-aspect",type=int,choices=range(4),default=0);ap.add_argument("--default-fullscreen",action="store_true");ap.add_argument("--text-language",choices=["en","fr","de","it","es"],default="en");
-ap.add_argument('--settings-from',type=Path);ap.add_argument('--assets-pak',type=Path);ap.add_argument('--fresh-save',action='store_true');a=ap.parse_args()
+ap.add_argument('--version-from',type=Path);ap.add_argument('--settings-from',type=Path);ap.add_argument('--assets-pak',type=Path);ap.add_argument('--fresh-save',action='store_true');a=ap.parse_args()
 out=B/'ultrawide'/a.tag;out.mkdir(exist_ok=False);protected={n:q.sha(B/n)for n in ('save.dat','catherine-settings.ini')}
-for n in ['assets-required.json','assets-required-jpn.json','assets-verification.json','dev-checkpoints.pak','CatherineInterpolation.dll','open_svpflow.dll','svpflow1_vs.dll','svpflow2_vs.dll']:
+for n in ['assets-required.json','assets-required-jpn.json','assets-required-asian.json','assets-required-russian.json','assets-profiles.json','assets-verification.json','dev-checkpoints.pak','CatherineInterpolation.dll','open_svpflow.dll','svpflow1_vs.dll','svpflow2_vs.dll']:
  if(B/n).is_file():q.hardlink(B/n,out/n)
 # Explicit shared package paths use package-specific receipts, including the
 # ordinary Western package when it is outside this private game directory.
@@ -20,6 +20,7 @@ if a.assets_pak:
  for receipt in a.assets_pak.resolve().parent.glob('assets-verification-*.json'):shutil.copy2(receipt,out/receipt.name)
 shutil.copytree(B/'CathAssets',out/'CathAssets',copy_function=q.hardlink)
 exe=out/'Catherine.exe';shutil.copyfile(B/a.exe,exe);shutil.copyfile((B/a.exe).with_suffix('.map'),exe.with_suffix('.map'))
+shutil.copyfile(a.version_from or B/'version.txt',out/'version.txt')
 if not a.fresh_save:shutil.copyfile(a.save_from or B/'save.dat',out/'save.dat')
 (out/'catherine-settings.ini').write_text(f'[Catherine]\nVersion=7\nTextLanguage={a.text_language}\ndevmenu=true\nFps={a.fps}\nWindowHeight={0 if a.auto_window else a.height}\nVSync=false\nTripleBuffering=false\nFullscreen=false\nInternalUpscaling={1 if a.auto_upscale else {720:0,1080:2,1440:3,2160:4}[a.height]}\nAntiAliasing={a.aa}\nBlackBarUltrawide={str(a.black_bars).lower()}\nAspectRatio={a.picture_aspect}\nMovieInterpolation=0\nP1Device=keyboard\nP2Device={"qa:controller-2" if a.p2 else "none"}\n[Game]\nPuzzleDifficulty=2\nPuzzleType=0\n')
 if a.settings_from:shutil.copyfile(a.settings_from,out/'catherine-settings.ini')

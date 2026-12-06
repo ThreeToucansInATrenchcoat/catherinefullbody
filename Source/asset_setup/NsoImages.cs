@@ -11,7 +11,7 @@ sealed class NsoImage {
  uint U32(int o)=>BinaryPrimitives.ReadUInt32LittleEndian(Image.AsSpan(o,4));
  ulong U64(int o)=>BinaryPrimitives.ReadUInt64LittleEndian(Image.AsSpan(o,8));
  string Str(int o){int end=Array.IndexOf(Image,(byte)0,o);if(end<0)throw new InvalidDataException("Unterminated NSO symbol.");return Encoding.UTF8.GetString(Image,o,end-o);}
- public NsoImage(string path,int expectedSize,bool normalize=true){
+ public NsoImage(string path,int expectedSize,bool normalize=true,string? translationPatch=null){
   var raw=File.ReadAllBytes(path);
   if(raw.Length<256||!raw.AsSpan(0,4).SequenceEqual("NSO0"u8))throw new InvalidDataException("Not an extracted NSO: "+path);
   uint flags=BinaryPrimitives.ReadUInt32LittleEndian(raw.AsSpan(12,4));Image=new byte[expectedSize];
@@ -22,6 +22,7 @@ sealed class NsoImage {
    if((flags&(1u<<i))!=0)Lz4(raw.AsSpan(off,compressed),Image.AsSpan(mem,length));else raw.AsSpan(off,length).CopyTo(Image.AsSpan(mem,length));
   }
   if(normalize)ModuleCompatibility.Normalize(raw,Image);
+  if(translationPatch!=null)NsoTranslation.Apply(raw,Image,File.ReadAllBytes(translationPatch));
   int mod=(int)U32(4);if(!Image.AsSpan(mod,4).SequenceEqual("MOD0"u8))throw new InvalidDataException("NSO module information is missing.");
   int dynamic=checked(mod+(int)U32(mod+4));var dyn=new Dictionary<ulong,ulong>();
   for(int at=dynamic;;at+=16){ulong tag=U64(at),value=U64(at+8);if(tag==0)break;dyn.TryAdd(tag,value);}
@@ -50,7 +51,7 @@ sealed class NsoImage {
   int s=0,d=0;while(s<src.Length){int token=src[s++],n=token>>4;if(n==15){int b;do{b=src[s++];n+=b;}while(b==255);}src.Slice(s,n).CopyTo(dst.Slice(d,n));s+=n;d+=n;if(s==src.Length)break;int offset=src[s]|src[s+1]<<8;s+=2;if(offset==0||offset>d)throw new InvalidDataException("Invalid LZ4 offset.");n=(token&15)+4;if((token&15)==15){int b;do{b=src[s++];n+=b;}while(b==255);}for(int i=0;i<n;i++)dst[d+i]=dst[d+i-offset];d+=n;}if(d!=dst.Length)throw new InvalidDataException("NSO decompression length mismatch.");
  }
  public static Dictionary<string,byte[]> Prepare(AssetManifest manifest,IReadOnlyDictionary<string,string> locations){
-  var modules=manifest.Modules.Select(spec=>(spec,nso:new NsoImage(locations["exefs/"+spec.Name],spec.Size))).ToList();var exports=new Dictionary<string,ulong>(StringComparer.Ordinal);var missing=new Dictionary<string,ulong>(StringComparer.Ordinal);
+  var modules=manifest.Modules.Select(spec=>(spec,nso:new NsoImage(locations["exefs/"+spec.Name],spec.Size,translationPatch:spec.Patch.Length==0?null:locations[spec.Patch]))).ToList();var exports=new Dictionary<string,ulong>(StringComparer.Ordinal);var missing=new Dictionary<string,ulong>(StringComparer.Ordinal);
   foreach(var(spec,nso)in modules)foreach(var sym in nso.Symbols)if((sym.Info>>4)is 1 or 2&&sym.Section!=0)exports.TryAdd(sym.Name,sym.Section==0xfff1?sym.Value:spec.Base+sym.Value);
   var result=new Dictionary<string,byte[]>();
   foreach(var(spec,nso)in modules){
@@ -63,6 +64,10 @@ sealed class NsoImage {
    }
    if(Convert.ToHexString(SHA256.HashData(nso.Image)).ToLowerInvariant()!=spec.ImageSha256)throw new InvalidDataException("Prepared module does not match the supported version: "+spec.Name);
    result[spec.Name]=nso.Image;
+  }
+  if(manifest.OriginalMainSha256.Length!=0){
+   var original=new AssetManifest{Modules=manifest.Modules.Select(s=>new ModuleSpec{Name=s.Name,Base=s.Base,Size=s.Size,ImageSha256=s.Name=="main"?manifest.OriginalMainSha256:s.ImageSha256}).ToList()};
+   result["western/main"]=Prepare(original,locations)["main"];
   }
   return result;
  }

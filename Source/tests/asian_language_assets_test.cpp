@@ -12,6 +12,7 @@
 static int selected;
 static std::string directory;
 extern "C" int catherine_text_language_index(void){return selected;}
+extern "C" int asset_pak_contains(const char*){return 0;}
 extern "C" int asset_pak_read_romfs(void* output,uint64_t offset,size_t size){
  std::ifstream f(directory+"/"+std::to_string(offset)+".packed",std::ios::binary);return bool(f.read(static_cast<char*>(output),size));
 }

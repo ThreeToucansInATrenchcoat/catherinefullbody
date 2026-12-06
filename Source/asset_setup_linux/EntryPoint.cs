@@ -53,8 +53,10 @@ static class EntryPoint
             InstallResource(Path.Combine(root, "assets-required.json"), "Catherine.AssetSetup.Manifest");
             InstallResource(Path.Combine(root, "assets-required-jpn.json"), "Catherine.AssetSetup.JapaneseManifest");
             InstallResource(Path.Combine(root, "assets-required-asian.json"), "Catherine.AssetSetup.AsianManifest");
+            InstallResource(Path.Combine(root, "assets-required-russian.json"), "Catherine.AssetSetup.RussianManifest");
             InstallResource(Path.Combine(root, "assets-profiles.json"), "Catherine.AssetSetup.Profiles");
             AssetManifest? detected = AssetProfiles.DetectSources(root,sources,cancellation.Token);
+            if(detected?.Locale=="ru"&&pack==Path.Combine(root,"assets.pak"))pack=Path.Combine(root,"assets-russian.pak");
             if (detected is not null && File.Exists(pack))
             {
                 var existing = AssetManifest.Load(AssetProfiles.ManifestPath(root, pack));
@@ -89,7 +91,7 @@ static class EntryPoint
                 dialogs.Notice(text);
             }
 
-            new Installer(root, pack, headless, Report, dialogs.Select, Log, cancellation.Token, packed, detected?.SourceComplete==true?detected:null).Run(sources, scanOnly);
+            new Installer(root, pack, headless, Report, dialogs.Select, Log, cancellation.Token, packed, detected?.SourceComplete==true||detected?.Locale=="ru"?detected:null).Run(sources, scanOnly);
             if (launcher) Console.WriteLine("progress 1 Assets ready");
             return 0;
         }

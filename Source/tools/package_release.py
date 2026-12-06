@@ -16,7 +16,7 @@ def main():
     with tempfile.TemporaryDirectory(prefix='runtime-package-',dir=build)as folder:
         stage=Path(folder);assert stage.resolve().parent==build
         for name in names:
-            target=stage/name;target.parent.mkdir(parents=True,exist_ok=True);shutil.copy2(executable if name=='Catherine.exe'else build/name,target)
+            target=stage/name;target.parent.mkdir(parents=True,exist_ok=True);shutil.copy2(executable if name=='Catherine.exe' else ROOT/'Source/resources/version.txt' if name=='version.txt' else build/name,target)
         names=validate_layout(stage,ROOT,'Windows')
         target=build/('Catherine-Compatible.zip'if compatible else 'Catherine-Release.zip');temporary=target.with_name(target.name+'.building')
         with zipfile.ZipFile(temporary,'w',zipfile.ZIP_DEFLATED,compresslevel=6)as z:

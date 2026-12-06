@@ -4,7 +4,9 @@
 extern "C" {
 #endif
 int catherine_text_language_index(void);
+int catherine_russian_assets(void);
 uint64_t catherine_language_bank(uint64_t bank);
+uint64_t catherine_language_raw_text(uint64_t text);
 uint64_t catherine_localized_message(uint64_t source,uint64_t bank);
 unsigned catherine_language_texture_match(const uint8_t *blocks,unsigned size,unsigned width,unsigned height);
 const uint8_t *catherine_language_texture_data(unsigned identity,unsigned *size);
@@ -15,3 +17,6 @@ const uint16_t *catherine_pc_localize_utf16(const char *english);
 #ifdef __cplusplus
 }
 #endif
+
+static inline int catherine_asian_text_language(void){int language=catherine_text_language_index();return language==6||language==7;}
+static inline int catherine_regional_text_language(void){int language=catherine_text_language_index();return language>=5&&language<=7;}

@@ -35,6 +35,7 @@ sealed class PackageContents : IDisposable
 
             var expected = new HashSet<string>(StringComparer.Ordinal);
             foreach (var module in manifest.Modules) expected.Add(module.Name + ".image");
+            if(manifest.OriginalMainSha256.Length!=0)expected.Add("western/main.image");
             int count = checked((int)((manifest.RomfsSize + BlockSize - 1) / BlockSize));
             for (int i = 0; i < count; i++) expected.Add($"romfs/blocks/{i:D6}.bin");
             foreach (var shader in manifest.Shaders) expected.Add("spirv/" + shader.Hash + ".spv");
@@ -105,7 +106,7 @@ sealed class PackageContents : IDisposable
 
     public List<MetadataSegment> ReadPadding()
     {
-        var ranges = manifest.Files.Where(f => f.RomfsOffset >= 0).Select(f => (Offset: f.RomfsOffset, Size: f.Size))
+        var ranges = manifest.Files.Where(f => f.RomfsOffset >= 0).Select(f => (Offset: f.RomfsOffset, Size: f.PackageSize))
             .Concat(manifest.RomfsMetadata.Select(m => (Offset: m.Offset, Size: (long)Convert.FromBase64String(m.Data).Length)))
             .OrderBy(r => r.Offset).ToList();
         var result = new List<MetadataSegment>();
@@ -148,20 +149,21 @@ sealed class PackageContents : IDisposable
         using var hash = IncrementalHash.CreateHash(HashAlgorithmName.SHA256);
         byte[] buffer = new byte[BlockSize];
         long copied = 0;
-        while (copied < input.Size)
+        while (copied < input.PackageSize)
         {
             cancel.ThrowIfCancellationRequested();
-            int take = (int)Math.Min(buffer.Length, input.Size - copied);
+            int take = (int)Math.Min(buffer.Length, input.PackageSize - copied);
             ReadRomfs(input.RomfsOffset + copied, buffer.AsSpan(0, take));
             output.Write(buffer, 0, take); hash.AppendData(buffer, 0, take);
             copied += take; progress(copied);
         }
-        if (!input.Accepts(copied, Convert.ToHexString(hash.GetHashAndReset())))
+        if (copied!=input.PackageSize||!input.PackageHash.Equals(Convert.ToHexString(hash.GetHashAndReset()),StringComparison.OrdinalIgnoreCase))
             throw new InvalidDataException("Extracted game file does not match the supported version: " + input.Path);
     }
 
     public void VerifyContent(CancellationToken cancel, Action<ProgressState> progress)
     {
+        if(manifest.OriginalMainSha256.Length!=0&&!Convert.ToHexString(SHA256.HashData(ReadEntry("western/main.image"))).Equals(manifest.OriginalMainSha256,StringComparison.OrdinalIgnoreCase))throw new InvalidDataException("Original language module mismatch.");
         if(manifest.Locale=="asian")RegionalAssets.Verify(ReadEntry(RegionalAssets.Entry));
         foreach (var module in manifest.Modules)
         {
@@ -170,11 +172,11 @@ sealed class PackageContents : IDisposable
                 throw new InvalidDataException("Package module mismatch: " + module.Name);
         }
         var inputs = manifest.Files.Where(f => f.RomfsOffset >= 0).OrderBy(f => f.RomfsOffset).ToList();
-        long total = inputs.Sum(f => f.Size), done = 0;
+        long total = inputs.Sum(f => f.PackageSize), done = 0;
         foreach (var input in inputs)
         {
             CopyFile(input, Stream.Null, cancel, copied => progress(new("Verifying rebuilt assets.pak", input.Path, (done + copied) / (double)Math.Max(1, total))));
-            done += input.Size;
+            done += input.PackageSize;
         }
         foreach (string name in entries.Keys.Where(n => n.StartsWith("spirv/", StringComparison.Ordinal)).Concat(ExtraEntries).Distinct())
         {

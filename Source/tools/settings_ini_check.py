@@ -98,6 +98,11 @@ def main():
             check("text-language-"+code)
             assert load()["Catherine"]["TextLanguage"] == ("en" if code=="en-US" else code)
             check("text-language-"+code)
+        for value, expected in [(None,8),("en",0),("fr",1),("ru",8)]:
+            INI.write_text("[Catherine]\n"+("TextLanguage="+value+"\n" if value is not None else ""))
+            check("russian-profile-"+str(expected))
+            if value is None:assert "TextLanguage" not in load()["Catherine"]
+            else:assert load()["Catherine"]["TextLanguage"]==value
         for value, mode in [("zh-TW","zh"),("ZH-tw","zh"),("ko","ko"),("KO","ko"),(None,"zh")]:
             INI.write_text("[Catherine]\n"+("TextLanguage="+value+"\n" if value is not None else ""))
             check("asian-profile-"+mode)

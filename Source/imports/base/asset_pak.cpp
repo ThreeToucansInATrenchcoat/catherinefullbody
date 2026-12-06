@@ -19,6 +19,7 @@
 #include <filesystem>
 #include <fstream>
 #include <algorithm>
+#include <atomic>
 #include <array>
 #include <cstdlib>
 #include <cstdio>
@@ -48,6 +49,7 @@
 #endif
 #include "third_party/miniz/miniz.h"
 namespace {
+std::atomic<bool> asset_package_ready{false};
 uint64_t asset_decoder_fast_blocks136=0,asset_decoder_verified_blocks136=0,asset_decoder_fallbacks136=0;
 constexpr uint64_t block_size=256*1024, max_entry=512ull*1024*1024;
 constexpr char manifest_name[]="catherine-pak.manifest";
@@ -272,6 +274,7 @@ int initialize(const wchar_t* supplied,const char* native_path=nullptr){
             s.entries.clear();
         }
     });
+    if(s.mode==1)asset_package_ready.store(true,std::memory_order_release);
     if(s.mode<0)last_error=s.failure;return s.mode;
 }
 State& required(){if(initialize(nullptr)!=1)fail(state().mode<0?state().failure:"assets.pak is absent");return state();}
@@ -291,6 +294,8 @@ extern "C" int asset_folder_initialize_for_test(const wchar_t* path){
 }
 #endif
 extern "C" const char* asset_pak_error(void){return last_error.c_str();}
+extern "C" uint64_t asset_pak_peek_romfs_size(void){return asset_package_ready.load(std::memory_order_acquire)?state().romfs_size:0;}
+extern "C" int asset_pak_peek_contains(const char* name){return name&&asset_package_ready.load(std::memory_order_acquire)&&state().entries.find(name)!=state().entries.end();}
 extern "C" void asset_pak_free(void* allocation){std::free(allocation);}
 extern "C" int asset_pak_read(const char* name,void* output,size_t size){try{auto& s=required();std::lock_guard guard(s.lock);extract(s,find(s,name),output,size);return 1;}catch(const std::exception& e){last_error=e.what();return 0;}}
 extern "C" int asset_pak_contains(const char* name){try{auto& s=required();std::lock_guard guard(s.lock);return name&&s.entries.find(name)!=s.entries.end();}catch(const std::exception& e){last_error=e.what();return 0;}}

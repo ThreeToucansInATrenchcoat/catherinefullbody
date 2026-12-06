@@ -1,16 +1,16 @@
 #pragma once
+#include <string>
 
-// Port release version, shared by the Windows and Linux title bars.
-// Build tooling may override the string for a tagged release.
-#ifndef CATHERINE_APP_VERSION
-#define CATHERINE_APP_VERSION "1.1.2b"
-#endif
-#define CATHERINE_VERSION_WIDE_INNER(value) L##value
-#define CATHERINE_VERSION_WIDE(value) CATHERINE_VERSION_WIDE_INNER(value)
+extern "C" const char* catherine_app_version(void);
 namespace catherine::app_version {
-inline constexpr char number[] = CATHERINE_APP_VERSION;
-inline constexpr char label[] = "[v" CATHERINE_APP_VERSION "]";
-inline constexpr wchar_t wide_label[] = L"[v" CATHERINE_VERSION_WIDE(CATHERINE_APP_VERSION) L"]";
+inline const char* label() {
+    static const std::string value=std::string("[v")+catherine_app_version()+"]";
+    return value.c_str();
 }
-#undef CATHERINE_VERSION_WIDE
-#undef CATHERINE_VERSION_WIDE_INNER
+inline const wchar_t* wide_label() {
+    static const std::wstring value=[] {
+        const std::string text=label();return std::wstring(text.begin(),text.end());
+    }();
+    return value.c_str();
+}
+}

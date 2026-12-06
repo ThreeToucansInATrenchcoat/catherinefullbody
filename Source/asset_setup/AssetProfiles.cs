@@ -8,11 +8,11 @@ namespace Catherine.AssetSetup;
 static class AssetProfiles {
  public const long JapaneseRomfsSize=12277427360;
  public const long AsianRomfsSize=12973168572;
- public static string Id(string locale)=>locale=="ja"?"japanese":locale=="asian"?"asian":"western";
- public static string Folder(string locale)=>locale=="ja"?"Japanese":locale=="asian"?"Asian":"Western";
- public static string Manifest(string locale)=>locale=="ja"?"assets-required-jpn.json":locale=="asian"?"assets-required-asian.json":"assets-required.json";
- public static string Package(string locale)=>locale=="ja"?"assets-jpn.pak":locale=="asian"?"assets-asian.pak":"assets.pak";
- public static readonly string[] Manifests={"assets-required.json","assets-required-jpn.json","assets-required-asian.json"};
+ public static string Id(string locale)=>locale is "ru" or "russian"?"russian":locale=="ja"?"japanese":locale=="asian"?"asian":"western";
+ public static string Folder(string locale)=>locale is "ru" or "russian"?"Russian":locale=="ja"?"Japanese":locale=="asian"?"Asian":"Western";
+ public static string Manifest(string locale)=>locale is "ru" or "russian"?"assets-required-russian.json":locale=="ja"?"assets-required-jpn.json":locale=="asian"?"assets-required-asian.json":"assets-required.json";
+ public static string Package(string locale)=>locale is "ru" or "russian"?"assets-russian.pak":locale=="ja"?"assets-jpn.pak":locale=="asian"?"assets-asian.pak":"assets.pak";
+ public static readonly string[] Manifests={"assets-required.json","assets-required-jpn.json","assets-required-asian.json","assets-required-russian.json"};
  static readonly Dictionary<string,(long Bytes,long Stamp,string Manifest)> known=new(OperatingSystem.IsWindows()?StringComparer.OrdinalIgnoreCase:StringComparer.Ordinal);
  sealed class Catalog {public List<Profile> Profiles {get;set;}=new();}
  sealed class Profile {
@@ -27,13 +27,13 @@ static class AssetProfiles {
   if(new FileInfo(path).Length>65536)throw new InvalidDataException("Asset profile list is too large.");
   var result=JsonSerializer.Deserialize<Catalog>(File.ReadAllText(path),new JsonSerializerOptions{PropertyNameCaseInsensitive=true})??throw new InvalidDataException("Asset profile list is empty.");
   foreach(var p in result.Profiles){
-   if(p.Id is not("western" or "japanese" or "asian")||p.Manifest!=Manifest(p.Id=="japanese"?"ja":p.Id)||p.RomfsBytes<=0||p.RomfsProbeEntry!="romfs/blocks/000000.bin"||!AssetManifest.IsHash(p.RomfsProbeSha256)||p.PackageBytes.Any(n=>n<=0))throw new InvalidDataException("Invalid asset profile record.");
+   if(p.Id is not("western" or "japanese" or "asian" or "russian")||p.Manifest!=Manifest(p.Id=="japanese"?"ja":p.Id)||p.RomfsBytes<=0||p.RomfsProbeEntry!="romfs/blocks/000000.bin"||!AssetManifest.IsHash(p.RomfsProbeSha256)||p.PackageBytes.Any(n=>n<=0))throw new InvalidDataException("Invalid asset profile record.");
    foreach(var probe in p.SourceProbes)if(probe.Name!="Base.cpk"||probe.Bytes<=0||probe.PrefixBytes<64||probe.PrefixBytes>1048576||!AssetManifest.IsHash(probe.Sha256))throw new InvalidDataException("Invalid source fingerprint.");
   }
   return result.Profiles;
  }
  public static string ManifestPath(string root,string pack){
-  string manifest=Path.GetFileName(pack).Equals("assets-jpn.pak",StringComparison.OrdinalIgnoreCase)?Manifest("ja"):Path.GetFileName(pack).Equals("assets-asian.pak",StringComparison.OrdinalIgnoreCase)?Manifest("asian"):Manifest("western");
+  string manifest=Path.GetFileName(pack).Equals("assets-russian.pak",StringComparison.OrdinalIgnoreCase)?Manifest("ru"):Path.GetFileName(pack).Equals("assets-jpn.pak",StringComparison.OrdinalIgnoreCase)?Manifest("ja"):Path.GetFileName(pack).Equals("assets-asian.pak",StringComparison.OrdinalIgnoreCase)?Manifest("asian"):Manifest("western");
   if(File.Exists(pack)){
    var identity=new FileInfo(pack);string full=Path.GetFullPath(pack);long length=identity.Length,stamp=identity.LastWriteTimeUtc.Ticks;
    lock(known)if(known.TryGetValue(full,out var cached)&&cached.Bytes==length&&cached.Stamp==stamp)
@@ -84,17 +84,23 @@ static class AssetProfiles {
   if(files.TryGetValue("Base.cpk",out var archives))foreach(var file in archives){
    foreach(var profile in profiles)foreach(var probe in profile.SourceProbes.Where(p=>p.Bytes==file.Size)){
     using var input=File.OpenRead(file.Path);byte[] prefix=new byte[probe.PrefixBytes];input.ReadExactly(prefix);
-    if(Convert.ToHexString(SHA256.HashData(prefix)).Equals(probe.Sha256,StringComparison.OrdinalIgnoreCase))cpkHints.Add(profile.Id=="japanese"?"ja":profile.Id);
+    if(Convert.ToHexString(SHA256.HashData(prefix)).Equals(probe.Sha256,StringComparison.OrdinalIgnoreCase))cpkHints.Add(profile.Id=="japanese"?"ja":profile.Id=="russian"?"ru":profile.Id);
    }
   }
-  // The fixed manifest order is Western + 1.0.1, Japanese, then Chinese/Korean.
+  // The optional translation is selected only when all five patch inputs exist.
+  var russian=manifests.FirstOrDefault(m=>m.Locale=="ru");
+  bool translationComplete=russian!=null&&russian.Files.Where(f=>f.Kind=="translation").Count()==5&&russian.Files.Where(f=>f.Kind=="translation").All(required=>files.TryGetValue(Path.GetFileName(required.Path),out var matches)&&matches.Any(file=>{if(!required.AcceptsSize(file.Size))return false;cancel.ThrowIfCancellationRequested();using var input=File.OpenRead(file.Path);return required.Accepts(file.Size,Convert.ToHexString(SHA256.HashData(input)));}));
+  if(!translationComplete){manifests.RemoveAll(m=>m.Locale=="ru");mainHints.Remove("ru");cpkHints.Remove("ru");}
+  // Prefer a complete translation over the Western originals it is based on.
+  manifests=manifests.OrderByDescending(m=>m.Locale=="ru").ToList();
   foreach(var manifest in manifests){
    if(!mainHints.Contains(manifest.Locale)||!cpkHints.Contains(manifest.Locale))continue;
    if(manifest.Files.All(required=>files.TryGetValue(Path.GetFileName(required.Path),out var matches)&&matches.Any(file=>required.AcceptsSize(file.Size)))){
     manifest.SourceComplete=true;return manifest;
    }
   }
-  var hints=mainHints.Concat(cpkHints).Distinct().ToList();
+  if(translationComplete&&cpkHints.Contains("ru"))return russian;
+  var hints=(cpkHints.Count>0?cpkHints:mainHints).Distinct().ToList();
   if(hints.Count>1)throw new InvalidDataException("Several incomplete regional source sets were found. Supply one complete version, including update 1.0.1 for the Western release.");
   return manifests.FirstOrDefault(m=>hints.Contains(m.Locale));
  }

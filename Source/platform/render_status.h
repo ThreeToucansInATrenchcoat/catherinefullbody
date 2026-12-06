@@ -9,6 +9,6 @@ inline std::atomic<bool> initialized{false};
 inline std::atomic<unsigned> fps{0};
 inline std::atomic<uint64_t> render_extent{0},window_extent{0};
 inline const wchar_t* version_label() {
-    return app_version::wide_label;
+    return app_version::wide_label();
 }
 }

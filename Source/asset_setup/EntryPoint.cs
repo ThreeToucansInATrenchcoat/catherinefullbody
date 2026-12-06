@@ -10,7 +10,9 @@ static class EntryPoint {
    }
    string Opt(string name,string fallback){int at=Array.IndexOf(args,name);return at>=0&&at+1<args.Length?args[at+1]:fallback;}
    string root=Path.GetFullPath(Opt("--root",AppContext.BaseDirectory)),pack=Path.GetFullPath(Opt("--pack",Path.Combine(root,"assets.pak")));errorRoot=root;bool hidden=args.Contains("--headless"),forcePacked=args.Contains("--packed"),launcher=args.Contains("--launcher-progress");var sources=new List<string>();for(int i=0;i<args.Length-1;i++)if(args[i]=="--scan")sources.Add(args[++i]);
+   foreach(string folder in new[]{Path.Combine(root,"RussianPatch"),Path.Combine(root,"PATCH")} .Concat(sources.SelectMany(f=>new[]{Path.Combine(f,"patch"),Path.Combine(f,"PATCH")})).Where(Directory.Exists).ToArray())if(!sources.Contains(folder))sources.Add(folder);
    AssetManifest? detected=AssetProfiles.DetectSources(root,sources,CancellationToken.None);
+   if(detected?.Locale=="ru"&&pack.Equals(Path.Combine(root,"assets.pak"),StringComparison.OrdinalIgnoreCase))pack=Path.Combine(root,"assets-russian.pak");
    if(detected is not null&&File.Exists(pack)){
     var existing=AssetManifest.Load(AssetProfiles.ManifestPath(root,pack));
     if(existing.Locale!=detected.Locale){
@@ -26,8 +28,8 @@ static class EntryPoint {
    using var setupLock=new FileStream(pack+".setup-lock",FileMode.OpenOrCreate,FileAccess.ReadWrite,FileShare.None);
    PackageUpdate.Recover(pack);
    if((forcePacked||!AssetStorageSettings.FolderMode(root))&&File.Exists(pack)&&PackageVerification.TryReuse(root,pack,AssetManifest.Load(AssetProfiles.ManifestPath(root,pack)))){if(launcher)Console.WriteLine("progress 1 Assets already prepared");return 0;}
-   if(hidden){long last=0;string lastStage="";new Installer(root,pack,true,p=>{long now=Environment.TickCount64;if(p.Stage!=lastStage||now-last>=100||p.Fraction>=1){File.WriteAllText(Path.Combine(root,"assets-progress.json"),JsonSerializer.Serialize(p));if(launcher)LauncherProgress.Report(p);last=now;lastStage=p.Stage;}},_=>null,Log,CancellationToken.None,forcePacked,detected?.SourceComplete==true?detected:null).Run(sources,args.Contains("--scan-only"));if(launcher)Console.WriteLine("progress 1 Assets ready");return 0;}
-   ApplicationConfiguration.Initialize();using var form=new SetupWindow(root,pack,sources,args.Contains("--scan-only"),forcePacked,detected?.SourceComplete==true?detected:null);Application.Run(form);return form.Result;
+   if(hidden){long last=0;string lastStage="";new Installer(root,pack,true,p=>{long now=Environment.TickCount64;if(p.Stage!=lastStage||now-last>=100||p.Fraction>=1){File.WriteAllText(Path.Combine(root,"assets-progress.json"),JsonSerializer.Serialize(p));if(launcher)LauncherProgress.Report(p);last=now;lastStage=p.Stage;}},_=>null,Log,CancellationToken.None,forcePacked,detected?.SourceComplete==true||detected?.Locale=="ru"?detected:null).Run(sources,args.Contains("--scan-only"));if(launcher)Console.WriteLine("progress 1 Assets ready");return 0;}
+   ApplicationConfiguration.Initialize();using var form=new SetupWindow(root,pack,sources,args.Contains("--scan-only"),forcePacked,detected?.SourceComplete==true||detected?.Locale=="ru"?detected:null);Application.Run(form);return form.Result;
   }catch(OperationCanceledException){return 2;}catch(Exception e){if(args.Contains("--headless"))Console.Error.WriteLine(e.GetBaseException().Message);File.AppendAllText(Path.Combine(errorRoot,"assets-errors.log"),DateTime.UtcNow+" "+e+Environment.NewLine);return 1;}
  }
 }

@@ -2,6 +2,11 @@ using System.Text.Json;
 namespace Catherine.AssetSetup;
 
 sealed class InputFile {
+ public string Translation {get;set;}="";
+ public long PreparedSize {get;set;}=-1;
+ public string PreparedSha256 {get;set;}="";
+ [System.Text.Json.Serialization.JsonIgnore]public long PackageSize=>PreparedSize>=0?PreparedSize:Size;
+ [System.Text.Json.Serialization.JsonIgnore]public string PackageHash=>PreparedSha256.Length!=0?PreparedSha256:Sha256;
  public string Path {get;set;}="";
  public long Size {get;set;}
  public string Sha256 {get;set;}="";
@@ -16,6 +21,7 @@ sealed class InputVariant {
  public string Sha256 {get;set;}="";
 }
 sealed class ModuleSpec {
+ public string Patch {get;set;}="";
  public string Name {get;set;}="";
  public ulong Base {get;set;}
  public int Size {get;set;}
@@ -38,6 +44,7 @@ sealed class AssetManifest {
  public int Version {get;set;}
  public List<InputFile> Files {get;set;}=new();
  public List<ModuleSpec> Modules{get;set;}=new();
+ public string OriginalMainSha256{get;set;}="";
  public long RomfsSize{get;set;}
  public List<MetadataSegment> RomfsMetadata{get;set;}=new();
  public List<ShaderSource> Shaders{get;set;}=new();
@@ -47,7 +54,7 @@ sealed class AssetManifest {
   if(new FileInfo(path).Length>32*1024*1024)throw new InvalidDataException("The required-files list is too large.");
   var m=JsonSerializer.Deserialize<AssetManifest>(File.ReadAllText(path),new JsonSerializerOptions{PropertyNameCaseInsensitive=true})??throw new InvalidDataException("The required-files list is empty.");
   m.SourcePath=System.IO.Path.GetFullPath(path);
-  if(m.Locale is not ("western" or "ja" or "asian"))throw new InvalidDataException("Unsupported asset profile.");
+  if(m.Locale is not ("western" or "ja" or "asian" or "ru"))throw new InvalidDataException("Unsupported asset profile.");
   if(m.Version!=1||m.Files.Count==0||m.Files.Count>100000)throw new InvalidDataException("Unsupported required-files list.");
   var seen=new HashSet<string>(StringComparer.OrdinalIgnoreCase);
   foreach(var f in m.Files){
@@ -56,6 +63,9 @@ sealed class AssetManifest {
    if(f.Alternatives.Count!=0&&f.RomfsOffset>=0)throw new InvalidDataException("RomFS inputs must match their exact packaged layout: "+f.Path);
   }
   if(m.PackageSha256.Any(x=>!IsHash(x))||m.CanonicalPackageSha256!=""&&!IsHash(m.CanonicalPackageSha256))throw new InvalidDataException("Invalid package hash in the required-files list.");
+  foreach(var module in m.Modules)if(module.Patch.Length!=0&&(!SafeRelative(module.Patch)||!m.Files.Any(f=>f.Path==module.Patch&&f.RomfsOffset<0&&f.Size<=1024*1024)))throw new InvalidDataException("Missing translation IPS input.");
+  foreach(var file in m.Files)if(file.Translation.Length!=0&&(!SafeRelative(file.Translation)||file.PreparedSize<0||!IsHash(file.PreparedSha256)||!m.Files.Any(f=>f.Path==file.Translation&&f.RomfsOffset<0)))throw new InvalidDataException("Invalid translated archive recipe.");
+  if(m.OriginalMainSha256!=""&&!IsHash(m.OriginalMainSha256))throw new InvalidDataException("Invalid original text module hash.");
   return m;
  }
  public static bool IsHash(string s)=>s.Length==64&&s.All(Uri.IsHexDigit);

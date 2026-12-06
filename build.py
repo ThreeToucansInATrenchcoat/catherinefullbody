@@ -2,6 +2,10 @@
 from pathlib import Path
 import os,sys,argparse,json,subprocess,concurrent.futures,time,hashlib,functools,shutil,re
 R=Path(__file__).resolve().parent;S=R/'Source';B=R/'Build';M=json.loads((S/'build-manifest.json').read_text());p=argparse.ArgumentParser();p.add_argument('--rebuild',action='store_true');p.add_argument('--check-dependencies',action='store_true');p.add_argument('--output');p.add_argument('--jobs',type=int,default=4);p.add_argument('--pgo',action='store_true',help='then rebuild with Build/perf/pgo/merged.profdata + ThinLTO (the release configuration)');p.add_argument('--cpu',choices=['automatic','standard','compatible'],default='automatic',help='Default: AVX base with automatic AVX2 kernels on Windows and Linux; standard: legacy AVX2; compatible: Windows developer AVX-only build');p.add_argument('--tune',choices=['generic','sandybridge','ivybridge'],default='generic');a=p.parse_args()
+from Source.tools.app_version import generate_default
+release_version=generate_default(R)
+B.mkdir(exist_ok=True)
+shutil.copy2(S/"resources/version.txt",B/"version.txt")
 compatible=a.cpu=='compatible'
 automatic=a.cpu=='automatic'
 from Source.tools.cpu_build_profile import configure as configure_cpu, link_response as cpu_link_response
@@ -50,7 +54,7 @@ if not (B/'assets-required.json').exists() or (B/'assets-required.json').read_by
 res=M['resource'];q=subprocess.run([res['compiler'],'/fo',res['output'],res['source']],cwd=R,capture_output=True,text=True,**CREATE_NO_WINDOW);assert not q.returncode,q.stderr
 shutil.copytree(S/'CathAssets',B/'CathAssets',dirs_exist_ok=True)
 shutil.copy2(R/'recomplauncher.json',B/'recomplauncher.json')
-for resource_name in ('SMAA-LICENSE.txt','LIBDEFLATE-LICENSE.txt','assets-required-jpn.json','assets-required-asian.json','assets-profiles.json','Catherine Japanese.cmd','Catherine Asian.cmd','Catherine DEV.cmd','DEV-MODE.txt','INSTALL-ASSETS.txt','CUTSCENES.txt','cutscene-catalog.json'):
+for resource_name in ('SMAA-LICENSE.txt','LIBDEFLATE-LICENSE.txt','assets-required-jpn.json','assets-required-asian.json','assets-required-russian.json','assets-profiles.json','Catherine Japanese.cmd','Catherine Asian.cmd','Catherine Russian.cmd','Play Russian.cmd','Catherine DEV.cmd','DEV-MODE.txt','INSTALL-ASSETS.txt','CUTSCENES.txt','cutscene-catalog.json'):
  shutil.copyfile(S/'resources'/resource_name,B/resource_name)
 # Build/ outputs may be hard links shared with archived copies in Old/. The linker
 # rewrites its map in place, which would silently alter every linked archive copy.
@@ -93,7 +97,7 @@ if M.get('native_release'):
  symbols=embed(B/a.output,B/('Catherine.map' if primary else stem+'.map'))
  print('Embedded crash function index:',symbols['symbols'],'functions',flush=True)
  report=dict(M['native_release'],exe_sha256=hashlib.sha256((B/a.output).read_bytes()).hexdigest(),compiled_units=len(M['units']),default_native_source=True)
- version=re.search(r'#define CATHERINE_APP_VERSION \"([^\"]+)\"',(S/'platform/app_version.h').read_text())[1]
+ version=release_version
  report.update(version=version,gpu_skinning=False,extra_recording_thread=False)
  if automatic:report.update(cpu_baseline='x86-64-v2 + AVX',requires_avx=True,requires_avx2=False,requires_fma=False,automatic_avx2=True,avx2_kernels=5,cpu_tuning='generic')
  if compatible:report.update(cpu_baseline='x86-64-v2 + AVX',requires_avx=True,requires_avx2=False,requires_fma=False,cpu_tuning=a.tune)

@@ -16,7 +16,7 @@ def native_startup():
    finally:lock.seek(0);msvcrt.locking(lock.fileno(),msvcrt.LK_UNLCK,1)
 catalog=json.loads((R/'Source/resources/pc-localization.json').read_text(encoding='utf-8'))['strings']
 class Session:
- def __init__(self,language,level=None,p2=False,settings_from=None,tag_suffix="",renderer_env=(),fresh_save=False,save_from=None):
+ def __init__(self,language,level=None,p2=False,settings_from=None,tag_suffix="",renderer_env=(),fresh_save=False,save_from=None,version_from=None):
   self.language=language;self.tag=a.prefix+'-'+language+tag_suffix;self.folder=B/'ultrawide'/self.tag;self.rows=[];self.queue=queue.Queue()
   extras=[]
   if getattr(a,"assets_pak",None):extras += ["--assets-pak",str(a.assets_pak)]
@@ -24,6 +24,7 @@ class Session:
   if save_from:extras+=['--save-from',str(save_from)]
   if level:extras+=['--level',str(level)]
   if p2:extras+=['--p2']
+  if version_from:extras+=['--version-from',str(version_from)]
   if settings_from:extras+=['--settings-from',str(settings_from)]
   for value in renderer_env:extras += ["--renderer-env",value]
   with native_startup():

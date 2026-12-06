@@ -166,8 +166,8 @@ void update_window_title(uint64_t now) {
         return "[AVX2]";
 #endif
     }();
-    const char* version=catherine::app_version::label;
-    const auto wide_voice=catherine::window_area::voice_label(reader,catherine_text_language_index()>=5);
+    const char* version=catherine::app_version::label();
+    const auto wide_voice=catherine::window_area::voice_label(reader,catherine_regional_text_language());
     const std::string voice(wide_voice.begin(),wide_voice.end());
     char title[320];
     std::snprintf(title,sizeof title,"%s%s%s  -  %.1f FPS  -  Cap %s  -  %s %s%s",nx::game::kInfo.title,
@@ -989,10 +989,15 @@ extern "C" int catherine_config_setting(unsigned field,int change) {
         config.fps=change>=100?values[std::clamp(change-100,0,6)]:step_fps_limit(config.fps,change);
         return store_host_settings(config,true);
     }
-    if(field==PC_TEXT_LANGUAGE && catherine_text_language_index()>=6){
+    if(field==PC_TEXT_LANGUAGE && catherine_asian_text_language()){
         int selected=config.text_language==7?1:0;if(!change)return selected;
         selected=change>=100?std::clamp(change-100,0,1):(selected+1)%2;
         config.text_language=6+selected;return store_host_settings(config);
+    }
+    if(field==PC_TEXT_LANGUAGE&&catherine_russian_assets()){
+        int selected=config.text_language==8?5:std::clamp(config.text_language,0,4);if(!change)return selected;
+        selected=change>=100?std::clamp(change-100,0,5):(selected+(change<0?5:1))%6;
+        config.text_language=selected==5?8:selected;return store_host_settings(config);
     }
     if (field==PC_AA || field==PC_MOVIES || field==PC_BUTTON_PROMPTS || field==PC_TEXT_LANGUAGE) {
         constexpr int aa[]{0,1,3,2,4,8,16},movies[]{0,60,120,240,-1},prompts[]{0,1,2,3,4};
@@ -1052,7 +1057,7 @@ extern "C" int catherine_config_setting(unsigned field,int change) {
     if (field==PC_RESET_BINDINGS || field==PC_RESET_KEYBOARD) {
         if (!change) return 0;
         if(field==PC_RESET_BINDINGS){profile.bindings=kDefaultBindings;profile.swap_sticks=false;}
-        else profile.keyboard=default_keyboard(profile.movement_preset);
+        else reset_keyboard_controls(profile);
         return store_bindings_draft(draft);
     }
     return 0;

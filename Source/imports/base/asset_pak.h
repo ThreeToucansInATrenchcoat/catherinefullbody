@@ -20,6 +20,10 @@ int asset_pak_read_alloc(const char* relative_path, void** output, size_t* size)
 int asset_pak_contains(const char* relative_path);
 void asset_pak_free(void* allocation);
 uint64_t asset_pak_romfs_size(void);
+// Settings defaults must inspect an already opened package without opening a
+// different package or recursively entering startup's call_once.
+uint64_t asset_pak_peek_romfs_size(void);
+int asset_pak_peek_contains(const char* relative_path);
 int asset_pak_read_romfs(void* output, uint64_t offset, size_t size);
 // 1=file exists, 0=absent, -1=unreadable directory. Paths are relative to RomFS.
 int asset_pak_romfs_file_exists(const char* relative_path);

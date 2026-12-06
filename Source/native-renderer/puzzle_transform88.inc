@@ -17,6 +17,12 @@ const uint8_t *puzzle_model_transform88(const uint8_t *bytes,
     }
     if (!w.member) return bytes;
   }
+  // Shadow Vincent's intact and damaged face shells are bone attachments.
+  // Their c3 matrices already follow the native animated head, whereas the
+  // surrounding skinned face is not on the generic rigid-object timeline.
+  // Delaying only a shell makes those nearly coincident surfaces intersect.
+  if (mesh == 0x545bc0cc44ea52f5ull || mesh == 0xc9d87e78a249e71bull)
+    return bytes;
   float m[16];
   std::memcpy(m, bytes, 64);
   for (float value : m)

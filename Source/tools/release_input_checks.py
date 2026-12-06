@@ -15,6 +15,7 @@ for source in ['Source/tests/menu_navigation_test.cpp', 'Source/tests/camera_key
 subprocess.run(['python', str(root/'Source/tests/question_animation_stack_test.py')], check=True)
 subprocess.run(["python", str(root/"Source/tests/piano_language_stack_test.py")], check=True)
 subprocess.run(["python", str(root/"Source/tests/bindings_page_input_test.py")], check=True)
+subprocess.run(["python", str(root/"Source/tests/live_voice_reload_test.py")], check=True)
 
 subprocess.run(["python", str(root/"Source/tests/sheep_push_stack_test.py")], check=True)
 subprocess.run(["python", str(root/"Source/tests/sheep_transition_handoff_test.py")], check=True)
@@ -52,3 +53,8 @@ subprocess.run([sys.executable, str(root/"Source/tests/regional_voice_config_tes
 subprocess.run([sys.executable, str(root/"Source/tests/regional_audio_loader_test.py")], check=True)
 
 subprocess.run([sys.executable, str(root/"Source/tests/phone_tutorial_lock_test.py")], check=True)
+
+subprocess.run([sys.executable, str(root/"Source/tests/version_file_test.py")], check=True)
+
+subprocess.run([sys.executable, str(root/"Source/tests/movie_voice_track_test.py")], check=True)
+subprocess.run([sys.executable, str(root/"Source/tools/test_cpk_translation.py")], check=True)

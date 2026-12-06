@@ -4,8 +4,8 @@ import hashlib,re,struct
 
 COMMON_FILES=(
     'recomplauncher.json','assets-required.json','assets-required-jpn.json',
-    'assets-required-asian.json','assets-profiles.json','SMAA-LICENSE.txt',
-    'ASSET-TOOLS-LICENSES.txt','LIBDEFLATE-LICENSE.txt',
+    'assets-required-asian.json','assets-required-russian.json','assets-profiles.json','SMAA-LICENSE.txt',
+    'ASSET-TOOLS-LICENSES.txt','LIBDEFLATE-LICENSE.txt','version.txt',
 )
 WINDOWS_FILES=('Catherine.exe','CatherineInterpolation.dll','open_svpflow.dll',
                'svpflow1_vs.dll','svpflow2_vs.dll','open-svpflow-LICENSE.txt')
@@ -39,6 +39,6 @@ def validate_layout(stage,source_root,platform):
     assert header[:8]==b'CATRIMG1' and 0<struct.unpack_from('<I',header,8)[0]<=4096
     for name in RUNTIME_ARTWORK[1:]:assert(stage/name).stat().st_size==4*1024*1024
     assert(stage/'recomplauncher.json').read_bytes()==(source_root/'recomplauncher.json').read_bytes()
-    for name in ('assets-required.json','assets-required-jpn.json','assets-required-asian.json','assets-profiles.json','SMAA-LICENSE.txt','LIBDEFLATE-LICENSE.txt'):
+    for name in ('assets-required.json','assets-required-jpn.json','assets-required-asian.json','assets-required-russian.json','assets-profiles.json','SMAA-LICENSE.txt','LIBDEFLATE-LICENSE.txt','version.txt'):
         assert(stage/name).read_bytes()==(source_root/'Source/resources'/name).read_bytes()
     return sorted(expected)
