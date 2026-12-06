@@ -55,7 +55,7 @@ Why are you not decrypting the files yourself you ask? Good question! Nintendo a
 | Western (North America / Europe) | 1.0 base game + optional 1.0.1 update | 
 | Japanese | 1.0 base game only | 
 | Chinese / Korean | 1.0 base game only | 
-| Western 1.0 base game + Russian patch (FaceOff Team) | Supported Western game files + the FaceOff Team Switch Russian translation mod (unofficial), do not use update 1.01 if installing this mod |
+| Western + Russian patch (FaceOff Team) | 1.0 base game only, Supported Western game files + the FaceOff Team Switch Russian translation mod (unofficial) |
 
 Example layout for the game:
 
