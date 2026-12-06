@@ -62,3 +62,9 @@ subprocess.run([sys.executable, str(root/"Source/tools/test_cpk_translation.py")
 subprocess.run([sys.executable, str(root/"Source/tests/classic_font_test.py")], check=True)
 
 subprocess.run([sys.executable, str(root/"Source/tests/classic_font_routing_test.py")], check=True)
+
+subprocess.run([sys.executable, str(root/"Source/tests/classic_font_live_cache_test.py")], check=True)
+subprocess.run([sys.executable, str(root/"Source/tests/config_graphics_scroll_test.py")], check=True)
+
+subprocess.run([sys.executable, str(root/"Source/tests/skip_intro_menu_test.py")], check=True)
+subprocess.run([sys.executable, str(root/"Source/tools/generate_advanced_heading.py"), "--check"], check=True)

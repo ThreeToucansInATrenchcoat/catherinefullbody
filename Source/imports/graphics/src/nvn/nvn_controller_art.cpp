@@ -28,6 +28,9 @@ const Identity identities[] = {
 constexpr uint8_t phone_ps_icons[4][32 * 32] = {
 #include "controller_art_phone_ps.inc"
 };
+static constexpr uint8_t advanced_heading_alpha[280*80]={
+#include "advanced_heading_alpha.inc"
+};
 static constexpr uint8_t audio_heading_alpha[280*80]={
 #include "audio_heading_alpha.inc"
 };
@@ -384,6 +387,7 @@ void prompt_mips(Stored& state,const Identity& id,bool keyboard) {
     auto regions=patches(id.kind,keyboard);
     if(id.kind<=4)regions={{0,0,0,int(id.w),int(id.h)}};
     if(id.kind==5||id.kind==12)regions.push_back({0,360,604,40,40});
+    if(id.kind==9)regions.push_back({0,740,944,284,80});
     if(id.kind==9&&catherine_regional_text_language())regions.push_back({0,740,624,284,80});
     size_t offset=base;
     for(unsigned level=1;offset<state.replacement.size()&&level<16;++level){
@@ -493,6 +497,14 @@ const std::vector<uint8_t> &replacement(unsigned index, const Configuration &con
                     controller_art::encode_block(
                         &canvas.pixels[(size_t(y) * id.w + x) * 4], id.w * 4,
                         &state.replacement[(size_t(y / 4) * (id.w / 4) + x / 4) * 16]);
+        }
+        if(id.kind==9){
+            // The unused fourth heading cell belongs to the added Advanced tab.
+            for(unsigned y=0;y<80;++y)for(unsigned x=0;x<280;++x)
+                canvas.put(742+x,944+y,{255,255,255,advanced_heading_alpha[y*280+x]});
+            for(unsigned y=944;y<1024;y+=4)for(unsigned x=740;x<1024;x+=4)
+                controller_art::encode_block(&canvas.pixels[(size_t(y)*id.w+x)*4],id.w*4,
+                    &state.replacement[(size_t(y/4)*(id.w/4)+x/4)*16]);
         }
         if(id.kind==9&&catherine_regional_text_language()){
             // The regional atlas reserves this unused heading cell. Populate it

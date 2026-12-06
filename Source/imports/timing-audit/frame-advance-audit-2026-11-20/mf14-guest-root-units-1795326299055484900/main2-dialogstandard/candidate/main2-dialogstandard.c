@@ -20575,7 +20575,7 @@ void f_700006b160(Cpu *c) {
     FN_ENTER(0x700006b160ull);
     const uint64_t live_arguments[8]={c->x[0],c->x[1],c->x[2],c->x[3],c->x[4],c->x[5],0,0};
     uint64_t live_bank_file=0;
-    const unsigned live_language=(unsigned)catherine_text_language_index();
+    const unsigned live_language=catherine_live_font_variant();
     Flags F = {0};
     uint64_t x0 = c->x[0], x8 = c->x[8], x9 = c->x[9], x10 = c->x[10], x19 = c->x[19], sp_ = c->sp;
     { uint64_t ea = sp_ - 96; ST64(ea, c->x[28]); ST64(ea + 8, c->x[27]); sp_ = ea; }
@@ -20753,7 +20753,7 @@ L_700006b388:;
 void f_700006b3b0(Cpu *c) {
     FN_ENTER(0x700006b3b0ull);
     const uint64_t live_arguments[8]={c->x[0],c->x[1],c->x[2],c->x[3],c->x[4],c->x[5],c->x[6],c->x[7]};
-    const unsigned live_language=(unsigned)catherine_text_language_index();
+    const unsigned live_language=catherine_live_font_variant();
     uint64_t live_bank_file=0;
     Flags F = {0};
     uint64_t x8 = c->x[8], x9 = c->x[9], x20 = c->x[20], x21 = c->x[21], x22 = c->x[22], sp_ = c->sp;
@@ -22596,11 +22596,12 @@ L_700006ca5c:;
 
 void f_700006ca80(Cpu *c) {
     FN_ENTER(0x700006ca80ull);
+    c->x[0]=catherine_classic_font_provider(c,c->x[0]);
     if(!catherine_live_font_building && c->x[6])catherine_live_font_release(c,c->x[6]);
     const uint64_t live_raw=catherine_language_raw_text(c->x[3]);
     if(live_raw)c->x[3]=live_raw;
     const uint64_t live_arguments[8]={c->x[0],c->x[1],c->x[2],c->x[3],c->x[4],c->x[5],c->x[6],c->x[7]};
-    const unsigned live_language=(unsigned)catherine_text_language_index();
+    const unsigned live_language=catherine_live_font_variant();
     Flags F = {0};
     uint64_t x0 = c->x[0], x8 = c->x[8], x9 = c->x[9], x10 = c->x[10], x21 = c->x[21], sp_ = c->sp;
     sp_ = (uint64_t)(sp_ - 0xf0ull);
@@ -23339,7 +23340,7 @@ L_700006d4f0:;
 L_700006d4f4:;
     { uint64_t ea = sp_ + 128; u128 a = LD64(ea), b = LD64(ea + 8); c->v[9] = a; c->v[8] = b; }
     x0 = (uint64_t)(0ull | c->x[19]);
-    if(live_raw)catherine_live_font_register(x0,live_arguments,live_language,0,2);
+    catherine_live_font_register(x0,live_arguments,live_language,0,2);
     { uint64_t ea = sp_ + 224; uint64_t a = LD64(ea), b = LD64(ea + 8); c->x[29] = (uint64_t)(a); c->x[30] = (uint64_t)(b); }
     { uint64_t ea = sp_ + 208; uint64_t a = LD64(ea), b = LD64(ea + 8); c->x[20] = (uint64_t)(a); c->x[19] = (uint64_t)(b); }
     { uint64_t ea = sp_ + 192; uint64_t a = LD64(ea), b = LD64(ea + 8); c->x[22] = (uint64_t)(a); x21 = (uint64_t)(b); }
@@ -23503,6 +23504,7 @@ L_700006d6d8:;
 
 void f_700006d730(Cpu *c) {
     FN_ENTER(0x700006d730ull);
+    c->x[0]=catherine_classic_font_provider(c,c->x[0]);
     Flags F = {0};
     uint64_t x0 = c->x[0], x8 = c->x[8], x9 = c->x[9], x10 = c->x[10], x21 = c->x[21], sp_ = c->sp;
     sp_ = (uint64_t)(sp_ - 0xf0ull);
@@ -24451,7 +24453,7 @@ L_700006e450:;
     c->x[2] = (uint64_t)(0ull | x20);
     c->x[3] = (uint32_t)(0u | 0u);
     { uint64_t ea = c->x[19] + 472; ST64(ea, c->x[21]); ST64(ea + 8, x20); }
-    { const void *classic_font=catherine_classic_font_data(); if(classic_font)c->x[2]=(uintptr_t)classic_font; }
+    c->x[2]=(uintptr_t)catherine_classic_font_source(x20,0);
     x30 = 0x700006e4c0ull; c->x[0] = x0; c->x[1] = x1; c->x[30] = x30; f_70005c8380(c); x0 = c->x[0]; x1 = c->x[1]; x30 = c->x[30];
     x0 = (uint64_t)(0ull | x22);
     x1 = (uint64_t)(0ull | c->x[23]);
@@ -24502,6 +24504,7 @@ L_700006e450:;
     c->x[2] = (uint64_t)(0ull | c->x[21]);
     c->x[3] = (uint32_t)(0u | 0u);
     { uint64_t ea = c->x[19] + 0x2c8ull; ST64(ea, c->x[21]); }
+    c->x[2]=(uintptr_t)catherine_classic_font_source(c->x[21],1);
     x30 = 0x700006e588ull; c->x[0] = x0; c->x[1] = x1; c->x[22] = x22; c->x[30] = x30; f_70005c8380(c); x0 = c->x[0]; x1 = c->x[1]; x30 = c->x[30];
     x0 = (uint64_t)(0ull | c->x[23]);
     x1 = (uint64_t)(0ull | x22);

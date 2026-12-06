@@ -1,10 +1,12 @@
 """Package freshly compiled CI runtimes without launchers or development extras."""
-import hashlib,json,os,shutil,subprocess,sys,tarfile,tempfile,zipfile
+import hashlib,json,os,re,shutil,subprocess,sys,tarfile,tempfile,zipfile
 from pathlib import Path
 from release_package_layout import COMMON_FILES,WINDOWS_FILES,RUNTIME_ARTWORK,validate_layout
 
 root=Path(__file__).resolve().parents[2];build=root/'Build'
-version=os.environ.get('RELEASE_VERSION','development').removeprefix('v')
+from app_version import default_version
+requested_version=os.environ.get('RELEASE_VERSION','').removeprefix('v')
+version=requested_version if re.fullmatch(r'[0-9][A-Za-z0-9._+-]{0,63}',requested_version) else default_version(root)
 platform='Windows'if sys.platform=='win32'else'Linux'
 variant=os.environ.get('BUILD_VARIANT','automatic')
 assert variant in ('automatic','standard','compatible')

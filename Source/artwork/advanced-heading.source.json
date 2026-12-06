@@ -1,0 +1,13 @@
+{
+  "source": "Original lettering generated with the built-in image_gen tool",
+  "reference": "Display heading used as a style reference; no game pixels copied",
+  "text": "ADVANCED",
+  "transparent": true,
+  "atlas_cell": [
+    742,
+    944,
+    280,
+    80
+  ],
+  "prompt": "Create a single original game-menu heading asset: the exact word ADVANCED in vivid flat lemon yellow, on a genuinely transparent background. Use the DISPLAY heading in the attached screenshot only as a style reference: irregular energetic hand-painted uppercase brush lettering, slightly uneven sizes and angled strokes, crisp bold silhouettes, playful angular brush terminals, compact horizontal word. No additional words, frame, underline, arrows, glow, shadow, or background. Newly drawn lettering; do not copy pixels from the reference."
+}

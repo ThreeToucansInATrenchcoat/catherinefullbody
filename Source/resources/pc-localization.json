@@ -1351,16 +1351,6 @@
       "ko": "이 버전에는 일본어 음성이 포함되어 있습니다.",
       "ru": "В этой версии есть японская озвучка."
     },
-    "Adv. Graphics": {
-      "fr": "Graph. avancés",
-      "de": "Erw. Grafik",
-      "it": "Grafica avanz.",
-      "es": "Gráficos avanz.",
-      "ja": "詳細グラフィック",
-      "zh-TW": "進階圖形",
-      "ko": "고급 그래픽",
-      "ru": "Adv. Graphics"
-    },
     "Borderless": {
       "fr": "Sans bordure",
       "de": "Randlos",
@@ -1791,15 +1781,95 @@
       "ko": "클래식 글꼴",
       "ru": "Классический шрифт"
     },
-    "Uses the Classic font in supported languages. Restart required.": {
-      "fr": "Police Classic si compatible. Redémarrage requis.",
-      "de": "Classic-Schrift bei Sprachunterstützung. Neustart erforderlich.",
-      "it": "Font Classic nelle lingue supportate. Riavvio necessario.",
-      "es": "Fuente Classic en idiomas compatibles. Requiere reiniciar.",
-      "ja": "対応言語でクラシックフォントを使用。再起動が必要です。",
-      "zh-TW": "支援的語言使用經典字型。需要重新啟動。",
-      "ko": "지원 언어에 클래식 글꼴 사용. 재시작이 필요합니다.",
-      "ru": "Классический шрифт для совместимых языков. Нужен перезапуск."
+    "Uses the Classic font in supported languages when saved.": {
+      "fr": "Police Classic si compatible, après enregistrement.",
+      "de": "Classic-Schrift für unterstützte Sprachen nach dem Speichern.",
+      "it": "Font Classic nelle lingue supportate dopo il salvataggio.",
+      "es": "Fuente Classic en idiomas compatibles al guardar.",
+      "ja": "設定の保存後、対応言語でクラシックフォントを使用します。",
+      "zh-TW": "儲存設定後，支援的語言使用經典字型。",
+      "ko": "설정을 저장하면 지원 언어에 클래식 글꼴을 사용합니다.",
+      "ru": "Классический шрифт для совместимых языков после сохранения."
+    },
+    "Advanced": {
+      "fr": "Avancé",
+      "de": "Erweitert",
+      "it": "Avanzate",
+      "es": "Avanzado",
+      "ja": "詳細設定",
+      "zh-TW": "進階",
+      "ko": "고급",
+      "ru": "Дополнительно"
+    },
+    "Skip Intro": {
+      "fr": "Passer l’intro",
+      "de": "Intro überspringen",
+      "it": "Salta introduzione",
+      "es": "Omitir introducción",
+      "ja": "イントロをスキップ",
+      "zh-TW": "略過開場",
+      "ko": "인트로 건너뛰기",
+      "ru": "Пропуск заставок"
+    },
+    "Skips startup logos and opening videos on the next launch.": {
+      "fr": "Ignore les logos et vidéos d’intro au prochain lancement.",
+      "de": "Überspringt Startlogos und Introvideos beim nächsten Start.",
+      "it": "Salta loghi e video introduttivi al prossimo avvio.",
+      "es": "Omite logos y vídeos iniciales en el próximo inicio.",
+      "ja": "次回起動時にロゴとオープニング映像をスキップします。",
+      "zh-TW": "下次啟動時略過標誌及開場影片。",
+      "ko": "다음 실행 시 로고와 오프닝 영상을 건너뜁니다.",
+      "ru": "Пропускает логотипы и вступительные ролики при новом запуске."
+    },
+    "Image Quality": {
+      "fr": "Qualité d’image",
+      "de": "Bildqualität",
+      "it": "Qualità dell’immagine",
+      "es": "Calidad de imagen",
+      "ja": "Image Quality  画質",
+      "zh-TW": "Image Quality  影像品質",
+      "ko": "Image Quality  화질",
+      "ru": "Качество изображения"
+    },
+    "Effects": {
+      "fr": "Effets",
+      "de": "Effekte",
+      "it": "Effetti",
+      "es": "Efectos",
+      "ja": "Effects  エフェクト",
+      "zh-TW": "Effects  特效",
+      "ko": "Effects  효과",
+      "ru": "Эффекты"
+    },
+    "Shadows": {
+      "fr": "Ombres",
+      "de": "Schatten",
+      "it": "Ombre",
+      "es": "Sombras",
+      "ja": "Shadows  影",
+      "zh-TW": "Shadows  陰影",
+      "ko": "Shadows  그림자",
+      "ru": "Тени"
+    },
+    "Video": {
+      "fr": "Vidéo",
+      "de": "Video  Wiedergabe",
+      "it": "Video  Filmati",
+      "es": "Vídeo",
+      "ja": "Video  動画",
+      "zh-TW": "Video  影片",
+      "ko": "Video  동영상",
+      "ru": "Видео"
+    },
+    "General": {
+      "fr": "Général",
+      "de": "Allgemein",
+      "it": "Generali",
+      "es": "General  Opciones generales",
+      "ja": "General  一般",
+      "zh-TW": "General  一般",
+      "ko": "General  일반",
+      "ru": "Общие"
     }
   }
 }

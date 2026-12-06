@@ -6,6 +6,8 @@ s=d/'routing.c';s.write_text(r'''#include <assert.h>
 #include <stdlib.h>
 #include <stdint.h>
 typedef struct { uint64_t x[32]; } Cpu;
+#define LD64(address) (*(const uint64_t*)(uintptr_t)(address))
+#define ST64(address,value) (*(uint64_t*)(uintptr_t)(address)=(value))
 #include "asian_font_guest.h"
 static int enabled;
 const void* catherine_classic_font_data(void){return enabled?(void*)1:0;}

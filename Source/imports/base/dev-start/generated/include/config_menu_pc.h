@@ -128,7 +128,8 @@ enum CatherineConfigPcInput {
     CATHERINE_CONFIG_INPUT_SAVE
 };
 
-enum { PC_VISIBLE_DISPLAY = PC_DISPLAY_ROWS, PC_VISIBLE_BINDINGS = 1, PC_TEXT_SLOTS = 80, PC_GRAPHICS_ROWS = 10, PC_VISIBLE_GRAPHICS = 6 };
+enum { PC_VISIBLE_DISPLAY = PC_DISPLAY_ROWS, PC_VISIBLE_BINDINGS = 1, PC_TEXT_SLOTS = 80, PC_GRAPHICS_ROWS = 11, PC_VISIBLE_GRAPHICS = 6 };
+#include "pc_advanced_layout.h"
 
 static struct {
     uint64_t handle;
@@ -142,6 +143,8 @@ static struct {
     unsigned control_player, device_open, device_row, device_scroll, device_wheel;
     const char *notice;
     unsigned graphics_wheel;
+    int graphics_wheel_pending, graphics_wheel_x, graphics_wheel_y;
+    unsigned graphics_wheel_hover_lock;
 } catherine_config_pc;
 
 int catherine_config_pc_is_open(void) {
@@ -188,8 +191,8 @@ static inline int pc_config_graphics_page(unsigned tab) {
     return tab==CATHERINE_CONFIG_DISPLAY||tab==CATHERINE_CONFIG_ADVANCED_DISPLAY;
 }
 static inline unsigned pc_config_graphics_field(unsigned tab,unsigned row) {
-    static const unsigned fields[]={PC_ANISOTROPIC_FILTERING,PC_AA,PC_DOF_QUALITY,PC_DISTORTION_FILTER,
-        PC_MOVIES,PC_INTERNAL_RESOLUTION,PC_SHADOW_FILTERING,PC_SHADOW_RESOLUTION,PC_SUPERSAMPLING,PC_CLASSIC_FONT};
+    static const unsigned fields[]={PC_ANISOTROPIC_FILTERING,PC_AA,PC_INTERNAL_RESOLUTION,PC_SUPERSAMPLING,
+        PC_DOF_QUALITY,PC_SHADOW_RESOLUTION,PC_SHADOW_FILTERING,PC_DISTORTION_FILTER,PC_MOVIES,PC_CLASSIC_FONT,PC_SKIP_INTRO};
     return tab==CATHERINE_CONFIG_ADVANCED_DISPLAY?fields[row]:row==3?PC_VSYNC:row==4?PC_FPS_COUNTER:row;
 }
 
@@ -395,7 +398,9 @@ static inline float catherine_config_pc_y(uint64_t menu) {
     if (catherine_config_pc_tab(menu) == CATHERINE_CONFIG_CONTROL)
         return ((catherine_config_pc.row == 2 ? 623.5f : catherine_config_pc.row == 1 ? 802.5f : 745.5f) - 24.0f) / 1.5f;
     return (pc_list_top(menu) - 24.0f) / 1.5f +
-           62.f * (catherine_config_pc.row - catherine_config_pc.scroll);
+           (catherine_config_pc_tab(menu)==CATHERINE_CONFIG_ADVANCED_DISPLAY
+               ? pc_graphics_row_offset(catherine_config_pc.scroll,catherine_config_pc.row)/1.5f
+               : 62.f*(catherine_config_pc.row-catherine_config_pc.scroll));
 }
 
 static inline float catherine_config_pc_x(uint64_t menu) {
@@ -435,7 +440,7 @@ static inline void pc_config_regional_heading(Cpu *c,uint64_t menu){
     }
 }
 
-// Keep the native artwork, with a wider common heading area for Adv. Graphics.
+// Keep the native artwork, with a wider common heading area for Advanced.
 static inline void catherine_config_header_geometry(Cpu *c,unsigned sprite) {
     if(sprite==0xb) {
         float scale;uint32_t bits=(uint32_t)c->v[2];memcpy(&scale,&bits,sizeof scale);
@@ -600,6 +605,9 @@ static inline void catherine_config_pc_sync_tab(uint64_t menu) {
             ((pc_config_graphics_page(tab) || tab == CATHERINE_CONFIG_AUDIO) &&
              catherine_config_pc_added_rows(menu, tab)) ? tab + 1 : 0;
         catherine_config_pc.row = catherine_config_pc.scroll = 0;
+        catherine_config_pc.graphics_wheel = (unsigned)catherine_pc_mouse(5);
+        catherine_config_pc.graphics_wheel_pending = 0;
+        catherine_config_pc.graphics_wheel_hover_lock = 0;
     }
 }
 
@@ -973,6 +981,47 @@ static inline int pc_control_prompt_at(int x, float y) {
     return -1;
 }
 
+// Match Load/Save: consume every detent once, preserve partial steps, and keep
+// wheel-hand jitter from immediately selecting a different row under the mouse.
+// 1 consumes this update; 2 suppresses hover only, leaving keyboard input free.
+static inline int pc_graphics_scroll_input(int moved, int clicked) {
+    const unsigned wheel = (unsigned)catherine_pc_mouse(5);
+    const int delta = (int32_t)(wheel - catherine_config_pc.graphics_wheel);
+    catherine_config_pc.graphics_wheel = wheel;
+    if (delta) {
+        catherine_config_pc.graphics_wheel_hover_lock = 1;
+        catherine_config_pc.graphics_wheel_x = catherine_pc_mouse(0);
+        catherine_config_pc.graphics_wheel_y = catherine_pc_mouse(1);
+    }
+    if (catherine_pc_mouse(4)) {
+        const int bounded = delta > 2400 ? 2400 : delta < -2400 ? -2400 : delta;
+        int pending = catherine_config_pc.graphics_wheel_pending + bounded;
+        pending = pending > 2400 ? 2400 : pending < -2400 ? -2400 : pending;
+        catherine_config_pc.graphics_wheel_pending = pending;
+        if (pending >= 120 || pending <= -120) {
+            const int up = pending > 0;
+            catherine_config_pc.graphics_wheel_pending += up ? -120 : 120;
+            const int next = (int)catherine_config_pc.scroll + (up ? -1 : 1);
+            const int maximum = (int)pc_graphics_max_scroll();
+            catherine_config_pc.scroll = next < 0 ? 0 : next > maximum ? maximum : next;
+            catherine_config_pc.selected_tab = CATHERINE_CONFIG_ADVANCED_DISPLAY + 1;
+            if (catherine_config_pc.row < catherine_config_pc.scroll)
+                catherine_config_pc.row = catherine_config_pc.scroll;
+            const unsigned visible = pc_graphics_visible_rows(catherine_config_pc.scroll);
+            if (catherine_config_pc.row >= catherine_config_pc.scroll + visible)
+                catherine_config_pc.row = catherine_config_pc.scroll + visible - 1;
+            return 1;
+        }
+    } else catherine_config_pc.graphics_wheel_pending = 0;
+    if (catherine_config_pc.graphics_wheel_hover_lock && !clicked) {
+        const int dx = catherine_pc_mouse(0) - catherine_config_pc.graphics_wheel_x;
+        const int dy = catherine_pc_mouse(1) - catherine_config_pc.graphics_wheel_y;
+        if (!moved || (dx > -8 && dx < 8 && dy > -8 && dy < 8)) return 2;
+        catherine_config_pc.graphics_wheel_hover_lock = 0;
+    } else if (clicked) catherine_config_pc.graphics_wheel_hover_lock = 0;
+    return 0;
+}
+
 static inline enum CatherineConfigPointerInput pc_config_pointer_input(Cpu *c, uint64_t menu, uint64_t pad,
                                                                        unsigned native_rows) {
     const unsigned move = catherine_pc_mouse(2), click = catherine_pc_mouse(3);
@@ -980,17 +1029,9 @@ static inline enum CatherineConfigPointerInput pc_config_pointer_input(Cpu *c, u
     const int clicked = click != catherine_config_pc.mouse_click;
     catherine_config_pc.mouse_move = move;
     catherine_config_pc.mouse_click = click;
-    if(catherine_config_pc_tab(menu)==CATHERINE_CONFIG_ADVANCED_DISPLAY && catherine_pc_mouse(4)) {
-        const unsigned raw=catherine_config_setting(PC_RAW_KEY,0);
-        const int wheel=(raw==256||raw==257) && raw!=catherine_config_pc.graphics_wheel;
-        catherine_config_pc.graphics_wheel=raw;
-        if(wheel){
-            const int next=(int)catherine_config_pc.scroll+(raw==256?-1:1);
-            catherine_config_pc.scroll=(unsigned)(next<0?0:next>PC_GRAPHICS_ROWS-PC_VISIBLE_GRAPHICS?PC_GRAPHICS_ROWS-PC_VISIBLE_GRAPHICS:next);
-            if(catherine_config_pc.row<catherine_config_pc.scroll)catherine_config_pc.row=catherine_config_pc.scroll;
-            if(catherine_config_pc.row>=catherine_config_pc.scroll+PC_VISIBLE_GRAPHICS)catherine_config_pc.row=catherine_config_pc.scroll+PC_VISIBLE_GRAPHICS-1;
-            return PC_CONFIG_POINTER_HANDLED;
-        }
+    if (catherine_config_pc_tab(menu) == CATHERINE_CONFIG_ADVANCED_DISPLAY) {
+        const int scrolling = pc_graphics_scroll_input(moved, clicked);
+        if (scrolling) return scrolling == 1 ? PC_CONFIG_POINTER_HANDLED : PC_CONFIG_POINTER_NONE;
     }
     if ((!moved && !clicked) || !catherine_pc_mouse(4)) return PC_CONFIG_POINTER_NONE;
 
@@ -1051,13 +1092,14 @@ static inline enum CatherineConfigPointerInput pc_config_pointer_input(Cpu *c, u
            (tab==CATHERINE_CONFIG_AUDIO&&y<pc_audio_text_choice_y()-80.f))
             return PC_CONFIG_POINTER_HANDLED;
     }
-    if (x >= 250 && x < (tab == CATHERINE_CONFIG_AUDIO ? 1740 : 1400)) {
+    if (x >= 250 && x < (tab == CATHERINE_CONFIG_AUDIO ? 1740 : tab == CATHERINE_CONFIG_ADVANCED_DISPLAY ? 1040 : 1400)) {
         const unsigned pc_rows = tab == CATHERINE_CONFIG_CONTROL ? 0 : catherine_config_pc_added_rows(menu, tab);
         const float top = tab == CATHERINE_CONFIG_AUDIO ? 211.5f : pc_list_top(menu);
         const float spacing = pc_config_graphics_page(tab) ? 93.0f : 140.0f;
-        for (unsigned i = 0; i < (tab==CATHERINE_CONFIG_ADVANCED_DISPLAY?PC_VISIBLE_GRAPHICS:pc_rows); ++i) {
+        for (unsigned i = 0; i < (tab==CATHERINE_CONFIG_ADVANCED_DISPLAY?pc_graphics_visible_rows(catherine_config_pc.scroll):pc_rows); ++i) {
             const unsigned row=i+(tab==CATHERINE_CONFIG_ADVANCED_DISPLAY?catherine_config_pc.scroll:0);
-            const float row_y = tab == CATHERINE_CONFIG_AUDIO && row ? pc_audio_text_choice_y()-70.f : top + spacing * i;
+            const float row_y = tab == CATHERINE_CONFIG_AUDIO && row ? pc_audio_text_choice_y()-70.f : top +
+                (tab==CATHERINE_CONFIG_ADVANCED_DISPLAY?pc_graphics_row_offset(catherine_config_pc.scroll,row):spacing*i);
             if (y < row_y - 10.0f || y >= row_y + (tab==CATHERINE_CONFIG_AUDIO?125.f:70.f)) continue;
             const int changed = catherine_config_pc.selected_tab != tab + 1 || catherine_config_pc.row != row;
             catherine_config_pc.selected_tab = tab + 1;
@@ -1582,9 +1624,13 @@ static inline enum CatherineConfigPcInput catherine_config_pc_input(Cpu *c, uint
     catherine_config_pc.notice = 0;
     if (catherine_config_pc.row < catherine_config_pc.scroll)
         catherine_config_pc.scroll = catherine_config_pc.row;
-    const unsigned visible = tab==CATHERINE_CONFIG_ADVANCED_DISPLAY?PC_VISIBLE_GRAPHICS:pc_config_graphics_page(tab) ? count : pc_control_rows();
-    if (catherine_config_pc.row >= catherine_config_pc.scroll + visible)
-        catherine_config_pc.scroll = catherine_config_pc.row + 1 - visible;
+    if (tab==CATHERINE_CONFIG_ADVANCED_DISPLAY)
+        catherine_config_pc.scroll=pc_graphics_reveal(catherine_config_pc.scroll,catherine_config_pc.row);
+    else {
+        const unsigned visible=pc_config_graphics_page(tab)?count:pc_control_rows();
+        if(catherine_config_pc.row>=catherine_config_pc.scroll+visible)
+            catherine_config_pc.scroll=catherine_config_pc.row+1-visible;
+    }
     ST32(menu + 0x1c, 0);
     Cpu nav = *c;
     nav.x[0] = 0xbba;
@@ -2007,8 +2053,8 @@ static inline void catherine_config_pc_draw(Cpu *c, uint64_t menu) {
         return;
     }
     static const char *const labels[]={"Frame-rate Limit","Display Mode","Resolution","Anti-aliasing","VSync","FMV Interpolation",
-        "Internal Resolution","Shadow Resolution","Shadow Filtering","Anisotropic Filtering","Depth of Field Quality","Distortion Filter","Supersampling","FPS Counter","Classic Font"};
-    static const unsigned display_choices[]={0,1,2,4,13},graphics_choices[]={9,3,10,11,5,6,8,7,12,14};
+        "Internal Resolution","Shadow Resolution","Shadow Filtering","Anisotropic Filtering","Depth of Field Quality","Distortion Filter","Supersampling","FPS Counter","Classic Font","Skip Intro"};
+    static const unsigned display_choices[]={0,1,2,4,13},graphics_choices[]={9,3,6,12,10,7,8,11,5,14,15};
     static const char *const values[][7]={
         {"Auto","30 FPS","40 FPS","60 FPS","120 FPS","240 FPS","Unlimited"},
         {"Windowed","Borderless","Exclusive Fullscreen"},{"Auto","720p","1080p","1440p","2160p","Desktop"},
@@ -2016,18 +2062,18 @@ static inline void catherine_config_pc_draw(Cpu *c, uint64_t menu) {
         {"Off","60 FPS","120 FPS","240 FPS","Match"},{"Auto","720p","1080p","1440p","2160p"},
         {"Auto","2048","4096","8192","16384"},{"Original","Enhanced"},{"Auto","Off","2x","4x","8x","16x"},
         {"Auto","Quarter","Half","Full"},{"Off","On"},{"Off","On"},
-        {"Off","Top Left","Top Right","Bottom Left","Bottom Right"},{"Off","On"}
+        {"Off","Top Left","Top Right","Bottom Left","Bottom Right"},{"Off","On"},{"Off","On"}
     };
     const unsigned tab = catherine_config_pc_tab(menu);
-    if(tab==CATHERINE_CONFIG_ADVANCED_DISPLAY){
+    if(tab==CATHERINE_CONFIG_ADVANCED_DISPLAY && catherine_text_language_index()!=0){
         if(catherine_config_pc.menu!=menu||LD32(menu+4)>=6)return;
         const unsigned alpha=(unsigned)(catherine_config_page_alpha(menu)*catherine_config_pc_float(menu+0x9c));
         const float offset=catherine_config_pc_float(menu+0xe0)*1.5f;
         // Match the other page headings and centre the measured localized text.
-        pc_draw_text_scaled(c,79,"Adv. Graphics",665.f,56.f+offset,1.5f,0);
+        pc_draw_text_scaled(c,79,"Advanced",665.f,56.f+offset,1.5f,0);
         const float width=pc_bindings_footer_width(c,pc_text[79].handle)*1.5f;
         const float scale=width>370.f?1.5f*370.f/width:1.5f;
-        pc_draw_text_scaled(c,79,"Adv. Graphics",665.f-width*scale/3.f,56.f+offset,scale,0xffff0000u|alpha);
+        pc_draw_text_scaled(c,79,"Advanced",665.f-width*scale/3.f,56.f+offset,scale,0xffff0000u|alpha);
     }
     if(tab==CATHERINE_CONFIG_GAME)return;
     if (tab == CATHERINE_CONFIG_CONTROL) { pc_control_draw(c, menu); return; }
@@ -2048,7 +2094,7 @@ static inline void catherine_config_pc_draw(Cpu *c, uint64_t menu) {
             pc_bindings_brush(c,menu,249.f,y-74.5f,1.f,0x76767600u|alpha);
         f_700008fd00(&heading);
         pc_draw_text_impl(c,60,"Text Language",322.0f,y-70.f,1.5f,0xffffff00u|alpha,1);
-        static const char*const languages[]={"English","FranÃ§ais","Deutsch","Italiano","EspaÃ±ol","Russian"};
+        static const char*const languages[]={"English","Fran\u00e7ais","Deutsch","Italiano","Espa\u00f1ol","Russian"};
         const unsigned chosen=catherine_config_setting(PC_TEXT_LANGUAGE,0);
         if(catherine_text_language_index()==5) {
             // This added Audio page has no heading in the four-page regional atlas.
@@ -2087,7 +2133,7 @@ static inline void catherine_config_pc_draw(Cpu *c, uint64_t menu) {
         (!catherine_config_pc_row_count(menu, tab) && !graphics_page)) return;
     const int selected = catherine_config_pc_selected(menu);
     const unsigned scroll = selected ? catherine_config_pc.scroll : 0;
-    const unsigned rows = graphics_page ? PC_VISIBLE_GRAPHICS : display_page ? PC_VISIBLE_DISPLAY : PC_VISIBLE_BINDINGS;
+    const unsigned rows = graphics_page ? pc_graphics_visible_rows(scroll) : display_page ? PC_VISIBLE_DISPLAY : PC_VISIBLE_BINDINGS;
     const float offset = catherine_config_pc_float(menu + 0xe0) * 1.5f;
     const float fade = catherine_config_pc_float(menu + 0x9c);
     const uint32_t alpha = (uint32_t)(catherine_config_page_alpha(menu) * fade);
@@ -2097,23 +2143,35 @@ static inline void catherine_config_pc_draw(Cpu *c, uint64_t menu) {
     const float top = pc_list_top(menu) + row_offset;
     for (unsigned i=0;i<rows;++i) {
         const unsigned row=scroll+i;
-        const float y=top+93.f*i;
+        const float y=top+(graphics_page?pc_graphics_row_offset(scroll,row):93.f*i);
+        if(graphics_page && (row==scroll || pc_graphics_group_start(row))) {
+            static const char*const groups[]={"Image Quality","General"};
+            const unsigned group=pc_graphics_group(row);
+            pc_draw_text_impl(c,60+group,groups[group],322.f,y-58.f,1.f,0xffffff00u|alpha,1);
+            PcControlRectContext section={c,menu};
+            pc_control_rect(&section,322.f,y-18.f,718.f,3.f,0xffffff00u|alpha);
+        }
         const unsigned choice=graphics_page?graphics_choices[row]:display_choices[row];
         if(graphics_page && selected && catherine_config_pc.row==row)
-            pc_bindings_brush(c,menu,258.f,y-10.f,.96f,0x76767600u|alpha);
+            // Use the stock Display brush transform: (160+6)*1.5, row Y - 13.5.
+            pc_bindings_brush(c,menu,249.f,y-13.5f,1.f,0x76767600u|alpha);
         const char *value=values[choice][catherine_config_setting(pc_config_graphics_field(tab,row),0)];
         if(graphics_page){
             pc_draw_text_impl(c,i*2,labels[choice],322.f,y,1.f,0xffffff00u|alpha,1);
         } else {
             pc_draw_text(c,i*2,labels[choice],322.f,y,0xffffff00u|alpha);
         }
-        pc_draw_choice(c,menu,i*2+1,value,graphics_page?1000.f:740.f,y,300.f,
+        pc_draw_choice(c,menu,i*2+1,value,740.f,y,300.f,
             1.f,selected&&catherine_config_pc.row==row,alpha,1);
     }
     if(graphics_page){
         PcControlRectContext ctx={c,menu};
-        pc_control_rect(&ctx,1390.f,top,4.f,535.f,0x55555500u|alpha);
-        pc_control_rect(&ctx,1390.f,top+535.f*scroll/PC_GRAPHICS_ROWS,4.f,535.f*PC_VISIBLE_GRAPHICS/PC_GRAPHICS_ROWS,0xffffff00u|alpha);
+        const float track_top=top-58.f,track_height=663.f;
+        const float content_height=93.f*PC_GRAPHICS_ROWS+52.f*pc_graphics_group(PC_GRAPHICS_ROWS-1)+58.f;
+        const float thumb_height=track_height*track_height/content_height;
+        const float thumb_y=track_top+(track_height-thumb_height)*scroll/pc_graphics_max_scroll();
+        pc_control_rect(&ctx,1070.f,track_top,4.f,track_height,0x55555500u|alpha);
+        pc_control_rect(&ctx,1070.f,thumb_y,4.f,thumb_height,0xffffff00u|alpha);
     }
     const unsigned preview = catherine_config_setting(PC_PREVIEW, 0);
     const char *help = catherine_config_pc.notice;
@@ -2127,7 +2185,8 @@ static inline void catherine_config_pc_draw(Cpu *c, uint64_t menu) {
             "Higher values make shadow edges more detailed.","Enhanced filtering softens shadow edges.",
             "Keeps textures clearer when viewed at an angle.","Sets the resolution of the depth-of-field blur effect.",
             "Toggles the nightmare edge distortion effect.","Renders twice the width and height, then downsamples.","Shows the frame-rate counter in the selected screen corner.",
-            "Uses the Classic font in supported languages. Restart required."
+            "Uses the Classic font in supported languages when saved.",
+            "Skips startup logos and opening videos on the next launch."
         };
         const unsigned choice=graphics_page?graphics_choices[catherine_config_pc.row]:display_choices[catherine_config_pc.row];
         // Keep help separate from the visible row text slots.

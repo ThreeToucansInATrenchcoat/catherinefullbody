@@ -371,6 +371,7 @@ HostSettings load_settings(const Ini& ini) {
     settings.shadow_filtering=boolean(value("ShadowFiltering"),true);
     settings.distortion_filter=boolean(value("DistortionFilter"),true);
     settings.classic_font=boolean(value("ClassicFont"),false);
+    settings.skip_startup_logos=boolean(value("SkipStartupLogos"),false);
     settings.supersampling=boolean(value("Supersampling"),false);
     if (valid_movie_interpolation(movie)) settings.movie_interpolation = movie;
     if (prompts >= 0 && prompts <= 4) settings.button_prompts = prompts;
@@ -477,7 +478,7 @@ bool write_settings(const std::filesystem::path& path, const HostSettings& value
     std::ostringstream out;
     out << "[Catherine]\nVersion=7\ndevmenu=" << (devmenu ? "true" : "false")
         << "\n; SkipStartupLogos: true skips startup logos and opening videos to the Press Any Button screen. Restart required."
-        << "\nSkipStartupLogos=" << (boolean(field(read_ini(path),"Catherine","SkipStartupLogos"),false)?"true":"false")
+        << "\nSkipStartupLogos=" << (value.skip_startup_logos?"true":"false")
         << "\nFps=" << value.fps << "\nFullscreen=" << int(value.fullscreen)
         << "\n; Fullscreen=true uses borderless by default; enable ExclusiveFullscreen for driver-managed exclusive mode."
         << "\nExclusiveFullscreen=" << int(value.exclusive_fullscreen)
@@ -524,7 +525,7 @@ bool write_settings(const std::filesystem::path& path, const HostSettings& value
         << "\n; Supersampling: 0=Off (default), 1=double internal width and height, then downsample."
         << "\n; Four times as many pixels: 4K becomes 8K. Uses more GPU time and memory. Apply in Config to preview changes live."
         << "\nSupersampling=" << int(value.supersampling)
-        << "\n; ClassicFont: use Chivo in supported languages; restart required. Default=false."
+        << "\n; ClassicFont: use Chivo in supported languages; applies when settings are saved. Default=false."
         << "\nclassicfont=" << (value.classic_font?"true":"false")
         << "\nMovieInterpolation=" << value.movie_interpolation << "\nButtonPrompts=" << value.button_prompts;
     for (unsigned player = 0; player < 2; ++player) {
@@ -604,7 +605,7 @@ struct RuntimeSettings {
     std::mutex mutex;
     HostSettings values = load_settings(initial_ini(path));
     HostSettings active_graphics=values;
-    const bool startup_classic_font=values.classic_font;
+    std::atomic<bool> classic_font{values.classic_font};
     const FpsCounterStyle fps_style=load_fps_style(initial_ini(path));
     const bool skip_startup_logos=boolean(field(initial_ini(path),"Catherine","SkipStartupLogos"),false);
     std::atomic<int> fps_counter{values.fps_counter};
@@ -760,7 +761,7 @@ bool store_host_settings(const HostSettings& value, bool explicit_fps) {
     if (explicit_fps || value.fps != state.values.fps) state.debug_rate = kAutoFps;
     const bool keyboard_changed=state.values.keyboard!=value.keyboard||state.values.player2.keyboard!=value.player2.keyboard;
     state.values = value;
-    if(!state.config_editing)state.language.store(value.text_language,std::memory_order_release);
+    if(!state.config_editing){state.language.store(value.text_language,std::memory_order_release);state.classic_font.store(value.classic_font,std::memory_order_release);}
     if(keyboard_changed)state.publish_keyboard();
     state.bindings.store(value.bindings, std::memory_order_release);
     state.swap_sticks.store(value.swap_sticks, std::memory_order_release);
@@ -839,6 +840,7 @@ bool save_config_settings() {
     if(!same_graphics_settings(state.active_graphics,state.values))return false;
     if (!write_settings(state.path, state.values, state.devmenu, state.native, state.black_bar_ultrawide)) return false;
     state.language.store(state.values.text_language,std::memory_order_release);
+    state.classic_font.store(state.values.classic_font,std::memory_order_release);
     state.config_original = state.values;
     state.config_original_debug_rate = state.debug_rate;
     return true;
@@ -853,6 +855,7 @@ bool end_config_settings() {
     const bool keyboard_changed=state.values.keyboard!=state.config_original.keyboard||state.values.player2.keyboard!=state.config_original.player2.keyboard;
     state.values = state.config_original;
     state.language.store(state.values.text_language,std::memory_order_release);
+    state.classic_font.store(state.values.classic_font,std::memory_order_release);
     if(keyboard_changed)state.publish_keyboard();
     state.debug_rate = state.config_original_debug_rate;
     state.bindings.store(state.values.bindings, std::memory_order_release);
@@ -1038,7 +1041,7 @@ extern "C" int catherine_text_language_index(void) {
 // Keep the replacement alive for all native faces and validate the bundled bytes.
 extern "C" const void* catherine_classic_font_data(void) {
     const int language=catherine_text_language_index();
-    if(!catherine::runtime().startup_classic_font || (language>=5 && language!=8))return nullptr;
+    if(!catherine::runtime().classic_font.load(std::memory_order_acquire) || (language>=5 && language!=8))return nullptr;
     static const std::string bytes=[]{
         std::ifstream file(catherine_executable_root()/"CathAssets/Fonts/Chivo-Regular.ttf",std::ios::binary|std::ios::ate);
         if(!file || file.tellg()!=93756)return std::string{};
@@ -1106,6 +1109,7 @@ extern "C" int catherine_save_native_config(const unsigned char* game, int campa
     }
     if (!write_settings(state.path, state.values, state.devmenu, next, state.black_bar_ultrawide)) return 0;
     state.native = next;
+    state.classic_font.store(state.values.classic_font,std::memory_order_release);
     state.config_original = state.values;
     state.config_original_debug_rate = state.debug_rate;
     return 1;
