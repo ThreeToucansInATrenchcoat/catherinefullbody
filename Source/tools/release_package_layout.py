@@ -11,7 +11,7 @@ WINDOWS_FILES=('Catherine.exe','CatherineInterpolation.dll','open_svpflow.dll',
                'svpflow1_vs.dll','svpflow2_vs.dll','open-svpflow-LICENSE.txt')
 RUNTIME_ARTWORK=('CathAssets/prompts.rgba',)+tuple(
     'CathAssets/Tutorials/'+family+'/tutorial.bc3'
-    for family in ('KeyboardMouse','Xbox','PS5','Switch','PS4'))
+    for family in ('KeyboardMouse','Xbox','PS5','Switch','PS4'))+('CathAssets/Fonts/Chivo-Regular.ttf','CathAssets/Fonts/OFL-Chivo.txt')
 
 def digest(path):
     with Path(path).open('rb')as f:return hashlib.file_digest(f,'sha256').hexdigest()
@@ -37,7 +37,8 @@ def validate_layout(stage,source_root,platform):
         assert digest(stage/name)==digest(source_root/'Source'/name),('Stale runtime artwork',name)
     header=(stage/'CathAssets/prompts.rgba').read_bytes()[:12]
     assert header[:8]==b'CATRIMG1' and 0<struct.unpack_from('<I',header,8)[0]<=4096
-    for name in RUNTIME_ARTWORK[1:]:assert(stage/name).stat().st_size==4*1024*1024
+    for name in RUNTIME_ARTWORK:
+        if name.endswith('tutorial.bc3'):assert(stage/name).stat().st_size==4*1024*1024
     assert(stage/'recomplauncher.json').read_bytes()==(source_root/'recomplauncher.json').read_bytes()
     for name in ('assets-required.json','assets-required-jpn.json','assets-required-asian.json','assets-required-russian.json','assets-profiles.json','SMAA-LICENSE.txt','LIBDEFLATE-LICENSE.txt','version.txt'):
         assert(stage/name).read_bytes()==(source_root/'Source/resources'/name).read_bytes()

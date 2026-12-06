@@ -1,4 +1,9 @@
 #pragma once
+
+#ifdef __cplusplus
+extern "C"
+#endif
+const void* catherine_classic_font_data(void);
 #include "cpu.h"
 #include <string.h>
 #include "pc_localization.h"

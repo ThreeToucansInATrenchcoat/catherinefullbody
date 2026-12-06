@@ -24451,6 +24451,7 @@ L_700006e450:;
     c->x[2] = (uint64_t)(0ull | x20);
     c->x[3] = (uint32_t)(0u | 0u);
     { uint64_t ea = c->x[19] + 472; ST64(ea, c->x[21]); ST64(ea + 8, x20); }
+    { const void *classic_font=catherine_classic_font_data(); if(classic_font)c->x[2]=(uintptr_t)classic_font; }
     x30 = 0x700006e4c0ull; c->x[0] = x0; c->x[1] = x1; c->x[30] = x30; f_70005c8380(c); x0 = c->x[0]; x1 = c->x[1]; x30 = c->x[30];
     x0 = (uint64_t)(0ull | x22);
     x1 = (uint64_t)(0ull | c->x[23]);

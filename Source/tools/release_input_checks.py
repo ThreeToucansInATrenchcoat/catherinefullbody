@@ -58,3 +58,7 @@ subprocess.run([sys.executable, str(root/"Source/tests/version_file_test.py")], 
 
 subprocess.run([sys.executable, str(root/"Source/tests/movie_voice_track_test.py")], check=True)
 subprocess.run([sys.executable, str(root/"Source/tools/test_cpk_translation.py")], check=True)
+
+subprocess.run([sys.executable, str(root/"Source/tests/classic_font_test.py")], check=True)
+
+subprocess.run([sys.executable, str(root/"Source/tests/classic_font_routing_test.py")], check=True)

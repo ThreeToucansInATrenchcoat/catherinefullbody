@@ -6,12 +6,13 @@
 namespace catherine {
 // A menu edit changes the Config draft. The renderer sees it only after Apply.
 inline int graphics_menu_setting(unsigned field,int change) {
-    if(field<PC_VSYNC||field>PC_FPS_COUNTER)return -1;
+    if(field<PC_VSYNC||field>PC_CLASSIC_FONT)return -1;
     auto value=host_settings();int index=0,count=2;
     static constexpr int internal[]{1,0,2,3,4},shadows[]{0,2048,4096,8192,16384},dof[]{0,25,50,100};
     const int *choices=nullptr;int *setting=nullptr;bool *toggle=nullptr;
     switch(field) {
     case PC_FPS_COUNTER:setting=&value.fps_counter;count=5;break;
+    case PC_CLASSIC_FONT:toggle=&value.classic_font;break;
     case PC_VSYNC:toggle=&value.vsync;break;
     case PC_INTERNAL_RESOLUTION:choices=internal;setting=&value.internal_upscaling;count=5;break;
     case PC_SHADOW_RESOLUTION:choices=shadows;setting=&value.shadow_resolution;count=5;break;

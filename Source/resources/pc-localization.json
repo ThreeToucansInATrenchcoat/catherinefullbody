@@ -1780,6 +1780,26 @@
       "zh-TW": "Russian",
       "ko": "Russian",
       "ru": "Русский"
+    },
+    "Classic Font": {
+      "fr": "Police Classic",
+      "de": "Classic-Schrift",
+      "it": "Carattere Classic",
+      "es": "Fuente Classic",
+      "ja": "クラシックフォント",
+      "zh-TW": "經典字型",
+      "ko": "클래식 글꼴",
+      "ru": "Классический шрифт"
+    },
+    "Uses the Classic font in supported languages. Restart required.": {
+      "fr": "Police Classic si compatible. Redémarrage requis.",
+      "de": "Classic-Schrift bei Sprachunterstützung. Neustart erforderlich.",
+      "it": "Font Classic nelle lingue supportate. Riavvio necessario.",
+      "es": "Fuente Classic en idiomas compatibles. Requiere reiniciar.",
+      "ja": "対応言語でクラシックフォントを使用。再起動が必要です。",
+      "zh-TW": "支援的語言使用經典字型。需要重新啟動。",
+      "ko": "지원 언어에 클래식 글꼴 사용. 재시작이 필요합니다.",
+      "ru": "Классический шрифт для совместимых языков. Нужен перезапуск."
     }
   }
 }

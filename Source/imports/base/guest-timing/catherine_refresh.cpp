@@ -370,6 +370,7 @@ HostSettings load_settings(const Ini& ini) {
     if(dof_scale>=0 && dof_scale<=100)settings.depth_of_field_scale=dof_scale;
     settings.shadow_filtering=boolean(value("ShadowFiltering"),true);
     settings.distortion_filter=boolean(value("DistortionFilter"),true);
+    settings.classic_font=boolean(value("ClassicFont"),false);
     settings.supersampling=boolean(value("Supersampling"),false);
     if (valid_movie_interpolation(movie)) settings.movie_interpolation = movie;
     if (prompts >= 0 && prompts <= 4) settings.button_prompts = prompts;
@@ -523,6 +524,8 @@ bool write_settings(const std::filesystem::path& path, const HostSettings& value
         << "\n; Supersampling: 0=Off (default), 1=double internal width and height, then downsample."
         << "\n; Four times as many pixels: 4K becomes 8K. Uses more GPU time and memory. Apply in Config to preview changes live."
         << "\nSupersampling=" << int(value.supersampling)
+        << "\n; ClassicFont: use Chivo in supported languages; restart required. Default=false."
+        << "\nclassicfont=" << (value.classic_font?"true":"false")
         << "\nMovieInterpolation=" << value.movie_interpolation << "\nButtonPrompts=" << value.button_prompts;
     for (unsigned player = 0; player < 2; ++player) {
         const auto& profile = input_profile(value, player);
@@ -601,6 +604,7 @@ struct RuntimeSettings {
     std::mutex mutex;
     HostSettings values = load_settings(initial_ini(path));
     HostSettings active_graphics=values;
+    const bool startup_classic_font=values.classic_font;
     const FpsCounterStyle fps_style=load_fps_style(initial_ini(path));
     const bool skip_startup_logos=boolean(field(initial_ini(path),"Catherine","SkipStartupLogos"),false);
     std::atomic<int> fps_counter{values.fps_counter};
@@ -643,6 +647,7 @@ struct RuntimeSettings {
            field(initial_ini(path),"Catherine","ShadowFiltering").empty() ||
            field(initial_ini(path),"Catherine","DistortionFilter").empty() ||
            field(initial_ini(path),"Catherine","Supersampling").empty() ||
+           field(initial_ini(path),"Catherine","ClassicFont").empty() ||
            field(initial_ini(path),"FPSCounter","Position").empty() ||
            !initial_ini(path).anisotropic_hint || !initial_ini(path).anisotropic_level_hint ||
            !initial_ini(path).distortion_filter_hint || !initial_ini(path).dof_hint || !initial_ini(path).shadow_filter_hint || !initial_ini(path).supersampling_hint ||
@@ -1028,6 +1033,22 @@ extern "C" int catherine_text_language_index(void) {
     if (size==12973168572ull) return selected==7 ? 7 : 6;
     if(catherine_russian_assets())return selected==8||selected<0?8:selected<5?selected:8;
     return selected>=0 && selected<5 ? selected : 0;
+}
+
+// Keep the replacement alive for all native faces and validate the bundled bytes.
+extern "C" const void* catherine_classic_font_data(void) {
+    const int language=catherine_text_language_index();
+    if(!catherine::runtime().startup_classic_font || (language>=5 && language!=8))return nullptr;
+    static const std::string bytes=[]{
+        std::ifstream file(catherine_executable_root()/"CathAssets/Fonts/Chivo-Regular.ttf",std::ios::binary|std::ios::ate);
+        if(!file || file.tellg()!=93756)return std::string{};
+        std::string data(93756,'\0');file.seekg(0);
+        if(!file.read(data.data(),data.size()))return std::string{};
+        uint64_t hash=14695981039346656037ull;
+        for(unsigned char byte:data)hash=(hash^byte)*1099511628211ull;
+        return hash==17532900266875750400ull?data:std::string{};
+    }();
+    return bytes.empty()?nullptr:bytes.data();
 }
 
 extern "C" const char* catherine_text_language_code(void) {
