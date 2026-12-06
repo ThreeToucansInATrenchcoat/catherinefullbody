@@ -69,8 +69,8 @@ ExtractedGame/
 ```
 
 The Western 1.0.1 update is **optional** however if you choose to use it you **must** extract it together with the base game. 
-Updates for the Japanese and Chinese/Korean versions are **not currently supported**, as they have not been verified.
-Update files for the Russian modded version are also **not currently supported**, installation will likely fail if you try to use the 1.01 patch with it.
+
+Do **NOT** attempt to use the 1.01 update for the Japanese, Korean or the unofficial Russian patch of the game.
 
 When you launch the game select `ExtractedGame`.
 
