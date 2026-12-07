@@ -32047,7 +32047,7 @@ L_7000160e34:;
     { uint64_t ea = sp_ + 0x50ull; ST128(ea, c->v[0]); }
     { uint64_t ea = x19 + 0x1d0ull; uint64_t v = LD32(ea); x8 = (uint64_t)(v); }
     (void)(fsub32(&F, (uint32_t)x8, (uint32_t)((uint32_t)c->x[20])));
-    if (fc_sub32(&F, CC_CS) && !native_block_offtick) { goto L_7000160e74; }
+    if (fc_sub32(&F, CC_CS)) { goto L_7000160e74; }
     { uint64_t ea = x19 + 0x0ull; uint64_t v = LD64(ea); x8 = (uint64_t)(v); }
     { uint64_t ea = x8 + 0x50ull; uint64_t v = LD64(ea); x8 = (uint64_t)(v); }
     c->x[1] = (uint64_t)(sp_ + 0x40ull);

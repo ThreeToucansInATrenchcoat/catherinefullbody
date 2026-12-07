@@ -1189,7 +1189,8 @@
         "C:/catherine/recomp/Source/platform/screenshot.h",
         "C:/catherine/recomp/Source/platform/screenshot_png.h",
         "C:/catherine/recomp/Source/platform/screenshot_capture.inc",
-        "C:/catherine/recomp/Source/native-motion/native_camera_response.h"
+        "C:/catherine/recomp/Source/native-motion/native_camera_response.h",
+        "C:/catherine/recomp/Source/native-motion/native_feedback_response.h"
       ]
     },
     {

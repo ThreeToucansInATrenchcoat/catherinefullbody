@@ -14,6 +14,10 @@ extern void catherine_direct_character_forget(unsigned long long);
 extern void catherine_native_block_forget(unsigned long long);
 #include "simd.h"
 #include "boss_camera_presentation.h"
+#include "C:/catherine/recomp/Source/native-motion/native_feedback_response.h"
+extern int catherine_native_effects_active(void);
+extern void catherine_native_effect_note(uint64_t);
+extern void catherine_effect_job_observe(uint64_t);
 uint64_t catherine_camera_render_clock(void);
 #include "block20_owner_bridge.h"
 #include "puzzle_action_ticks.h"
@@ -13907,7 +13911,8 @@ void f_700019fef0(Cpu *c) {
 void f_700019ff30(Cpu *c) {
     FN_ENTER(0x700019ff30ull);
     const uint64_t color_job_entry_lr = c->x[30];
-    unsigned class7_color_authored_scope = 0;
+    unsigned class7_color_authored_scope = 0,native_class7_color=0,class7_color_owner_scope=0;
+    uint32_t native_color_before=0;
     Flags F = {0};
     uint64_t x0 = c->x[0], x1 = c->x[1], x8 = c->x[8], x19 = c->x[19], x30 = c->x[30], sp_ = c->sp;
     sp_ = (uint64_t)(sp_ - 0x50ull);
@@ -13937,15 +13942,16 @@ L_700019ff70:;
     F.nz = cmp_s(c, VSF32(8), 0);
     { uint64_t ea = x0 + x8; c->v[0] = LD32(ea); }
     // Preserve native recursive RGBA response for the Class7-owned job.
-    class7_color_authored_scope = catherine_high_refresh_active() &&
-        !(LD8(0x7000d06360ull)&1u) && color_job_entry_lr == 0x700024f944ull &&
+    class7_color_owner_scope = color_job_entry_lr == 0x700024f944ull &&
         LD64(x19) == 0x7000ac4010ull && LD64(x19+0x30ull) &&
         LD64(LD64(x19+0x30ull)) == 0x7000ac2c48ull &&
         LD32(LD64(x19+0x30ull)+0xe0ull) == 3u &&
         LD32(LD64(x19+0x30ull)+0xe4ull) == 7u &&
         LD64(x19+0x68ull) && LD64(x19+0x68ull) == LD64(LD64(x19+0x30ull)+0x20ull);
-    if (class7_color_authored_scope && !catherine_timing_tick()) goto L_70001a0044;
-    if (!class7_color_authored_scope && catherine_high_refresh_active() && !(LD8(0x7000d06360ull) & 1u))
+    class7_color_authored_scope=class7_color_owner_scope && catherine_high_refresh_active() && !(LD8(0x7000d06360ull)&1u);
+    native_class7_color=class7_color_authored_scope && catherine_native_effects_active();
+    if (class7_color_authored_scope && !native_class7_color && !catherine_timing_tick()) goto L_70001a0044;
+    if ((!class7_color_authored_scope || native_class7_color) && catherine_high_refresh_active() && !(LD8(0x7000d06360ull) & 1u))
         c->v[0] = catherine_app_elapsed_step(VS32(0), 0x3d088889u, LD32(0x70031cc1e8ull));
     if (fc_nz(&F, CC_LE)) { goto L_700019ffa8; }
     { uint64_t ea = x19 + 0x40ull; c->v[1] = LD32(ea); }
@@ -13953,6 +13959,7 @@ L_700019ff70:;
     { uint64_t ea = x19 + 0x40ull; ST32(ea, VS32(0)); }
     goto L_70001a0044;
 L_700019ffa8:;
+    if(native_class7_color)native_color_before=LD32(x19+0x38ull);
     { uint64_t ea = x19 + 0x38ull; c->v[1] = LD32(ea); }
     fp_op_s(c, FOP_ADD, 0, 0, 1);
     { uint64_t ea = x19 + 0x68ull; uint64_t v = LD64(ea); x0 = (uint64_t)(v); }
@@ -13966,6 +13973,10 @@ L_700019ffa8:;
     fp_op_s(c, FOP_DIV, 0, 0, 1);
     c->v[1] = 0x3f800000ull;
     fp_op_s(c, FOP_MIN, 0, 0, 1);
+    if(native_class7_color){
+        c->v[0]=catherine_native_feedback_gain(native_color_before,LD32(x19+0x38ull),LD32(x19+0x3cull),LD32(0x70031cc1e8ull),VS32(0));
+        catherine_native_effect_note(x19);
+    }
     { uint64_t ea = x19 + 80; u128 a = LD32(ea), b = LD32(ea + 4); c->v[1] = a; c->v[2] = b; }
     { uint64_t ea = x19 + 88; u128 a = LD32(ea), b = LD32(ea + 4); c->v[3] = a; c->v[4] = b; }
     { uint64_t ea = sp_ + 32; u128 a = LD32(ea), b = LD32(ea + 4); c->v[5] = a; c->v[6] = b; }
@@ -13989,6 +14000,7 @@ L_700019ffa8:;
     { uint64_t ea = x19 + 0x68ull; uint64_t v = LD64(ea); x0 = (uint64_t)(v); }
     x1 = (uint64_t)(sp_ + 0x18ull);
     x30 = 0x70001a0038ull; c->x[0] = x0; c->x[1] = x1; c->x[30] = x30; f_7000089100(c); x0 = c->x[0]; x1 = c->x[1]; x8 = c->x[8]; x30 = c->x[30];
+    if(class7_color_owner_scope)catherine_effect_job_observe(x19);
     { uint64_t ea = x19 + 56; u128 a = LD32(ea), b = LD32(ea + 4); c->v[0] = a; c->v[1] = b; }
     F.nz = cmp_s(c, VSF32(0), VSF32(1));
     if (fc_nz(&F, CC_GE)) { goto L_70001a005c; }

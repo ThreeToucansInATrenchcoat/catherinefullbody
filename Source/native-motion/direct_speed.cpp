@@ -207,6 +207,18 @@ unsigned catherine_native_block_step(uint64_t p,unsigned bits){
  auto&b=it->second;uint64_t epoch=native_walk_frames.load(std::memory_order_relaxed);float speed;memcpy(&speed,&bits,4);if(!std::isfinite(speed))return 0;
  if(b.fall_epoch==epoch)return 0;b.fall_epoch=epoch;speed*=block_dt()*30.f;memcpy(&bits,&speed,4);++native_block_fall_updates;return bits;
 }
+std::atomic<uint64_t> native_effect_updates{0},native_effect_last_owner{0};
+std::atomic<uint64_t> qa_effect_job_updates{0},qa_effect_job_owner{0};
+int catherine_native_effects_active(void){
+ static const bool enabled=[] {const char*p=getenv("CATHERINE_NATIVE_EFFECTS");return p&&strcmp(p,"0");}();
+ if(!enabled||!native_walk_active.load(std::memory_order_acquire)||!catherine_high_refresh_active())return 0;
+ uint8_t legacy=1;const float dt=block_dt();return read(0x7000d06360ULL,legacy)&&!(legacy&1)&&std::isfinite(dt)&&dt>=0&&dt<=.1f;
+}
+void catherine_native_effect_note(uint64_t owner){native_effect_last_owner=owner;++native_effect_updates;}
+void catherine_effect_job_observe(uint64_t owner){
+ static const bool enabled=[] {const char*p=getenv("CATHERINE_QA_NATIVE_EFFECTS");return p&&strcmp(p,"0");}();
+ if(enabled){qa_effect_job_owner=owner;++qa_effect_job_updates;}
+}
 }
 
 extern "C" {

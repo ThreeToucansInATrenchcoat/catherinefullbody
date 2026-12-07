@@ -22,6 +22,7 @@ void put(unsigned at,uint32_t v){std::memcpy(actor.data()+at,&v,4);}uint32_t get
 
 #include "native_camera_response.h"
 #include "native_field_response.h"
+#include "native_feedback_response.h"
 int main(){_putenv_s("CATHERINE_NATIVE_FIELD","1");_putenv_s("CATHERINE_NATIVE_BLOCKS","1");_putenv_s("CATHERINE_DIRECT_CHARACTERS","1");uint64_t vt=0x7000abff90ULL;memcpy(actor.data(),&vt,8);put(0x178,13);put(0x240,1);put(0x180,bits(1));native_walk_active=1;unsigned checks=0;
 dt_bits=bits(1.f/240);assert(!catherine_native_field_enabled());native_field_active=1;assert(catherine_native_field_enabled());
 legacy=1;assert(!catherine_native_field_enabled());legacy=0;dt_bits=bits(-1);assert(!catherine_native_field_enabled());native_field_active=0;
@@ -65,6 +66,21 @@ for(float initial:{0.f,10.f,350.f})for(float target:{5.f,180.f,355.f})for(float 
 }
 assert(catherine_native_field_yaw(bits(350),bits(10),bits(355),bits(3),bits(5),bits(0))==bits(350));
 assert(catherine_native_field_yaw(bits(350),bits(10),bits(355),bits(3),bits(5),bits(NAN))==bits(355));
+// A recursive native fade must match the authored 30 Hz recurrence at its
+// original boundaries while producing fresh current-state values in between.
+for(float duration:{.1f,.5f,1.f,2.f})for(unsigned rate:{60u,120u,240u}){
+ float time=0,current=.2f,reference=.2f,reference_time=0;unsigned fresh=0;
+ for(unsigned i=0;i<unsigned(duration*rate)+2;++i){
+  const float prior=time;time+=1.f/rate;float authored=fminf(1.f,time/duration);
+  auto b=catherine_native_feedback_gain(bits(prior),bits(time),bits(duration),bits(1.f/rate),bits(authored));float gain;memcpy(&gain,&b,4);
+  float next=current+(1.f-current)*gain;fresh+=next!=current;current=next;
+  if((i+1)%(rate/30)==0){reference_time+=1.f/30;float g=fminf(1.f,reference_time/duration);reference+=(1.f-reference)*g;assert(fabs(current-reference)<.00002f);}
+ }
+ assert(fresh>0&&fabs(current-1)<.00001f);
+}
+assert(catherine_native_feedback_gain(bits(.1f),bits(.1f),bits(1),bits(0),bits(.1f))==0);
+assert(catherine_native_feedback_gain(bits(.1f),bits(.2f),bits(1),bits(NAN),bits(.2f))==bits(.2f));
+
 
 
 uint64_t model=actor_address+0x800;memcpy(actor.data()+0x20,&model,8);put(0xec,2);
@@ -115,5 +131,5 @@ topology_enabled=true;std::array<int32_t,3> old_grid{5,15,11},new_grid{4,15,11};
 uint64_t zero=0;memcpy(paired_block.data()+0x368,&zero,8);auto old_cell=topology.data()+0x38+15*0x2800+11*0x280+5*0x28;auto new_cell=old_cell-0x28;memcpy(old_cell+0x18,&pb,8);
 assert(!catherine_native_interaction_ready(actor_address,1));memcpy(new_cell+0x18,&pb,8);memcpy(new_cell+0x10,&flags,4);assert(!catherine_native_interaction_ready(actor_address,1));memcpy(old_cell+0x18,&zero,8);assert(catherine_native_interaction_ready(actor_address,1));
 
-printf("PASS %u native movement evaluations across states, input flags and frame rates; normal speed, authored counters, pause and invalid lifetime/delta guards. Camera response timing passed.\n",checks);
+printf("PASS %u native movement evaluations across states, input flags and frame rates; normal speed, authored counters, pause and invalid lifetime/delta guards. Camera, field yaw and recursive fade response timing passed.\n",checks);
 }
