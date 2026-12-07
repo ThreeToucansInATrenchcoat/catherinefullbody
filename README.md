@@ -141,6 +141,7 @@ layout and verification commands.
 
 ## Planned Updates in Order of Importance
 
+- Removing Interpolation within Puzzles. This has already started, should feel great when its ready!
 - More configuration options like FSR and DLSS.
 - Restore the voting system. Other online features are outside my plans, but forks and pull requests are welcome.
 - A custom level editor.
