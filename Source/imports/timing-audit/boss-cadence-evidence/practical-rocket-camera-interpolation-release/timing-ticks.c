@@ -5,6 +5,7 @@
 #include <string.h>
 
 extern int catherine_high_refresh_active(void);
+extern int catherine_native_walk_sample(void);
 
 static _Thread_local double elapsed_in_tick;
 static _Thread_local uint32_t announcement_frame_epoch;
@@ -20,6 +21,7 @@ uint64_t catherine_announcement_frame_clock(void) {
 }
 
 void catherine_timing_publish(uint32_t delta_bits) {
+    const int native_walk=catherine_native_walk_sample();
     uint32_t epoch=++announcement_frame_epoch;if(!epoch)epoch=++announcement_frame_epoch;
     atomic_store_explicit(&announcement_frame_clock,((uint64_t)epoch<<32)|delta_bits,memory_order_release);
     float delta;
@@ -40,7 +42,8 @@ void catherine_timing_publish(uint32_t delta_bits) {
     atomic_store_explicit(&game_tick, tick, memory_order_release);
     visual_tick += tick;
     float fraction=(float)(elapsed_in_tick*30.0);uint32_t fraction_bits;memcpy(&fraction_bits,&fraction,4);
-    const unsigned interpolate=catherine_high_refresh_active()&&isfinite(delta)&&delta>0.f&&delta<0.031f;
+    const unsigned interpolate=!native_walk&&catherine_high_refresh_active()&&isfinite(delta)&&delta>0.f&&delta<0.031f;
+    if(native_walk)fraction_bits=0;
     atomic_store_explicit(&visual_clock,((uint64_t)visual_tick<<32)|fraction_bits|(interpolate?0x80000000u:0u),memory_order_release);
 }
 

@@ -15,6 +15,8 @@ code = r'''
 static unsigned char root[0x9000],wrapper[64],model[0x700];
 static uint64_t cell;
 static unsigned high=1,legacy=0,epoch=7,mouse=1;
+static unsigned native_field=0;
+int catherine_native_field_enabled(void){return native_field;}
 static float delta=1.f/240;
 static uint32_t bits(float f){uint32_t b;memcpy(&b,&f,4);return b;}
 static uint64_t read64(uint64_t a){
@@ -59,6 +61,10 @@ int main(void){
  ST32((uintptr_t)model+0x5d0,bits(99));assert(!catherine_bar_walk_camera_position(actor,out));
  ST32((uintptr_t)model+0x5d0,h->last_model_position[0]);
  h->last_model_position[0]=bits(NAN);ST32((uintptr_t)model+0x5d0,bits(NAN));assert(!catherine_bar_walk_camera_position(actor,out));
+ native_field=1;CatherineWalkingSample native_sample;
+ catherine_walking_begin(&native_sample,actor+0x10,0x70000b7d40ull);
+ assert(!native_sample.enabled&&!h->valid);
+ native_field=0;
  for(unsigned fps=30;fps<=240;fps*=2){
   delta=1.f/fps;high=fps>30;float gain=catherine_camera_gain(.2f);
   for(int direction=-1;direction<=1;direction+=2){

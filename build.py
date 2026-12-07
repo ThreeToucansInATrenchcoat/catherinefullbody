@@ -2,6 +2,8 @@
 from pathlib import Path
 import os,sys,argparse,json,subprocess,concurrent.futures,time,hashlib,functools,shutil,re
 R=Path(__file__).resolve().parent;S=R/'Source';B=R/'Build';M=json.loads((S/'build-manifest.json').read_text());p=argparse.ArgumentParser();p.add_argument('--rebuild',action='store_true');p.add_argument('--check-dependencies',action='store_true');p.add_argument('--output');p.add_argument('--jobs',type=int,default=4);p.add_argument('--pgo',action='store_true',help='then rebuild with Build/perf/pgo/merged.profdata + ThinLTO (the release configuration)');p.add_argument('--cpu',choices=['automatic','standard','compatible'],default='automatic',help='Default: AVX base with automatic AVX2 kernels on Windows and Linux; standard: legacy AVX2; compatible: Windows developer AVX-only build');p.add_argument('--tune',choices=['generic','sandybridge','ivybridge'],default='generic');a=p.parse_args()
+from Source.tools.build_workspace import configure_workspace, relocate_text
+M=configure_workspace(R,M)
 from Source.tools.app_version import generate_default
 release_version=generate_default(R)
 B.mkdir(exist_ok=True)
@@ -45,7 +47,8 @@ STAMP.write_text(json.dumps({str(u['id']):signature(u)for u in M['units']},inden
 if a.check_dependencies:print('All source dependencies resolve.');raise SystemExit(0)
 # Publish the embedded, self-contained installer and shader conversion tools.
 local_dotnet=B/'toolchains/dotnet10/dotnet.exe'
-dotnet=str(local_dotnet) if local_dotnet.is_file() else 'dotnet'
+shared_dotnet=Path('C:/catherine/recomp/Build/toolchains/dotnet10/dotnet.exe')
+dotnet=str(local_dotnet) if local_dotnet.is_file() else str(shared_dotnet) if shared_dotnet.is_file() else 'dotnet'
 q=subprocess.run([dotnet,'publish',str(S/'asset_setup/AssetSetup.csproj'),'-c','Release','-o',str(B/'asset-setup/publish'),'--nologo','-v','quiet'],cwd=R,capture_output=True,text=True,**CREATE_NO_WINDOW)
 (L/'asset-setup-build.log').write_text(q.stdout+q.stderr);assert not q.returncode,f'Asset setup build failed; see {L}/asset-setup-build.log'
 required_manifest=S/'resources/assets-required.json'
@@ -63,7 +66,7 @@ for resource_name in ('SMAA-LICENSE.txt','LIBDEFLATE-LICENSE.txt','assets-requir
 primary=a.output.lower()=='catherine.exe';stem=Path(a.output).stem
 rsp=B/'Catherine.rsp'
 if not primary or automatic or compatible:
- text=rsp.read_text()
+ text=relocate_text(rsp.read_text(),R)
  if not primary:text=text.replace('Build/Catherine.map','Build/'+stem+'.map').replace('Build/Catherine.pdb','Build/'+stem+'.pdb')
  text=cpu_link_response(text,profile_objects,excluded_objects,a.cpu)
  rsp=B/(stem+('-automatic' if automatic else '')+'.rsp');rsp.write_text(text)

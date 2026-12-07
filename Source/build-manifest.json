@@ -463,7 +463,8 @@
         "C:/catherine/recomp/Source/platform/fps_counter_raster.h",
         "C:/catherine/recomp/Source/platform/screenshot.h",
         "C:/catherine/recomp/Source/platform/screenshot_png.h",
-        "C:/catherine/recomp/Source/platform/screenshot_capture.inc"
+        "C:/catherine/recomp/Source/platform/screenshot_capture.inc",
+        "C:/catherine/recomp/Source/native-motion/qa_native_camera.h"
       ]
     },
     {
@@ -582,7 +583,8 @@
         "C:/catherine/recomp/Source/platform/screenshot_png.h",
         "C:/catherine/recomp/Source/platform/screenshot_capture.inc",
         "C:/catherine/recomp/Source/imports/base/guest-timing/include/russian_asset_paths.h",
-        "C:/catherine/recomp/Source/imports/base/guest-timing/include/russian_asset_index.h"
+        "C:/catherine/recomp/Source/imports/base/guest-timing/include/russian_asset_index.h",
+        "C:/catherine/recomp/Source/native-motion/native_field_response.h"
       ]
     },
     {
@@ -1186,7 +1188,8 @@
         "C:/catherine/recomp/Source/platform/fps_counter_raster.h",
         "C:/catherine/recomp/Source/platform/screenshot.h",
         "C:/catherine/recomp/Source/platform/screenshot_png.h",
-        "C:/catherine/recomp/Source/platform/screenshot_capture.inc"
+        "C:/catherine/recomp/Source/platform/screenshot_capture.inc",
+        "C:/catherine/recomp/Source/native-motion/native_camera_response.h"
       ]
     },
     {
@@ -15378,6 +15381,38 @@
         "C:/catherine/recomp/Source/imports/base/third_party/libdeflate/lib/x86/matchfinder_impl.h",
         "C:/catherine/recomp/Source/imports/base/third_party/libdeflate/lib/zlib_constants.h",
         "C:/catherine/recomp/Source/imports/base/third_party/libdeflate/libdeflate.h"
+      ]
+    },
+    {
+      "id": 271,
+      "source": "C:/catherine/recomp/Source/native-motion/direct_speed.cpp",
+      "object": "C:/catherine/recomp/Build/obj/271-direct_speed.obj",
+      "command": [
+        "C:/Program Files/Microsoft Visual Studio/18/Community/VC/Tools/Llvm/x64/bin/clang++.EXE",
+        "-std=c++20",
+        "-O2",
+        "-fms-runtime-lib=static",
+        "-D_CRT_SECURE_NO_WARNINGS",
+        "-IC:/catherine/recomp/Source/imports/base/guest-timing/include",
+        "C:/catherine/recomp/Source/native-motion/direct_speed.cpp",
+        "-c",
+        "-o",
+        "C:/catherine/recomp/Build/obj/271-direct_speed.obj",
+        "-ivfsoverlay",
+        "C:/catherine/recomp/Source/native-renderer/selected-vfs.json",
+        "-fprofile-instr-use=C:/catherine/recomp/Source/native-renderer/release.profdata",
+        "-Wno-profile-instr-out-of-date",
+        "-Wno-profile-instr-unprofiled",
+        "-Wno-profile-instr-missing",
+        "-flto=thin",
+        "-O3"
+      ],
+      "previous_object": "C:/catherine/recomp/Old/timing-audit/player-input-evidence/catherine_refresh.obj",
+      "recipe_origin": "reconstructed-original-builder",
+      "dependencies": [
+        "C:/catherine/recomp/Source/native-motion/direct_speed.cpp",
+        "C:/catherine/recomp/Source/platform/host_memory.h",
+        "C:/catherine/recomp/Source/imports/timing-audit/window-area-title-2026-11-18/window_area_title.h"
       ]
     }
   ],

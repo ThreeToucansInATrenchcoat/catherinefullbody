@@ -1,0 +1,119 @@
+
+#include <array>
+#include <atomic>
+#include <cstdint>
+#include <cstring>
+#include <cmath>
+#include <cassert>
+#include <cstdio>
+#include <algorithm>
+extern "C" {extern std::atomic<unsigned> native_walk_active;unsigned catherine_timing_tick();int catherine_high_refresh_active();int catherine_native_walk_actor(uint64_t);uint64_t catherine_native_walk_enter(uint64_t);void catherine_native_walk_leave(uint64_t,uint64_t);int catherine_native_walk_hold_age(uint64_t);}
+std::array<uint8_t,0x1000> actor{};uint64_t actor_address=uint64_t(actor.data()),registered=actor_address,cell=uint64_t(&registered);uint32_t dt_bits=0;uint8_t legacy=0;unsigned tick=0;
+extern "C" unsigned catherine_timing_tick(){return tick;}extern "C" int catherine_high_refresh_active(){return 1;}
+std::array<uint8_t,1024> paired_block{}, clip_parent{}, clip_ctrl{}, clip_entries{}, clip_lengths{};
+std::array<uint8_t,0x80040> topology{};bool topology_enabled=false;
+namespace {
+bool fixture_read(uint64_t p,void* out,size_t n){if((p==0x7000ac4740ULL||p==0x7000ac4960ULL)&&n==8){uint64_t getter=0x70001bf390ULL;memcpy(out,&getter,8);return true;}if(p>=uint64_t(paired_block.data())&&p+n<=uint64_t(paired_block.data()+paired_block.size())){memcpy(out,(void*)p,n);return true;}for(auto pair:{std::pair<uint64_t,uint8_t*>{0x22300000ULL,clip_parent.data()},{0x22310000ULL,clip_ctrl.data()},{0x22320000ULL,clip_entries.data()},{0x22330000ULL,clip_lengths.data()}})if(p>=pair.first&&p+n<=pair.first+1024){memcpy(out,pair.second+p-pair.first,n);return true;}if(topology_enabled){uint64_t v=0;if(p==0x7000ccac90ULL)v=0x22400000ULL;else if(p==0x22400000ULL)v=0x22401000ULL;else if(p==0x22479260ULL)v=uint64_t(topology.data());if(v&&n==8){memcpy(out,&v,8);return true;}if(p>=uint64_t(topology.data())&&p+n<=uint64_t(topology.data()+topology.size())){memcpy(out,(void*)p,n);return true;}}uint64_t tmp=0;if(p==0x7000cca5d8ULL)tmp=0x12300000ULL;else if(p==0x12300000ULL)tmp=0x12301000ULL;else if(p==0x12301668ULL)tmp=0x12302000ULL;if(tmp&&n==8){memcpy(out,&tmp,8);return true;}if((p==0x12302018ULL||p==0x1230201cULL)&&n==4){uint32_t v=p==0x12302018ULL?2:1;memcpy(out,&v,4);return true;}if(p==0x7000ccadf0ULL&&n==8){std::memcpy(out,&cell,8);return true;}if(p==cell&&n==8){std::memcpy(out,&registered,8);return true;}if(p==0x7000d06360ULL&&n==1){std::memcpy(out,&legacy,1);return true;}if(p==0x70031cc1e8ULL&&n==4){std::memcpy(out,&dt_bits,4);return true;}if(p>=actor_address&&p+n<=actor_address+actor.size()){std::memcpy(out,reinterpret_cast<void*>(p),n);return true;}return false;}
+}
+// Match the internal-linkage fixture's helper from the production extraction.
+#include "fixture-walk.cpp"
+uint32_t bits(float f){uint32_t b;std::memcpy(&b,&f,4);return b;}
+void put(unsigned at,uint32_t v){std::memcpy(actor.data()+at,&v,4);}uint32_t get(unsigned at){uint32_t v;std::memcpy(&v,actor.data()+at,4);return v;}
+
+#include "native_camera_response.h"
+#include "native_field_response.h"
+int main(){_putenv_s("CATHERINE_NATIVE_FIELD","1");_putenv_s("CATHERINE_NATIVE_BLOCKS","1");_putenv_s("CATHERINE_DIRECT_CHARACTERS","1");uint64_t vt=0x7000abff90ULL;memcpy(actor.data(),&vt,8);put(0x178,13);put(0x240,1);put(0x180,bits(1));native_walk_active=1;unsigned checks=0;
+dt_bits=bits(1.f/240);assert(!catherine_native_field_enabled());native_field_active=1;assert(catherine_native_field_enabled());
+legacy=1;assert(!catherine_native_field_enabled());legacy=0;dt_bits=bits(-1);assert(!catherine_native_field_enabled());native_field_active=0;
+for(unsigned state:{1u,5u,0xbu,0x11u,0x21u,0xc1u,0x101u,0x281u,0x401u,0x801u,0x1001u,0x2001u,0x4081u,0x8081u,0x10001u,0x010000c1u})
+for(unsigned state2:{0u,0x800u,0x10000000u,0x20000000u,0x40000000u,0x80000000u})
+for(unsigned rate:{40u,60u,120u,240u,1000u}){
+ put(0x18c,state);put(0x190,state2);dt_bits=bits(1.f/rate);double travel=0;unsigned ages=0;
+ for(unsigned i=0;i<2*rate;i++){
+  tick=unsigned(floor((i+1)*30./rate))!=unsigned(floor(i*30./rate));assert(catherine_native_walk_actor(actor_address));
+  auto b=catherine_native_motion_step(actor_address,bits(1));float f;memcpy(&f,&b,4);travel+=15.75*f;ages+=!catherine_native_walk_hold_age(actor_address);assert(get(0x180)==bits(1));checks++;
+ }
+ assert(fabs(travel-945)<.001);assert(ages==60);
+}
+put(0x18c,0x2001);put(0x190,0);dt_bits=bits(0);assert(catherine_native_motion_step(actor_address,bits(1))==0);
+for(float bad:{-1.f,1.f,NAN}){dt_bits=bits(bad);assert(!catherine_native_walk_actor(actor_address));assert(catherine_native_motion_step(actor_address,bits(1))==bits(1));}
+dt_bits=bits(1.f/240);registered=0;assert(!catherine_native_walk_actor(actor_address));registered=actor_address;native_walk_active=0;assert(!catherine_native_walk_actor(actor_address));native_walk_active=1;legacy=1;assert(!catherine_native_walk_actor(actor_address));legacy=0;
+for(unsigned rate:{30u,40u,60u,120u,240u,1000u}){
+ float p=0,g=.2f,target=10;for(unsigned i=0;i<rate;++i){float candidate=p+(target-p)*g;auto b=catherine_native_camera_response(bits(p),bits(candidate),bits(g),bits(1.f/rate));memcpy(&p,&b,4);}
+ assert(fabs(p-10.f*(1-pow(.8f,30)))<.0001);
+}
+assert(catherine_native_camera_response(bits(2),bits(3),bits(.2f),bits(0))==bits(2));
+assert(catherine_native_camera_response(bits(2),bits(3),bits(.2f),bits(1.f/30))==bits(3));
+assert(catherine_native_camera_response(bits(2),bits(3),bits(.2f),bits(NAN))==bits(3));
+// Current-state field yaw: preserve exact authored 30 FPS updates, wrap through
+// zero, obey angular speed limits, and hold the live angle on a paused frame.
+for(float initial:{0.f,10.f,350.f})for(float target:{5.f,180.f,355.f})for(float divisor:{1.f,3.f,12.f}){
+ float reference=0;
+ for(unsigned rate:{30u,60u,120u,240u,1000u}){
+  float angle=initial;
+  for(unsigned i=0;i<rate;++i){
+   float diff=float(std::remainder(double(target)-angle,360.));
+   float candidate=float(std::fmod(double(angle)+std::clamp(diff/divisor,-5.f,5.f)+360.,360.));
+   auto result=catherine_native_field_yaw(bits(angle),bits(target),bits(candidate),bits(divisor),bits(5),bits(1.f/rate));
+   float next;memcpy(&next,&result,4);
+   assert(std::abs(std::remainder(double(next)-angle,360.))<=5.*30/rate+.0001);
+   if(rate==30)assert(result==bits(candidate));angle=next;
+  }
+  if(rate==30)reference=angle;
+  else assert(std::abs(std::remainder(double(angle)-reference,360.))<5.001);
+ }
+}
+assert(catherine_native_field_yaw(bits(350),bits(10),bits(355),bits(3),bits(5),bits(0))==bits(350));
+assert(catherine_native_field_yaw(bits(350),bits(10),bits(355),bits(3),bits(5),bits(NAN))==bits(355));
+
+
+uint64_t model=actor_address+0x800;memcpy(actor.data()+0x20,&model,8);put(0xec,2);
+for(unsigned rate:{40u,60u,120u,240u,1000u}){
+ catherine_native_block_forget(actor_address);dt_bits=bits(1.f/rate);unsigned age=0;double distance=0;
+ for(unsigned i=0;i<2*rate;i++){
+  ++native_walk_frames;
+  age=catherine_native_block_advance(actor_address,age,14);
+  unsigned repeated=catherine_native_block_advance(actor_address,age,14);assert(age==repeated);
+  auto phase_bits=catherine_native_block_phase(actor_address,age);float phase;memcpy(&phase,&phase_bits,4);assert(fabs(phase-(std::min)(14.,(i+1)*30./rate))<.0001);
+  auto step_bits=catherine_native_block_step(actor_address,bits(15));float step;memcpy(&step,&step_bits,4);distance+=step;
+  assert(catherine_native_block_step(actor_address,bits(15))==0);
+ }
+ assert(age==60);assert(fabs(distance-900)<.001);
+ uint64_t list[4]{};assert(catherine_native_block_list(list,4)==1&&list[0]==actor_address);
+ catherine_native_block_forget(actor_address);assert(catherine_native_block_list(list,4)==0);
+}
+
+registered=0;native_walk_active=1;put(0x18c,0x2001);put(0x190,0);put(0x178,13);put(0x240,1);dt_bits=bits(1.f/240);
+// Native turn: quarter turn must take the authored time, including the last partial step.
+registered=actor_address;uint64_t player_vt=0x7000abff90ULL;memcpy(actor.data(),&player_vt,8);put(0x18c,0x10001);put(0x118,bits(90));put(0x880,3);
+for(unsigned rate:{40u,60u,120u,240u,1000u}){
+ turns.clear();put(0x87c,0);dt_bits=bits(1.f/rate);double rotation=0;unsigned frames=0;
+ while(get(0x87c)<3){++native_walk_frames;auto b=catherine_native_turn_step(actor_address,bits(30));float f;memcpy(&f,&b,4);rotation+=f;put(0x87c,catherine_native_turn_advance(actor_address,get(0x87c)));assert(++frames<rate);}
+ assert(fabs(rotation-90)<.001);assert(fabs(double(frames)/rate-.1)<=1./rate+.0001);
+}
+registered=0;put(0x18c,0x2001);dt_bits=bits(1.f/240);
+for(uint64_t sheep_vt:{0x7000ac46e0ULL,0x7000ac4900ULL}){
+ memcpy(actor.data(),&sheep_vt,8);catherine_direct_character_note(actor_address);assert(catherine_native_walk_actor(actor_address));
+ ++native_walk_frames;uint64_t list[4]{};assert(catherine_direct_character_list(list,4)==1&&list[0]==actor_address);assert(catherine_direct_character_list(list,4)==0);
+ uint64_t bad_model=model+64;memcpy(actor.data()+0x20,&bad_model,8);assert(!catherine_direct_character_actor(actor_address));memcpy(actor.data()+0x20,&model,8);
+ catherine_direct_character_forget(actor_address);assert(!catherine_direct_character_actor(actor_address));
+ }
+// Actual policy: one live clip clock owns the slide, and the actor stays busy
+// until the native block has committed even if its old rounded age expired.
+registered=actor_address;native_walk_active=1;memcpy(actor.data(),&player_vt,8);put(0x18c,0xb);put(0x240,1);
+uint64_t pb=uint64_t(paired_block.data());memcpy(paired_block.data(),&player_vt,8);memcpy(paired_block.data()+0x20,&model,8);memcpy(paired_block.data()+0x368,&actor_address,8);memcpy(actor.data()+0x700,&pb,8);
+uint64_t pp=0x22300000ULL,cc=0x22310000ULL,ee=0x22320000ULL,ll=0x22330000ULL;memcpy(actor.data()+0x800+0x468,&pp,8);memcpy(clip_parent.data()+0x70,&cc,8);memcpy(clip_ctrl.data()+8,&ee,8);memcpy(actor.data()+0xd8,&ll,8);
+uint32_t clip_id=2,flags=2;memcpy(clip_ctrl.data()+0x20,&clip_id,4);memcpy(paired_block.data()+0xec,&flags,4);float clip_length=.5f;memcpy(clip_lengths.data()+8,&clip_length,4);
+blocks.clear();float elapsed=.25f;memcpy(clip_entries.data()+4,&elapsed,4);++native_walk_frames;
+unsigned paired_age=catherine_native_block_advance(pb,0,14);assert(paired_age==7);assert(!catherine_native_interaction_ready(actor_address,1));
+elapsed=.49f;memcpy(clip_entries.data()+4,&elapsed,4);++native_walk_frames;paired_age=catherine_native_block_advance(pb,paired_age,14);assert(paired_age==13);assert(!catherine_native_interaction_ready(actor_address,1));
+elapsed=.5f;memcpy(clip_entries.data()+4,&elapsed,4);++native_walk_frames;paired_age=catherine_native_block_advance(pb,paired_age,14);assert(paired_age==14);assert(!catherine_native_interaction_ready(actor_address,1));
+flags=1;memcpy(paired_block.data()+0xec,&flags,4);assert(catherine_native_interaction_ready(actor_address,1));assert(!catherine_native_interaction_ready(actor_address,0));
+// The block drops its owner at visual commit, before deferred grid publication.
+// Preserve the validated transaction owner and reject stale cell occupancy.
+topology_enabled=true;std::array<int32_t,3> old_grid{5,15,11},new_grid{4,15,11};memcpy(paired_block.data()+0x120,old_grid.data(),12);memcpy(paired_block.data()+0x108,new_grid.data(),12);
+uint64_t zero=0;memcpy(paired_block.data()+0x368,&zero,8);auto old_cell=topology.data()+0x38+15*0x2800+11*0x280+5*0x28;auto new_cell=old_cell-0x28;memcpy(old_cell+0x18,&pb,8);
+assert(!catherine_native_interaction_ready(actor_address,1));memcpy(new_cell+0x18,&pb,8);memcpy(new_cell+0x10,&flags,4);assert(!catherine_native_interaction_ready(actor_address,1));memcpy(old_cell+0x18,&zero,8);assert(catherine_native_interaction_ready(actor_address,1));
+
+printf("PASS %u native movement evaluations across states, input flags and frame rates; normal speed, authored counters, pause and invalid lifetime/delta guards. Camera response timing passed.\n",checks);
+}

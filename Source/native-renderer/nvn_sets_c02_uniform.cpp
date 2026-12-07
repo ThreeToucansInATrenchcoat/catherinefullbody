@@ -580,6 +580,23 @@ static const uint8_t* root9_rigid_c3(const uint8_t* bytes,uint64_t size,
     return history.rigid(true,identity,root,bytes,size,geometry,vertices,available,stride,puzzle_render_frame(),clock,&handled);
 }
 
+// Trace the final uniform chosen for upload, including provenance shortcuts.
+// Sampling inside the old interpolator misses precisely the native bypasses.
+static void trace_native_c3(const uint8_t* raw,const uint8_t* rendered,uint64_t size,
+                            const ShaderInfo* shader,bool model_transform,uint64_t address){
+    static const bool enabled=std::getenv("CATHERINE_TRACE_NATIVE_RIGID")&&std::getenv("CATHERINE_TRACE_RIGID_MOTION");
+    if(!enabled||!raw||!rendered||size!=64||!shader||shader->stage!=ShaderStage::Vertex||!model_transform)return;
+    const auto frame=puzzle_render_frame(),clock=puzzle_render_clock();
+    if((clock&0x80000000u)||frame%8)return;
+    float m[16];std::memcpy(m,rendered,64);for(float v:m)if(!std::isfinite(v))return;
+    if(std::fabs(m[12])>1e-5f||std::fabs(m[13])>1e-5f||std::fabs(m[14])>1e-5f||std::fabs(m[15]-1)>1e-5f)return;
+    const auto stream=g_state.attribs[0].stream;if(stream>=16)return;
+    const auto& mesh=g_state.vertex_buffers[stream];const auto* vertices=mesh.address?guest_bytes(mesh.address):nullptr;
+    if(!vertices)return;
+    uint64_t exact=14695981039346656037ull;for(unsigned i=0;i<64;++i)exact=(exact^rendered[i])*1099511628211ull;
+    catherine::visual::trace_rigid_motion(3,frame,clock,geometry_identity98(vertices,mesh.size,g_state.streams[stream].stride),exact,address,raw,rendered);
+}
+
 VkDescriptorBufferInfo uniform_info89(VkCommandBuffer cb, const ShaderInfo* s, const DescriptorBinding& b, int st,
                                       const UniformExtents* static_sizes) {
                     const Range& r = b.nvn.index >= 0 && b.nvn.index < 18 ? g_state.uniforms[st][b.nvn.index] : Range{};
@@ -627,6 +644,7 @@ VkDescriptorBufferInfo uniform_info89(VkCommandBuffer cb, const ShaderInfo* s, c
                             }
                         }
                     }
+                    trace_native_c3(native_bytes,p,size,s,b.nvn.bank==3,r.address);
                     static const bool dedup = std::getenv("NX_NO_DEDUP") == nullptr;
                     return static_sizes && uniform && !size && dedup ? zero_uniform(padding)
                                                                      : buffer_of(cb, p, size, padding, false, p==native_bytes);
@@ -682,6 +700,7 @@ bool fast91_matrix_bytes(const ShaderInfo* s, const DescriptorBinding& b, int st
                     }
     (void)padding;
     if (!p || size != 64) return false;
+    trace_native_c3(native_bytes,p,size,s,b.nvn.bank==3,r.address);
     std::memcpy(out, p, 64);
     return true;
 }
@@ -769,6 +788,7 @@ UniformData uniform_data(const Recipe& recipe,bool batch_value=false) {
                         }
                     }
 
+    trace_native_c3(native_bytes,p,size,s,recipe.model_transform,r.address);
     static const bool dedup=std::getenv("NX_NO_DEDUP")==nullptr;
     return {p,native_bytes,size,padding,static_sizes&&uniform&&!size&&dedup};
 }

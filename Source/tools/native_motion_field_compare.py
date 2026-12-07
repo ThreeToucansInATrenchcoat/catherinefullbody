@@ -1,0 +1,70 @@
+"""Observe manual walking and the live camera in the bar and landings."""
+from pathlib import Path
+from types import SimpleNamespace
+import argparse
+import json
+import struct
+import time
+import test_localized_ui as ui
+from native_motion_probe import NativeProbe
+
+ROOT=Path(__file__).resolve().parents[2]
+
+def run(args,level,fps):
+    out=ROOT/'Build/native-motion';out.mkdir(parents=True,exist_ok=True)
+    ini=out/f'field-{level}-{fps}.ini'
+    ini.write_text('[Catherine]\nVersion=7\ndevmenu=true\nTextLanguage=en\n'
+        f'Fps={fps}\nWindowHeight=720\nVSync=false\nAntiAliasing=0\nP1Device=qa:controller-1\n')
+    ui.a=SimpleNamespace(prefix=f'beta-field-{level}-{fps}-{time.time_ns()}',exe=str(args.exe),assets_pak=args.assets_pak)
+    session=ui.Session('en',level=level,settings_from=ini,
+        renderer_env=['CATHERINE_NATIVE_FIELD=1','CATHERINE_QA_NATIVE_CAMERA=1'])
+    p=None
+    try:
+        session.send('wait_ready',target=level);session.send('wait',seconds=3)
+        p=NativeProbe(session);p.write('qa_native_camera_mode',1,'<I')
+        session.cap('before')
+        holder=p.q(0x7000cca2c8 if level in (5100,5200,6100,7100,8100)else 0x7000cca408)
+        root=p.q(holder);actor=root+(0x80 if level in (5100,5200,6100,7100,8100)else 0x30)
+        owner=actor+0x10
+        def sample():
+            coords=struct.unpack('<3f',p.read(owner+0x30,12))
+            target=struct.unpack('<3f',p.read(owner+0x50,12))
+            model=p.value('native_field_model');noted=p.value('native_field_owner')
+            published=struct.unpack('<3f',p.read(model+0x5d0,12))if model and noted==owner else None
+            camera=None
+            if p.value('qa_native_camera_count','<I')==1:
+                row=struct.unpack('<8Q',p.read(p.symbol('qa_native_camera_records'),64))
+                values=[struct.unpack('<f',struct.pack('<I',v))[0]for v in row[2:]]
+                camera=dict(owner=hex(row[0]),caller=hex(row[1]),eye=values[:3],target=values[3:])
+            state=p.q(actor+(0x5a0 if level in (5100,5200,6100,7100,8100)else 0x878))
+            return dict(position=coords,target=target,published=published,camera=camera,state_offset=state-actor)
+        stand_samples=[]
+        if level in (5100,5200,6100,7100,8100):
+            start=time.monotonic();p.input(buttons=1);time.sleep(.1);p.input()
+            while time.monotonic()-start<5:
+                stand_samples.append(dict(t=time.monotonic()-start,**sample()));time.sleep(.01)
+            session.cap('after-stand')
+        before=sample();samples=[];start=time.monotonic()
+        p.input(lx=32767)
+        while time.monotonic()-start<1:
+            samples.append(dict(t=time.monotonic()-start,**sample()));time.sleep(.003)
+        p.input();session.send('wait',seconds=1);after=sample();session.cap('after')
+        row=dict(level=level,fps=fps,qa=str(session.folder),before=before,after=after,samples=samples,stand_samples=stand_samples,
+            native_updates=p.value('native_field_updates'),
+            distinct_positions=len({tuple(s['position'])for s in samples}),
+            distinct_published=len({tuple(s['published'])for s in samples if s['published']}),
+            camera_count=p.value('qa_native_camera_count','<I'))
+        (out/f'field-{level}-{fps}.json').write_text(json.dumps(row,indent=2))
+        print(json.dumps({k:v for k,v in row.items()if k not in ('samples','stand_samples')}),flush=True)
+        return row
+    finally:
+        if p:p.close()
+        session.close()
+
+if __name__=='__main__':
+    parser=argparse.ArgumentParser();parser.add_argument('--assets-pak',type=Path,required=True)
+    parser.add_argument('--exe',type=Path,default=ROOT/'Build/Catherine.exe')
+    parser.add_argument('--levels',default='5100,5001');parser.add_argument('--fps',default='30,240')
+    args=parser.parse_args()
+    rows=[run(args,level,fps)for level in map(int,args.levels.split(','))for fps in map(int,args.fps.split(','))]
+    (ROOT/'Build/native-motion/field-comparison.json').write_text(json.dumps({'observations':rows,'timing_acceptance':'pending path/obstacle review'},indent=2))

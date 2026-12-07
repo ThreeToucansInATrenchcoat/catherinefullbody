@@ -4,6 +4,7 @@
 #include <math.h>
 #include <string.h>
 uint64_t catherine_camera_render_clock(void);
+int catherine_native_field_enabled(void);
 uint64_t catherine_announcement_frame_clock(void);
 typedef struct CatherineWalkingHistory {
     uint64_t owner,root_class,child_class,wrapper,wrapper_class,model;
@@ -31,6 +32,8 @@ static int catherine_walking_owner(uint64_t owner,uint64_t caller) {
 }
 static void catherine_walking_begin(CatherineWalkingSample *sample,uint64_t owner,uint64_t caller) {
     memset(sample,0,sizeof *sample);sample->owner=owner;sample->caller=caller;
+    // Native field motion advances the current component and publishes it directly.
+    if(catherine_native_field_enabled()){catherine_walking_invalidate(owner);return;}
     if((caller!=0x70000b7d40ull&&caller!=0x70000cce50ull)||!catherine_high_refresh_active()||
        (LD8(0x7000d06360ull)&1u)||owner<0x10ull){catherine_walking_invalidate(owner);return;}
     if(!catherine_walking_owner(owner,caller)){catherine_walking_invalidate(owner);return;}

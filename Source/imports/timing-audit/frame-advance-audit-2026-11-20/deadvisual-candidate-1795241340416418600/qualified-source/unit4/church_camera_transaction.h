@@ -5,6 +5,7 @@
 #include <string.h>
 
 uint64_t catherine_camera_render_clock(void);
+int catherine_native_field_enabled(void);
 uint64_t catherine_announcement_frame_clock(void);
 typedef struct CatherineChurchCameraTransaction {
     struct CatherineChurchCameraTransaction *previous;
@@ -34,6 +35,8 @@ static void catherine_church_camera_enter(uint64_t parent) {
 static void catherine_church_camera_begin(CatherineChurchCameraTransaction *tx,uint64_t owner) {
     memset(tx,0,sizeof *tx);tx->previous=catherine_church_camera_active;
     catherine_church_camera_active=tx;tx->owner=owner;
+    // The native producer owns the live camera state; never restore a 30 Hz pose.
+    if(catherine_native_field_enabled()){if(catherine_church_camera_history.owner==owner)catherine_church_camera_history.valid=0;return;}
     if (!catherine_high_refresh_active() || (LD8(0x7000d06360ull)&1u) || !catherine_church_camera_owner(owner)) return;
     if (LD32(owner+0x64)!=7u || LD32(owner+0x100)!=0xffffffffu || LD32(owner+0x6c)!=0x40800000u ||
         LD32(owner+0x84) || LD32(owner+0x88) || LD32(owner+0x70) || LD32(owner+0x90)) return;

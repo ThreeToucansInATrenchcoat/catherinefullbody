@@ -44881,8 +44881,10 @@ void f_700007fb70(Cpu *c) {
     c->x[0] = x0; rt_udf(c, 0x700007fb7cull);
 }
 
+#include "C:/catherine/recomp/Source/native-motion/qa_native_camera.h"
 void f_700007fb80(Cpu *c) {
     FN_ENTER(0x700007fb80ull);
+    catherine_qa_native_camera(c);
     Flags F = {0};
     uint64_t x0 = c->x[0], x1 = c->x[1], x8 = c->x[8], x19 = c->x[19], x30 = c->x[30], sp_ = c->sp;
     sp_ = (uint64_t)(sp_ - 0xc0ull);
