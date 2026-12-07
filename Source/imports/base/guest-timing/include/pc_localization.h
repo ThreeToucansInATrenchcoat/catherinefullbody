@@ -5,6 +5,8 @@ extern "C" {
 #endif
 int catherine_text_language_index(void);
 int catherine_russian_assets(void);
+void catherine_prepare_movie_subtitles(void);
+uint64_t catherine_movie_subtitle_table(uint64_t address);
 uint64_t catherine_language_bank(uint64_t bank);
 uint64_t catherine_language_raw_text(uint64_t text);
 uint64_t catherine_localized_message(uint64_t source,uint64_t bank);

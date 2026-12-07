@@ -12,6 +12,7 @@ sealed class InputFile {
  public string Sha256 {get;set;}="";
  public string Kind {get;set;}="game";
  public long RomfsOffset {get;set;}=-1;
+ public long OriginalRomfsOffset {get;set;}=-1;
  public List<InputVariant> Alternatives {get;set;}=new();
  public bool AcceptsSize(long size)=>Size==size||Alternatives.Any(v=>v.Size==size);
  public bool Accepts(long size,string hash)=>Size==size&&Sha256.Equals(hash,StringComparison.OrdinalIgnoreCase)||Alternatives.Any(v=>v.Size==size&&v.Sha256.Equals(hash,StringComparison.OrdinalIgnoreCase));
@@ -62,6 +63,7 @@ sealed class AssetManifest {
    if(f.Alternatives is null||f.Alternatives.Count>16||f.Alternatives.Any(v=>v is null||v.Size<0||!IsHash(v.Sha256)))throw new InvalidDataException("Invalid alternative-file record: "+f.Path);
    if(f.Alternatives.Count!=0&&f.RomfsOffset>=0)throw new InvalidDataException("RomFS inputs must match their exact packaged layout: "+f.Path);
   }
+  if(m.Files.Any(f=>f.OriginalRomfsOffset < -1 || (f.OriginalRomfsOffset>=0 && (m.Locale!="ru"||f.RomfsOffset<0||!f.Path.EndsWith(".cpk",StringComparison.Ordinal)||f.OriginalRomfsOffset>64L*1024*1024*1024-f.Size))))throw new InvalidDataException("Invalid original archive layout.");
   if(m.PackageSha256.Any(x=>!IsHash(x))||m.CanonicalPackageSha256!=""&&!IsHash(m.CanonicalPackageSha256))throw new InvalidDataException("Invalid package hash in the required-files list.");
   foreach(var module in m.Modules)if(module.Patch.Length!=0&&(!SafeRelative(module.Patch)||!m.Files.Any(f=>f.Path==module.Patch&&f.RomfsOffset<0&&f.Size<=1024*1024)))throw new InvalidDataException("Missing translation IPS input.");
   foreach(var file in m.Files)if(file.Translation.Length!=0&&(!SafeRelative(file.Translation)||file.PreparedSize<0||!IsHash(file.PreparedSha256)||!m.Files.Any(f=>f.Path==file.Translation&&f.RomfsOffset<0)))throw new InvalidDataException("Invalid translated archive recipe.");

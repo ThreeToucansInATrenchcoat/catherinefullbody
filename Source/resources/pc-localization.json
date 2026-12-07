@@ -1796,9 +1796,9 @@
       "de": "Erweitert",
       "it": "Avanzate",
       "es": "Avanzado",
-      "ja": "詳細設定",
-      "zh-TW": "進階",
-      "ko": "고급",
+      "ja": "Advanced",
+      "zh-TW": "Advanced",
+      "ko": "Advanced",
       "ru": "Дополнительно"
     },
     "Skip Intro": {
@@ -1870,6 +1870,26 @@
       "zh-TW": "General  一般",
       "ko": "General  일반",
       "ru": "Общие"
+    },
+    "Fast FMV/Cutscene Skip": {
+      "fr": "Passage rapide des scènes",
+      "de": "Szenen sofort überspringen",
+      "it": "Salto rapido filmati",
+      "es": "Omisión rápida de escenas",
+      "ja": "ムービー・イベントの即時スキップ",
+      "zh-TW": "快速略過影片／過場",
+      "ko": "영상/이벤트 빠르게 건너뛰기",
+      "ru": "Быстрый пропуск сцен"
+    },
+    "Use the skip button without pausing videos or cutscenes.": {
+      "fr": "Passe les vidéos et les scènes sans les mettre en pause.",
+      "de": "Videos und Szenen ohne vorherige Pause überspringen.",
+      "it": "Salta video e scene senza prima mettere in pausa.",
+      "es": "Omite vídeos y escenas sin pausarlos primero.",
+      "ja": "一時停止せずにスキップボタンでムービーやイベントを飛ばせます。",
+      "zh-TW": "無需暫停，即可按略過按鈕跳過影片或過場。",
+      "ko": "일시 정지하지 않고 건너뛰기 버튼으로 영상과 이벤트를 넘깁니다.",
+      "ru": "Пропуск видео и сцен кнопкой пропуска без паузы."
     }
   }
 }

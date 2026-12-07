@@ -2,7 +2,7 @@
 #include "asset_pak.h"
 #include "pc_localization.h"
 #include "russian_pointer_index.h"
-#include "russian_archive_index.h"
+#include "russian_archive_layout.h"
 #include <atomic>
 #include <algorithm>
 #include <mutex>
@@ -37,9 +37,23 @@ inline void update(unsigned language){
     }
     applied=int(language);
 }
+struct ArchiveLayout {
+    std::vector<CatherineOriginalArchive> rows;
+    bool valid=true;
+    ArchiveLayout(){
+        if(!asset_pak_contains(archive_layout_entry)){
+            rows.assign(std::begin(catherine_original_archives),std::end(catherine_original_archives));return;
+        }
+        void* data=nullptr;size_t size=0;
+        valid=asset_pak_read_alloc(archive_layout_entry,&data,&size)&&parse_archive_layout(data,size,rows);
+        asset_pak_free(data);
+    }
+};
 inline bool read_original(uint64_t offset,unsigned stored,std::vector<uint8_t>& output){
+    static const ArchiveLayout layout;
+    if(!layout.valid)return false;
     output.resize(stored);
-    for(const auto& archive:catherine_original_archives)if(offset>=archive.before&&offset+stored<=archive.before+archive.size)
+    for(const auto& archive:layout.rows)if(offset>=archive.before&&stored<=archive.size&&offset-archive.before<=archive.size-stored)
         return asset_pak_read_romfs(output.data(),archive.after+offset-archive.before,stored)!=0;
     return asset_pak_read_romfs(output.data(),offset,stored)!=0;
 }

@@ -114,6 +114,15 @@ sealed class Installer {
     void Add(string name,byte[] bytes,bool store=false){cancel.ThrowIfCancellationRequested();var e=zip.CreateEntry(name,store?CompressionLevel.NoCompression:CompressionLevel.Fastest);e.LastWriteTime=new DateTimeOffset(1980,1,1,0,0,0,TimeSpan.Zero);using(var s=e.Open())s.Write(bytes);records.Add((name,bytes.Length,Crc.Compute(bytes),(ushort)(store?0:8)));}
     foreach(var spec in manifest.Modules)Add(spec.Name+".image",modules[spec.Name]);
     if(manifest.OriginalMainSha256.Length!=0)Add("western/main.image",modules["western/main"]);
+    if(manifest.Locale=="ru"&&manifest.Files.Any(f=>f.OriginalRomfsOffset>=0)){
+     var archives=manifest.Files.Where(f=>f.OriginalRomfsOffset>=0).OrderBy(f=>f.OriginalRomfsOffset).ToArray();
+     if(archives.Length!=5)throw new InvalidDataException("Russian archive layout needs all five original archives.");
+     using var layout=new MemoryStream();using(var writer=new BinaryWriter(layout,Encoding.ASCII,true)){
+      writer.Write(Encoding.ASCII.GetBytes("CTHRMAP1"));writer.Write(1u);writer.Write((uint)archives.Length);
+      foreach(var archive in archives){writer.Write((ulong)archive.OriginalRomfsOffset);writer.Write((ulong)archive.Size);writer.Write((ulong)archive.RomfsOffset);}
+     }
+     Add("catherine/russian-archive-layout.bin",layout.ToArray());
+    }
     if(manifest.Locale=="asian"&&folder==null)Add(RegionalAssets.Entry,RegionalAssets.Create(locations["exefs/main"]));
     var metadata=manifest.RomfsMetadata.Concat(folder?.Padding??Enumerable.Empty<MetadataSegment>());
     var ranges=manifest.Files.Where(f=>f.RomfsOffset>=0).Select(f=>(offset:f.RomfsOffset,length:f.PackageSize,path:prepared[f.Path],data:(byte[]?)null)).Concat(metadata.Select(m=>(m.Offset,(long)Convert.FromBase64String(m.Data).Length,"",(byte[]?)Convert.FromBase64String(m.Data)))).OrderBy(r=>r.Item1).ToList();

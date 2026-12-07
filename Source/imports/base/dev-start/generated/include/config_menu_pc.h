@@ -128,7 +128,7 @@ enum CatherineConfigPcInput {
     CATHERINE_CONFIG_INPUT_SAVE
 };
 
-enum { PC_VISIBLE_DISPLAY = PC_DISPLAY_ROWS, PC_VISIBLE_BINDINGS = 1, PC_TEXT_SLOTS = 80, PC_GRAPHICS_ROWS = 11, PC_VISIBLE_GRAPHICS = 6 };
+enum { PC_VISIBLE_DISPLAY = PC_DISPLAY_ROWS, PC_VISIBLE_BINDINGS = 1, PC_TEXT_SLOTS = 80, PC_GRAPHICS_ROWS = 12, PC_VISIBLE_GRAPHICS = 6 };
 #include "pc_advanced_layout.h"
 
 static struct {
@@ -192,7 +192,7 @@ static inline int pc_config_graphics_page(unsigned tab) {
 }
 static inline unsigned pc_config_graphics_field(unsigned tab,unsigned row) {
     static const unsigned fields[]={PC_ANISOTROPIC_FILTERING,PC_AA,PC_INTERNAL_RESOLUTION,PC_SUPERSAMPLING,
-        PC_DOF_QUALITY,PC_SHADOW_RESOLUTION,PC_SHADOW_FILTERING,PC_DISTORTION_FILTER,PC_MOVIES,PC_CLASSIC_FONT,PC_SKIP_INTRO};
+        PC_DOF_QUALITY,PC_SHADOW_RESOLUTION,PC_SHADOW_FILTERING,PC_DISTORTION_FILTER,PC_MOVIES,PC_CLASSIC_FONT,PC_SKIP_INTRO,PC_FAST_CUTSCENE_SKIP};
     return tab==CATHERINE_CONFIG_ADVANCED_DISPLAY?fields[row]:row==3?PC_VSYNC:row==4?PC_FPS_COUNTER:row;
 }
 
@@ -422,6 +422,11 @@ static inline float catherine_config_pc_float(uint64_t address) {
 }
 
 extern void f_700008e260(Cpu *c);
+// Asian editions use English page-heading artwork, as on Display.
+static inline int pc_config_translated_advanced_heading(void) {
+    const int language=catherine_text_language_index();
+    return language!=0 && (language<5 || language>7);
+}
 static inline void pc_config_regional_heading(Cpu *c,uint64_t menu){
     if(!catherine_regional_text_language())return;
     const uint64_t handle=LD64(menu+0x180),manager=LD64(0x7000d02388ull);
@@ -2053,8 +2058,8 @@ static inline void catherine_config_pc_draw(Cpu *c, uint64_t menu) {
         return;
     }
     static const char *const labels[]={"Frame-rate Limit","Display Mode","Resolution","Anti-aliasing","VSync","FMV Interpolation",
-        "Internal Resolution","Shadow Resolution","Shadow Filtering","Anisotropic Filtering","Depth of Field Quality","Distortion Filter","Supersampling","FPS Counter","Classic Font","Skip Intro"};
-    static const unsigned display_choices[]={0,1,2,4,13},graphics_choices[]={9,3,6,12,10,7,8,11,5,14,15};
+        "Internal Resolution","Shadow Resolution","Shadow Filtering","Anisotropic Filtering","Depth of Field Quality","Distortion Filter","Supersampling","FPS Counter","Classic Font","Skip Intro","Fast FMV/Cutscene Skip"};
+    static const unsigned display_choices[]={0,1,2,4,13},graphics_choices[]={9,3,6,12,10,7,8,11,5,14,15,16};
     static const char *const values[][7]={
         {"Auto","30 FPS","40 FPS","60 FPS","120 FPS","240 FPS","Unlimited"},
         {"Windowed","Borderless","Exclusive Fullscreen"},{"Auto","720p","1080p","1440p","2160p","Desktop"},
@@ -2062,10 +2067,10 @@ static inline void catherine_config_pc_draw(Cpu *c, uint64_t menu) {
         {"Off","60 FPS","120 FPS","240 FPS","Match"},{"Auto","720p","1080p","1440p","2160p"},
         {"Auto","2048","4096","8192","16384"},{"Original","Enhanced"},{"Auto","Off","2x","4x","8x","16x"},
         {"Auto","Quarter","Half","Full"},{"Off","On"},{"Off","On"},
-        {"Off","Top Left","Top Right","Bottom Left","Bottom Right"},{"Off","On"},{"Off","On"}
+        {"Off","Top Left","Top Right","Bottom Left","Bottom Right"},{"Off","On"},{"Off","On"},{"Off","On"}
     };
     const unsigned tab = catherine_config_pc_tab(menu);
-    if(tab==CATHERINE_CONFIG_ADVANCED_DISPLAY && catherine_text_language_index()!=0){
+    if(tab==CATHERINE_CONFIG_ADVANCED_DISPLAY && pc_config_translated_advanced_heading()){
         if(catherine_config_pc.menu!=menu||LD32(menu+4)>=6)return;
         const unsigned alpha=(unsigned)(catherine_config_page_alpha(menu)*catherine_config_pc_float(menu+0x9c));
         const float offset=catherine_config_pc_float(menu+0xe0)*1.5f;
@@ -2186,7 +2191,8 @@ static inline void catherine_config_pc_draw(Cpu *c, uint64_t menu) {
             "Keeps textures clearer when viewed at an angle.","Sets the resolution of the depth-of-field blur effect.",
             "Toggles the nightmare edge distortion effect.","Renders twice the width and height, then downsamples.","Shows the frame-rate counter in the selected screen corner.",
             "Uses the Classic font in supported languages when saved.",
-            "Skips startup logos and opening videos on the next launch."
+            "Skips startup logos and opening videos on the next launch.",
+            "Use the skip button without pausing videos or cutscenes."
         };
         const unsigned choice=graphics_page?graphics_choices[catherine_config_pc.row]:display_choices[catherine_config_pc.row];
         // Keep help separate from the visible row text slots.

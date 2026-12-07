@@ -6275,7 +6275,7 @@ L_7000032810:;
     { uint64_t ea = sp_ + 80; uint64_t a = LD64(ea), b = LD64(ea + 8); x20 = (uint64_t)(a); x19 = (uint64_t)(b); }
     c->x[2] = (uint32_t)((uint32_t)x8 | 0xffff0000ull);
     // English Advanced uses our original brush artwork in the native heading cell.
-    if(c->x[9]==CATHERINE_CONFIG_ADVANCED_DISPLAY && catherine_text_language_index()!=0)c->x[2]=0;
+    if(c->x[9]==CATHERINE_CONFIG_ADVANCED_DISPLAY && pc_config_translated_advanced_heading())c->x[2]=0;
     { uint64_t ea = sp_ + 64; uint64_t a = LD64(ea), b = LD64(ea + 8); c->x[22] = (uint64_t)(a); x21 = (uint64_t)(b); }
     { uint64_t ea = sp_; c->v[14] = LD64(ea); sp_ = sp_ + 112; }
     c->x[0] = x0; c->x[8] = x8; c->x[19] = x19; c->x[20] = x20; c->x[21] = x21; c->sp = sp_; catherine_config_header_geometry(c,(unsigned)c->x[1]); __attribute__((musttail)) return f_700008fd00(c);
@@ -46937,6 +46937,11 @@ L_7000054140:;
     x9 = (uint64_t)(0x7000cc9000ull);
     { uint64_t ea = x9 + 0x70ull; uint64_t v = LD64(ea); x9 = (uint64_t)(v); }
     { uint64_t ea = x9 + 0x4ull; uint64_t v = LD32(ea); x9 = (uint64_t)(v); }
+    // The native eligibility checks above still apply. Reuse its skip action,
+    // sound bite and resume/cleanup path, without opening the pause overlay.
+    if (catherine_fast_cutscene_skip() && (x9 & 0x8000u)) {
+        x8=x9;goto L_70000540d8;
+    }
     if (((x9 >> 3) & 1) == 0) { goto L_70000540bc; }
     x9 = (uint64_t)(0x7000cc9000ull);
     { uint64_t ea = x9 + 0x850ull; uint64_t v = LD64(ea); x9 = (uint64_t)(v); }

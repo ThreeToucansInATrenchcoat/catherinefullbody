@@ -575,6 +575,7 @@
         "C:/catherine/recomp/Source/imports/base/guest-timing/include/japanese_asset_paths.h",
         "C:/catherine/recomp/Source/imports/base/dev-start/generated/include/japanese-entry-descriptors.inc",
         "C:/catherine/recomp/Source/imports/base/dev-start/generated/include/asian-entry-descriptors.inc",
+        "C:/catherine/recomp/Source/imports/base/dev-start/generated/include/russian-entry-descriptors.inc",
         "C:/catherine/recomp/Source/imports/base/guest-timing/include/asian_asset_paths.h",
         "C:/catherine/recomp/Source/platform/fps_counter_raster.h",
         "C:/catherine/recomp/Source/platform/screenshot.h",
@@ -1480,6 +1481,7 @@
       "recipe_origin": "recorded-copied-object",
       "dependencies": [
         "C:/catherine/recomp/Source/imports/base/dev-start/generated/include/asian-entry-descriptors.inc",
+        "C:/catherine/recomp/Source/imports/base/dev-start/generated/include/russian-entry-descriptors.inc",
         "C:/catherine/recomp/Source/imports/base/dev-start/generated/include/dev_loader_api.h",
         "C:/catherine/recomp/Source/imports/base/dev-start/generated/include/dev_loader_native.h",
         "C:/catherine/recomp/Source/imports/base/dev-start/generated/include/entry-descriptors.h",
@@ -1636,6 +1638,7 @@
         "C:/catherine/recomp/Source/imports/base/guest-timing/include/japanese_asset_paths.h",
         "C:/catherine/recomp/Source/imports/base/dev-start/generated/include/japanese-entry-descriptors.inc",
         "C:/catherine/recomp/Source/imports/base/dev-start/generated/include/asian-entry-descriptors.inc",
+        "C:/catherine/recomp/Source/imports/base/dev-start/generated/include/russian-entry-descriptors.inc",
         "C:/catherine/recomp/Source/imports/base/guest-timing/include/asian_asset_paths.h",
         "C:/catherine/recomp/Source/imports/base/guest-timing/include/asian_movie_paths.h",
         "C:/catherine/recomp/Source/platform/fps_counter_raster.h",
@@ -12311,7 +12314,8 @@
         "C:/catherine/recomp/Source/imports/base/guest-timing/include/russian_live_language.h",
         "C:/catherine/recomp/Source/imports/base/guest-timing/include/russian_pointer_index.h",
         "C:/catherine/recomp/Source/imports/base/guest-timing/include/russian_archive_index.h",
-        "C:/catherine/recomp/Source/imports/base/guest-timing/include/native_menu_exit_russian.h"
+        "C:/catherine/recomp/Source/imports/base/guest-timing/include/native_menu_exit_russian.h",
+        "C:/catherine/recomp/Source/imports/base/guest-timing/include/russian_archive_layout.h"
       ]
     },
     {
@@ -12719,6 +12723,7 @@
         "C:/catherine/recomp/Source/native-renderer/selected-vfs.json",
         "C:/catherine/recomp/Source/imports/base/dev-start/generated/include/japanese-entry-descriptors.inc",
         "C:/catherine/recomp/Source/imports/base/dev-start/generated/include/asian-entry-descriptors.inc",
+        "C:/catherine/recomp/Source/imports/base/dev-start/generated/include/russian-entry-descriptors.inc",
         "C:/catherine/recomp/Source/platform/fps_counter_raster.h",
         "C:/catherine/recomp/Source/platform/screenshot.h",
         "C:/catherine/recomp/Source/platform/screenshot_png.h",

@@ -161,6 +161,40 @@ inline uint64_t translated(uint64_t raw,uint64_t bank) {
 } // namespace catherine::live_language
 #include "asian_live_language.h"
 
+// A dev jump can start an FMV before any ordinary text is drawn. Prepare the
+// embedded subtitle pointers here too, so English remains available in a Russian pak.
+extern "C" void catherine_prepare_movie_subtitles(void) {
+    catherine::russian_language::update(unsigned(catherine_text_language_index()));
+}
+
+extern "C" uint64_t catherine_movie_subtitle_table(uint64_t address) {
+    using namespace catherine::russian_language;
+    if(!available() || catherine_text_language_index()==8)return address;
+    const auto& main=original();if(!main.data)return address;
+    const auto* bytes=static_cast<const uint8_t*>(main.data);
+    constexpr uint64_t guest=0x7000000000ull,table_bytes=60ull*0x648;
+    // The patch also overwrites text without changing its pointer. Preserve
+    // complete Western FMV tables, including those unchanged pointer slots.
+    for(unsigned language=0;language<5;++language) {
+        uint64_t table;std::memcpy(&table,bytes+0xcca658+8*language,8);
+        if(address!=table || table<guest || table-guest>main.size-table_bytes)continue;
+        static std::mutex mutex;static std::array<std::vector<uint8_t>,5> tables;
+        std::lock_guard lock(mutex);auto& copy=tables[language];
+        if(copy.empty()) {
+            copy.assign(bytes+table-guest,bytes+table-guest+table_bytes);
+            for(unsigned movie=0;movie<60;++movie)for(unsigned cue=0;cue<100;++cue) {
+                auto* slot=copy.data()+movie*0x648+16+16*cue;
+                uint64_t text;std::memcpy(&text,slot,8);
+                if(text>=guest && text-guest<main.size) {
+                    text=uint64_t(uintptr_t(bytes))+text-guest;std::memcpy(slot,&text,8);
+                }
+            }
+        }
+        return uint64_t(uintptr_t(copy.data()));
+    }
+    return address;
+}
+
 extern "C" uint64_t catherine_language_bank(uint64_t address) {
     catherine::russian_language::update(unsigned(catherine_text_language_index()));
     if(catherine::russian_language::asian(catherine_text_language_index()))return catherine::asian_language::bank(address);
