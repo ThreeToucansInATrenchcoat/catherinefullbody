@@ -55,7 +55,7 @@ Why are you not decrypting the files yourself you ask? Good question! Nintendo a
 | Western (North America / Europe) | 1.0 base game + optional 1.0.1 update | 
 | Japanese | 1.0 base game only | 
 | Chinese / Korean | 1.0 base game only | 
-| Western + Russian patch (FaceOff Team) | Requires base game + 1.0.1 update, Supported Western game files + the FaceOff Team Switch Russian translation mod (unofficial) |
+| Western + Russian patch (FaceOff Team) | Requires base game, Supported Western game files + the FaceOff Team Switch Russian translation mod (unofficial) |
 
 Example layout for the game:
 
@@ -67,7 +67,7 @@ ExtractedGame/
 |   └── ...
 └── Patch/ (In the case of the Russian version)
 ```
-The Western 1.0.1 update is **mandatory** if you intend to use the Russian language patch, it is optional otherwise, if you choose to use it you must extract it together with the base game.
+The Western 1.0.1 update is **optional** if you choose to use it you must extract it together with the base game. It is now optional with the Russian patch mod as well, only the base game is required.
 
 Do **NOT** attempt to use the 1.01 update for the Japanese or Korean of the game, it is not compatible.
 
