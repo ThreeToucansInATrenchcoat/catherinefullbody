@@ -1,5 +1,16 @@
 # Changelog
 
+## 1.2.2
+
+- ~~Added **Fast FMV/Cutscene Skip**, enabled by default. Press the normal skip button without pausing first; the original “Skipped” voice line still plays. Available beside Skip Intro in Advanced, with translations for every supported language.~~
+- Removed fast skip because it turned out to be a really unstable option, breaking multiple parts of the game if used at the wrong time. Scott really is a dum dum.
+- Fixed FMV subtitles ignoring the selected text language in Japanese, Traditional Chinese and Korean.
+- Fixed FMV subtitle selection for the Western languages, including French, German, Italian and Spanish.
+- Fixed the original Western FMV subtitles when using the Russian asset package.
+- Restored the English **Advanced** heading artwork in Japanese, Traditional Chinese and Korean.
+- Fixed runtime compatibility with Russian asset packages built from Western 1.0 and 1.01.
+- Fixed developer puzzle jumps for both Russian variants.
+
 ## 1.2.1
 
 - Added **Fast FMV/Cutscene Skip**, enabled by default. Press the normal skip button without pausing first; the original “Skipped” voice line still plays. Available beside Skip Intro in Advanced, with translations for every supported language.

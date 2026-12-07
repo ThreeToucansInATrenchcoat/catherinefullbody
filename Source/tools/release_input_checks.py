@@ -69,5 +69,5 @@ subprocess.run([sys.executable, str(root/"Source/tests/config_graphics_scroll_te
 subprocess.run([sys.executable, str(root/"Source/tests/skip_intro_menu_test.py")], check=True)
 subprocess.run([sys.executable, str(root/"Source/tools/generate_advanced_heading.py"), "--check"], check=True)
 
-subprocess.run([sys.executable, str(root/"Source/tests/fast_skip_menu_test.py")], check=True)
-subprocess.run([sys.executable, str(root/"Source/tests/fast_skip_handler_test.py")], check=True)
+subprocess.run([sys.executable, str(root/"Source/tests/retired_fast_skip_test.py")], check=True)
+subprocess.run([sys.executable, str(root/"Source/tests/cutscene_skip_handler_test.py")], check=True)

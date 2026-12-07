@@ -46937,11 +46937,6 @@ L_7000054140:;
     x9 = (uint64_t)(0x7000cc9000ull);
     { uint64_t ea = x9 + 0x70ull; uint64_t v = LD64(ea); x9 = (uint64_t)(v); }
     { uint64_t ea = x9 + 0x4ull; uint64_t v = LD32(ea); x9 = (uint64_t)(v); }
-    // The native eligibility checks above still apply. Reuse its skip action,
-    // sound bite and resume/cleanup path, without opening the pause overlay.
-    if (catherine_fast_cutscene_skip() && (x9 & 0x8000u)) {
-        x8=x9;goto L_70000540d8;
-    }
     if (((x9 >> 3) & 1) == 0) { goto L_70000540bc; }
     x9 = (uint64_t)(0x7000cc9000ull);
     { uint64_t ea = x9 + 0x850ull; uint64_t v = LD64(ea); x9 = (uint64_t)(v); }

@@ -7,7 +7,6 @@ extern "C" {
 #endif
 int catherine_requested_refresh_rate(void);
 int catherine_skip_startup_logos(void);
-int catherine_fast_cutscene_skip(void);
 unsigned catherine_internal_render_height(void);
 unsigned catherine_depth_of_field_scale(void);
 // Supplied by Catherine's timing hooks when rendering can exceed 30 FPS.

@@ -64,7 +64,6 @@ struct HostSettings : InputProfile {
     int depth_of_field_scale = 0; // Auto: half below 1440p, full at 1440p+; or explicit percent.
     bool distortion_filter = true; // Nightmare edge distortion; applied through the graphics preview.
     bool shadow_filtering = true; // Wider comparison filter; apply in Config.
-    bool fast_cutscene_skip = true; // Skip button works without opening pause; applies on Save.
     bool skip_startup_logos = false; // Skip logos/opening movies on the next launch.
     bool classic_font = false; // Main font replacement; applied when settings are saved.
     bool supersampling = false; // Double both internal dimensions; apply in Config.

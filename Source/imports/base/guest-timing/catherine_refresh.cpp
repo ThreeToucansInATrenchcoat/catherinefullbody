@@ -371,7 +371,6 @@ HostSettings load_settings(const Ini& ini) {
     settings.shadow_filtering=boolean(value("ShadowFiltering"),true);
     settings.distortion_filter=boolean(value("DistortionFilter"),true);
     settings.classic_font=boolean(value("ClassicFont"),false);
-    settings.fast_cutscene_skip=boolean(value("FastCutsceneSkip"),true);
     settings.skip_startup_logos=boolean(value("SkipStartupLogos"),false);
     settings.supersampling=boolean(value("Supersampling"),false);
     if (valid_movie_interpolation(movie)) settings.movie_interpolation = movie;
@@ -480,8 +479,6 @@ bool write_settings(const std::filesystem::path& path, const HostSettings& value
     out << "[Catherine]\nVersion=7\ndevmenu=" << (devmenu ? "true" : "false")
         << "\n; SkipStartupLogos: true skips startup logos and opening videos to the Press Any Button screen. Restart required."
         << "\nSkipStartupLogos=" << (value.skip_startup_logos?"true":"false")
-        << "\n; FastCutsceneSkip: use the normal skip button without pausing first."
-        << "\nFastCutsceneSkip=" << (value.fast_cutscene_skip?"true":"false")
         << "\nFps=" << value.fps << "\nFullscreen=" << int(value.fullscreen)
         << "\n; Fullscreen=true uses borderless by default; enable ExclusiveFullscreen for driver-managed exclusive mode."
         << "\nExclusiveFullscreen=" << int(value.exclusive_fullscreen)
@@ -609,7 +606,6 @@ struct RuntimeSettings {
     HostSettings values = load_settings(initial_ini(path));
     HostSettings active_graphics=values;
     std::atomic<bool> classic_font{values.classic_font};
-    std::atomic<bool> fast_cutscene_skip{values.fast_cutscene_skip};
     const FpsCounterStyle fps_style=load_fps_style(initial_ini(path));
     const bool skip_startup_logos=boolean(field(initial_ini(path),"Catherine","SkipStartupLogos"),false);
     std::atomic<int> fps_counter{values.fps_counter};
@@ -644,7 +640,6 @@ struct RuntimeSettings {
            field(initial_ini(path),"Catherine","ShadowResolution").empty() ||
            field(initial_ini(path),"Catherine","ExclusiveFullscreen").empty() ||
            field(initial_ini(path),"Catherine","SkipStartupLogos").empty() ||
-           field(initial_ini(path),"Catherine","FastCutsceneSkip").empty() ||
            field(initial_ini(path),"Catherine","BlackBarUltrawide").empty() ||
            field(initial_ini(path),"Catherine","AspectRatio").empty() ||
            field(initial_ini(path),"Catherine","AnisotropicFiltering").empty() ||
@@ -766,7 +761,7 @@ bool store_host_settings(const HostSettings& value, bool explicit_fps) {
     if (explicit_fps || value.fps != state.values.fps) state.debug_rate = kAutoFps;
     const bool keyboard_changed=state.values.keyboard!=value.keyboard||state.values.player2.keyboard!=value.player2.keyboard;
     state.values = value;
-    if(!state.config_editing){state.language.store(value.text_language,std::memory_order_release);state.classic_font.store(value.classic_font,std::memory_order_release);state.fast_cutscene_skip.store(value.fast_cutscene_skip,std::memory_order_release);}
+    if(!state.config_editing){state.language.store(value.text_language,std::memory_order_release);state.classic_font.store(value.classic_font,std::memory_order_release);}
     if(keyboard_changed)state.publish_keyboard();
     state.bindings.store(value.bindings, std::memory_order_release);
     state.swap_sticks.store(value.swap_sticks, std::memory_order_release);
@@ -846,7 +841,6 @@ bool save_config_settings() {
     if (!write_settings(state.path, state.values, state.devmenu, state.native, state.black_bar_ultrawide)) return false;
     state.language.store(state.values.text_language,std::memory_order_release);
     state.classic_font.store(state.values.classic_font,std::memory_order_release);
-    state.fast_cutscene_skip.store(state.values.fast_cutscene_skip,std::memory_order_release);
     state.config_original = state.values;
     state.config_original_debug_rate = state.debug_rate;
     return true;
@@ -862,7 +856,6 @@ bool end_config_settings() {
     state.values = state.config_original;
     state.language.store(state.values.text_language,std::memory_order_release);
     state.classic_font.store(state.values.classic_font,std::memory_order_release);
-    state.fast_cutscene_skip.store(state.values.fast_cutscene_skip,std::memory_order_release);
     if(keyboard_changed)state.publish_keyboard();
     state.debug_rate = state.config_original_debug_rate;
     state.bindings.store(state.values.bindings, std::memory_order_release);
@@ -965,10 +958,6 @@ extern "C" int catherine_requested_refresh_rate(void) {
 extern "C" const char* catherine_app_version(void) {
     static const std::string value=catherine::load_app_version();
     return value.c_str();
-}
-
-extern "C" int catherine_fast_cutscene_skip(void) {
-    return catherine::runtime().fast_cutscene_skip.load(std::memory_order_acquire);
 }
 
 extern "C" int catherine_skip_startup_logos(void) {
@@ -1121,7 +1110,6 @@ extern "C" int catherine_save_native_config(const unsigned char* game, int campa
     if (!write_settings(state.path, state.values, state.devmenu, next, state.black_bar_ultrawide)) return 0;
     state.native = next;
     state.classic_font.store(state.values.classic_font,std::memory_order_release);
-    state.fast_cutscene_skip.store(state.values.fast_cutscene_skip,std::memory_order_release);
     state.config_original = state.values;
     state.config_original_debug_rate = state.debug_rate;
     return 1;
