@@ -184,7 +184,19 @@ for(unsigned rate:{30u,60u,120u,240u,1000u}){
   assert(fabs(phase-double(frame)*30/rate)<.0001);
  }
  double held=phase;assert(catherine_native_script_phase(&camera,1,2,25,200,camera.frame,camera.epoch+1,0,&phase));assert(phase==held);
+ // An interruption omits producer calls; resume advances one live delta only.
+ const auto interrupted_frame=camera.frame,interrupted_epoch=camera.epoch;
+ assert(catherine_native_script_phase(&camera,1,2,25,200,interrupted_frame,interrupted_epoch+1200,0,&phase));
+ assert(phase==held);
+ assert(catherine_native_script_phase(&camera,1,2,25,200,interrupted_frame,interrupted_epoch+1201,1.f/rate,&phase));
+ assert(fabs(phase-held-30./rate)<.00001);
+
+
  assert(catherine_native_script_phase(&camera,1,2,25,200,0,camera.epoch+1,1.f/rate,&phase)&&phase==0);
+ catherine_native_script_reset(&camera,99);assert(camera.valid);
+ catherine_native_script_reset(&camera,1);assert(!camera.valid);
+ assert(catherine_native_script_phase(&camera,1,2,25,200,0,interrupted_epoch+1202,1.f/rate,&phase)&&phase==0);
+
  assert(catherine_native_script_phase(&camera,1,3,25,200,8,camera.epoch+1,1.f/rate,&phase)&&phase==8);
  assert(!catherine_native_script_phase(&camera,1,3,25,200,8,0,-1,&phase));
 }

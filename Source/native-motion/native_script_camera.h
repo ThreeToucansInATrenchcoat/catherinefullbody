@@ -8,6 +8,11 @@
 typedef struct {
  uint64_t owner,table;uint32_t mode,count,frame,epoch;double phase;unsigned valid;
 } CatherineNativeScriptCamera;
+// Explicit sequence construction/reset owns lifetime. Missing render epochs can
+// simply be a paused script and must retain its fractional elapsed phase.
+static void catherine_native_script_reset(CatherineNativeScriptCamera* s,uint64_t owner){
+ if(s->owner==owner)memset(s,0,sizeof *s);
+}
 static int catherine_native_script_phase(CatherineNativeScriptCamera* s,
  uint64_t owner,uint64_t table,uint32_t mode,uint32_t count,uint32_t frame,
  uint32_t epoch,float dt,double* phase){
@@ -15,7 +20,7 @@ static int catherine_native_script_phase(CatherineNativeScriptCamera* s,
   memset(s,0,sizeof *s);return 0;
  }
  if(!s->valid||s->owner!=owner||s->table!=table||s->mode!=mode||s->count!=count||
-    frame<s->frame||frame-s->frame>1u||epoch-s->epoch>1u){
+    frame<s->frame||frame-s->frame>1u){
   *s=(CatherineNativeScriptCamera){owner,table,mode,count,frame,epoch,(double)frame,1};
  }else if(epoch!=s->epoch){
   s->phase+=dt*30.;s->frame=frame;s->epoch=epoch;

@@ -44677,6 +44677,7 @@ void f_70000d7600(Cpu *c) {
 
 void f_70000d7610(Cpu *c) {
     FN_ENTER(0x70000d7610ull);
+    catherine_native_script_reset(&native_script_camera,c->x[0]);
     Flags F = {0};
     uint64_t x0 = c->x[0], x8 = c->x[8], x19 = c->x[19], x20 = c->x[20], x30 = c->x[30], sp_ = c->sp;
     { uint64_t ea = sp_ - 32; ST64(ea, x20); ST64(ea + 8, x19); sp_ = ea; }
@@ -44847,12 +44848,14 @@ L_70000d77c8:;
         }
         memset(&catherine_rocket_camera_context,0,sizeof catherine_rocket_camera_context);
     } else if (rocket_mode == 25u || rocket_mode == 26u) {
+        catherine_native_script_reset(&native_script_camera,x19);
         rocket_row_valid = catherine_rocket_camera_row(&catherine_rocket_camera_context,
             x19, rocket_mode, LD64(c->x[22] + rocket_mode * 8ull),
             (int32_t)LD32(0x70007b4814ull + rocket_mode * 4ull),
             (int32_t)LD32(x19 + 0x4cull), camera_tick, rocket_clock,
             catherine_high_refresh_active(), LD8(0x7000d06360ull) & 1u, rocket_row);
     } else {
+        catherine_native_script_reset(&native_script_camera,x19);
         memset(&catherine_rocket_camera_context, 0, sizeof catherine_rocket_camera_context);
     }
     if (rocket_row_valid) x8 = (uint64_t)(uintptr_t)rocket_row;
