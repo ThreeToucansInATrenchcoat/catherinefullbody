@@ -39,7 +39,7 @@ def run(a,fps):
     if state not in(0,0x10001):
      moving=True
      if not released:pad(player);released=True
-    if moving and state in(0,0x80):
+    if moving and all(v['state']in(0,0x80)for v in row['players']):
      if settled is None:settled=time.monotonic()
      if time.monotonic()-settled>.15:break
     time.sleep(.002)
@@ -59,3 +59,22 @@ if __name__=='__main__':
  p=argparse.ArgumentParser();p.add_argument('--assets-pak',type=Path,required=True);p.add_argument('--exe',type=Path,default=ROOT/'Build/Catherine1.exe');p.add_argument('--level',type=int,default=21001);p.add_argument('--output',type=Path,required=True);p.add_argument('--fps',default='30,240');p.add_argument('--sequence',default='1:right,1:right,2:left,2:left');a=p.parse_args();results=[]
  for fps in map(int,a.fps.split(',')):
   results.append(run(a,fps));a.output.write_text(json.dumps(dict(results=results),indent=2))
+ if {r['fps']for r in results}>={30,240}:
+  reference=next(r for r in results if r['fps']==30);native=next(r for r in results if r['fps']==240);comparisons=[]
+  for label in dict.fromkeys(s['label']for s in reference['samples']):
+   if label in('origin','settle'):continue
+   ref=[s for s in reference['samples']if s['label']==label];cand=[s for s in native['samples']if s['label']==label]
+   for player in(0,1):
+    assert math.dist(ref[-1]['players'][player]['position'],cand[-1]['players'][player]['position'])<.01,(label,player,'endpoint')
+    for state in {s['players'][player]['state']for s in ref}-{0,0x80}:
+     arows=[s for s in ref if s['players'][player]['state']==state];brows=[s for s in cand if s['players'][player]['state']==state]
+     assert brows,(label,player,hex(state),'missing action')
+     def duration(allrows,phase):
+      after=next((s for s in allrows if s['t']>phase[-1]['t']),None)
+      assert after is not None,(label,player,hex(state),'phase did not finish in capture')
+      return after['t']-phase[0]['t']
+     rd,nd=duration(ref,arows),duration(cand,brows)
+     assert abs(rd-nd)<1/30+.012,(label,player,hex(state),rd,nd)
+     comparisons.append(dict(label=label,player=player+1,state=hex(state),reference_duration=rd,native_duration=nd))
+  assert any(r['state']=='0x400001'for r in comparisons),'No struck-player contact reaction observed'
+  a.output.write_text(json.dumps(dict(passed=True,comparisons=comparisons,results=results),indent=2));print('PASS: real pair contact/attack and preceding movement match authored timing and endpoints.',flush=True)

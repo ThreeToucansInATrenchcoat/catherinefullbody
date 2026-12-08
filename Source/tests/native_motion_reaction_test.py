@@ -67,6 +67,7 @@ int main(void){
   vt=0;assert(!guards[g](actor));vt=0x7000abff90ull;
   registry[actor_id]=0;assert(!guards[g](actor));registry[actor_id]=actor;
   mode=1;assert(guards[g](actor)==(g<5));mode=0;
+  if(g==2){action=13;assert(guards[g](actor));action=14;assert(!guards[g](actor));action=actions[g];}
  }
  printf("PASS: %u reaction guard cases, both players, optional floor bounds and authored/NPC/mode guards.\n",checks);
 }

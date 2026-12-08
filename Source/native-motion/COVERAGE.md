@@ -35,7 +35,7 @@ The campaign catalog contains 33 direct floors plus a separate earned-entry dest
 
 Run Source/tools/native_motion_inventory.py for the effective-source inventory: 432 presentation candidates and 260 authored-clock gates. Review each gate to separate logical waits/events from spatial/visual evaluation. See Build/native-motion for live traces and validation reports. Media frame interpolation is a separate decoder feature, not native game animation.
 
-See KNOWN-ISSUES.md for the returned-title character disappearance reported in main 1.2.2, deferred at the userÃ¢â‚¬â„¢s request. Native Beta work stays local; no Beta changes have been published.
+See KNOWN-ISSUES.md for the returned-title character disappearance reported in main 1.2.2, deferred at the userÃƒÂ¢Ã¢â€šÂ¬Ã¢â€žÂ¢s request. Native Beta work stays local; no Beta changes have been published.
 
 The uncapped pillow regression also passed on the latest primary Beta executable, including a further field-exit observation. The recursive-colour kernel and six complete live curves pass the 30 Hz recurrence comparison. Concurrent-job cases remain distinct from isolated curve acceptance.
 
@@ -70,3 +70,11 @@ Live controlled NPC targets in both bar 5100 and landing 5001 now pass 30/240 po
 Optional reaction-counter admission now includes Babel stage 301/floors 1-4 and Colosseum stage 501/floors 1-11. Campaign, actor registration, vtable, authored-tick, NPC-stack and mode guards remain intact. The production guard fixture passes 168000 cases across both players and all stage/floor boundaries; live reaction coverage is still in progress.
 
 The real two-player Colosseum edge-approach exercise reaches a knock-off, hanging and death sequence in both 30/240 runs. A difference in post-knock-off vertical placement requires investigation before accepting this path. Keep it separate from the already validated single-player movements and block landings; no speculative gameplay fix has been applied.
+
+The raised-platform Colosseum contact regression now passes with each player taking the hit. The original native struck reaction lasted about 0.01 seconds versus 0.10 seconds at 30 FPS because action 13 was omitted from the contact guard. The exact registered-player contact signature now admits actions 12/13; other actions retain their previous policy. Both real-input mirrored sequences compare reaction, attack, movement and climb timing plus both final positions. Evidence: Build/native-motion/pair-contact-corrected-p1.json and pair-contact-corrected-p2.json. The earlier off-edge/death observation remains separate.
+
+The full 19-destination field stand/walk sweep completed: 14 passed. Earned day-2 bar 8304071 timed out in readiness at 30 FPS; landing 5976709 needs a loader/actor-lifetime follow-up. Landings 3247609, 3452446 and 7678067 exceeded the strict endpoint comparison by 20.4/23.1/21.2 units. Their first motion begins earlier at high refresh, so input latency and camera-relative trajectory need to be separated from speed before deciding whether these are producer defects. No tolerance was relaxed, and field mode stays opt-in.
+
+NPC clip-clock acceptance now covers 41 shared model/clip combinations in bar 5100 and landing 5001, all within 1% of the 30 FPS rate. These are independently grouped live owners; stale roster entries and short discontinuous clips are excluded. Evidence: Build/native-motion/field-npc-clip-validation.json. A broader field actor sweep is in progress.
+
+A longer 160-second stage 9-6 autoplay observation reached player height 15375 and captured 35009 boss updates / 24865 distinct positions. The actor's clip remained 0, so this does not add attack-clip acceptance or prove the environment finale. Boss phase coverage remains open.

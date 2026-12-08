@@ -23,7 +23,7 @@ def run(args):
     ui.a=SimpleNamespace(prefix=tag,exe=str(args.exe),assets_pak=args.assets_pak)
     session=ui.Session('en',level=args.level,settings_from=ini,
         renderer_env=['CATHERINE_QA_NATIVE_ACTORS=1','CATHERINE_QA_NATIVE_EFFECTS=1','CATHERINE_NATIVE_EFFECTS=1'])
-    p=None;samples=[]
+    p=None;samples=[];player_samples=[];next_player_sample=0
     try:
         session.send('wait_ready',target=args.level);session.send('wait',seconds=2)
         p=NativeProbe(session)
@@ -32,6 +32,15 @@ def run(args):
             p.input(buttons=2);time.sleep(.1);p.input()
         start=time.monotonic();seen_updates={}
         while time.monotonic()-start<args.seconds:
+            now=time.monotonic()-start
+            if now>=next_player_sample:
+                next_player_sample=now+.1
+                registry=p.q(0x7000ccadf0);actor=p.q(registry)if registry else 0
+                if actor:
+                    model=p.q(actor+0x20)
+                    if model:player_samples.append(dict(t=now,actor=hex(actor),model=hex(model),
+                        position=struct.unpack('<3f',p.read(model+0x5d0,12)),
+                        state=struct.unpack('<2I',p.read(actor+0x18c,8)),clip=p.clip(model)))
             version=p.value('qa_native_actor_sequence')
             if version&1:time.sleep(.001);continue
             count=p.value('qa_native_actor_count','<I');assert count<=256
@@ -65,11 +74,11 @@ def run(args):
             actors.append(dict(actor=actor,model=model,vtable=rows[0]['vtable'],category=rows[-1]['category'],subtype=rows[-1]['subtype'],
                 updates=rows[-1]['updates']-rows[0]['updates'],positions=len({tuple(r['position'])for r in rows}),
                 clip_times=len({(r['clip']['id'],r['clip']['elapsed'])for r in rows if r['clip']})))
-        report=dict(level=args.level,fps=args.fps,autoplay=args.autoplay,qa=str(session.folder),actors=actors,samples=samples,
+        report=dict(level=args.level,fps=args.fps,autoplay=args.autoplay,qa=str(session.folder),actors=actors,samples=samples,player_samples=player_samples,
             effect_updates=p.value('qa_effect_job_updates'),native_effect_updates=p.value('native_effect_updates'),
             status='actor discovery only; action/phase timing requires comparison'if actors else 'no actor updates observed; follow-up required')
         (out/(tag+'.json')).write_text(json.dumps(report,indent=2))
-        print(json.dumps({k:v for k,v in report.items()if k!='samples'}),flush=True)
+        print(json.dumps({k:v for k,v in report.items()if k not in('samples','player_samples')}),flush=True)
         return report
     finally:
         if p:p.close()

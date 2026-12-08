@@ -52,14 +52,14 @@ static inline int catherine_hold_p1_motion7c_counter(uint64_t actor) {
     const uint64_t stage=manager?LD64(manager+0x668ull):0;
     return catherine_p1_reaction_stage(stage);
 }
-/* Clean primary contact reaction: keep its counter and expiry on
+/* Contact from an authored idle/walking action (12/13): keep counter and expiry on
    the same authored clock, without suppressing common presentation services. */
 static inline int catherine_hold_p1_contact_counter(uint64_t actor) {
     if (!catherine_high_refresh_active() || (LD8(0x7000d06360ull)&1u) ||
         catherine_timing_tick() || catherine_npc_clock_contains(actor)) return 0;
     if (LD64(actor)!=0x7000abff90ull || !catherine_puzzle_player_timing(actor) ||
         LD32(actor+0x240ull)!=1 || LD32(actor+0x18cull)!=0x400001u ||
-        LD32(actor+0x178ull)!=0xcu) return 0;
+        (LD32(actor+0x178ull)!=0xcu && LD32(actor+0x178ull)!=0xdu)) return 0;
     const uint32_t state2=LD32(actor+0x190ull);
     if (state2!=0) return 0;
     const uint64_t registry=LD64(0x7000ccadf0ull);
