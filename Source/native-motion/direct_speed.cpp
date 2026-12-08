@@ -13,6 +13,7 @@ extern "C" uint64_t catherine_announcement_frame_clock(void);
 extern "C" int catherine_high_refresh_active(void);
 extern "C" int catherine_direct_character_actor(uint64_t);
 extern "C" int catherine_direct_character_active(void);
+extern "C" void catherine_native_field_observe(uint64_t,uint64_t);
 namespace {
 template<class T>bool read(uint64_t p,T& value){return catherine_host_read(reinterpret_cast<const void*>(p),&value,sizeof value)!=0;}
 }
@@ -67,6 +68,7 @@ void catherine_native_field_note(uint64_t owner,uint64_t model){
  if(!native_field_active.load(std::memory_order_acquire))return;
  native_field_owner.store(owner,std::memory_order_release);native_field_model.store(model,std::memory_order_release);
  if(catherine_native_field_enabled())++native_field_updates;
+ catherine_native_field_observe(owner,model);
 }
 }
 
@@ -90,6 +92,27 @@ void catherine_native_class9_observe(uint64_t owner,unsigned mode,uint64_t calle
  static const bool enabled=[] {const char*p=getenv("CATHERINE_QA_NATIVE_ACTORS");return p&&strcmp(p,"0");}();
  if(!enabled)return;uint64_t vt=0;read(owner,vt);
  qa_native_class9_owner=owner;qa_native_class9_mode=mode;qa_native_class9_caller=caller;qa_native_class9_vt=vt;++qa_native_class9_calls;
+}
+struct NativeFieldRecord {uint64_t owner,vt,model,frame,updates;uint32_t ids[4];float position[3],target[3],yaw;uint32_t padding;};
+static_assert(sizeof(NativeFieldRecord)==88);
+__attribute__((used)) NativeFieldRecord qa_native_field_roster[256]{};
+__attribute__((used)) std::atomic<uint64_t> qa_native_field_sequence{0};
+__attribute__((used)) std::atomic<unsigned> qa_native_field_count{0};
+void catherine_native_field_observe(uint64_t owner,uint64_t model){
+ static const bool enabled=[] {const char*p=getenv("CATHERINE_QA_NATIVE_FIELDS");return p&&strcmp(p,"0");}();
+ if(!enabled)return;NativeFieldRecord next{};next.owner=owner;next.model=model;
+ if(!read(owner,next.vt)||!read(model+0x5a0,next.ids)||!read(model+0x5d0,next.position)||
+    !read(owner+0x50,next.target)||!read(owner+0xb0,next.yaw))return;
+ for(float f:next.position)if(!std::isfinite(f))return;
+ unsigned count=qa_native_field_count.load(std::memory_order_relaxed),slot=0;
+ while(slot<count&&qa_native_field_roster[slot].owner!=owner)++slot;
+ if(slot>=256)return;
+ qa_native_field_sequence.fetch_add(1,std::memory_order_acq_rel);
+ auto& row=qa_native_field_roster[slot];
+ next.frame=catherine_announcement_frame_clock()>>32;next.padding=native_field_active.load(std::memory_order_acquire);
+ next.updates=(row.owner==owner&&row.model==model&&row.vt==next.vt)?row.updates+1:1;
+ row=next;if(slot==count)qa_native_field_count.store(count+1,std::memory_order_relaxed);
+ qa_native_field_sequence.fetch_add(1,std::memory_order_release);
 }
 void catherine_native_actor_observe(uint64_t actor){
  static const bool enabled=[] {const char*p=getenv("CATHERINE_QA_NATIVE_ACTORS");return p&&strcmp(p,"0");}();

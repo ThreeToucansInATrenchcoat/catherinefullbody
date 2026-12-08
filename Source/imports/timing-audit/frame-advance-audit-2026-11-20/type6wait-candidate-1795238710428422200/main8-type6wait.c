@@ -200,7 +200,7 @@ L_70001413d8:;
         const uint64_t registry=LD64(0x7000ccadf0ull), holder=LD64(0x7000cca5d8ull);
         const uint64_t manager=holder?LD64(holder):0u, stage=manager?LD64(manager+0x668ull):0u;
         hold_age_1413e8=registry && (LD64(registry)==x20 || LD64(registry+8ull)==x20) && stage &&
-            (uint32_t)(LD32(stage+0x18ull)-1u)<10u && LD8(stage+0x28ull)==0u;
+            catherine_p1_reaction_stage(stage) && LD8(stage+0x28ull)==0u;
     }
     x30 = 0x70001413e8ull; c->x[0] = x0; c->x[8] = x8; c->x[9] = x9; c->x[20] = x20; c->x[30] = x30; c->sp = sp_; if (!hold_age_1413e8) f_7000138f80(c); else c->x[8]=LD32(x20+0x17cull); x0 = c->x[0]; x8 = c->x[8]; x9 = c->x[9]; x30 = c->x[30];
     { uint64_t ea = x20 + 0x17cull; uint64_t v = LD32(ea); c->x[2] = (uint64_t)(v); }
@@ -529,7 +529,7 @@ L_70001418b8:;
         const uint64_t registry=LD64(0x7000ccadf0ull), holder=LD64(0x7000cca5d8ull);
         const uint64_t manager=holder?LD64(holder):0u, stage=manager?LD64(manager+0x668ull):0u;
         hold_spike_counter=registry && (LD64(registry)==x20 || LD64(registry+8ull)==x20) && stage &&
-            (uint32_t)(LD32(stage+0x18ull)-1u)<10u && LD8(stage+0x28ull)==0u;
+            catherine_p1_reaction_stage(stage) && LD8(stage+0x28ull)==0u;
     }
     x30 = 0x70001418c0ull; c->x[0] = x0; c->x[8] = x8; c->x[9] = x9; c->x[20] = x20; c->x[30] = x30; c->sp = sp_; if (!hold_spike_counter) f_7000138f80(c); else c->x[8]=LD32(x20+0x17cull); x0 = c->x[0]; x8 = c->x[8]; x9 = c->x[9]; x30 = c->x[30];
     { uint64_t ea = x20 + 0x17cull; uint64_t v = LD32(ea); c->x[2] = (uint64_t)(v); }
@@ -2411,7 +2411,7 @@ L_70001433e0:;
         const uint64_t registry=LD64(0x7000ccadf0ull), holder=LD64(0x7000cca5d8ull);
         const uint64_t manager=holder?LD64(holder):0u, stage=manager?LD64(manager+0x668ull):0u;
         hold_age_1433f0=registry && (LD64(registry)==x20 || LD64(registry+8ull)==x20) && stage &&
-            (uint32_t)(LD32(stage+0x18ull)-1u)<10u && LD8(stage+0x28ull)==0u;
+            catherine_p1_reaction_stage(stage) && LD8(stage+0x28ull)==0u;
     }
     x30 = 0x70001433f0ull; c->x[0] = x0; c->x[8] = x8; c->x[9] = x9; c->x[20] = x20; c->x[30] = x30; c->sp = sp_; if (!hold_age_1433f0) f_7000138f80(c); else c->x[8]=LD32(x20+0x17cull); x0 = c->x[0]; x8 = c->x[8]; x9 = c->x[9]; x30 = c->x[30];
     { uint64_t ea = x20 + 0x17cull; uint64_t v = LD32(ea); c->x[2] = (uint64_t)(v); }
@@ -2760,7 +2760,7 @@ L_70001438dc:;
         const uint64_t registry=LD64(0x7000ccadf0ull), holder=LD64(0x7000cca5d8ull);
         const uint64_t manager=holder?LD64(holder):0u, stage=manager?LD64(manager+0x668ull):0u;
         hold_age_1438ec=registry && (LD64(registry)==x20 || LD64(registry+8ull)==x20) && stage &&
-            (uint32_t)(LD32(stage+0x18ull)-1u)<10u && LD8(stage+0x28ull)==0u;
+            catherine_p1_reaction_stage(stage) && LD8(stage+0x28ull)==0u;
     }
     x30 = 0x70001438ecull; c->x[0] = x0; c->x[8] = x8; c->x[9] = x9; c->x[20] = x20; c->x[30] = x30; c->sp = sp_; if (!hold_age_1438ec) f_7000138f80(c); else c->x[8]=LD32(x20+0x17cull); x0 = c->x[0]; x8 = c->x[8]; x9 = c->x[9]; x30 = c->x[30];
     { uint64_t ea = x20 + 0x17cull; uint64_t v = LD32(ea); c->x[2] = (uint64_t)(v); }

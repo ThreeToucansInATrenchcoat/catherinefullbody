@@ -123,15 +123,16 @@ def run(args, fps):
                 if now-settled>.1:break
             time.sleep(.001)
         neutral()
+        if not started or settled is None:session.cap('failed-movement')
         assert started and settled is not None,('Movement did not finish',samples[-1])
         end=position();distance=math.dist(origin,end)
-        assert 1<distance<301,(fps,origin,end,distance)
+        assert (distance>1 or state()==0x80)and distance<301,(fps,origin,end,distance,state())
         moving=[s for s in samples if math.dist(s['position'],origin)>.001 and math.dist(s['position'],end)>.001]
         turns=[s for s in samples if s['state']==0x10001]
         assert all(math.dist(s['position'],origin)<.001 for s in turns), 'Root moved during turning'
         session.cap('after')
         result={'player':player_number,'fps':fps,'level':args.level,'context':context,'native_scope':probe.value('native_walk_active','<I'),'qa':str(session.folder),'manual_input':True,
-                'distance':distance,'duration':settled-start,'final_state':state(),
+                'distance':distance,'stationary_anchor':distance<=1,'duration':settled-start,'final_state':state(),
                 'turn_duration':turns[-1]['t']-turns[0]['t'] if turns else 0,
                 'distinct_moving_positions':len(set(tuple(s['position'])for s in moving)),
                 'origin':origin,'end':end,'distinct_clip_times':len({s['clip']for s in samples if s['state']not in (0,0x10001) and s['clip']is not None}),'samples':samples}

@@ -12,7 +12,7 @@ ROOT=Path(__file__).resolve().parents[2]
 
 def run(args,level,fps):
     out=ROOT/'Build/native-motion';out.mkdir(parents=True,exist_ok=True)
-    ini=out/f'field-{level}-{fps}.ini'
+    tag=f'field-{level}-{fps}-{time.time_ns()}';ini=out/(tag+'.ini')
     ini.write_text('[Catherine]\nVersion=7\ndevmenu=true\nTextLanguage=en\n'
         f'Fps={fps}\nWindowHeight=720\nVSync=false\nAntiAliasing=0\nP1Device=qa:controller-1\n')
     ui.a=SimpleNamespace(prefix=f'beta-field-{level}-{fps}-{time.time_ns()}',exe=str(args.exe),assets_pak=args.assets_pak)
@@ -23,8 +23,12 @@ def run(args,level,fps):
         session.send('wait_ready',target=level);session.send('wait',seconds=3)
         p=NativeProbe(session);p.write('qa_native_camera_mode',1,'<I')
         session.cap('before')
-        holder=p.q(0x7000cca2c8 if level in (5100,5200,6100,7100,8100)else 0x7000cca408)
-        root=p.q(holder);actor=root+(0x80 if level in (5100,5200,6100,7100,8100)else 0x30)
+        holder=p.q(0x7000cca2c8);root=p.q(holder)if holder else 0
+        is_pub=bool(root and p.q(root+0x80)==0x70009f74b0)
+        if not is_pub:
+            holder=p.q(0x7000cca408);root=p.q(holder)if holder else 0
+        actor=root+(0x80 if is_pub else 0x30)
+        assert root and p.q(actor)in(0x70009f74b0,0x70009f7f70),'No initialized field player'
         owner=actor+0x10
         def sample():
             coords=struct.unpack('<3f',p.read(owner+0x30,12))
@@ -36,10 +40,10 @@ def run(args,level,fps):
                 row=struct.unpack('<8Q',p.read(p.symbol('qa_native_camera_records'),64))
                 values=[struct.unpack('<f',struct.pack('<I',v))[0]for v in row[2:]]
                 camera=dict(owner=hex(row[0]),caller=hex(row[1]),eye=values[:3],target=values[3:])
-            state=p.q(actor+(0x5a0 if level in (5100,5200,6100,7100,8100)else 0x878))
+            state=p.q(actor+(0x5a0 if is_pub else 0x878))
             return dict(position=coords,target=target,published=published,camera=camera,state_offset=state-actor,script_updates=p.value('native_script_camera_updates'),script_mode=p.value('native_script_camera_mode','<I'),script_phase=p.value('native_script_camera_phase','<f'))
         stand_samples=[]
-        if level in (5100,5200,6100,7100,8100):
+        if is_pub:
             start=time.monotonic();p.input(buttons=1);time.sleep(.1);p.input()
             while time.monotonic()-start<5:
                 stand_samples.append(dict(t=time.monotonic()-start,**sample()));time.sleep(.01)
@@ -54,7 +58,7 @@ def run(args,level,fps):
             distinct_positions=len({tuple(s['position'])for s in samples}),
             distinct_published=len({tuple(s['published'])for s in samples if s['published']}),
             camera_count=p.value('qa_native_camera_count','<I'),script_updates=p.value('native_script_camera_updates'))
-        (out/f'field-{level}-{fps}.json').write_text(json.dumps(row,indent=2))
+        (out/(tag+'.json')).write_text(json.dumps(row,indent=2))
         print(json.dumps({k:v for k,v in row.items()if k not in ('samples','stand_samples')}),flush=True)
         return row
     finally:

@@ -52,22 +52,29 @@ for(unsigned rate:{30u,40u,60u,120u,240u,1000u}){
 assert(catherine_native_camera_response(bits(2),bits(3),bits(.2f),bits(0))==bits(2));
 assert(catherine_native_camera_response(bits(2),bits(3),bits(.2f),bits(1.f/30))==bits(3));
 assert(catherine_native_camera_response(bits(2),bits(3),bits(.2f),bits(NAN))==bits(3));
-// Current-state field yaw: preserve exact authored 30 FPS updates, wrap through
-// zero, obey angular speed limits, and hold the live angle on a paused frame.
-for(float initial:{0.f,10.f,350.f})for(float target:{5.f,180.f,355.f})for(float divisor:{1.f,3.f,12.f}){
- float reference=0;
+// The guest truncates wrapped headings to integers, then chooses the larger
+// of proportional response and its minimum step. Compare the live continuation
+// at authored boundaries, including zero-wrap and the constant-speed tail.
+auto authored_yaw=[](float angle,float target,float divisor){
+ double a=fmod(double(angle)+360.,360.),t=fmod(double(target)+360.,360.);
+ double diff=std::remainder(double(int(t)-int(a)),360.);
+ double amount=(std::max)(fabs(diff)/divisor,5.);
+ if(fabs(diff)<=amount)return target;
+ return float(fmod(double(angle)+copysign(amount,diff)+360.,360.));
+};
+for(float initial:{0.f,10.f,90.f,315.f,350.f})for(float target:{5.f,45.f,180.f,355.f})for(float divisor:{1.f,3.f,10.f,12.f}){
+ std::array<float,31> reference{};reference[0]=initial;
+ for(unsigned i=1;i<=30;++i)reference[i]=authored_yaw(reference[i-1],target,divisor);
  for(unsigned rate:{30u,60u,120u,240u,1000u}){
   float angle=initial;
   for(unsigned i=0;i<rate;++i){
-   float diff=float(std::remainder(double(target)-angle,360.));
-   float candidate=float(std::fmod(double(angle)+std::clamp(diff/divisor,-5.f,5.f)+360.,360.));
+   const float candidate=authored_yaw(angle,target,divisor);
    auto result=catherine_native_field_yaw(bits(angle),bits(target),bits(candidate),bits(divisor),bits(5),bits(1.f/rate));
    float next;memcpy(&next,&result,4);
-   assert(std::abs(std::remainder(double(next)-angle,360.))<=5.*30/rate+.0001);
+   assert(std::abs(std::remainder(double(target)-next,360.))<=std::abs(std::remainder(double(target)-angle,360.))+.001);
    if(rate==30)assert(result==bits(candidate));angle=next;
+   if(((i+1)*30)%rate==0){unsigned tick=((i+1)*30)/rate;assert(std::abs(std::remainder(double(next)-reference[tick],360.))<5.001);}
   }
-  if(rate==30)reference=angle;
-  else assert(std::abs(std::remainder(double(angle)-reference,360.))<5.001);
  }
 }
 assert(catherine_native_field_yaw(bits(350),bits(10),bits(355),bits(3),bits(5),bits(0))==bits(350));

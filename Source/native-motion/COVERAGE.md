@@ -13,7 +13,7 @@ This branch replaces saved 30 Hz presentation-pose blending with native animatio
 
 - Puzzle player/character spatial motion, turns, block slides, settling, incoming rows, freefall, pickup following and puzzle camera response are ported from the earlier private prototype. Puzzle saved-pose and camera presentation interpolation are disabled.
 - Native visual block endpoints continue to update every render. Settling, incoming-row and freefall topology commits stay inside the ordered authored stage update. Slides retain their established interaction/grid handoff. Fractional visual phases stop at their authored endpoint.
-- Field walking publishes the live component directly. Church camera response advances its native producer without restoring saved poses. Scripted field yaw uses current-state elapsed response, angular wrap and authored speed limits. This work remains opt-in with CATHERINE_NATIVE_FIELD=1 while broader field/NPC validation continues.
+- Field walking publishes the live component directly. Church camera response advances its native producer without restoring saved poses. Scripted field yaw uses current-state elapsed response, angular wrap and the authored minimum angular step. This work remains opt-in with CATHERINE_NATIVE_FIELD=1 while broader field/NPC validation continues.
 - The Class7 boss recursive-colour response now preserves its actual two-stage (squared-gain) 30 Hz recurrence. Six complete live curves matched 62 authored boundaries at 240 FPS, with 675 real updates versus 87 reference updates. This verified colour-job path is enabled by default in Beta; CATHERINE_NATIVE_EFFECTS=0 retains its fallback. Unverified environment work has a separate opt-in flag. Exact vtable/caller/model ownership replaces incorrect category-field assumptions in the native path; the old fallback guard is preserved.
 - Opt-in QA can lock the real maximum-up camera direction and capture exact final C3 submissions through native and legacy material paths. Ordinary Beta play has no camera override.
 
@@ -35,7 +35,7 @@ The campaign catalog contains 33 direct floors plus a separate earned-entry dest
 
 Run Source/tools/native_motion_inventory.py for the effective-source inventory: 432 presentation candidates and 260 authored-clock gates. Review each gate to separate logical waits/events from spatial/visual evaluation. See Build/native-motion for live traces and validation reports. Media frame interpolation is a separate decoder feature, not native game animation.
 
-See KNOWN-ISSUES.md for the returned-title character disappearance reported in main 1.2.2, deferred at the user’s request. Native Beta work stays local; no Beta changes have been published.
+See KNOWN-ISSUES.md for the returned-title character disappearance reported in main 1.2.2, deferred at the userÃ¢â‚¬â„¢s request. Native Beta work stays local; no Beta changes have been published.
 
 The uncapped pillow regression also passed on the latest primary Beta executable, including a further field-exit observation. The recursive-colour kernel and six complete live curves pass the 30 Hz recurrence comparison. Concurrent-job cases remain distinct from isolated curve acceptance.
 
@@ -54,3 +54,19 @@ Class9 environment probes, including a queued finale command, did not reach the 
 The full optional-floor sweep caught the selector's actual representation: Babel uses stage 301 with floors 1-4, and Colosseum uses stage 501 with floors 1-11. The first prototype had admitted floor 1 only; the scope and boundary fixture have been corrected. A high-rate manual comparison now explicitly checks native scope admission, including skeletal-root actions that would otherwise hide this gap. Earlier optional-floor failures are preserved until rerun with the corrected candidate.
 
 The scalar visual callback at 0x7000252200 now has an opt-in native continuation (CATHERINE_NATIVE_VISUALS=1). Its live scalar advances by elapsed time, while expiry and RNG reset remain on the authored clock. A fixture executes the actual guest callback and verifies two complete lifetimes, reset counts, values and pause at 30/60/120/240 FPS. Live owner identification is still pending; this candidate remains off by default.
+
+## Performance pass after native coverage
+
+User request, 2026-12-08: once native coverage is complete, optimise the Beta. The user reports roughly 200 FPS lost in the first test level. Preserve native movement, timing and input behaviour; do not reintroduce render-pose interpolation to regain FPS.
+
+Benchmark released 1.2.2 versus the final native candidate on the initial puzzle cases (1-1, blocks 2-1, sheep 2-2) using identical assets, resolution, graphics, camera and input sequences. Measure frame time and CPU/GPU work, not just FPS. Run these benchmarks sequentially with no concurrent QA games. Profile moving characters/blocks and idle scenes separately, then target the measured costs. Main remains unchanged.
+
+A concrete performance hypothesis for the later optimisation pass: direct_speed.cpp currently uses catherine_host_read (ReadProcessMemory on Windows) for every guarded read, including repeated actor-policy and per-frame scope checks. Existing renderer paths already have a guarded in-process copy leaf. Profile the syscall/read count and compare an equivalent guarded reader before deciding; this is not yet a measured explanation of the reported regression.
+
+All 34 optional single-action floor/player comparisons now pass: 8 Babel P1, 4 Babel P2, 11 Colosseum P1 and 11 Colosseum P2. This includes stationary-anchor hanging clips on Colosseum floors 3/8 and the valid upward climb on floor 7. Pair interactions remain separate. Evidence: Build/native-motion/optional-manual-acceptance.json.
+
+Live controlled NPC targets in both bar 5100 and landing 5001 now pass 30/240 position and yaw timing. The first comparison exposed a maximum-versus-minimum angular-step error; the corrected response preserves the proportional turn and constant-speed tail. The 240 FPS runs published 674/713 fresh positions versus 91 at 30 FPS. Natural story paths remain separate, and the field candidate remains opt-in.
+
+Optional reaction-counter admission now includes Babel stage 301/floors 1-4 and Colosseum stage 501/floors 1-11. Campaign, actor registration, vtable, authored-tick, NPC-stack and mode guards remain intact. The production guard fixture passes 168000 cases across both players and all stage/floor boundaries; live reaction coverage is still in progress.
+
+The real two-player Colosseum edge-approach exercise reaches a knock-off, hanging and death sequence in both 30/240 runs. A difference in post-knock-off vertical placement requires investigation before accepting this path. Keep it separate from the already validated single-player movements and block landings; no speculative gameplay fix has been applied.

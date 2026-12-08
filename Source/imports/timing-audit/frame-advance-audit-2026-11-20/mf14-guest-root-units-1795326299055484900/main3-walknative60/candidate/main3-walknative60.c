@@ -15,6 +15,7 @@
 #include "walking_position_sample.h"
 #include "C:/catherine/recomp/Source/native-motion/native_field_response.h"
 void catherine_native_field_note(uint64_t,uint64_t);
+void catherine_native_field_observe(uint64_t,uint64_t);
 #include "world_hotload_guest.h"
 #include "dev_direct_guest.h"
 
@@ -30051,6 +30052,7 @@ L_700009f9bc:;
     x30 = 0x700009fa20ull; c->x[30] = x30; f_70000887c0(c); x0 = c->x[0]; x8 = c->x[8]; x30 = c->x[30];
     catherine_walking_model_published(&walking_sample);
     if(caller==0x70000b7d40ull || caller==0x70000cce50ull)catherine_native_field_note(x19,native_field_published_model);
+    else if(caller==0x70000b0fb0ull || caller==0x70000a1be8ull)catherine_native_field_observe(x19,native_field_published_model);
     { uint64_t ea = sp_ + 48; uint64_t a = LD64(ea), b = LD64(ea + 8); c->x[29] = (uint64_t)(a); x30 = (uint64_t)(b); }
     { uint64_t ea = sp_ + 32; uint64_t a = LD64(ea), b = LD64(ea + 8); x20 = (uint64_t)(a); x19 = (uint64_t)(b); }
     sp_ = (uint64_t)(sp_ + 0x40ull);
