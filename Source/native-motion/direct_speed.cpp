@@ -109,10 +109,11 @@ struct QaModelResourceRecord {uint64_t sequence,serial,model,frame,kind;char pat
 static_assert(sizeof(QaModelResourceRecord)==296);
 __attribute__((used)) QaModelResourceRecord qa_native_model_resources[2048]{};
 __attribute__((used)) unsigned qa_native_model_record_stride=112;
+__attribute__((used)) unsigned qa_native_model_record_capacity=32768;
 std::atomic<uint64_t> qa_native_model_resource_sequence{0},qa_native_model_resource_count{0};
-// kind: 0=birth, 1=filename request, 2=retire, 3=SDK assignment complete.
+// kind: 0=birth, 1=request, 2=retire, 3=SDK bound, 4=completed request released.
 void catherine_qa_native_model_resource(uint64_t model,uint64_t value,unsigned kind){
- if(!qa_models_enabled()||!model||kind>3)return;
+ if(!qa_models_enabled()||!model||kind>4)return;
  char path[256]{};bool valid=false;
  if(kind==1&&value){
   for(unsigned i=0;i<sizeof path;++i){unsigned char ch=0;if(!read(value+i,ch))break;
@@ -132,7 +133,9 @@ void catherine_qa_native_model_resource(uint64_t model,uint64_t value,unsigned k
   auto it=qa_model_resources.find(model);uint64_t actual=0,request=0;
   if(it!=qa_model_resources.end()){
    auto& state=it->second;
-   if(value&&read(model+0x468,actual)&&actual==value&&read(model+0x10,request)&&request&&state.path[0]&&(state.pending||(state.sdk==value&&state.request==request))){
+   if(kind==4&&!state.pending&&state.sdk&&read(model+0x468,actual)&&actual==state.sdk&&read(model+0x10,request)&&!request){
+    state.request=0;row.serial=state.serial;memcpy(row.path,state.path,sizeof row.path);
+   }else if(kind==3&&value&&read(model+0x468,actual)&&actual==value&&read(model+0x10,request)&&state.path[0]&&((state.pending&&request)||(!state.pending&&state.sdk==value&&state.request==request))){
     state.sdk=value;state.request=request;state.pending=false;row.serial=state.serial;memcpy(row.path,state.path,sizeof row.path);
    }else qa_model_resources.erase(it);
   }
@@ -156,10 +159,10 @@ uint64_t qa_model_resource_identity(uint64_t model){
 extern "C" {
 struct QaNativeModel {uint64_t sequence,model,vt,caller,frame;uint32_t ids[4];float position[3],rotation[4];uint32_t clip;float elapsed,delta;uint64_t render_clock,resource_serial;};
 static_assert(sizeof(QaNativeModel)==112);
-__attribute__((used)) QaNativeModel qa_native_model_records[8192]{};
+__attribute__((used)) QaNativeModel qa_native_model_records[32768]{};
 __attribute__((used)) std::atomic<uint64_t> qa_native_model_sequence{0},qa_native_model_count{0};
 void catherine_qa_native_model_observe(uint64_t model,uint64_t caller){
- if(!qa_models_enabled()||qa_native_model_record_stride!=sizeof(QaNativeModel))return;
+ if(!qa_models_enabled()||qa_native_model_record_stride!=sizeof(QaNativeModel)||qa_native_model_record_capacity!=32768)return;
  QaNativeModel row{};row.model=model;row.caller=caller;row.frame=catherine_announcement_frame_clock()>>32;
  if(!read(model,row.vt)||row.vt<0x7000000000ULL||row.vt>=0x7001000000ULL||
     !read(model+0x5a0,row.ids)||!read(model+0x5d0,row.position)||!read(model+0x5f0,row.rotation))return;
@@ -175,7 +178,7 @@ void catherine_qa_native_model_observe(uint64_t model,uint64_t caller){
  row.render_clock=catherine_camera_render_clock();row.resource_serial=qa_model_resource_identity(model);
  const auto count=qa_native_model_count.load(std::memory_order_relaxed);row.sequence=count+1;
  qa_native_model_sequence.fetch_add(1,std::memory_order_acq_rel);
- qa_native_model_records[count%8192]=row;qa_native_model_count.store(count+1,std::memory_order_relaxed);
+ qa_native_model_records[count%32768]=row;qa_native_model_count.store(count+1,std::memory_order_relaxed);
  qa_native_model_sequence.fetch_add(1,std::memory_order_release);
 }
 }

@@ -69,6 +69,8 @@ if(argc>1&&!strcmp(argv[1],"model-resource")){
  request("model/event/first.GMD");catherine_qa_native_model_resource(actor_address,sdk,3);uint64_t first=serial();assert(first);
  auto metadata=qa_native_model_resources[(qa_native_model_resource_count-1)%2048];assert(metadata.serial==first&&metadata.kind==3&&!strcmp(metadata.path,"model/event/first.GMD"));
  const auto before=actor;catherine_qa_native_model_resource(actor_address,sdk,3);assert(serial()==first&&actor==before);
+ uint64_t no_request=0;memcpy(actor.data()+0x10,&no_request,8);assert(serial()==0);
+ catherine_qa_native_model_resource(actor_address,0,4);assert(serial()==first);catherine_qa_native_model_resource(actor_address,sdk,3);assert(serial()==first);
  ++request_id;memcpy(actor.data()+0x10,&request_id,8);assert(serial()==0);catherine_qa_native_model_resource(actor_address,sdk,3);assert(serial()==0); // Request reuse cannot inherit the old filename even if the SDK address is unchanged.
  request("model/event/second.GMD");assert(serial()==0);sdk+=0x100;memcpy(actor.data()+0x468,&sdk,8);catherine_qa_native_model_resource(actor_address,sdk,3);uint64_t second=serial();assert(second&&second!=first);
  sdk+=0x100;memcpy(actor.data()+0x468,&sdk,8);assert(serial()==0);catherine_qa_native_model_resource(actor_address,sdk,3);assert(serial()==0); // No request can bind a stale filename.
@@ -78,7 +80,8 @@ if(argc>1&&!strcmp(argv[1],"model-resource")){
  catherine_qa_native_model_resource(actor_address,0xdeadbeef,1);catherine_qa_native_model_resource(actor_address,sdk,3);assert(serial()==0);
  memset(actor.data()+0x700,'X',256);catherine_qa_native_model_resource(actor_address,actor_address+0x700,1);catherine_qa_native_model_resource(actor_address,sdk,3);assert(serial()==0);
  assert(qa_native_model_record_stride==sizeof(QaNativeModel));
- if(argc>2){FILE*f=fopen(argv[2],"wb");assert(f);uint64_t counts[2]={qa_native_model_count.load(),qa_native_model_resource_count.load()};assert(fwrite(counts,sizeof counts,1,f)==1);assert(fwrite(qa_native_model_records,sizeof(QaNativeModel),counts[0],f)==counts[0]);assert(fwrite(qa_native_model_resources,sizeof(QaModelResourceRecord),counts[1],f)==counts[1]);fclose(f);}
+ if(argc>3&&!strcmp(argv[3],"wrap")){const auto initial_models=qa_native_model_count.load();while(qa_native_model_count<qa_native_model_record_capacity+initial_models+17){tick=unsigned(qa_native_model_count+1);catherine_qa_native_model_observe(actor_address,0);}}
+ if(argc>2){FILE*f=fopen(argv[2],"wb");assert(f);uint64_t counts[2]={qa_native_model_count.load(),qa_native_model_resource_count.load()};assert(fwrite(counts,sizeof counts,1,f)==1);uint64_t stored=(counts[0]<qa_native_model_record_capacity?counts[0]:qa_native_model_record_capacity);assert(fwrite(qa_native_model_records,sizeof(QaNativeModel),stored,f)==stored);assert(fwrite(qa_native_model_resources,sizeof(QaModelResourceRecord),counts[1],f)==counts[1]);fclose(f);}
  puts("PASS: filename model identities require completed SDK binding and preserve request/birth/retire/reuse lifetimes without guest mutation.");return 0;
 }
 if(argc>1&&!strcmp(argv[1],"model-observer")){

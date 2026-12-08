@@ -35,8 +35,16 @@ def read_resources(p,after):
   return dict(after=end,missed=start-after,records=rows)
  return None
 
+def model_capacity(p):
+ if not hasattr(p,'_native_model_capacity'):
+  try:capacity=p.value('qa_native_model_record_capacity','<I')
+  except (StopIteration,KeyError):capacity=8192
+  assert capacity in (8192,32768),('Unknown model trace capacity',capacity)
+  p._native_model_capacity=capacity
+ return p._native_model_capacity
+
 def read_records(p,after):
- ROW=model_row(p)
+ ROW=model_row(p);CAPACITY=model_capacity(p)
  for _ in range(4):
   sequence=p.value('qa_native_model_sequence')
   if sequence&1:continue

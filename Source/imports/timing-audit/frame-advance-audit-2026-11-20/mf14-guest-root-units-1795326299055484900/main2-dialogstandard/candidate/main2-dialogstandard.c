@@ -53208,6 +53208,7 @@ L_7000086940:;
     { uint64_t ea = x19 + 0x420ull; uint64_t v = LD64(ea); x0 = (uint64_t)(v); }
     { uint64_t ea = x19 + 0x10ull; ST64(ea, 0ull); }
     { uint64_t ea = x19 + 0x460ull; ST64(ea, 0ull); }
+    catherine_qa_native_model_resource(x19,0,4);
     if (x0 == 0) { goto L_7000086978; }
     x30 = 0x7000086964ull; c->x[0] = x0; c->x[30] = x30; f_7000063ed0(c); x0 = c->x[0]; x8 = c->x[8]; x10 = c->x[10]; x30 = c->x[30];
     { uint64_t ea = x19 + 0x488ull; uint64_t v = LD64(ea); x0 = (uint64_t)(v); }
