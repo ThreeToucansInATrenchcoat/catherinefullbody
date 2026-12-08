@@ -42,7 +42,7 @@ def run(a):
      for direction in ('up','left','right','down'):
       case.direction=direction
       try:
-       reference=qa.run(case,30);refs[level]=dict(direction=direction,result=reference,attempts=attempts)
+       reference=qa.run(case,30);qa.validate_reference_quality(reference);refs[level]=dict(direction=direction,result=reference,attempts=attempts)
        print(json.dumps(dict(level=level,fps=fps,direction=direction,status='reference captured')),flush=True);break
       except Exception as error:attempts.append(dict(direction=direction,error=repr(error),qa=str(ROOT/'Build/ultrawide'/(ui.a.prefix+'-en'))))
      else:refs[level]=dict(error='No usable reference direction',attempts=attempts)
@@ -52,8 +52,9 @@ def run(a):
      ref=refs[level];row=dict(level=level,label=target['label'],passed=False)
      try:
       assert 'result'in ref,ref
-      case.direction=ref['direction'];native=qa.run(case,240);results=[ref['result'],native];qa.validate(results)
-      row.update(passed=True,direction=case.direction,results=results)
+      case.direction=ref['direction'];native=qa.run(case,240);results=[ref['result'],native]
+      row.update(direction=case.direction,results=results);qa.validate(results)
+      row.update(passed=True)
      except Exception as error:row.update(error=repr(error))
      rows.append(row);a.output.write_text(json.dumps(dict(exe_sha256=digest,sessions=sessions,results=rows,coverage='One real-input movement per floor; other actions and events remain separate.'),indent=2))
      print(json.dumps({k:v for k,v in row.items()if k!='results'}),flush=True)

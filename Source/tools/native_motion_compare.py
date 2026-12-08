@@ -38,8 +38,20 @@ def phases(row):
     out['speed']=statistics.median(slopes)
     return out
 
+def validate_reference_quality(row):
+    # A stalled 30 FPS process consumes one authored step per render. It cannot
+    # serve as a wall-time speed reference for an elapsed-time producer.
+    frames={sample['frame']:sample for sample in row['samples']if 'frame'in sample}
+    if not frames:return  # Older captures retain their original assertions.
+    deltas=[sample['delta']for sample in frames.values()]
+    row['timing_quality']=dict(observed_frames=len(frames),median_delta=statistics.median(deltas),max_delta=max(deltas))
+    assert row['fps']==30
+    assert max(deltas)<.05,('Stalled 30 FPS reference; recapture before judging native timing',row['timing_quality'])
+    assert .030<statistics.median(deltas)<.037,('Reference did not sustain 30 FPS',row['timing_quality'])
+
 def validate(results):
     reference=next(r for r in results if r['fps']==30)
+    validate_reference_quality(reference)
     for row in results:
         row['phases']=phases(row)
     for row in results:
@@ -90,6 +102,8 @@ def run(args, fps):
         if getattr(args,'captures',True):session.cap('before')
         probe=NativeProbe(session)
         pad=probe.pad
+        clock_name=next(line.split()[1]for line in probe.text.splitlines()if len(line.split())>2 and line.split()[1].startswith('announcement_frame_clock.'))
+        clock_address=probe.symbol(clock_name)
         player_number=getattr(args,'player',1);pad_data=pad.data+(104 if player_number==2 else 0)
         def neutral():
             C.memset(pad_data,0,40)
@@ -116,7 +130,12 @@ def run(args, fps):
         C.memmove(pad_data,struct.pack('<QiiiiII',buttons,lx,ly,0,0,2,int(player_number==2)),32)
         while time.monotonic()-start<3:
             now=time.monotonic();action=state();xyz=position()
-            samples.append({'t':now-start,'state':action,'position':xyz,'clip':clip()})
+            clock=struct.unpack('<Q',probe.read(clock_address,8))[0]
+            samples.append({'t':now-start,'state':action,'position':xyz,'clip':clip(),
+                            'frame':clock>>32,'delta':struct.unpack('<f',struct.pack('<I',clock&0xffffffff))[0],
+                            'turn_counter':struct.unpack('<I',probe.read(actor+0x87c,4))[0],
+                            'turn_length':struct.unpack('<I',probe.read(actor+0x880,4))[0],
+                            'turn_angle':struct.unpack('<f',probe.read(actor+0x118,4))[0]})
             if action in (1,5,0xb,0x11,0x21,0xc1,0x101,0x281,0x401,0x801,0x1001,0x2001,0x4081,0x8081,0x010000c1):
                 started=True
                 if not released:neutral();released=True
