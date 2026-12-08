@@ -8,7 +8,7 @@ code=r'''
 #include <assert.h>
 #include <stdio.h>
 static unsigned char root[0x9000];static uint64_t cell=(uintptr_t)root;
-static unsigned field,story;static float dt;
+static unsigned field,story,presentation;static float dt;
 static uint32_t bits(float f){uint32_t b;memcpy(&b,&f,4);return b;}
 static uint64_t ld64(uint64_t p){return p==0x7000cca408ull?(uintptr_t)&cell:*(uint64_t*)(uintptr_t)p;}
 static uint32_t ld32(uint64_t p){return p==0x70031cc1e8ull?bits(dt):*(uint32_t*)(uintptr_t)p;}
@@ -22,6 +22,7 @@ int catherine_high_refresh_active(void){return 1;}
 unsigned catherine_timing_tick(void){return 0;}
 int catherine_native_field_enabled(void){return field;}
 int catherine_native_story_enabled(void){return story;}
+int catherine_native_presentation_enabled(void){return presentation;}
 uint64_t catherine_camera_render_clock(void){return 0;}
 uint64_t catherine_announcement_frame_clock(void){return 123ull<<32;}
 #include "church_camera_transaction.h"
@@ -30,8 +31,8 @@ int main(void){
  ST32(owner+0x64,7);ST32(owner+0x100,~0u);ST32(owner+0x6c,0x40800000);
  for(unsigned rate=30;rate<=240;rate*=2){
   dt=1.f/rate;
-  for(unsigned scope=0;scope<2;++scope){
-   field=scope==0;story=scope==1;
+  for(unsigned scope=0;scope<3;++scope){
+   field=scope==0;story=scope==1;presentation=scope==2;
    catherine_church_camera_history.owner=owner;catherine_church_camera_history.valid=1;
    CatherineChurchCameraTransaction tx;catherine_church_camera_begin(&tx,owner);
    assert(!tx.enabled&&!catherine_church_camera_history.valid);
@@ -40,10 +41,10 @@ int main(void){
    for(unsigned i=0;i<6;i++)assert(LD32(owner+catherine_church_pose_offsets[i])==bits(100.f+i));
    assert(!catherine_church_camera_active);
   }
-  field=story=0;CatherineChurchCameraTransaction legacy;catherine_church_camera_begin(&legacy,owner);
+  field=story=presentation=0;CatherineChurchCameraTransaction legacy;catherine_church_camera_begin(&legacy,owner);
   assert(legacy.enabled);catherine_church_camera_end(&legacy);assert(!catherine_church_camera_active);
  }
- puts("PASS: actual landing-camera history is retired in native field/story scopes, current producer values survive and explicit legacy transactions remain available at 30/60/120/240 FPS.");
+ puts("PASS: actual landing-camera history is retired in native field/story/remaining scopes, current producer values survive and explicit legacy transactions remain available at 30/60/120/240 FPS.");
 }
 '''
 (out/'callback.c').write_text(code)

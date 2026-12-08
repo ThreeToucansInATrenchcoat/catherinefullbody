@@ -27,6 +27,8 @@ subprocess.run([str(OUT/'policy.exe'),'model-resource'],check=True)
 subprocess.run([str(OUT/'policy.exe'),'model-resource-disabled'],check=True)
 subprocess.run([str(OUT/'policy.exe'),'story-default'],check=True)
 subprocess.run([str(OUT/'policy.exe'),'story-disabled'],check=True)
+for mode in ('presentation-default','presentation-disabled','presentation-walk-disabled','presentation-field-disabled','presentation-story-disabled'):
+ subprocess.run([str(OUT/'policy.exe'),mode],check=True)
 clock=ROOT/'Source/imports/timing-audit/boss-cadence-evidence/practical-rocket-camera-interpolation-release/timing-ticks.c'
 code=clock.read_text()+r'''
 #include <assert.h>
@@ -37,7 +39,7 @@ int catherine_high_refresh_active(void){return 1;}
 int main(void){float dt=1.f/240;uint32_t b;memcpy(&b,&dt,4);
  for(unsigned i=0;i<1000;i++){catherine_timing_publish(b);catherine_publish_puzzle_visual_actor();assert((uint32_t)catherine_animation_render_clock()==0);assert((uint32_t)catherine_camera_render_clock()==0);}
  enabled=0;catherine_timing_publish(b);catherine_publish_puzzle_visual_actor();assert(((uint32_t)catherine_animation_render_clock()&0x80000000u)!=0);
- puts("PASS: puzzle pose/camera interpolation disabled; other scopes retained pending conversion.");}
+ puts("PASS: native pose/camera history retired; explicit comparison clock restored.");}
 '''
 (OUT/'scope.c').write_text(code)
 subprocess.run([compiler,'-std=c11','-O2',str(OUT/'scope.c'),'-o',str(OUT/'scope.exe')],check=True)

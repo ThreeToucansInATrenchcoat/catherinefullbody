@@ -28,7 +28,17 @@ void put(unsigned at,uint32_t v){std::memcpy(actor.data()+at,&v,4);}uint32_t get
 #include "native_feedback_response.h"
 #include "native_script_camera.h"
 int main(int argc,char**argv){
+if(argc>1&&!strncmp(argv[1],"presentation-",13)){
+ const bool expected=!strcmp(argv[1],"presentation-default");
+ if(!strcmp(argv[1],"presentation-disabled"))_putenv_s("CATHERINE_NATIVE_ALL_SCOPES","0");
+ if(!strcmp(argv[1],"presentation-walk-disabled"))_putenv_s("CATHERINE_NATIVE_WALK","0");
+ if(!strcmp(argv[1],"presentation-field-disabled"))_putenv_s("CATHERINE_NATIVE_FIELD","0");
+ if(!strcmp(argv[1],"presentation-story-disabled"))_putenv_s("CATHERINE_NATIVE_STORY","0");
+ for(unsigned i=0;i<300;++i){tick=i;assert(bool(catherine_native_walk_sample())==expected);assert(bool(native_presentation_active)==expected);assert(!native_walk_active&&!native_field_active&&!native_story_active);assert(!catherine_native_walk_actor(actor_address));}
+ puts(expected?"PASS: remaining native presentation scopes retire history without admitting unknown actors.":"PASS: explicit presentation/scope overrides retain the comparison path.");return 0;
+}
 if(argc>1&&(!strcmp(argv[1],"story-default")||!strcmp(argv[1],"story-disabled"))){
+ _putenv_s("CATHERINE_NATIVE_ALL_SCOPES","0");
  const bool enabled=!strcmp(argv[1],"story-default");_putenv_s("CATHERINE_NATIVE_STORY",enabled?"":"0");story_present=true;
  uint64_t vt=0x7000932c58;memcpy(story_task.data(),&vt,8);uint32_t state[5]={4,30,1,1,5};memcpy(story_task.data()+0xc,state,sizeof state);
  assert(bool(catherine_native_walk_sample())==enabled);assert(bool(native_story_active)==enabled);assert(!native_walk_active&&!native_field_active);
