@@ -18,6 +18,9 @@ def run(a):
  assert targets
  digest=hashlib.sha256(a.exe.read_bytes()).hexdigest()
  refs={};rows=[];sessions=[]
+ preferred={}
+ if a.direction_reference:
+  prior=json.loads(a.direction_reference.read_text());preferred={int(k):v.get('direction')for k,v in prior['destinations'].items()}
  reference_path=a.output.with_name(a.output.stem+'-references.json')
  if a.resume and reference_path.exists():
   saved=json.loads(reference_path.read_text());assert saved['exe_sha256']==digest,'Resume requires the same executable'
@@ -39,7 +42,9 @@ def run(a):
     if fps==30:
      if level in refs:continue
      attempts=[]
-     for direction in ('up','left','right','down'):
+     directions=[preferred[level]]if preferred.get(level)else []
+     directions += [d for d in('up','left','right','down')if d not in directions]
+     for direction in directions:
       case.direction=direction
       try:
        reference=qa.run(case,30);qa.validate_reference_quality(reference);refs[level]=dict(direction=direction,result=reference,attempts=attempts)
@@ -63,4 +68,4 @@ def run(a):
  passed=sum(r['passed']for r in rows);print(json.dumps(dict(passed=passed,total=len(rows))),flush=True)
  if passed!=len(targets):raise SystemExit(1)
 if __name__=='__main__':
- p=argparse.ArgumentParser();p.add_argument('--assets-pak',type=Path,required=True);p.add_argument('--exe',type=Path,default=ROOT/'Build/Catherine2.exe');p.add_argument('--levels',default='all');p.add_argument('--shared-session',action='store_true');p.add_argument('--resume',action='store_true');p.add_argument('--output',type=Path,required=True);run(p.parse_args())
+ p=argparse.ArgumentParser();p.add_argument('--assets-pak',type=Path,required=True);p.add_argument('--exe',type=Path,default=ROOT/'Build/Catherine2.exe');p.add_argument('--levels',default='all');p.add_argument('--shared-session',action='store_true');p.add_argument('--resume',action='store_true');p.add_argument('--output',type=Path,required=True);p.add_argument('--direction-reference',type=Path);run(p.parse_args())

@@ -11,6 +11,7 @@ original='template<class T>bool read(uint64_t p,T& value){return catherine_host_
 replacement='extern bool fixture_read(uint64_t,void*,size_t);\ntemplate<class T>bool read(uint64_t p,T& value){return fixture_read(p,&value,sizeof value);}'
 assert original in source
 source=source.replace(original,replacement).replace('C:/catherine/recomp/',ROOT.as_posix()+'/')
+source=source.replace('catherine_host_read(reinterpret_cast<const void*>(p),out,n)','fixture_read(p,out,n)')
 (OUT/'fixture-walk.cpp').write_text(source)
 fixture=ROOT/'Source/tests/native-motion-fixtures/policy_fixture.cpp'
 compiler=json.loads((ROOT/'Source/build-manifest.json').read_text())['compiler']
@@ -22,6 +23,8 @@ subprocess.run([str(OUT/'policy.exe'),'field-default'],check=True)
 subprocess.run([str(OUT/'policy.exe'),'field-disabled'],check=True)
 subprocess.run([str(OUT/'policy.exe'),'effects-disabled'],check=True)
 subprocess.run([str(OUT/'policy.exe'),'model-observer'],check=True)
+subprocess.run([str(OUT/'policy.exe'),'story-default'],check=True)
+subprocess.run([str(OUT/'policy.exe'),'story-disabled'],check=True)
 clock=ROOT/'Source/imports/timing-audit/boss-cadence-evidence/practical-rocket-camera-interpolation-release/timing-ticks.c'
 code=clock.read_text()+r'''
 #include <assert.h>

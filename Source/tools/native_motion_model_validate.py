@@ -28,8 +28,11 @@ def rates(report):
  return {k:dict(rate=statistics.median(x['rate']for x in v),segments=len(v),frames=sum(x['frames']for x in v))for k,v in values.items()}
 
 if __name__=='__main__':
- p=argparse.ArgumentParser();p.add_argument('--input',type=Path,required=True);p.add_argument('--output',type=Path,required=True);a=p.parse_args()
+ p=argparse.ArgumentParser();p.add_argument('--input',type=Path,required=True);p.add_argument('--output',type=Path,required=True);p.add_argument('--expected-levels');a=p.parse_args()
  cases=load(a.input)['results'];cases=[load(Path(r['artifact']))if 'artifact'in r else r for r in cases];results=[]
+ if a.expected_levels:
+  expected=set(map(int,a.expected_levels.split(',')));assert {r['level']for r in cases}==expected,'An expected scene was not captured'
+  assert all(any(r['level']==level and r['fps']==fps for r in cases)for level in expected for fps in(30,240)),'A reference or native scene capture is missing'
  for level in sorted({r['level']for r in cases}):
   reference=next(r for r in cases if r['level']==level and r['fps']==30);native=next(r for r in cases if r['level']==level and r['fps']>30)
   r,n=rates(reference),rates(native)

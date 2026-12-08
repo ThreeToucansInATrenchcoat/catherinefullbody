@@ -6,6 +6,7 @@
 #include <cmath>
 #include <array>
 #include <algorithm>
+#include "native_story_scope.h"
 #include "C:/catherine/recomp/Source/platform/host_memory.h"
 #include "C:/catherine/recomp/Source/imports/timing-audit/window-area-title-2026-11-18/window_area_title.h"
 extern "C" unsigned catherine_timing_tick(void);
@@ -22,6 +23,7 @@ template<class T>bool read(uint64_t p,T& value){return catherine_host_read(reint
 extern "C" {
 std::atomic<unsigned> native_walk_active{0};
 std::atomic<unsigned> native_field_active{0};
+std::atomic<unsigned> native_story_active{0};
 std::atomic<uint64_t> native_field_owner{0},native_field_model{0},native_field_updates{0};
 std::atomic<uint64_t> native_walk_frames{0},native_walk_updates{0};
 std::atomic<uint32_t> native_walk_step_bits{0};
@@ -34,8 +36,15 @@ int catherine_native_walk_sample(void){
  // Retire all render-pose history for that scope without admitting field actors
  // into puzzle-only collision and block code.
  static const bool native_field=[] {const char*p=std::getenv("CATHERINE_NATIVE_FIELD");return !p||std::strcmp(p,"0");}();
- return active||(field&&native_field);
+ // Scripted model/clip producers already evaluate native elapsed time. Their
+ // live event scope must also retire old renderer/camera pose histories.
+ static const bool native_story=[] {const char*p=std::getenv("CATHERINE_NATIVE_STORY");return !p||std::strcmp(p,"0");}();
+ const bool story=enabled&&native_story&&!active&&!field&&catherine::native_motion::story_scope(
+  [](uint64_t p,void*out,size_t n){return catherine_host_read(reinterpret_cast<const void*>(p),out,n)!=0;});
+ native_story_active.store(story,std::memory_order_release);
+ return active||(field&&native_field)||story;
 }
+int catherine_native_story_enabled(void){return native_story_active.load(std::memory_order_acquire)!=0;}
 int catherine_native_walk_actor(uint64_t actor){
  if(!native_walk_active.load(std::memory_order_acquire)||!catherine_high_refresh_active()||actor<0x10000||actor>0x7ffffffff000ULL)return 0;
  uint32_t dt_bits=0;float dt=0;if(!read(0x70031cc1e8ULL,dt_bits))return 0;std::memcpy(&dt,&dt_bits,4);if(!std::isfinite(dt)||dt<0||dt>.1f)return 0;

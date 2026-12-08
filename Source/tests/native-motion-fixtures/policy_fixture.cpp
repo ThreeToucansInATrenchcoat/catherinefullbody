@@ -13,8 +13,9 @@ extern "C" uint64_t catherine_camera_render_clock(){return uint64_t(tick)<<32;}
 extern "C" unsigned catherine_timing_tick(){return tick;}extern "C" uint64_t catherine_announcement_frame_clock(){return uint64_t(tick)<<32;}extern "C" int catherine_high_refresh_active(){return 1;}
 std::array<uint8_t,1024> paired_block{}, clip_parent{}, clip_ctrl{}, clip_entries{}, clip_lengths{};
 std::array<uint8_t,0x80040> topology{};bool topology_enabled=false;
+std::array<uint8_t,0x30> story_task{};bool story_present=false;
 namespace {
-bool fixture_read(uint64_t p,void* out,size_t n){if((p==0x7000ac4740ULL||p==0x7000ac4960ULL)&&n==8){uint64_t getter=0x70001bf390ULL;memcpy(out,&getter,8);return true;}if(p>=uint64_t(paired_block.data())&&p+n<=uint64_t(paired_block.data()+paired_block.size())){memcpy(out,(void*)p,n);return true;}for(auto pair:{std::pair<uint64_t,uint8_t*>{0x22300000ULL,clip_parent.data()},{0x22310000ULL,clip_ctrl.data()},{0x22320000ULL,clip_entries.data()},{0x22330000ULL,clip_lengths.data()}})if(p>=pair.first&&p+n<=pair.first+1024){memcpy(out,pair.second+p-pair.first,n);return true;}if(topology_enabled){uint64_t v=0;if(p==0x7000ccac90ULL)v=0x22400000ULL;else if(p==0x22400000ULL)v=0x22401000ULL;else if(p==0x22479260ULL)v=uint64_t(topology.data());if(v&&n==8){memcpy(out,&v,8);return true;}if(p>=uint64_t(topology.data())&&p+n<=uint64_t(topology.data()+topology.size())){memcpy(out,(void*)p,n);return true;}}uint64_t tmp=0;if(p==0x7000cca5d8ULL)tmp=0x12300000ULL;else if(p==0x12300000ULL)tmp=0x12301000ULL;else if(p==0x12301668ULL)tmp=0x12302000ULL;if(tmp&&n==8){memcpy(out,&tmp,8);return true;}if((p==0x12302018ULL||p==0x1230201cULL)&&n==4){uint32_t v=p==0x12302018ULL?2:1;memcpy(out,&v,4);return true;}if(p==0x7000ccadf0ULL&&n==8){std::memcpy(out,&cell,8);return true;}if(p==cell&&n==8){std::memcpy(out,&registered,8);return true;}if(p==0x7000d06360ULL&&n==1){std::memcpy(out,&legacy,1);return true;}if(p==0x70031cc1e8ULL&&n==4){std::memcpy(out,&dt_bits,4);return true;}if(p>=actor_address&&p+n<=actor_address+actor.size()){std::memcpy(out,reinterpret_cast<void*>(p),n);return true;}return false;}
+bool fixture_read(uint64_t p,void* out,size_t n){if(p==0x7000d000b8ull&&n==8){uint64_t value=story_present?uint64_t(story_task.data()):0;memcpy(out,&value,8);return true;}if(p>=uint64_t(story_task.data())&&p+n<=uint64_t(story_task.data()+story_task.size())){memcpy(out,(void*)p,n);return true;}if((p==0x7000ac4740ULL||p==0x7000ac4960ULL)&&n==8){uint64_t getter=0x70001bf390ULL;memcpy(out,&getter,8);return true;}if(p>=uint64_t(paired_block.data())&&p+n<=uint64_t(paired_block.data()+paired_block.size())){memcpy(out,(void*)p,n);return true;}for(auto pair:{std::pair<uint64_t,uint8_t*>{0x22300000ULL,clip_parent.data()},{0x22310000ULL,clip_ctrl.data()},{0x22320000ULL,clip_entries.data()},{0x22330000ULL,clip_lengths.data()}})if(p>=pair.first&&p+n<=pair.first+1024){memcpy(out,pair.second+p-pair.first,n);return true;}if(topology_enabled){uint64_t v=0;if(p==0x7000ccac90ULL)v=0x22400000ULL;else if(p==0x22400000ULL)v=0x22401000ULL;else if(p==0x22479260ULL)v=uint64_t(topology.data());if(v&&n==8){memcpy(out,&v,8);return true;}if(p>=uint64_t(topology.data())&&p+n<=uint64_t(topology.data()+topology.size())){memcpy(out,(void*)p,n);return true;}}uint64_t tmp=0;if(p==0x7000cca5d8ULL)tmp=0x12300000ULL;else if(p==0x12300000ULL)tmp=0x12301000ULL;else if(p==0x12301668ULL)tmp=0x12302000ULL;if(tmp&&n==8){memcpy(out,&tmp,8);return true;}if((p==0x12302018ULL||p==0x1230201cULL)&&n==4){uint32_t v=p==0x12302018ULL?2:1;memcpy(out,&v,4);return true;}if(p==0x7000ccadf0ULL&&n==8){std::memcpy(out,&cell,8);return true;}if(p==cell&&n==8){std::memcpy(out,&registered,8);return true;}if(p==0x7000d06360ULL&&n==1){std::memcpy(out,&legacy,1);return true;}if(p==0x70031cc1e8ULL&&n==4){std::memcpy(out,&dt_bits,4);return true;}if(p>=actor_address&&p+n<=actor_address+actor.size()){std::memcpy(out,reinterpret_cast<void*>(p),n);return true;}return false;}
 }
 // Match the internal-linkage fixture's helper from the production extraction.
 #include "fixture-walk.cpp"
@@ -26,6 +27,19 @@ void put(unsigned at,uint32_t v){std::memcpy(actor.data()+at,&v,4);}uint32_t get
 #include "native_feedback_response.h"
 #include "native_script_camera.h"
 int main(int argc,char**argv){
+if(argc>1&&(!strcmp(argv[1],"story-default")||!strcmp(argv[1],"story-disabled"))){
+ const bool enabled=!strcmp(argv[1],"story-default");_putenv_s("CATHERINE_NATIVE_STORY",enabled?"":"0");story_present=true;
+ uint64_t vt=0x7000932c58;memcpy(story_task.data(),&vt,8);uint32_t state[5]={4,30,1,1,5};memcpy(story_task.data()+0xc,state,sizeof state);
+ assert(bool(catherine_native_walk_sample())==enabled);assert(bool(native_story_active)==enabled);assert(!native_walk_active&&!native_field_active);
+ for(unsigned invalid:{0u,2u,3u,~0u}){memcpy(story_task.data()+0x14,&invalid,4);assert(!catherine_native_walk_sample());}
+ uint32_t phase=1;memcpy(story_task.data()+0x14,&phase,4);
+ for(unsigned invalid:{0u,0x80000000u,~0u}){memcpy(story_task.data()+0x1c,&invalid,4);assert(!catherine_native_walk_sample());}
+ memcpy(story_task.data()+0xc,state,sizeof state);memset(story_task.data(),0,8);assert(!catherine_native_walk_sample());memcpy(story_task.data(),&vt,8);
+ auto racing=[](uint64_t address,void*out,size_t n){if(address==0x7000d000b8ull){static unsigned reads=0;if(++reads>1){uint64_t zero=0;memcpy(out,&zero,8);return true;}}return fixture_read(address,out,n);};
+ assert(!catherine::native_motion::story_scope(racing));story_present=false;assert(!catherine_native_walk_sample());
+ puts(enabled?"PASS: native authored-scene scope enabled by default, with typed identity/phase/lifetime guards.":"PASS: explicit authored-scene override retains legacy presentation.");return 0;
+}
+
 if(argc>1&&!strcmp(argv[1],"model-observer")){
  _putenv_s("CATHERINE_QA_NATIVE_MODELS","1");uint64_t vt=0x70009f0000;memcpy(actor.data(),&vt,8);put(0x5a0,2);put(0x5d0,bits(150.f));put(0x5f0,bits(1.f));tick=17;dt_bits=bits(1.f/240);
  const auto before=actor;catherine_qa_native_model_observe(actor_address,0x700009fa20);assert(actor==before);
