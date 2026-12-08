@@ -22,7 +22,7 @@ def run(args):
         'P1Device=qa:controller-1\n[Game]\nPuzzleDifficulty=0\nPuzzleType=0\n')
     ui.a=SimpleNamespace(prefix=tag,exe=str(args.exe),assets_pak=args.assets_pak)
     session=ui.Session('en',level=args.level,settings_from=ini,
-        renderer_env=['CATHERINE_QA_NATIVE_ACTORS=1','CATHERINE_QA_NATIVE_EFFECTS=1','CATHERINE_NATIVE_EFFECTS=1'])
+        renderer_env=['CATHERINE_QA_NATIVE_ACTORS=1','CATHERINE_QA_NATIVE_EFFECTS=1','CATHERINE_NATIVE_EFFECTS=1','CATHERINE_QA_NATIVE_BOSS_EVENTS=1'])
     p=None;samples=[];player_samples=[];next_player_sample=0
     try:
         session.send('wait_ready',target=args.level);session.send('wait',seconds=2)
@@ -30,9 +30,12 @@ def run(args):
         if args.autoplay:
             p.input(buttons=128);time.sleep(.12);p.input();time.sleep(.7)
             p.input(buttons=2);time.sleep(.1);p.input()
-        start=time.monotonic();seen_updates={}
+        start=time.monotonic();seen_updates={};confirm_count=0;release_at=None
         while time.monotonic()-start<args.seconds:
             now=time.monotonic()-start
+            if release_at is not None and now>=release_at:p.input();release_at=None
+            if getattr(args,'confirm_every',None)and now>=5+confirm_count*args.confirm_every:
+                p.input(buttons=2);release_at=now+.08;confirm_count+=1
             if now>=next_player_sample:
                 next_player_sample=now+.1
                 registry=p.q(0x7000ccadf0);actor=p.q(registry)if registry else 0
@@ -76,6 +79,7 @@ def run(args):
                 clip_times=len({(r['clip']['id'],r['clip']['elapsed'])for r in rows if r['clip']})))
         report=dict(level=args.level,fps=args.fps,autoplay=args.autoplay,qa=str(session.folder),actors=actors,samples=samples,player_samples=player_samples,
             effect_updates=p.value('qa_effect_job_updates'),native_effect_updates=p.value('native_effect_updates'),
+            confirm_inputs=confirm_count,class9_calls=p.value('qa_native_class9_calls'),boss_event_count=p.value('qa_native_boss_event_count','<I'),
             status='actor discovery only; action/phase timing requires comparison'if actors else 'no actor updates observed; follow-up required')
         (out/(tag+'.json')).write_text(json.dumps(report,indent=2))
         print(json.dumps({k:v for k,v in report.items()if k not in('samples','player_samples')}),flush=True)
@@ -88,4 +92,4 @@ if __name__=='__main__':
     parser=argparse.ArgumentParser();parser.add_argument('--assets-pak',type=Path,required=True)
     parser.add_argument('--exe',type=Path,default=ROOT/'Build/Catherine.exe');parser.add_argument('--level',type=int,default=10705)
     parser.add_argument('--fps',type=int,default=240);parser.add_argument('--seconds',type=float,default=30)
-    parser.add_argument('--autoplay',action='store_true');run(parser.parse_args())
+    parser.add_argument('--autoplay',action='store_true');parser.add_argument('--confirm-every',type=float);run(parser.parse_args())

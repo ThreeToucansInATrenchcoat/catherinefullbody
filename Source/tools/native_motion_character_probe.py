@@ -43,13 +43,13 @@ def run(a):
       if clip is None:continue
       samples.append(dict(t=time.monotonic()-start,actor=hex(actor),vtable=hex(vt),model=hex(model),kind=kind,
         raw_state=struct.unpack('<I',p.read(actor+0x18c,4))[0],stage_flags=struct.unpack('<I',p.read(manager+0x30,4))[0],active_motion_slots=sum(bool(v)for v in struct.unpack('<20Q',p.read(actor+0x198,160))),state=struct.unpack('<I',p.read(actor+0x18c,4))[0]&0x7fffffff,steps=struct.unpack('<I',p.read(actor+0x240,4))[0],flags=struct.unpack('<I',p.read(actor+0x190,4))[0],action=struct.unpack('<I',p.read(actor+0x178,4))[0],age=struct.unpack('<I',p.read(actor+0x17c,4))[0],fall_step=struct.unpack('<f',p.read(actor+0x188,4))[0],velocity=struct.unpack('<3f',p.read(actor+0x160,12)),
-        position=struct.unpack('<3f',p.read(model+0x5d0,12)),clip=clip))
+        position=struct.unpack('<3f',p.read(model+0x5d0,12)),ids=struct.unpack('<4I',p.read(model+0x5a0,16)),clip=clip))
      except OSError:break
    time.sleep(.004)
   s.cap('after');groups=collections.defaultdict(list)
   for r in samples:groups[r['actor'],r['model']].append(r)
   actors=[]
-  for (actor,model),rows in groups.items():actors.append(dict(actor=actor,model=model,vtable=rows[0]['vtable'],states=sorted({r['state']for r in rows}),steps=sorted({r['steps']for r in rows}),
+  for (actor,model),rows in groups.items():actors.append(dict(actor=actor,model=model,vtable=rows[0]['vtable'],ids=rows[0]['ids'],states=sorted({r['state']for r in rows}),steps=sorted({r['steps']for r in rows}),
     positions=len({tuple(r['position'])for r in rows}),clip_times=len({(r['clip']['id'],r['clip']['elapsed'])for r in rows})))
   result=dict(level=a.level,fps=a.fps,qa=str(s.folder),autoplay_requested=getattr(a,'autoplay',False),resume_at=getattr(a,'resume_at',None),resume_inputs=resume_sent,resume_key=getattr(a,'resume_key',None),resume_button=getattr(a,'resume_button',2),player_origin=player_origin,player_final=struct.unpack('<3f',p.read(p.q(player+0x20)+0x5d0,12)),actors=actors,samples=samples,coherent=coherent,coherent_missed=missed,status='live character discovery; individual state/action acceptance pending')
   (out/(tag+'.json')).write_text(json.dumps(result,indent=2));print(json.dumps({k:v for k,v in result.items()if k not in('samples','coherent')}),flush=True)
