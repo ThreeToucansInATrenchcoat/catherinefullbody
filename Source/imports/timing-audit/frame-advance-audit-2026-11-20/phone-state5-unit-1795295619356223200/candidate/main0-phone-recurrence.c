@@ -3,6 +3,7 @@
 #include "cpu.h"
 #include "simd.h"
 #include "phone_timing.h"
+#include "C:/catherine/recomp/Source/native-motion/native_ui_slide.h"
 #include "phone_mail_tween.h"
 #include "regional_phone_mail.h"
 #include "phone_save_mouse_pc.h"
@@ -11374,6 +11375,7 @@ void f_70000093e0(Cpu *c) {
 
 void f_70000093f0(Cpu *c) {
     FN_ENTER(0x70000093f0ull);
+    const unsigned native_slide=catherine_high_refresh_active()&&!(LD8(0x7000d06360ull)&1u)&&catherine_native_presentation_enabled();
     Flags F = {0};
     uint64_t x0 = c->x[0], x8 = c->x[8], x19 = c->x[19], x20 = c->x[20], x30 = c->x[30], sp_ = c->sp;
     { uint64_t ea = sp_ - 48; ST64(ea, c->x[22]); ST64(ea + 8, c->x[21]); sp_ = ea; }
@@ -11475,7 +11477,11 @@ L_7000009544:;
     { uint64_t ea = x8 + 0x60ull; uint64_t v = LD64(ea); x8 = (uint64_t)(v); }
     { uint64_t ea = x8 + 0x37ull; uint64_t v = LD8(ea); x8 = (uint64_t)(v); }
     if ((uint32_t)x8 != 0) { goto L_70000095f0; }
-    /* Resource polling/input above remains per-render; only the coupled slide advances here. */
+    // Poll resources every render; advance the live acceleration response.
+    if(native_slide&&catherine_native_ui_slide_step(x19,LD32(0x7000719f68ull),LD32(0x70031cc1e8ull))){
+        c->v[0]=LD32(x19+0x430ull);x8=0x7000719000ull;
+    }else{
+
     if (!(!catherine_high_refresh_active() || (LD8(0x7000d06360ull) & 1u) || catherine_timing_tick())) { goto L_70000095f0; }
     { uint64_t ea = x19 + 0x434ull; c->v[0] = LD32(ea); }
     c->v[1] = 0x40400000ull;
@@ -11484,9 +11490,11 @@ L_7000009544:;
     x8 = (uint64_t)(0x7000719000ull);
     { uint64_t ea = x19 + 0x434ull; ST32(ea, VS32(0)); }
     fp_op_s(c, FOP_SUB, 0, 1, 0);
+    }
     { uint64_t ea = x8 + 0xf68ull; c->v[1] = LD32(ea); }
     F.nz = cmp_s(c, VSF32(0), VSF32(1));
     { uint64_t ea = x19 + 0x430ull; ST32(ea, VS32(0)); }
+    if(native_slide&&!catherine_timing_tick()){goto L_70000095f0;}
     if (fc_nz(&F, CC_HI)) { goto L_70000095f0; }
     { uint64_t ea = x19 + 0x418ull; uint64_t v = LD64(ea); x8 = (uint64_t)(v); }
     { uint64_t ea = x19 + 0x428ull; uint64_t v = LD64(ea); c->x[9] = (uint64_t)(v); }
@@ -11504,7 +11512,11 @@ L_70000095ac:;
     { uint64_t ea = x8 + 0x60ull; uint64_t v = LD64(ea); x8 = (uint64_t)(v); }
     { uint64_t ea = x8 + 0x37ull; uint64_t v = LD8(ea); x8 = (uint64_t)(v); }
     if ((uint32_t)x8 != 0) { goto L_70000095f0; }
-    /* Resource polling/input above remains per-render; only the coupled slide advances here. */
+    // Poll resources every render; advance the live acceleration response.
+    if(native_slide&&catherine_native_ui_slide_step(x19,LD32(0x700071989cull),LD32(0x70031cc1e8ull))){
+        c->v[0]=LD32(x19+0x430ull);x8=0x7000719000ull;
+    }else{
+
     if (!(!catherine_high_refresh_active() || (LD8(0x7000d06360ull) & 1u) || catherine_timing_tick())) { goto L_70000095f0; }
     { uint64_t ea = x19 + 0x434ull; c->v[0] = LD32(ea); }
     c->v[1] = 0x40400000ull;
@@ -11513,9 +11525,11 @@ L_70000095ac:;
     x8 = (uint64_t)(0x7000719000ull);
     { uint64_t ea = x19 + 0x434ull; ST32(ea, VS32(0)); }
     fp_op_s(c, FOP_ADD, 0, 0, 1);
+    }
     { uint64_t ea = x8 + 0x89cull; c->v[1] = LD32(ea); }
     F.nz = cmp_s(c, VSF32(0), VSF32(1));
     { uint64_t ea = x19 + 0x430ull; ST32(ea, VS32(0)); }
+    if(native_slide&&!catherine_timing_tick()){goto L_70000095f0;}
     if (fc_nz(&F, CC_GE)) { goto L_7000009600; }
 L_70000095f0:;
     { uint64_t ea = sp_ + 32; uint64_t a = LD64(ea), b = LD64(ea + 8); c->x[29] = (uint64_t)(a); x30 = (uint64_t)(b); }
