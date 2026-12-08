@@ -76,8 +76,11 @@ class Memory:
         xyz = struct.unpack('<3f', self.read(model + 0x5d0, 12))
         assert all(math.isfinite(v) for v in xyz)
         state = struct.unpack('<2I', self.read(actor + 0x18c, 8))
+        task_holder = self.q(0x7000ccb640)
+        task = self.q(task_holder)
+        phase = struct.unpack('<I', self.read(task + 8, 4))[0]
         return dict(actor=hex(actor), model=hex(model), position=xyz,
-                    state=state, stage_floor=stage_floor)
+                    state=state, stage_floor=stage_floor, puzzle_phase=phase)
 
     def close(self):
         k.CloseHandle(self.handle)
@@ -178,22 +181,22 @@ def prepare(a, out):
     return exe
 
 
-def input_at(elapsed, motion):
+def input_at(elapsed, motion, first_direction='left'):
     if motion == 'bounce' and elapsed % 1 < .18:
-        left = int(elapsed) % 2 == 0
+        left = int(elapsed) % 2 == (0 if first_direction == 'left' else 1)
         return (1 << (12 if left else 14), -32767 if left else 32767, 0, 0, 0)
     return (0, 0, 0, 0, 0)
 
 
-def observe_interval(a, proc, memory, pad, hwnd, origin):
+def observe_interval(a, proc, memory, pad, hwnd, origin, checks=None):
     start = time.monotonic()
     deadline = start + a.seconds
-    checks = []
+    checks = [] if checks is None else checks
     previous = requested = (0, 0, 0, 0, 0)
     changed_at = start
     while time.monotonic() < deadline:
         now = time.monotonic()
-        intended = input_at(now - start, a.motion)
+        intended = input_at(now - start, a.motion, a.first_direction)
         if intended != requested:
             previous, requested, changed_at = requested, intended, now
             C.memmove(pad.data, struct.pack('<Q4i', *requested), 24)
@@ -205,18 +208,36 @@ def observe_interval(a, proc, memory, pad, hwnd, origin):
         allowed = (requested, previous) if now - changed_at < .1 else (requested,)
         assert consumed in allowed, ('Unexpected private controller input', consumed, allowed)
         state = memory.player(a.level)
+        checks.append(dict(elapsed_s=now-start, input=requested, consumed_input=consumed, **state))
         assert state['actor'] == origin['actor'] and state['model'] == origin['model']
+        assert state['puzzle_phase'] == 32, ('Puzzle left its active phase', state['puzzle_phase'])
         distance = math.dist(state['position'], origin['position'])
         if a.motion == 'idle':
             assert distance < .01, 'Idle player moved'
         else:
             assert distance < 320 and abs(state['position'][1] - origin['position'][1]) < 5, 'Movement left the starting platform'
-        checks.append(dict(elapsed_s=now-start, input=requested, consumed_input=consumed, **state))
         time.sleep(.025 if a.motion == 'bounce' else .25)
     C.memmove(pad.data, struct.pack('<Q4i', 0, 0, 0, 0, 0), 24)
     if a.motion == 'bounce':
         assert max(math.dist(row['position'], origin['position']) for row in checks) > 50, 'Movement input did not produce a hop'
     return checks
+
+
+def capture_frame(out, proc):
+    # Requested only after timing or after an error, never inside a sample.
+    from PIL import Image
+    (out/'dump_frames').write_text('1 1\n')
+    deadline=time.monotonic()+6
+    while proc.poll() is None and time.monotonic()<deadline:
+        for path in (out/'frames').glob('*.ppm'):
+            try:
+                with Image.open(path) as frame:
+                    frame.load();frame.save(out/'frame.png')
+                return str(out/'frame.png')
+            except OSError:
+                pass
+        time.sleep(.05)
+    raise TimeoutError('No complete diagnostic frame was produced')
 
 
 def main():
@@ -232,6 +253,8 @@ def main():
     p.add_argument('--seconds', type=float, default=15)
     p.add_argument('--settle', type=float, default=8)
     p.add_argument('--motion', choices=('idle', 'bounce'), default='idle', help='Bounce uses alternating 180 ms left/right inputs once per second')
+    p.add_argument('--first-direction', choices=('left','right'), default='left')
+    p.add_argument('--capture-frame', action='store_true', help='Capture a diagnostic frame after the measured interval')
     p.add_argument('--env',action='append',default=[],help='Explicit native/direct prototype flag, recorded in the result')
     p.add_argument('--profile-seconds',type=float,default=0,help='Sample owned stacks after the timed interval, separately')
     p.add_argument('--sampler',type=Path,default=ROOT/'Build/native-motion/native_motion_stacksampler.exe')
@@ -260,7 +283,7 @@ def main():
     result = dict(passed=False, exe_sha256=exe_hash, level=a.level, runtime_dir=str(a.runtime_dir), native_environment=a.env,
                   assets_pak=str(a.assets_pak), asset_identity=pack_identity,
                   settings_sha256=q.sha(out/'catherine-settings.ini'),
-                  motion=a.motion, scope='Matched presents/process CPU; GPU timing and full-route gameplay remain separate.')
+                  motion=a.motion, first_direction=a.first_direction, background=True, typed_player_checks=[], scope='Matched private background presents/process CPU; foreground play, GPU timing and full-route gameplay remain separate.')
     log = (out/'game.log').open('wb')
     try:
         proc = subprocess.Popen([str(exe), '--assets-pak', str(a.assets_pak), '--dev-level', str(a.level)],
@@ -272,6 +295,7 @@ def main():
             assert proc.poll() is None, ('Owned game exited', proc.returncode)
             try:
                 origin = memory.player(a.level)
+                assert origin['puzzle_phase'] == 32
                 found = windows(proc.pid)
                 assert len(found) == 1
                 hwnd = found[0]
@@ -300,7 +324,7 @@ def main():
         first = capture.header()
         before_cpu, before_cycles = memory.counters()
         begin = qpc()
-        checks = observe_interval(a, proc, memory, pad, hwnd, origin)
+        checks = observe_interval(a, proc, memory, pad, hwnd, origin, result['typed_player_checks'])
         end = qpc()
         after_cpu, after_cycles = memory.counters()
         last = capture.header()
@@ -312,6 +336,8 @@ def main():
                       cpu_cycles_per_present=(after_cycles-before_cycles)/result['presents'],
                       typed_player_checks=checks, capture_first_index=first['count'],
                       capture_frequency=first['frequency'], begin_qpc=begin, end_qpc=end)
+        if a.capture_frame:
+            result['capture_image'] = capture_frame(out, proc)
         if a.profile_seconds:
             map_path=a.exe.with_suffix('.map')
             if map_path.exists():

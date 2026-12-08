@@ -220,7 +220,16 @@ try:
     C.memmove(pad.data+80,struct.pack('<iiIII',tab,106,serial,click_serial,1),20);time.sleep(.25)
     for unused in range(80):q.u.SendMessageW(hwnd,0x102,8,1)
     for char in str(request['target']):q.u.SendMessageW(hwnd,0x102,ord(char),1)
-    time.sleep(.3);message_key(13);time.sleep(request.get('delay',5))
+    time.sleep(.3)
+    if request.get('difficulty',-1)>=0:
+     difficulty=int(request['difficulty']);assert 0<=difficulty<=3
+     # Existing developer dropdown: Keep earned, Hard, Normal, Easy, Safety.
+     # Its five-row popup opens above the box at y=501 on the 1080px canvas.
+     for x,y in ((950,826),(950,501+10+55*(difficulty+1)+27)):
+      serial+=1;click_serial+=1
+      C.memmove(pad.data+80,struct.pack('<iiIII',x,y,serial,click_serial,1),20);time.sleep(.25)
+     if request.get('capture_override'):capture('dev-difficulty-override')
+    message_key(13);time.sleep(request.get('delay',5))
     if request.get('ready'):wait_ready(request['target'])
    elif op!='state':raise ValueError(op)
    emit({'state':snap()})

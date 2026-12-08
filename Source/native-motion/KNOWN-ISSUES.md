@@ -1,5 +1,9 @@
 # Beta Branch: known issues
 
+## Reported native-motion performance loss remains open
+
+The user reported roughly 200 FPS less in the first tested level. Short private background starting-platform idle/hop comparisons at 720p and the captured current graphics settings do not reproduce that loss. They do not establish foreground performance or cover heavy block, climbing, NPC and boss workloads. Keep the report open for the requested optimisation pass after native coverage; no performance fix is claimed. Evidence and executable/settings identities are recorded in COVERAGE.md and Build/native-motion/performance.
+
 ## Returned title loses its characters (main 1.2.2 too)
 
 User reproduction: start New Game, return to title from gameplay, wait for the wine-glass/title animation, then press controller Start (PS5 Options / three-line button), possibly several times. The title characters disappear, leaving the piano background and Press Any Button screen; the menu remains accessible. Reported again after Fast Skip was removed, so removing that feature did not resolve this issue. Skip-logo startup alone does not reproduce it. Screenshot: C:/Users/scott/AppData/Local/Temp/codex-clipboard-b3e12c0c-62c2-4fe1-8c49-0993f18d9974.jpg.

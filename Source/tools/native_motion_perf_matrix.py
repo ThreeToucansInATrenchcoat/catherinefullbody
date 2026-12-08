@@ -52,6 +52,9 @@ def main():
                                    '--exe',str(variants[variant]),'--runtime-dir',str(a.runtime_dir),
                                    '--assets-pak',str(a.assets_pak),'--settings-from',str(a.settings_from),
                                    '--level',str(level),'--motion',motion,'--seconds',str(a.seconds),
+                                   # 1-1 starts on the left edge of its two-tile
+                                   # platform. Start toward the available tile.
+                                   '--first-direction','right' if level==10101 else 'left',
                                    '--tag',f'{tag}-{level}-{motion}-{graphics_case}-{index}-{variant}']
                         if graphics_case == 'low':command.append('--low-resolution')
                         for flag in flags:command += ['--env',flag+'=1']
