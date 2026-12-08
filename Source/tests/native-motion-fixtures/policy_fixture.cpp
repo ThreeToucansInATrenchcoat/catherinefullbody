@@ -258,9 +258,15 @@ for(unsigned rate:{60u,120u,240u}){
  ++tick;dt_bits=0;assert(catherine_native_fall_step(actor_address,bits(10.f))==0);
  dt_bits=bits(1.f/rate);uint64_t replacement=model+64;memcpy(actor.data()+0x20,&replacement,8);++tick;
  {const auto b=catherine_native_fall_step(actor_address,bits(30.f));float v;memcpy(&v,&b,4);assert(fabs(v-30.f*30.f/rate)<.00002);}
- tick+=3;{const auto b=catherine_native_fall_step(actor_address,bits(10.f));float v;memcpy(&v,&b,4);assert(fabs(v-10.f*30.f/rate)<.00002);}
+ // Missing producer frames represent a suspended stage, not a new fall.
+ tick+=3;{const auto b=catherine_native_fall_step(actor_address,bits(10.f));float v;memcpy(&v,&b,4);assert(fabs(v-30.f*30.f/rate)<.00002);}
  memcpy(actor.data()+0x20,&model,8);
 }
-native_fall_impulses.clear();
+native_fall_impulses.clear();put(0x190,0);dt_bits=bits(1.f/240);tick=2000;
+catherine_native_fall_step(actor_address,bits(30.f));assert(native_fall_impulses.count(actor_address));
+catherine_direct_character_forget(actor_address);assert(!native_fall_impulses.count(actor_address));
+++tick;catherine_native_fall_step(actor_address,bits(30.f));assert(native_fall_impulses.count(actor_address));
+put(0x18c,0);put(0x178,12);catherine_native_fall_lifetime(actor_address);assert(!native_fall_impulses.count(actor_address));
+
 printf("PASS %u native movement evaluations across states, input flags and frame rates; normal speed, authored counters, pause and invalid lifetime/delta guards. Camera, field yaw and recursive fade response timing passed.\n",checks);
 }

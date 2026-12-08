@@ -8154,6 +8154,9 @@ L_7000141270:;
 }
 
 void catherine_direct_character_substep(Cpu*c){
+ // The authored stage switches suspended characters to a different service;
+ // its ordinary movement body must not run between those authored calls.
+ if(LD8(c->x[0]+0x31ull)&16u)return;
  uint64_t actors[1024];unsigned n=catherine_direct_character_list(actors,1024);Cpu saved=*c;
  for(unsigned i=0;i<n;++i){*c=saved;uint64_t previous=catherine_npc_clock_enter(actors[i]);c->x[0]=actors[i];f_70001410e0(c);catherine_npc_clock_leave(previous);}
  *c=saved;

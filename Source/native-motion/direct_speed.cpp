@@ -50,7 +50,8 @@ int catherine_native_walk_actor(uint64_t actor){
 
 }
 void catherine_qa_native_player_motion(uint64_t,unsigned);
-uint64_t catherine_native_walk_enter(uint64_t actor){catherine_qa_native_player_motion(actor,0);if(catherine_native_walk_actor(actor))++native_walk_updates;return 0;}
+void catherine_native_fall_lifetime(uint64_t);
+uint64_t catherine_native_walk_enter(uint64_t actor){catherine_native_fall_lifetime(actor);catherine_qa_native_player_motion(actor,0);if(catherine_native_walk_actor(actor))++native_walk_updates;return 0;}
 void catherine_native_walk_leave(uint64_t actor,uint64_t){catherine_qa_native_player_motion(actor,1);}
 uint32_t catherine_native_motion_step(uint64_t actor,uint32_t bits){
  if(!catherine_native_walk_actor(actor))return bits;
@@ -122,10 +123,17 @@ __attribute__((used)) QaPlayerMotion qa_native_player_motion_records[4096]{};
 __attribute__((used)) std::atomic<uint64_t> qa_native_player_motion_sequence{0},qa_native_player_motion_count{0};
 void catherine_qa_native_player_motion(uint64_t actor,unsigned event){
  static const bool enabled=[] {const char*p=getenv("CATHERINE_QA_NATIVE_PLAYER_MOTION");return p&&!strcmp(p,"1");}();
- if(!enabled)return;
+ static const bool characters=[] {const char*p=getenv("CATHERINE_QA_NATIVE_CHARACTER_MOTION");return p&&!strcmp(p,"1");}();
+ if(!enabled&&!characters)return;
  uint64_t registry=0,registered[2]{},vt=0;
- if(!read(0x7000ccadf0ULL,registry)||!registry||!read(registry,registered)||
-    (actor!=registered[0]&&actor!=registered[1])||!read(actor,vt)||vt!=0x7000abff90ULL)return;
+ if(!read(0x7000ccadf0ULL,registry)||!registry||!read(registry,registered)||!read(actor,vt))return;
+ const bool player=(actor==registered[0]||actor==registered[1])&&vt==0x7000abff90ULL;
+ if(!player){uint64_t getter=0;uint32_t steps=0;
+  // This observer also runs on the 30 FPS reference, where native admission
+  // is intentionally off. Qualify the common actor layout, not its native flag.
+  if(!characters||vt<0x7000000000ULL||vt>=0x7001000000ULL||!read(vt+0x60,getter)||getter!=0x70001bf390ULL||
+     !read(actor+0x240,steps)||steps!=1)return;
+ }else if(!enabled)return;
  QaPlayerMotion row{};row.actor=actor;row.event=event;row.frame=catherine_announcement_frame_clock()>>32;row.tick=catherine_timing_tick();
  if(!read(actor+0x20,row.model)||!row.model||!read(actor+0x18c,row.state)||!read(actor+0x190,row.flags)||
     !read(actor+0x178,row.action)||!read(actor+0x17c,row.age)||!read(actor+0x240,row.steps)||
@@ -355,6 +363,13 @@ unsigned catherine_native_block_step(uint64_t p,unsigned bits){
 }
 struct NativeFallImpulse {uint64_t model=0,epoch=~0ULL;CatherineNativeFallImpulse impulse{};uint32_t result=0;};
 static std::map<uint64_t,NativeFallImpulse> native_fall_impulses;
+void catherine_native_fall_lifetime(uint64_t owner){
+ auto found=native_fall_impulses.find(owner);if(found==native_fall_impulses.end())return;
+ uint32_t state=0,action=0;
+ if(!read(owner+0x18c,state)||!read(owner+0x178,action)||action!=11u||
+    ((state&0x7fffffffU)!=0x801u&&(state&0x7fffffffU)!=0x1400001u))native_fall_impulses.erase(found);
+}
+
 uint32_t catherine_native_fall_step(uint64_t owner,uint32_t bits){
  catherine_qa_native_player_motion(owner,2);
  uint64_t vt=0,model=0;uint32_t state=0,flags=0,action=0;
@@ -363,7 +378,7 @@ uint32_t catherine_native_fall_step(uint64_t owner,uint32_t bits){
     (state&0x7fffffffU)!=0x801u||(flags&~1u)!=0||action!=11u)return catherine_native_motion_step(owner,bits);
  const uint64_t epoch=catherine_announcement_frame_clock()>>32;
  auto& saved=native_fall_impulses[owner];
- if(saved.model!=model||epoch-saved.epoch>1)saved={model,~0ULL,{}};
+ if(saved.model!=model)saved={model,~0ULL,{}};
  if(saved.epoch==epoch)return saved.result;
  float source;memcpy(&source,&bits,4);
  const float result=catherine_native_fall_impulse(&saved.impulse,source,block_dt());
@@ -466,7 +481,7 @@ struct DirectCharacter {uint64_t vt=0,model=0,epoch=~0ULL;};
 std::map<uint64_t,DirectCharacter> direct_characters;
 void publish_character_roster(){uint64_t registry=0,p1=0,p2=0;read(0x7000ccadf0ULL,registry);if(registry){read(registry,p1);read(registry+8,p2);}unsigned n=0;for(const auto&entry:direct_characters)if(entry.first!=p1&&entry.first!=p2&&n<256)direct_character_roster[n++]=entry.first;direct_character_roster_count.store(n,std::memory_order_release);}
 uint64_t character_stage=0;uint32_t character_stage_id=0,character_floor=0;
-bool character_context(){if(!block_context())return false;if(character_stage!=block_stage||character_stage_id!=block_stage_id||character_floor!=block_floor){direct_characters.clear();publish_character_roster();character_stage=block_stage;character_stage_id=block_stage_id;character_floor=block_floor;}return true;}
+bool character_context(){if(!block_context())return false;if(character_stage!=block_stage||character_stage_id!=block_stage_id||character_floor!=block_floor){direct_characters.clear();native_fall_impulses.clear();publish_character_roster();character_stage=block_stage;character_stage_id=block_stage_id;character_floor=block_floor;}return true;}
 bool direct_character_valid(uint64_t p,const DirectCharacter&c){uint64_t vt=0,model=0;return block_identity(p,vt,model)&&vt==c.vt&&model==c.model;}
 }
 extern "C" {
@@ -477,7 +492,7 @@ int catherine_direct_character_active(void){
  if(!enabled||!native_walk_active.load(std::memory_order_acquire)||!catherine_high_refresh_active())return 0;
  uint8_t legacy=1;float dt=block_dt();return read(0x7000d06360ULL,legacy)&&!(legacy&1)&&std::isfinite(dt)&&dt>=0&&dt<=.1f;
 }
-void catherine_direct_character_forget(uint64_t p){turns.erase(p);if(direct_characters.erase(p))publish_character_roster();}
+void catherine_direct_character_forget(uint64_t p){turns.erase(p);native_fall_impulses.erase(p);if(direct_characters.erase(p))publish_character_roster();}
 void catherine_direct_character_note(uint64_t p){
  if(!native_walk_active.load(std::memory_order_acquire)||!catherine_high_refresh_active()||!character_context())return;
  uint64_t vt=0,model=0,getter=0;if(!block_identity(p,vt,model)||!read(vt+0x60,getter)||getter!=0x70001bf390ULL)return;
