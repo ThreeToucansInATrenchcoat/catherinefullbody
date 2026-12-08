@@ -21,6 +21,7 @@ subprocess.run([str(OUT/'policy.exe')],check=True)
 subprocess.run([str(OUT/'policy.exe'),'field-default'],check=True)
 subprocess.run([str(OUT/'policy.exe'),'field-disabled'],check=True)
 subprocess.run([str(OUT/'policy.exe'),'effects-disabled'],check=True)
+subprocess.run([str(OUT/'policy.exe'),'model-observer'],check=True)
 clock=ROOT/'Source/imports/timing-audit/boss-cadence-evidence/practical-rocket-camera-interpolation-release/timing-ticks.c'
 code=clock.read_text()+r'''
 #include <assert.h>

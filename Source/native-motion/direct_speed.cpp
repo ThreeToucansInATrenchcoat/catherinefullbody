@@ -10,6 +10,7 @@
 #include "C:/catherine/recomp/Source/imports/timing-audit/window-area-title-2026-11-18/window_area_title.h"
 extern "C" unsigned catherine_timing_tick(void);
 extern "C" uint64_t catherine_announcement_frame_clock(void);
+extern "C" uint64_t catherine_camera_render_clock(void);
 extern "C" int catherine_high_refresh_active(void);
 extern "C" int catherine_direct_character_actor(uint64_t);
 extern "C" int catherine_direct_character_active(void);
@@ -73,6 +74,36 @@ void catherine_native_field_note(uint64_t owner,uint64_t model){
  if(catherine_native_field_enabled())++native_field_updates;
  catherine_native_field_observe(owner,model);
  catherine_qa_native_field_phase(owner,model);
+}
+}
+
+// Optional common model publications cover scripted actors outside the puzzle
+// and field registries. This records producer data only; it never changes poses.
+extern "C" {
+struct QaNativeModel {uint64_t sequence,model,vt,caller,frame;uint32_t ids[4];float position[3],rotation[4];uint32_t clip;float elapsed,delta;uint64_t render_clock;};
+static_assert(sizeof(QaNativeModel)==104);
+__attribute__((used)) QaNativeModel qa_native_model_records[8192]{};
+__attribute__((used)) std::atomic<uint64_t> qa_native_model_sequence{0},qa_native_model_count{0};
+void catherine_qa_native_model_observe(uint64_t model,uint64_t caller){
+ static const bool enabled=[] {const char*p=getenv("CATHERINE_QA_NATIVE_MODELS");return p&&!strcmp(p,"1");}();
+ if(!enabled)return;
+ QaNativeModel row{};row.model=model;row.caller=caller;row.frame=catherine_announcement_frame_clock()>>32;
+ if(!read(model,row.vt)||row.vt<0x7000000000ULL||row.vt>=0x7001000000ULL||
+    !read(model+0x5a0,row.ids)||!read(model+0x5d0,row.position)||!read(model+0x5f0,row.rotation))return;
+ for(float value:row.position)if(!std::isfinite(value))return;
+ for(float value:row.rotation)if(!std::isfinite(value))return;
+ uint64_t parent=0,ctrl=0,entries=0;uint16_t slot=0,index=0;uint32_t clip=~0u;
+ row.clip=~0u;
+ if(read(model+0x468,parent)&&parent&&read(parent+0x70,ctrl)&&ctrl&&read(ctrl+0x66,slot)&&slot<4&&
+    read(ctrl+0x24+slot*16,index)&&index<4096&&read(ctrl+8,entries)&&entries&&
+    read(ctrl+0x20,clip)&&read(entries+index*32+4,row.elapsed)&&
+    std::isfinite(row.elapsed)&&row.elapsed>=0&&row.elapsed<3600)row.clip=clip;
+ uint32_t bits=0;read(0x70031cc1e8ULL,bits);memcpy(&row.delta,&bits,4);
+ row.render_clock=catherine_camera_render_clock();
+ const auto count=qa_native_model_count.load(std::memory_order_relaxed);row.sequence=count+1;
+ qa_native_model_sequence.fetch_add(1,std::memory_order_acq_rel);
+ qa_native_model_records[count%8192]=row;qa_native_model_count.store(count+1,std::memory_order_relaxed);
+ qa_native_model_sequence.fetch_add(1,std::memory_order_release);
 }
 }
 

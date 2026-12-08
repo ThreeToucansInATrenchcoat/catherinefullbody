@@ -1558,7 +1558,9 @@ L_7000087a48:;
     c->x[0] = x0; c->x[8] = x8; c->x[19] = x19; c->x[29] = x29; c->x[30] = x30; c->sp = sp_; rt_udf(c, 0x7000087a5cull);
 }
 
+void catherine_qa_native_model_observe(uint64_t,uint64_t);
 void f_7000087a60(Cpu *c) {
+    catherine_qa_native_model_observe(c->x[0],c->x[30]);
     FN_ENTER(0x7000087a60ull);
     Flags F = {0};
     uint64_t x0 = c->x[0], x8 = c->x[8], x9 = c->x[9], x19 = c->x[19], x25 = c->x[25], sp_ = c->sp;
@@ -2574,7 +2576,9 @@ void f_70000887b0(Cpu *c) {
     rt_udf(c, 0x70000887bcull);
 }
 
+void catherine_qa_native_model_observe(uint64_t,uint64_t);
 void f_70000887c0(Cpu *c) {
+    const uint64_t qa_model_caller=c->x[30];
     catherine_c02_movement_begin(c->x[0],c->x[1],c->x[30],c->x[2]);
     FN_ENTER(0x70000887c0ull);
     uint64_t x0 = c->x[0], x8 = c->x[8], x9 = c->x[9], x19 = c->x[19], x29 = c->x[29], sp_ = c->sp;
@@ -2588,6 +2592,7 @@ void f_70000887c0(Cpu *c) {
     { uint64_t ea = x0 + 0x5d0ull; ST64(ea, x8); }
     { uint64_t ea = x0 + 0x5d8ull; ST32(ea, (uint32_t)x9); }
     catherine_c02_movement_published(x0);
+    catherine_qa_native_model_observe(x0,qa_model_caller);
     if (((c->x[2] >> 0) & 1) == 0) { goto L_70000889b8; }
     x8 = (uint64_t)(0x7000cc9000ull);
     { uint64_t ea = x8 + 0x80ull; uint64_t v = LD64(ea); x8 = (uint64_t)(v); }

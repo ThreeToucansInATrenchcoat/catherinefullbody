@@ -9,6 +9,7 @@
 #include <algorithm>
 extern "C" {extern std::atomic<unsigned> native_walk_active;unsigned catherine_timing_tick();int catherine_high_refresh_active();int catherine_native_walk_actor(uint64_t);uint64_t catherine_native_walk_enter(uint64_t);void catherine_native_walk_leave(uint64_t,uint64_t);int catherine_native_walk_hold_age(uint64_t);}
 std::array<uint8_t,0x1000> actor{};uint64_t actor_address=uint64_t(actor.data()),registered=actor_address,cell=uint64_t(&registered);uint32_t dt_bits=0;uint8_t legacy=0;unsigned tick=0;
+extern "C" uint64_t catherine_camera_render_clock(){return uint64_t(tick)<<32;}
 extern "C" unsigned catherine_timing_tick(){return tick;}extern "C" uint64_t catherine_announcement_frame_clock(){return uint64_t(tick)<<32;}extern "C" int catherine_high_refresh_active(){return 1;}
 std::array<uint8_t,1024> paired_block{}, clip_parent{}, clip_ctrl{}, clip_entries{}, clip_lengths{};
 std::array<uint8_t,0x80040> topology{};bool topology_enabled=false;
@@ -24,7 +25,21 @@ void put(unsigned at,uint32_t v){std::memcpy(actor.data()+at,&v,4);}uint32_t get
 #include "native_field_response.h"
 #include "native_feedback_response.h"
 #include "native_script_camera.h"
-int main(int argc,char**argv){const bool effects_expected=argc==1||strcmp(argv[1],"effects-disabled");_putenv_s("CATHERINE_NATIVE_ENVIRONMENT",effects_expected?"":"0");_putenv_s("CATHERINE_NATIVE_VISUALS",effects_expected?"":"0");const bool field_expected=argc==1||strcmp(argv[1],"field-disabled");_putenv_s("CATHERINE_NATIVE_FIELD",argc==1?"1":field_expected?"":"0");_putenv_s("CATHERINE_NATIVE_BLOCKS","1");_putenv_s("CATHERINE_DIRECT_CHARACTERS","1");uint64_t vt=0x7000abff90ULL;memcpy(actor.data(),&vt,8);put(0x178,13);put(0x240,1);put(0x180,bits(1));native_walk_active=1;unsigned checks=0;
+int main(int argc,char**argv){
+if(argc>1&&!strcmp(argv[1],"model-observer")){
+ _putenv_s("CATHERINE_QA_NATIVE_MODELS","1");uint64_t vt=0x70009f0000;memcpy(actor.data(),&vt,8);put(0x5a0,2);put(0x5d0,bits(150.f));put(0x5f0,bits(1.f));tick=17;dt_bits=bits(1.f/240);
+ const auto before=actor;catherine_qa_native_model_observe(actor_address,0x700009fa20);assert(actor==before);
+ assert(qa_native_model_count==1&&qa_native_model_sequence==2);const auto& row=qa_native_model_records[0];
+ assert(row.sequence==1&&row.model==actor_address&&row.caller==0x700009fa20&&row.frame==17&&row.position[0]==150&&row.rotation[0]==1&&row.clip==~0u&&row.ids[0]==2);
+ uint64_t parent=0x22300000,ctrl=0x22310000,unreadable_entries=0xdeadbeef;
+ memcpy(actor.data()+0x468,&parent,8);memcpy(clip_parent.data()+0x70,&ctrl,8);memcpy(clip_ctrl.data()+8,&unreadable_entries,8);uint32_t id=12;memcpy(clip_ctrl.data()+0x20,&id,4);
+ catherine_qa_native_model_observe(actor_address,0);assert(qa_native_model_count==2&&qa_native_model_records[1].clip==~0u);
+ // Name-loaded scripted models need not have a numeric resource family.
+ put(0x5a0,~0u);catherine_qa_native_model_observe(actor_address,0);assert(qa_native_model_count==3&&qa_native_model_records[2].ids[0]==~0u);
+ memset(actor.data(),0,8);catherine_qa_native_model_observe(actor_address,0);assert(qa_native_model_count==3);
+ puts("PASS: opt-in common-model observer captures coherent producer identity/pose and rejects invalid lifetimes without mutating the model.");return 0;
+}
+const bool effects_expected=argc==1||strcmp(argv[1],"effects-disabled");_putenv_s("CATHERINE_NATIVE_ENVIRONMENT",effects_expected?"":"0");_putenv_s("CATHERINE_NATIVE_VISUALS",effects_expected?"":"0");const bool field_expected=argc==1||strcmp(argv[1],"field-disabled");_putenv_s("CATHERINE_NATIVE_FIELD",argc==1?"1":field_expected?"":"0");_putenv_s("CATHERINE_NATIVE_BLOCKS","1");_putenv_s("CATHERINE_DIRECT_CHARACTERS","1");uint64_t vt=0x7000abff90ULL;memcpy(actor.data(),&vt,8);put(0x178,13);put(0x240,1);put(0x180,bits(1));native_walk_active=1;unsigned checks=0;
 dt_bits=bits(1.f/240);assert(catherine_native_effects_active());assert(catherine_native_script_camera_active());assert(bool(catherine_native_environment_active())==effects_expected);assert(bool(catherine_native_visual_active())==effects_expected);assert(!catherine_native_field_enabled());native_field_active=1;assert(bool(catherine_native_field_enabled())==field_expected);
 legacy=1;assert(!catherine_native_field_enabled());legacy=0;dt_bits=bits(-1);assert(!catherine_native_field_enabled());native_field_active=0;
 if(argc>1){if(!effects_expected){puts("PASS: explicit native environment/scalar overrides retain the legacy paths.");return 0;}puts(field_expected?"PASS: native field enabled with no environment override.":"PASS: explicit native field override disables the candidate.");return 0;}
