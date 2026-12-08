@@ -32,4 +32,45 @@ except AssertionError:
     pass
 else:
     raise AssertionError('Lost coherent records must not be accepted')
-print('PASS: scene coverage cannot be hidden by passing clips elsewhere.')
+
+
+def named_capture(fps, serial, model, path='event/actor.GMD'):
+    report = capture(1, fps)
+    report['resource_missed'] = 0
+    report['resources'] = [dict(kind=3, serial=serial, model=model, path=path)]
+    for row in report['samples']:
+        row.update(model=model, ids=[0xffffffff]*3+[0], resource_serial=serial)
+    return report
+
+
+named = [named_capture(30, 11, '0x10000'), named_capture(240, 99, '0x50000')]
+assert compare_cases(named)['passed']  # Heap addresses/serials differ between processes.
+assert not compare_cases([named[0], named_capture(240, 99, '0x50000', 'event/other.GMD')])['passed']
+assert compare_cases(good+named, {1})['passed'] is False  # Ambiguous duplicate captures.
+for broken in ('pending', 'wrong_model', 'missing', 'conflict', 'lost'):
+    native = named_capture(240, 99, '0x50000')
+    if broken == 'pending':
+        native['resources'][0]['kind'] = 1
+    elif broken == 'wrong_model':
+        native['resources'][0]['model'] = '0x60000'
+    elif broken == 'missing':
+        native['resources'] = []
+    elif broken == 'conflict':
+        native['resources'].append(dict(kind=3, serial=99, model='0x50000', path='event/other.GMD'))
+    else:
+        native['resource_missed'] = 1
+    try:
+        compare_cases([named[0], native])
+    except AssertionError:
+        pass
+    else:
+        raise AssertionError(f'Invalid filename lifetime was accepted: {broken}')
+
+mixed_reference = capture(1, 30)
+mixed_reference['samples'] += named[0]['samples']
+mixed_reference['resources'] = named[0]['resources']
+mixed_native = capture(1, 240)
+mixed_native['samples'] += named[1]['samples']
+mixed_native['resources'] = named[1]['resources']
+assert len(compare_cases([mixed_reference, mixed_native])['results']) == 2
+print('PASS: per-scene coverage and filename identities reject missing, pending, lost or reused bindings.')

@@ -22,13 +22,17 @@ def run(a):
         wanted = set(map(int, a.levels.split(',')))
         targets = [r for r in targets if r['id'] in wanted]
         assert {r['id'] for r in targets} == wanted, 'Unknown authored destination'
+    unavailable = [dict(level=r['id'], label=r['label'], caps=r['caps']) for r in targets if not r['caps'] & 1]
+    targets = [r for r in targets if r['caps'] & 1]
     digest = hashlib.sha256(a.exe.read_bytes()).hexdigest()
-    result = dict(exe_sha256=digest, seconds=a.seconds, results=[],
+    result = dict(exe_sha256=digest, seconds=a.seconds, results=[], unavailable=unavailable,
                   coverage='Observed scene scopes and advancing clips only; cameras, root motion and later phases remain separate.')
     if a.resume and a.output.exists():
         result = json.loads(a.output.read_text())
         assert result['exe_sha256'] == digest, 'Resume requires the same executable'
         assert result['seconds'] == a.seconds, 'Resume requires the same observation duration'
+    result['unavailable'] = unavailable
+    supported = {r['id'] for r in targets}
     a.output.parent.mkdir(parents=True, exist_ok=True)
     for target in targets:
         if any(r['level'] == target['id'] for r in result['results']):
@@ -54,8 +58,9 @@ def run(a):
             except Exception as error:
                 row['error'] = repr(error)
         result['results'].append(row)
-        result['progress'] = dict(completed=len(result['results']), planned=len(targets),
-                                  passed=sum(r['passed'] for r in result['results']), updated=time.time())
+        completed = [r for r in result['results'] if r['level'] in supported]
+        result['progress'] = dict(completed=len(completed), planned=len(targets),
+                                  passed=sum(r['passed'] for r in completed), updated=time.time())
         a.output.write_text(json.dumps(result, indent=2))
         print(json.dumps({k: row[k] for k in ('level', 'label', 'passed')} | {'error': row.get('error')}), flush=True)
     return result

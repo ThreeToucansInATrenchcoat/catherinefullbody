@@ -7,11 +7,23 @@ def load(path):
 
 def rates(report):
  assert report['coherent_missed']==0,'Common-model observations were lost'
+ assert report.get('resource_missed',0)==0,'Model resource identity observations were lost'
+ resources={}
+ for resource in report.get('resources',[]):
+  if resource['kind']!=3 or not resource['serial'] or not resource['path']:continue
+  identity=(resource['model'],resource['path'])
+  assert resource['serial']not in resources or resources[resource['serial']]==identity,'Conflicting model resource identities'
+  resources[resource['serial']]=identity
  owners=collections.defaultdict(dict)
- for row in report['samples']:owners[row['model'],tuple(row['ids'])][row['frame']]=row
+ for row in report['samples']:
+  ids=tuple(row['ids']);serial=row.get('resource_serial',0)
+  if ids[0]==0xffffffff:
+   if not serial:continue  # Older captures retain anonymous models as discovery.
+   assert serial in resources and resources[serial][0]==row['model'],'Filename model lacks a completed binding for its lifetime'
+   ids=('path',resources[serial][1])
+  owners[row['model'],ids,serial][row['frame']]=row
  values=collections.defaultdict(list)
- for (model,ids),frames in owners.items():
-  if ids[0]==0xffffffff:continue  # These need resource-path identity before a cross-run match.
+ for (model,ids,serial),frames in owners.items():
   segments=[];segment=[];time=0
   for row in sorted(frames.values(),key=lambda r:r['frame']):
    if not row['clip']:continue
@@ -36,7 +48,7 @@ def compare_cases(cases,expected_levels=None):
   if len(references)!=1 or len(natives)!=1:
    coverage.append(dict(level=level,compared=0,passed=False,reason='One reference and one native capture are required'));continue
   r,n=rates(references[0]),rates(natives[0]);shared=r.keys()&n.keys()
-  for key in sorted(shared):
+  for key in sorted(shared,key=repr):
    error=abs(n[key]['rate']/r[key]['rate']-1)
    fresh=n[key]['frames']>2*r[key]['frames']
    results.append(dict(level=level,model_ids=key[0],clip=key[1],reference=r[key],native=n[key],relative_error=error,passed=error<.05 and fresh))

@@ -6,6 +6,8 @@
 #include <cmath>
 #include <array>
 #include <algorithm>
+#include <map>
+#include <mutex>
 #include "native_story_scope.h"
 #include "C:/catherine/recomp/Source/platform/host_memory.h"
 #include "C:/catherine/recomp/Source/imports/timing-audit/window-area-title-2026-11-18/window_area_title.h"
@@ -86,16 +88,72 @@ void catherine_native_field_note(uint64_t owner,uint64_t model){
 }
 }
 
+// Filename-loaded models do not have numeric IDs. QA keeps their actual load
+// path together with a model lifetime and the SDK object that was bound to it.
+// All of this is opt-in; no guest data or production resource policy is changed.
+namespace {
+bool qa_models_enabled(){static const bool enabled=[] {const char*p=getenv("CATHERINE_QA_NATIVE_MODELS");return p&&!strcmp(p,"1");}();return enabled;}
+struct QaModelResource {uint64_t serial=0,sdk=0,request=0;bool pending=false;char path[256]{};};
+std::mutex qa_model_resource_mutex;
+std::map<uint64_t,QaModelResource> qa_model_resources;
+uint64_t qa_model_resource_serial=0;
+}
+extern "C" {
+struct QaModelResourceRecord {uint64_t sequence,serial,model,frame,kind;char path[256];};
+static_assert(sizeof(QaModelResourceRecord)==296);
+__attribute__((used)) QaModelResourceRecord qa_native_model_resources[2048]{};
+__attribute__((used)) unsigned qa_native_model_record_stride=112;
+std::atomic<uint64_t> qa_native_model_resource_sequence{0},qa_native_model_resource_count{0};
+// kind: 0=birth, 1=filename request, 2=retire, 3=SDK assignment complete.
+void catherine_qa_native_model_resource(uint64_t model,uint64_t value,unsigned kind){
+ if(!qa_models_enabled()||!model||kind>3)return;
+ char path[256]{};bool valid=false;
+ if(kind==1&&value){
+  for(unsigned i=0;i<sizeof path;++i){unsigned char ch=0;if(!read(value+i,ch))break;
+   if(!ch){valid=i!=0;break;}if(ch<32||ch>126)break;path[i]=char(ch);
+  }
+ }
+ std::lock_guard<std::mutex> guard(qa_model_resource_mutex);
+ if(qa_model_resource_serial==UINT64_MAX){qa_model_resources.clear();return;}
+ if(qa_model_resources.size()>65536)qa_model_resources.clear();
+ QaModelResourceRecord row{};row.model=model;row.frame=catherine_announcement_frame_clock()>>32;row.kind=kind;
+ if(kind==0||kind==2){qa_model_resources.erase(model);row.serial=++qa_model_resource_serial;}
+ else if(kind==1){
+  QaModelResource next{};next.serial=++qa_model_resource_serial;next.pending=valid;
+  if(valid)memcpy(next.path,path,sizeof path);qa_model_resources[model]=next;
+  row.serial=next.serial;memcpy(row.path,next.path,sizeof row.path);
+ }else{
+  auto it=qa_model_resources.find(model);uint64_t actual=0,request=0;
+  if(it!=qa_model_resources.end()){
+   auto& state=it->second;
+   if(value&&read(model+0x468,actual)&&actual==value&&read(model+0x10,request)&&request&&state.path[0]&&(state.pending||(state.sdk==value&&state.request==request))){
+    state.sdk=value;state.request=request;state.pending=false;row.serial=state.serial;memcpy(row.path,state.path,sizeof row.path);
+   }else qa_model_resources.erase(it);
+  }
+ }
+ auto count=qa_native_model_resource_count.load(std::memory_order_relaxed);row.sequence=count+1;
+ qa_native_model_resource_sequence.fetch_add(1,std::memory_order_acq_rel);
+ qa_native_model_resources[count%2048]=row;qa_native_model_resource_count.store(count+1,std::memory_order_relaxed);
+ qa_native_model_resource_sequence.fetch_add(1,std::memory_order_release);
+}
+}
+namespace {
+uint64_t qa_model_resource_identity(uint64_t model){
+ std::lock_guard<std::mutex> guard(qa_model_resource_mutex);auto it=qa_model_resources.find(model);uint64_t sdk=0,request=0;
+ if(it==qa_model_resources.end()||it->second.pending||!it->second.sdk||!read(model+0x468,sdk)||sdk!=it->second.sdk||!read(model+0x10,request)||request!=it->second.request)return 0;
+ return it->second.serial;
+}
+}
+
 // Optional common model publications cover scripted actors outside the puzzle
 // and field registries. This records producer data only; it never changes poses.
 extern "C" {
-struct QaNativeModel {uint64_t sequence,model,vt,caller,frame;uint32_t ids[4];float position[3],rotation[4];uint32_t clip;float elapsed,delta;uint64_t render_clock;};
-static_assert(sizeof(QaNativeModel)==104);
+struct QaNativeModel {uint64_t sequence,model,vt,caller,frame;uint32_t ids[4];float position[3],rotation[4];uint32_t clip;float elapsed,delta;uint64_t render_clock,resource_serial;};
+static_assert(sizeof(QaNativeModel)==112);
 __attribute__((used)) QaNativeModel qa_native_model_records[8192]{};
 __attribute__((used)) std::atomic<uint64_t> qa_native_model_sequence{0},qa_native_model_count{0};
 void catherine_qa_native_model_observe(uint64_t model,uint64_t caller){
- static const bool enabled=[] {const char*p=getenv("CATHERINE_QA_NATIVE_MODELS");return p&&!strcmp(p,"1");}();
- if(!enabled)return;
+ if(!qa_models_enabled()||qa_native_model_record_stride!=sizeof(QaNativeModel))return;
  QaNativeModel row{};row.model=model;row.caller=caller;row.frame=catherine_announcement_frame_clock()>>32;
  if(!read(model,row.vt)||row.vt<0x7000000000ULL||row.vt>=0x7001000000ULL||
     !read(model+0x5a0,row.ids)||!read(model+0x5d0,row.position)||!read(model+0x5f0,row.rotation))return;
@@ -108,7 +166,7 @@ void catherine_qa_native_model_observe(uint64_t model,uint64_t caller){
     read(ctrl+0x20,clip)&&read(entries+index*32+4,row.elapsed)&&
     std::isfinite(row.elapsed)&&row.elapsed>=0&&row.elapsed<3600)row.clip=clip;
  uint32_t bits=0;read(0x70031cc1e8ULL,bits);memcpy(&row.delta,&bits,4);
- row.render_clock=catherine_camera_render_clock();
+ row.render_clock=catherine_camera_render_clock();row.resource_serial=qa_model_resource_identity(model);
  const auto count=qa_native_model_count.load(std::memory_order_relaxed);row.sequence=count+1;
  qa_native_model_sequence.fetch_add(1,std::memory_order_acq_rel);
  qa_native_model_records[count%8192]=row;qa_native_model_count.store(count+1,std::memory_order_relaxed);
@@ -278,6 +336,8 @@ extern "C" uint32_t catherine_native_camera_step(uint32_t bits){if(!catherine_na
 #include "native_fall_impulse.h"
 #include <array>
 #include <algorithm>
+#include <map>
+#include <mutex>
 namespace {
 struct BlockMotion {
  uint64_t vt=0,model=0,owner=0,epoch=~0ULL,fall_epoch=~0ULL;

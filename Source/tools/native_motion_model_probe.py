@@ -5,10 +5,38 @@ import argparse,collections,gzip,json,struct,time
 import test_localized_ui as ui
 from native_motion_probe import NativeProbe
 ROOT=Path(__file__).resolve().parents[2]
-ROW=struct.Struct('<5Q4I7fI2fQ');CAPACITY=8192
-assert ROW.size==104
+ROW_V1=struct.Struct('<5Q4I7fI2fQ');ROW_V2=struct.Struct('<5Q4I7fI2f2Q');CAPACITY=8192
+RESOURCE_ROW=struct.Struct('<5Q256s');RESOURCE_CAPACITY=2048
+assert ROW_V1.size==104 and ROW_V2.size==112 and RESOURCE_ROW.size==296
+
+def model_row(p):
+ if not hasattr(p,'_native_model_row'):
+  try:stride=p.value('qa_native_model_record_stride','<I')
+  except StopIteration:stride=ROW_V1.size
+  assert stride in (ROW_V1.size,ROW_V2.size),('Unknown model trace ABI',stride)
+  p._native_model_row=ROW_V1 if stride==ROW_V1.size else ROW_V2
+ return p._native_model_row
+
+def read_resources(p,after):
+ if model_row(p).size==ROW_V1.size:return dict(after=after,missed=0,records=[])
+ for _ in range(4):
+  sequence=p.value('qa_native_model_resource_sequence')
+  if sequence&1:continue
+  end=p.value('qa_native_model_resource_count');assert end>=after
+  start=max(after,end-RESOURCE_CAPACITY);at=start;raw=[]
+  while at<end:
+   count=min(end-at,RESOURCE_CAPACITY-at%RESOURCE_CAPACITY)
+   raw.append(p.read(p.symbol('qa_native_model_resources')+(at%RESOURCE_CAPACITY)*RESOURCE_ROW.size,count*RESOURCE_ROW.size));at+=count
+  if p.value('qa_native_model_resource_sequence')!=sequence:continue
+  rows=[]
+  for index,v in enumerate(RESOURCE_ROW.iter_unpack(b''.join(raw)),start+1):
+   assert v[0]==index,('Incoherent model resource record',v[0],index)
+   rows.append(dict(sequence=v[0],serial=v[1],model=hex(v[2]),frame=v[3],kind=v[4],path=v[5].split(b'\0',1)[0].decode('ascii')))
+  return dict(after=end,missed=start-after,records=rows)
+ return None
 
 def read_records(p,after):
+ ROW=model_row(p)
  for _ in range(4):
   sequence=p.value('qa_native_model_sequence')
   if sequence&1:continue
@@ -23,7 +51,7 @@ def read_records(p,after):
    assert v[0]==index,('Incoherent common-model record',v[0],index)
    rows.append(dict(sequence=v[0],model=hex(v[1]),vtable=hex(v[2]),caller=hex(v[3]),frame=v[4],
     ids=v[5:9],position=v[9:12],rotation=v[12:16],clip=None if v[16]==0xffffffff else dict(id=v[16],elapsed=v[17]),
-    delta=v[18],render_clock=v[19]))
+    delta=v[18],render_clock=v[19],resource_serial=v[20]if len(v)>20 else 0))
   return dict(after=end,missed=start-after,records=rows)
  return None
 
@@ -31,10 +59,12 @@ def run(a,level,fps):
  out=ROOT/'Build/native-motion';tag=f'beta-models-{level}-{fps}-{time.time_ns()}';ini=out/(tag+'.ini')
  ini.write_text('[Catherine]\nVersion=7\ndevmenu=true\nTextLanguage=en\n'+f'Fps={fps}\nWindowHeight=720\nVSync=false\nAntiAliasing=0\nP1Device=qa:controller-1\n')
  ui.a=SimpleNamespace(prefix=tag,exe=str(a.exe),assets_pak=a.assets_pak)
- s=ui.Session('en',level=level,settings_from=ini,renderer_env=['CATHERINE_QA_NATIVE_MODELS=1']+(['CATHERINE_NATIVE_STORY=0']if a.legacy_story else []));p=None;rows=[];timeline=[];missed=0
+ s=ui.Session('en',level=level,settings_from=ini,renderer_env=['CATHERINE_QA_NATIVE_MODELS=1']+(['CATHERINE_NATIVE_STORY=0']if a.legacy_story else []));p=None;rows=[];timeline=[];missed=0;resources=[];resource_after=0;resource_missed=0
  try:
   s.send('wait_ready',target=level);p=NativeProbe(s);after=p.value('qa_native_model_count');start=time.monotonic();next_timeline=0
   while time.monotonic()-start<a.seconds:
+   resource_batch=read_resources(p,resource_after)
+   if resource_batch is not None:resource_after=resource_batch['after'];resource_missed+=resource_batch['missed'];resources.extend(resource_batch['records'])
    batch=read_records(p,after)
    if batch is not None:after=batch['after'];missed+=batch['missed'];rows.extend(batch['records'])
    now=time.monotonic()-start
@@ -44,12 +74,14 @@ def run(a,level,fps):
      task=p.q(0x7000d000b8);timeline.append(dict(t=now,task=hex(task),state=struct.unpack('<5I',p.read(task+0xc,20))if task else None))
     except OSError:timeline.append(dict(t=now,task=None))
    time.sleep(.004)
+  final_resources=read_resources(p,resource_after)
+  if final_resources is not None:resource_missed+=final_resources['missed'];resources.extend(final_resources['records'])
   s.cap('after');groups=collections.defaultdict(list)
   for row in rows:groups[row['model'],tuple(row['ids'])].append(row)
   summary=[dict(model=model,ids=ids,publications=len(rs),frames=len({r['frame']for r in rs}),
     positions=len({tuple(r['position'])for r in rs}),rotations=len({tuple(r['rotation'])for r in rs}),
     clips=sorted({r['clip']['id']for r in rs if r['clip']}),clip_times=len({(r['clip']['id'],r['clip']['elapsed'])for r in rs if r['clip']}))for(model,ids),rs in groups.items()]
-  result=dict(level=level,fps=fps,qa=str(s.folder),coherent_missed=missed,native_story_active=p.value('native_story_active','<I'),legacy_eligible_records=sum(bool(r['render_clock']&0x80000000)for r in rows),models=summary,samples=rows,timeline=timeline,
+  result=dict(level=level,fps=fps,qa=str(s.folder),model_record_stride=model_row(p).size,resources=resources,resource_missed=resource_missed,coherent_missed=missed,native_story_active=p.value('native_story_active','<I'),legacy_eligible_records=sum(bool(r['render_clock']&0x80000000)for r in rows),models=summary,samples=rows,timeline=timeline,
    status='Producer discovery only; each authored phase still needs timing/cadence comparison.')
   artifact=out/(tag+'.json.gz');artifact.write_bytes(gzip.compress(json.dumps(result,separators=(',',':')).encode(),compresslevel=1))
   summary=dict(level=level,fps=fps,qa=str(s.folder),artifact=str(artifact),coherent_missed=missed,models=summary,status=result['status'])

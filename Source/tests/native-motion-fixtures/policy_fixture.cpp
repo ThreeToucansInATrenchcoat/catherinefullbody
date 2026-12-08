@@ -14,8 +14,9 @@ extern "C" unsigned catherine_timing_tick(){return tick;}extern "C" uint64_t cat
 std::array<uint8_t,1024> paired_block{}, clip_parent{}, clip_ctrl{}, clip_entries{}, clip_lengths{};
 std::array<uint8_t,0x80040> topology{};bool topology_enabled=false;
 std::array<uint8_t,0x30> story_task{};bool story_present=false;
+unsigned fixture_reads=0;
 namespace {
-bool fixture_read(uint64_t p,void* out,size_t n){if(p==0x7000d000b8ull&&n==8){uint64_t value=story_present?uint64_t(story_task.data()):0;memcpy(out,&value,8);return true;}if(p>=uint64_t(story_task.data())&&p+n<=uint64_t(story_task.data()+story_task.size())){memcpy(out,(void*)p,n);return true;}if((p==0x7000ac4740ULL||p==0x7000ac4960ULL)&&n==8){uint64_t getter=0x70001bf390ULL;memcpy(out,&getter,8);return true;}if(p>=uint64_t(paired_block.data())&&p+n<=uint64_t(paired_block.data()+paired_block.size())){memcpy(out,(void*)p,n);return true;}for(auto pair:{std::pair<uint64_t,uint8_t*>{0x22300000ULL,clip_parent.data()},{0x22310000ULL,clip_ctrl.data()},{0x22320000ULL,clip_entries.data()},{0x22330000ULL,clip_lengths.data()}})if(p>=pair.first&&p+n<=pair.first+1024){memcpy(out,pair.second+p-pair.first,n);return true;}if(topology_enabled){uint64_t v=0;if(p==0x7000ccac90ULL)v=0x22400000ULL;else if(p==0x22400000ULL)v=0x22401000ULL;else if(p==0x22479260ULL)v=uint64_t(topology.data());if(v&&n==8){memcpy(out,&v,8);return true;}if(p>=uint64_t(topology.data())&&p+n<=uint64_t(topology.data()+topology.size())){memcpy(out,(void*)p,n);return true;}}uint64_t tmp=0;if(p==0x7000cca5d8ULL)tmp=0x12300000ULL;else if(p==0x12300000ULL)tmp=0x12301000ULL;else if(p==0x12301668ULL)tmp=0x12302000ULL;if(tmp&&n==8){memcpy(out,&tmp,8);return true;}if((p==0x12302018ULL||p==0x1230201cULL)&&n==4){uint32_t v=p==0x12302018ULL?2:1;memcpy(out,&v,4);return true;}if(p==0x7000ccadf0ULL&&n==8){std::memcpy(out,&cell,8);return true;}if(p==cell&&n==8){std::memcpy(out,&registered,8);return true;}if(p==0x7000d06360ULL&&n==1){std::memcpy(out,&legacy,1);return true;}if(p==0x70031cc1e8ULL&&n==4){std::memcpy(out,&dt_bits,4);return true;}if(p>=actor_address&&p+n<=actor_address+actor.size()){std::memcpy(out,reinterpret_cast<void*>(p),n);return true;}return false;}
+bool fixture_read(uint64_t p,void* out,size_t n){++fixture_reads;if(p==0x7000d000b8ull&&n==8){uint64_t value=story_present?uint64_t(story_task.data()):0;memcpy(out,&value,8);return true;}if(p>=uint64_t(story_task.data())&&p+n<=uint64_t(story_task.data()+story_task.size())){memcpy(out,(void*)p,n);return true;}if((p==0x7000ac4740ULL||p==0x7000ac4960ULL)&&n==8){uint64_t getter=0x70001bf390ULL;memcpy(out,&getter,8);return true;}if(p>=uint64_t(paired_block.data())&&p+n<=uint64_t(paired_block.data()+paired_block.size())){memcpy(out,(void*)p,n);return true;}for(auto pair:{std::pair<uint64_t,uint8_t*>{0x22300000ULL,clip_parent.data()},{0x22310000ULL,clip_ctrl.data()},{0x22320000ULL,clip_entries.data()},{0x22330000ULL,clip_lengths.data()}})if(p>=pair.first&&p+n<=pair.first+1024){memcpy(out,pair.second+p-pair.first,n);return true;}if(topology_enabled){uint64_t v=0;if(p==0x7000ccac90ULL)v=0x22400000ULL;else if(p==0x22400000ULL)v=0x22401000ULL;else if(p==0x22479260ULL)v=uint64_t(topology.data());if(v&&n==8){memcpy(out,&v,8);return true;}if(p>=uint64_t(topology.data())&&p+n<=uint64_t(topology.data()+topology.size())){memcpy(out,(void*)p,n);return true;}}uint64_t tmp=0;if(p==0x7000cca5d8ULL)tmp=0x12300000ULL;else if(p==0x12300000ULL)tmp=0x12301000ULL;else if(p==0x12301668ULL)tmp=0x12302000ULL;if(tmp&&n==8){memcpy(out,&tmp,8);return true;}if((p==0x12302018ULL||p==0x1230201cULL)&&n==4){uint32_t v=p==0x12302018ULL?2:1;memcpy(out,&v,4);return true;}if(p==0x7000ccadf0ULL&&n==8){std::memcpy(out,&cell,8);return true;}if(p==cell&&n==8){std::memcpy(out,&registered,8);return true;}if(p==0x7000d06360ULL&&n==1){std::memcpy(out,&legacy,1);return true;}if(p==0x70031cc1e8ULL&&n==4){std::memcpy(out,&dt_bits,4);return true;}if(p>=actor_address&&p+n<=actor_address+actor.size()){std::memcpy(out,reinterpret_cast<void*>(p),n);return true;}return false;}
 }
 // Match the internal-linkage fixture's helper from the production extraction.
 #include "fixture-walk.cpp"
@@ -40,6 +41,36 @@ if(argc>1&&(!strcmp(argv[1],"story-default")||!strcmp(argv[1],"story-disabled"))
  puts(enabled?"PASS: native authored-scene scope enabled by default, with typed identity/phase/lifetime guards.":"PASS: explicit authored-scene override retains legacy presentation.");return 0;
 }
 
+if(argc>1&&!strcmp(argv[1],"model-resource-disabled")){
+ _putenv_s("CATHERINE_QA_NATIVE_MODELS","0");unsigned before=fixture_reads;
+ for(unsigned kind=0;kind<4;++kind)catherine_qa_native_model_resource(actor_address,actor_address+0x700,kind);
+ catherine_qa_native_model_observe(actor_address,0);
+ assert(fixture_reads==before&&qa_native_model_count==0&&qa_native_model_resource_count==0);
+ puts("PASS: disabled model QA performs no guest reads or resource publications.");return 0;
+}
+if(argc>1&&!strcmp(argv[1],"model-resource")){
+ _putenv_s("CATHERINE_QA_NATIVE_MODELS","1");uint64_t vt=0x70009f0000,sdk=0x22300000,request_id=0x33000000;memcpy(actor.data(),&vt,8);memcpy(actor.data()+0x468,&sdk,8);memcpy(actor.data()+0x10,&request_id,8);tick=17;dt_bits=bits(1.f/240);
+ auto path=[&](const char* value){memset(actor.data()+0x700,0,256);strcpy((char*)actor.data()+0x700,value);};
+ auto serial=[&](){catherine_qa_native_model_observe(actor_address,0);return qa_native_model_records[(qa_native_model_count-1)%8192].resource_serial;};
+ auto request=[&](const char* value){path(value);catherine_qa_native_model_resource(actor_address,actor_address+0x700,1);};
+ catherine_qa_native_model_resource(actor_address,0,0);assert(serial()==0);
+ request("model/event/first.GMD");assert(serial()==0); // A pending request is not the old bound resource.
+ catherine_qa_native_model_resource(actor_address,sdk+8,3);assert(serial()==0); // Assignment must match the model's SDK.
+ request("model/event/first.GMD");catherine_qa_native_model_resource(actor_address,sdk,3);uint64_t first=serial();assert(first);
+ auto metadata=qa_native_model_resources[(qa_native_model_resource_count-1)%2048];assert(metadata.serial==first&&metadata.kind==3&&!strcmp(metadata.path,"model/event/first.GMD"));
+ const auto before=actor;catherine_qa_native_model_resource(actor_address,sdk,3);assert(serial()==first&&actor==before);
+ ++request_id;memcpy(actor.data()+0x10,&request_id,8);assert(serial()==0);catherine_qa_native_model_resource(actor_address,sdk,3);assert(serial()==0); // Request reuse cannot inherit the old filename even if the SDK address is unchanged.
+ request("model/event/second.GMD");assert(serial()==0);sdk+=0x100;memcpy(actor.data()+0x468,&sdk,8);catherine_qa_native_model_resource(actor_address,sdk,3);uint64_t second=serial();assert(second&&second!=first);
+ sdk+=0x100;memcpy(actor.data()+0x468,&sdk,8);assert(serial()==0);catherine_qa_native_model_resource(actor_address,sdk,3);assert(serial()==0); // No request can bind a stale filename.
+ request("model/event/second.GMD");catherine_qa_native_model_resource(actor_address,sdk,3);uint64_t third=serial();assert(third&&third!=second);
+ catherine_qa_native_model_resource(actor_address,0,2);assert(serial()==0);catherine_qa_native_model_resource(actor_address,0,0);catherine_qa_native_model_resource(actor_address,sdk,3);assert(serial()==0);
+ request("model/event/first.GMD");catherine_qa_native_model_resource(actor_address,sdk,3);assert(serial()!=first);
+ catherine_qa_native_model_resource(actor_address,0xdeadbeef,1);catherine_qa_native_model_resource(actor_address,sdk,3);assert(serial()==0);
+ memset(actor.data()+0x700,'X',256);catherine_qa_native_model_resource(actor_address,actor_address+0x700,1);catherine_qa_native_model_resource(actor_address,sdk,3);assert(serial()==0);
+ assert(qa_native_model_record_stride==sizeof(QaNativeModel));
+ if(argc>2){FILE*f=fopen(argv[2],"wb");assert(f);uint64_t counts[2]={qa_native_model_count.load(),qa_native_model_resource_count.load()};assert(fwrite(counts,sizeof counts,1,f)==1);assert(fwrite(qa_native_model_records,sizeof(QaNativeModel),counts[0],f)==counts[0]);assert(fwrite(qa_native_model_resources,sizeof(QaModelResourceRecord),counts[1],f)==counts[1]);fclose(f);}
+ puts("PASS: filename model identities require completed SDK binding and preserve request/birth/retire/reuse lifetimes without guest mutation.");return 0;
+}
 if(argc>1&&!strcmp(argv[1],"model-observer")){
  _putenv_s("CATHERINE_QA_NATIVE_MODELS","1");uint64_t vt=0x70009f0000;memcpy(actor.data(),&vt,8);put(0x5a0,2);put(0x5d0,bits(150.f));put(0x5f0,bits(1.f));tick=17;dt_bits=bits(1.f/240);
  const auto before=actor;catherine_qa_native_model_observe(actor_address,0x700009fa20);assert(actor==before);
