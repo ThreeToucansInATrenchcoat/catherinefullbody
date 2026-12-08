@@ -20,7 +20,8 @@ inline bool address(uint64_t p) {return p>=0x10000ull&&p<0x800000000000ull&&(p&7
 inline bool guest_code(uint64_t p) {return p>=0x7000000000ull&&p<0x7001000000ull&&(p&3)==0;}
 inline bool puzzle_stage_range(unsigned stage,unsigned floor,bool optional=false){
  return (stage>=1&&stage<=10&&floor>=1&&floor<=16)||
-        (optional&&((stage==301&&floor>=1&&floor<=4)||(stage==501&&floor>=1&&floor<=11)));
+        (optional&&((stage==301&&floor>=1&&floor<=4)||(stage==501&&floor>=1&&floor<=11)||
+                    ((stage==701||stage==702)&&floor>=1&&floor<=68)));
 }
 template<class Reader> Area puzzle(Reader& read,bool optional=false) {
  Probe<Reader> p{read};Area out;const auto registry=p.pointer(0x7000ccadf0ull);if(!address(registry))return out;

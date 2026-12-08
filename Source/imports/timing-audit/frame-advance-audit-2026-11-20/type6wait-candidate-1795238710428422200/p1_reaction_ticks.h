@@ -9,7 +9,8 @@ static inline int catherine_p1_reaction_stage(uint64_t stage) {
     const uint32_t id=LD32(stage+0x18ull), floor=LD32(stage+0x1cull);
     return (uint32_t)(id-1u)<10u ||
         (id==301u && floor>=1u && floor<=4u) ||
-        (id==501u && floor>=1u && floor<=11u);
+        (id==501u && floor>=1u && floor<=11u) ||
+        ((id==701u || id==702u) && floor>=1u && floor<=68u);
 }
 static inline int catherine_hold_p1_reaction_counter(uint64_t actor) {
     if (!catherine_high_refresh_active() || (LD8(0x7000d06360ull) & 1u) ||

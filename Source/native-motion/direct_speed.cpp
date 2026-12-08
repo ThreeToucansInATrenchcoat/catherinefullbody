@@ -14,6 +14,7 @@ extern "C" int catherine_high_refresh_active(void);
 extern "C" int catherine_direct_character_actor(uint64_t);
 extern "C" int catherine_direct_character_active(void);
 extern "C" void catherine_native_field_observe(uint64_t,uint64_t);
+extern "C" void catherine_qa_native_field_phase(uint64_t,uint64_t);
 namespace {
 template<class T>bool read(uint64_t p,T& value){return catherine_host_read(reinterpret_cast<const void*>(p),&value,sizeof value)!=0;}
 }
@@ -69,6 +70,7 @@ void catherine_native_field_note(uint64_t owner,uint64_t model){
  native_field_owner.store(owner,std::memory_order_release);native_field_model.store(model,std::memory_order_release);
  if(catherine_native_field_enabled())++native_field_updates;
  catherine_native_field_observe(owner,model);
+ catherine_qa_native_field_phase(owner,model);
 }
 }
 
@@ -88,10 +90,44 @@ std::atomic<uint64_t> qa_native_actor_sequence{0};
 std::atomic<unsigned> qa_native_actor_count{0};
 __attribute__((used)) std::atomic<uint64_t> qa_native_class9_calls{0},qa_native_class9_owner{0},qa_native_class9_caller{0},qa_native_class9_vt{0};
 __attribute__((used)) std::atomic<unsigned> qa_native_class9_mode{0};
+struct QaBossEvent {uint64_t owner,caller;uint32_t mode,event,state[5],phase,timer,flags;};
+static_assert(sizeof(QaBossEvent)==56);
+__attribute__((used)) QaBossEvent qa_native_boss_events[256]{};
+__attribute__((used)) std::atomic<unsigned> qa_native_boss_event_count{0};
+void catherine_qa_native_boss_event(uint64_t owner,unsigned mode,unsigned event,uint64_t caller){
+ static const bool enabled=[] {const char*p=getenv("CATHERINE_QA_NATIVE_BOSS_EVENTS");return p&&!strcmp(p,"1");}();
+ if(!enabled)return;unsigned slot=qa_native_boss_event_count.load(std::memory_order_relaxed);if(slot>=256)return;
+ QaBossEvent row{};row.owner=owner;row.caller=caller;row.mode=mode;row.event=event;
+ if(!read(owner+0x190,row.state)||!read(owner+0x5e0,row.phase)||!read(owner+0x5e4,row.timer)||!read(owner+0x10,row.flags))return;
+ qa_native_boss_events[slot]=row;qa_native_boss_event_count.store(slot+1,std::memory_order_release);
+}
 void catherine_native_class9_observe(uint64_t owner,unsigned mode,uint64_t caller){
  static const bool enabled=[] {const char*p=getenv("CATHERINE_QA_NATIVE_ACTORS");return p&&strcmp(p,"0");}();
  if(!enabled)return;uint64_t vt=0;read(owner,vt);
  qa_native_class9_owner=owner;qa_native_class9_mode=mode;qa_native_class9_caller=caller;qa_native_class9_vt=vt;++qa_native_class9_calls;
+ catherine_qa_native_boss_event(owner,mode,0,caller);
+}
+// Capture component, published model and clip clock on the producer thread.
+// External readers use the sequence counter, rather than mixing live frames.
+struct QaFieldPhase {uint64_t owner,model,frame;float position[3],component[3],target[3];uint32_t clip;float elapsed,delta;};
+static_assert(sizeof(QaFieldPhase)==72);
+__attribute__((used)) QaFieldPhase qa_native_field_phase{};
+__attribute__((used)) std::atomic<uint64_t> qa_native_field_phase_sequence{0};
+void catherine_qa_native_field_phase(uint64_t owner,uint64_t model){
+ static const bool enabled=[] {const char*p=getenv("CATHERINE_QA_NATIVE_FIELD_PHASE");return p&&!strcmp(p,"1");}();
+ if(!enabled)return;
+ QaFieldPhase row{};row.owner=owner;row.model=model;row.frame=catherine_announcement_frame_clock()>>32;
+ uint64_t parent=0,ctrl=0,entries=0;uint16_t slot=0,index=0;
+ if(!read(model+0x5d0,row.position)||!read(owner+0x30,row.component)||!read(owner+0x50,row.target)||!read(0x70031cc1e8ULL,row.delta)||
+    !read(model+0x468,parent)||!parent||!read(parent+0x70,ctrl)||!ctrl||
+    !read(ctrl+0x66,slot)||slot>=4||!read(ctrl+0x24+slot*16,index)||index>=4096||
+    !read(ctrl+8,entries)||!entries||!read(ctrl+0x20,row.clip)||!read(entries+index*32+4,row.elapsed))return;
+ if(!std::isfinite(row.elapsed)||row.elapsed<0||row.elapsed>=3600)return;
+ for(float f:row.position)if(!std::isfinite(f))return;
+ for(float f:row.component)if(!std::isfinite(f))return;
+ qa_native_field_phase_sequence.fetch_add(1,std::memory_order_acq_rel);
+ qa_native_field_phase=row;
+ qa_native_field_phase_sequence.fetch_add(1,std::memory_order_release);
 }
 struct NativeFieldRecord {uint64_t owner,vt,model,frame,updates;uint32_t ids[4];float position[3],target[3],yaw;uint32_t padding;};
 static_assert(sizeof(NativeFieldRecord)==88);
@@ -298,7 +334,7 @@ int catherine_native_script_camera_active(void){
 void catherine_native_script_camera_note(uint64_t owner,unsigned mode,float phase){
  native_script_camera_owner=owner;native_script_camera_mode=mode;uint32_t b;memcpy(&b,&phase,4);native_script_camera_phase=b;++native_script_camera_updates;
 }
-struct NativeEnvironment {uint64_t model=0,epoch=0;CatherineNativeByteResponse rgb{};};
+struct NativeEnvironment {uint64_t model=0,epoch=0;CatherineNativeByteResponse rgb{},brightness{};uint64_t brightness_epoch=~0ULL;};
 static std::map<uint64_t,NativeEnvironment> native_environments;
 std::atomic<uint64_t> native_environment_updates{0},native_environment_owner{0};
 std::atomic<uint32_t> native_environment_rgb{0};
@@ -313,6 +349,19 @@ uint32_t catherine_native_environment_rgb(uint64_t owner,uint32_t source,uint32_
  float target[3]={1,0,0},gain;memcpy(target+1,&green_bits,4);memcpy(target+2,&blue_bits,4);memcpy(&gain,&gain_bits,4);
  uint32_t value=catherine_native_byte_response(&state.rgb,source,target,gain,block_dt());
  native_environment_owner=owner;native_environment_rgb=value;++native_environment_updates;return value;
+}
+// The recovery callback also publishes a byte-valued display brightness.
+// Preserve its authored rounding, rather than rounding every fractional step.
+uint32_t catherine_native_environment_brightness(uint64_t owner,uint32_t source,uint32_t target,uint32_t gain_bits){
+ uint64_t model=0,vt=0;if(source>255||target>255||!block_identity(owner,vt,model)||vt!=0x7000ac2fd0ULL)return source;
+ const uint64_t epoch=catherine_announcement_frame_clock()>>32;
+ auto& state=native_environments[owner];
+ if(state.model!=model||epoch-state.epoch>1)state={model,epoch,{}};
+ if(state.brightness_epoch==epoch&&state.brightness.valid&&(state.brightness.published&255u)==source)return source;
+ state.brightness_epoch=epoch;state.epoch=epoch;
+ float gain;memcpy(&gain,&gain_bits,4);const float normalised=target/255.f;
+ const float targets[3]={normalised,normalised,normalised};
+ return catherine_native_byte_response(&state.brightness,source*0x10101u,targets,gain,block_dt())&255u;
 }
 int catherine_native_effects_active(void){
  static const bool enabled=[] {const char*p=getenv("CATHERINE_NATIVE_EFFECTS");return !p||strcmp(p,"0");}();

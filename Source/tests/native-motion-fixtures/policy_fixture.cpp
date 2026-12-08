@@ -27,10 +27,10 @@ void put(unsigned at,uint32_t v){std::memcpy(actor.data()+at,&v,4);}uint32_t get
 int main(){_putenv_s("CATHERINE_NATIVE_FIELD","1");_putenv_s("CATHERINE_NATIVE_BLOCKS","1");_putenv_s("CATHERINE_DIRECT_CHARACTERS","1");uint64_t vt=0x7000abff90ULL;memcpy(actor.data(),&vt,8);put(0x178,13);put(0x240,1);put(0x180,bits(1));native_walk_active=1;unsigned checks=0;
 dt_bits=bits(1.f/240);assert(catherine_native_effects_active());assert(catherine_native_script_camera_active());assert(!catherine_native_environment_active());assert(!catherine_native_visual_active());assert(!catherine_native_field_enabled());native_field_active=1;assert(catherine_native_field_enabled());
 legacy=1;assert(!catherine_native_field_enabled());legacy=0;dt_bits=bits(-1);assert(!catherine_native_field_enabled());native_field_active=0;
-for(unsigned stage=0;stage<600;++stage)for(unsigned floor=0;floor<20;++floor){
+for(unsigned stage=0;stage<800;++stage)for(unsigned floor=0;floor<72;++floor){
  bool campaign=stage>=1&&stage<=10&&floor>=1&&floor<=16;
  assert(catherine::window_area::puzzle_stage_range(stage,floor)==campaign);
- assert(catherine::window_area::puzzle_stage_range(stage,floor,true)==(campaign||((stage==301&&floor>=1&&floor<=4)||(stage==501&&floor>=1&&floor<=11))));
+ assert(catherine::window_area::puzzle_stage_range(stage,floor,true)==(campaign||((stage==301&&floor>=1&&floor<=4)||(stage==501&&floor>=1&&floor<=11)||((stage==701||stage==702)&&floor>=1&&floor<=68))));
 }
 for(unsigned state:{1u,5u,0xbu,0x11u,0x21u,0xc1u,0x101u,0x281u,0x401u,0x801u,0x1001u,0x2001u,0x4081u,0x8081u,0x10001u,0x010000c1u})
 for(unsigned state2:{0u,0x800u,0x10000000u,0x20000000u,0x40000000u,0x80000000u})
@@ -189,5 +189,27 @@ for(unsigned rate:{30u,60u,120u,240u,1000u}){
 }
 uint32_t ka[11]{},kb[11]{},kr[11]{};for(unsigned i=0;i<11;++i){ka[i]=bits(float(i));kb[i]=bits(float(i+10));}
 assert(catherine_native_script_keys(ka,kb,.25,kr));for(unsigned i:{0u,1u,2u,3u,4u,5u,9u,10u})assert(kr[i]==bits(i+2.5f));for(unsigned i:{6u,7u,8u})assert(kr[i]==ka[i]);
+// Exercise the production byte publication wrapper, not only its kernel.
+// Epoch, model reuse, external writes and mode reset must not share a fade.
+uint64_t boss_vt=0x7000ac2fd0ULL;memcpy(actor.data(),&boss_vt,8);
+for(unsigned rate:{60u,120u,240u}){
+ native_environments.clear();dt_bits=bits(1.f/rate);unsigned source=0,reference=0;
+ for(unsigned frame=1;frame<=rate*3;frame++){
+  tick=frame;
+  source=catherine_native_environment_brightness(actor_address,source,150,bits(.1f));
+  assert(catherine_native_environment_brightness(actor_address,source,150,bits(.1f))==source);
+  if(frame%(rate/30)==0){reference=(unsigned)(float(reference)+(150.f-reference)*.1f);assert(abs(int(source)-int(reference))<=1);}
+ }
+ dt_bits=0;++tick;assert(catherine_native_environment_brightness(actor_address,source,150,bits(.1f))==source);
+ dt_bits=bits(1.f/rate);unsigned changed=catherine_native_environment_brightness(actor_address,220,150,bits(.1f));assert(changed>210&&changed<=220);
+ uint64_t reused_model=model+64;memcpy(actor.data()+0x20,&reused_model,8);++tick;
+ assert(catherine_native_environment_brightness(actor_address,0,150,bits(.1f))<16);
+ memcpy(actor.data()+0x20,&model,8);catherine_native_environment_reset(actor_address);assert(!native_environments.count(actor_address));
+ assert(catherine_native_environment_brightness(actor_address,256,150,bits(.1f))==256);
+ assert(!native_environments.count(actor_address));
+}
+tick=0;memcpy(actor.data(),&player_vt,8);
+assert(catherine_native_environment_brightness(actor_address,12,150,bits(.1f))==12);
+assert(!native_environments.count(actor_address));
 printf("PASS %u native movement evaluations across states, input flags and frame rates; normal speed, authored counters, pause and invalid lifetime/delta guards. Camera, field yaw and recursive fade response timing passed.\n",checks);
 }

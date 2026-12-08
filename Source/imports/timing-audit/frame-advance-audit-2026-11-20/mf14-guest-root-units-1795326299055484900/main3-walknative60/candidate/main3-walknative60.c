@@ -30010,7 +30010,12 @@ L_700009f9b8:;
     { uint64_t ea = x19 + 0xb4ull; c->v[0] = LD32(ea); }
 L_700009f9bc:;
     { uint64_t ea = x19 + 0x10ull; uint64_t v = LD64(ea); x0 = (uint64_t)(v); }
-    if(scripted_filter_scope || scripted_yaw_scope) {
+    // Manual field players share the same proportional/minimum-step yaw.
+    // Scaling the already-clamped 30 Hz step is Euler integration and changes
+    // the turn curve; use the current-state response for these exact owners.
+    const int native_player_field_yaw=(caller==0x70000b7d40ull || caller==0x70000cce50ull) &&
+        catherine_native_field_enabled() && catherine_walking_owner(x19,caller);
+    if(scripted_filter_scope || scripted_yaw_scope || native_player_field_yaw) {
         float a,t,d,m;uint32_t ab=LD32(x19+0xb0ull),tb=LD32(x19+0xb4ull),db=LD32(x19+0xbcull),mb=LD32(x19+0xc0ull);
         memcpy(&a,&ab,4);memcpy(&t,&tb,4);memcpy(&d,&db,4);memcpy(&m,&mb,4);
         c03_authored_yaw=(caller==0x70000b0fb0ull||caller==0x70000a1be8ull) && scripted_filter_scope && isfinite(a)&&isfinite(t)&&isfinite(d)&&d>0.f&&isfinite(m)&&m>=0.f;

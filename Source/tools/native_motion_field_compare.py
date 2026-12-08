@@ -17,7 +17,7 @@ def run(args,level,fps):
         f'Fps={fps}\nWindowHeight=720\nVSync=false\nAntiAliasing=0\nP1Device=qa:controller-1\n')
     ui.a=SimpleNamespace(prefix=f'beta-field-{level}-{fps}-{time.time_ns()}',exe=str(args.exe),assets_pak=args.assets_pak)
     session=ui.Session('en',level=level,settings_from=ini,
-        renderer_env=['CATHERINE_NATIVE_FIELD=1','CATHERINE_QA_NATIVE_CAMERA=1',f'CATHERINE_NATIVE_SCRIPT_CAMERAS={int(args.script_cameras)}'])
+        renderer_env=['CATHERINE_NATIVE_FIELD=1','CATHERINE_QA_NATIVE_CAMERA=1','CATHERINE_QA_NATIVE_FIELD_PHASE=1',f'CATHERINE_NATIVE_SCRIPT_CAMERAS={int(args.script_cameras)}'])
     p=None
     try:
         session.send('wait_ready',target=level);session.send('wait',seconds=3)
@@ -30,6 +30,15 @@ def run(args,level,fps):
         actor=root+(0x80 if is_pub else 0x30)
         assert root and p.q(actor)in(0x70009f74b0,0x70009f7f70),'No initialized field player'
         owner=actor+0x10
+        def phase_sample():
+            for _ in range(4):
+                sequence=p.value('qa_native_field_phase_sequence')
+                if sequence&1:continue
+                row=struct.unpack('<3Q9fI2f',p.read(p.symbol('qa_native_field_phase'),72))
+                if p.value('qa_native_field_phase_sequence')==sequence and row[0]==owner:
+                    return dict(owner=hex(row[0]),model=hex(row[1]),frame=row[2],
+                        published=row[3:6],component=row[6:9],target=row[9:12],clip=dict(id=row[12],elapsed=row[13]),delta=row[14])
+            return None
         def sample():
             coords=struct.unpack('<3f',p.read(owner+0x30,12))
             target=struct.unpack('<3f',p.read(owner+0x50,12))
@@ -41,7 +50,7 @@ def run(args,level,fps):
                 values=[struct.unpack('<f',struct.pack('<I',v))[0]for v in row[2:]]
                 camera=dict(owner=hex(row[0]),caller=hex(row[1]),eye=values[:3],target=values[3:])
             state=p.q(actor+(0x5a0 if is_pub else 0x878))
-            return dict(position=coords,target=target,published=published,camera=camera,state_offset=state-actor,script_updates=p.value('native_script_camera_updates'),script_mode=p.value('native_script_camera_mode','<I'),script_phase=p.value('native_script_camera_phase','<f'))
+            return dict(phase=phase_sample(),position=coords,target=target,published=published,clip=p.clip(model)if model and noted==owner else None,camera=camera,state_offset=state-actor,script_updates=p.value('native_script_camera_updates'),script_mode=p.value('native_script_camera_mode','<I'),script_phase=p.value('native_script_camera_phase','<f'))
         stand_samples=[]
         if is_pub:
             start=time.monotonic();p.input(buttons=1);time.sleep(.1);p.input()
@@ -70,6 +79,7 @@ if __name__=='__main__':
     parser.add_argument('--exe',type=Path,default=ROOT/'Build/Catherine.exe')
     parser.add_argument('--script-cameras',action='store_true')
     parser.add_argument('--levels',default='5100,5001');parser.add_argument('--fps',default='30,240')
+    parser.add_argument('--output',type=Path,default=ROOT/'Build/native-motion/field-comparison.json')
     args=parser.parse_args()
     rows=[run(args,level,fps)for level in map(int,args.levels.split(','))for fps in map(int,args.fps.split(','))]
-    (ROOT/'Build/native-motion/field-comparison.json').write_text(json.dumps({'observations':rows,'timing_acceptance':'pending path/obstacle review'},indent=2))
+    args.output.write_text(json.dumps({'observations':rows,'timing_acceptance':'pending path/obstacle review'},indent=2))

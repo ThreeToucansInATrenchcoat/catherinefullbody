@@ -10,6 +10,7 @@ extern void catherine_native_class9_observe(uint64_t,unsigned,uint64_t);
 int catherine_native_environment_active(void);
 void catherine_native_environment_reset(uint64_t);
 uint32_t catherine_native_environment_rgb(uint64_t,uint32_t,uint32_t,uint32_t,uint32_t);
+uint32_t catherine_native_environment_brightness(uint64_t,uint32_t,uint32_t,uint32_t);
 
 void f_70000001c0(Cpu *c);
 void f_7000038220(Cpu *c);
@@ -38541,8 +38542,10 @@ L_700018d134:;
     c->x[0] = x0; c->x[8] = x8; c->x[9] = x9; c->x[19] = x19; c->x[20] = x20; c->x[30] = x30; rt_udf(c, 0x700018d1ccull);
 }
 
+extern void catherine_qa_native_boss_event(uint64_t,unsigned,unsigned,uint64_t);
 void f_700018d1d0(Cpu *c) {
     FN_ENTER(0x700018d1d0ull);
+    const uint64_t qa_class9_owner=c->x[0],qa_class9_caller=c->x[30];const unsigned qa_class9_mode=(unsigned)c->x[1];
     catherine_native_actor_observe(c->x[0]);
     catherine_native_class9_observe(c->x[0],(unsigned)c->x[1],c->x[30]);
     if(c->x[1]!=2u)catherine_native_environment_reset(c->x[0]);
@@ -38603,6 +38606,7 @@ L_700018d27c:;
 L_700018d284:;
     { uint64_t ea = x19 + 0x14cull; ST32(ea, (uint32_t)x8); }
 L_700018d288:;
+    catherine_qa_native_boss_event(qa_class9_owner,qa_class9_mode,1,qa_class9_caller);
     { uint64_t ea = c->sp + 32; u128 a = LD64(ea), b = LD64(ea + 8); c->v[9] = a; c->v[8] = b; }
     x0 = (uint32_t)(0u | 0u);
     { uint64_t ea = c->sp + 64; uint64_t a = LD64(ea), b = LD64(ea + 8); c->x[29] = (uint64_t)(a); x30 = (uint64_t)(b); }
@@ -38887,6 +38891,7 @@ L_700018d548:;
     fp_op_s(c, FOP_MUL, 1, 1, 8);
     fp_op_s(c, FOP_ADD, 0, 1, 0);
     c->x[1] = (uint32_t)(toint_s(c, VSF32(0), 3, 0, 32, 0));
+    if(class9_native_environment)c->x[1]=catherine_native_environment_brightness(x19,(uint32_t)x20,150u,LD32(0x7000719c50ull));
     x30 = 0x700018d6b0ull; c->x[8] = x8; c->x[30] = x30; f_7000063b70(c); x0 = c->x[0]; x8 = c->x[8]; x9 = c->x[9]; x30 = c->x[30];
 L_catherine_class9_environment_ready:;
     x0 = (uint64_t)(0ull | x19);

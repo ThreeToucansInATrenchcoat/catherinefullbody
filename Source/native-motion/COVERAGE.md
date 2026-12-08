@@ -35,7 +35,7 @@ The campaign catalog contains 33 direct floors plus a separate earned-entry dest
 
 Run Source/tools/native_motion_inventory.py for the effective-source inventory: 432 presentation candidates and 260 authored-clock gates. Review each gate to separate logical waits/events from spatial/visual evaluation. See Build/native-motion for live traces and validation reports. Media frame interpolation is a separate decoder feature, not native game animation.
 
-See KNOWN-ISSUES.md for the returned-title character disappearance reported in main 1.2.2, deferred at the userÃƒÂ¢Ã¢â€šÂ¬Ã¢â€žÂ¢s request. Native Beta work stays local; no Beta changes have been published.
+See KNOWN-ISSUES.md for the returned-title character disappearance reported in main 1.2.2, deferred at the user's request. Native Beta work stays local; no Beta changes have been published.
 
 The uncapped pillow regression also passed on the latest primary Beta executable, including a further field-exit observation. The recursive-colour kernel and six complete live curves pass the 30 Hz recurrence comparison. Concurrent-job cases remain distinct from isolated curve acceptance.
 
@@ -78,3 +78,23 @@ The full 19-destination field stand/walk sweep completed: 14 passed. Earned day-
 NPC clip-clock acceptance now covers 41 shared model/clip combinations in bar 5100 and landing 5001, all within 1% of the 30 FPS rate. These are independently grouped live owners; stale roster entries and short discontinuous clips are excluded. Evidence: Build/native-motion/field-npc-clip-validation.json. A broader field actor sweep is in progress.
 
 A longer 160-second stage 9-6 autoplay observation reached player height 15375 and captured 35009 boss updates / 24865 distinct positions. The actor's clip remained 0, so this does not add attack-clip acceptance or prove the environment finale. Boss phase coverage remains open.
+
+The broader 14-destination field roster completed at 30/240 FPS. Eleven populated scenes supplied 183 shared NPC model/clip combinations; all measured clip rates match within 2.82%. Three earned landing fixtures exposed only the player and do not count as NPC coverage. Evidence: Build/native-motion/field-npc-14-scene-clip-validation.json.
+
+The current candidate also passed the precise manual 2-2 push/pull regression with 170 distinct slide positions and matching final occupancy. The acceptance tool now compares tuple/list vectors consistently; its saved live trace passes the same semantic assertions.
+
+The Class9 diagnostic now records callback entry/exit and native phase state without changing gameplay. A controlled transition reached real init/update once, then the ordinary controller restored idle before the fade. That forced-transition hook has been removed from the candidate and archived under Build/native-motion/old. Natural goal-sequence follow-up remains in progress; this path is still not accepted or enabled.
+
+A natural 65-second hard-mode stage 9-6 observation without autoplay also recorded zero Class9 environment callbacks. The forced transition remains removed. Earlier autoplay reached an intermediate goal/checkpoint prompt, not verified complete boss-phase coverage; these runs do not justify enabling the environment candidate.
+
+The first Rapunzel manual comparison found a real scope gap: Classic floor 2 uses stage 701/floor 2, with the same registered player/vtable/methods as other puzzles, but native scope was rejected. A 12-destination discovery across all four books confirms stages 701/702, mode 2, ordinary floors through 64 and alternate layouts starting at 65. Native admission now includes their bounded 1-68 range, while ordinary caption classification remains unchanged. The corresponding player reaction stage guard retains all registration/clock/mode checks. Boundary fixtures now cover 806400 reaction cases; live Rapunzel movement acceptance is pending the new build.
+
+Coherent producer-thread field snapshots replace mixed-frame position/clip reads in the follow-up walk probe. They confirm a start-up path discrepancy still needs review. Manual field yaw had been scaling an already-clamped step; the candidate now uses the same authored proportional/minimum-step response already validated for NPC yaw, restricted to the exact registered walking owners. Field mode stays opt-in pending live comparisons.
+
+The actual Class9 recovery callback fixture exposed a further byte-rounding bug in the opt-in candidate: display brightness diverged at 60 FPS by the second authored boundary even though RGB kept fractional state. Brightness now retains its own fractional response with authored 30 Hz rounding, owner/model lifetime and once-per-frame publication. The real callback matches RGB, brightness, fog and light over 90 authored boundaries at 30/60/120/240 FPS, including pause. This is callback/property acceptance; natural boss transition/interruption coverage remains open, and the environment flag stays off by default.
+
+The corrected manual field yaw comparison observes roughly 220 native poses versus 27 reference poses in the three late landings, with component and published positions exactly equal in coherent snapshots. Measured distance per animation second differs by about 1-2% on those paths; fixed wall-time input endpoints still differ because start-up/camera timing has not been accepted. The bar endpoint differs by 0.57 units. Field mode remains opt-in.
+
+All 16 Rapunzel boundary/layout cases across Classic, Classic Extra, Remix and Remix Extra now pass real-input 30/240 comparisons. Seven first attempts faced a blocked direction at 30 FPS and passed after selecting a usable reference direction; those blocked attempts remain recorded. Native scope is admitted, action timing/endpoints match, and native positions or stationary-anchor clip clocks are fresh. Evidence: Build/native-motion/rapunzel-boundary-acceptance.json. This covers the tested actions on these 16 cases, not all 272 floors or every action. A shared-session sweep is being prepared to cover the remaining floors and reload lifetime reuse.
+
+The recovery callback fixture additionally exercises the real init, completion-to-pending-idle and exit reset branches, and verifies pause freezes all four properties. The production brightness wrapper fixture independently checks duplicate-frame publication, an external source change, owner model reuse, invalid byte inputs, vtable rejection and reset. Natural scene-transition coverage remains separate.

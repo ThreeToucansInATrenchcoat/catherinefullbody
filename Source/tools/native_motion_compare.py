@@ -80,12 +80,14 @@ def run(args, fps):
     mode='0' if fps==30 else '1'
     flags=[f'{name}={mode}' for name in ('CATHERINE_NATIVE_WALK','CATHERINE_NATIVE_CAMERA',
             'CATHERINE_NATIVE_BLOCKS','CATHERINE_DIRECT_CHARACTERS','CATHERINE_DIRECT_PLAYER')]
-    session=ui.Session('en', level=args.level, p2=pair, settings_from=ini, renderer_env=flags)
+    session=getattr(args,'session',None);owns_session=session is None
+    if owns_session:session=ui.Session('en', level=args.level, p2=pair, settings_from=ini, renderer_env=flags)
+    else:session.send('load',target=args.level,delay=1,ready=True)
     probe=pad=None
     try:
         session.send('wait_ready',target=args.level)
         session.send('wait',seconds=2)
-        session.cap('before')
+        if getattr(args,'captures',True):session.cap('before')
         probe=NativeProbe(session)
         pad=probe.pad
         player_number=getattr(args,'player',1);pad_data=pad.data+(104 if player_number==2 else 0)
@@ -130,7 +132,7 @@ def run(args, fps):
         moving=[s for s in samples if math.dist(s['position'],origin)>.001 and math.dist(s['position'],end)>.001]
         turns=[s for s in samples if s['state']==0x10001]
         assert all(math.dist(s['position'],origin)<.001 for s in turns), 'Root moved during turning'
-        session.cap('after')
+        if getattr(args,'captures',True):session.cap('after')
         result={'player':player_number,'fps':fps,'level':args.level,'context':context,'native_scope':probe.value('native_walk_active','<I'),'qa':str(session.folder),'manual_input':True,
                 'distance':distance,'stationary_anchor':distance<=1,'duration':settled-start,'final_state':state(),
                 'turn_duration':turns[-1]['t']-turns[0]['t'] if turns else 0,
@@ -139,7 +141,7 @@ def run(args, fps):
         return result
     finally:
         if probe:probe.close()
-        session.close()
+        if owns_session:session.close()
 
 if __name__=='__main__':
     parser=argparse.ArgumentParser()

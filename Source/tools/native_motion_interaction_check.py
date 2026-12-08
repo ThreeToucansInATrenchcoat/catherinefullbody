@@ -64,7 +64,7 @@ finally:
 
 # This assertion set checks actual native actions and the paired occupancy cells,
 # including a movement request submitted before the block has finished sliding.
-target=next(b['block']for r in rows if r['label']in('pullleft','settlepull')for b in r['blocks']if b['grid']==[4,15,11]and b['flags']&2 and r['interaction']==b['block'])
+target=next(b['block']for r in rows if r['label']in('pullleft','settlepull')for b in r['blocks']if tuple(b['grid'])==(4,15,11)and b['flags']&2 and r['interaction']==b['block'])
 def paired(row):return next(b for b in row['blocks']if b['block']==target)
 moving=[]
 for row in rows:
@@ -82,8 +82,8 @@ for row in rows:
   owners=[cell[6]+(cell[7]<<32)for cell in cells]
   if row['actor_state']&0x7fffffff in(0,0x2001):assert owners[0]==target and owners[1]!=target
 end=rows[-1]
-assert end['axyz']==[750.,2175.,1650.]
-assert paired(end)['xyz']==[600.,2250.,1650.] and paired(end)['grid']==[4,15,11]
+assert tuple(end['axyz'])==(750.,2175.,1650.)
+assert tuple(paired(end)['xyz'])==(600.,2250.,1650.) and tuple(paired(end)['grid'])==(4,15,11)
 assert any((r['actor_state']&0x7fffffff)==5 for r in rows)
 assert any((r['actor_state']&0x7fffffff)==0xb for r in rows)
 report=dict(passed=True,fps=fps,manual=True,autoplay=False,samples=len(rows),busy_slide_samples=len(moving),

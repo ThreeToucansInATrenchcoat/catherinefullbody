@@ -53,9 +53,10 @@ int main(void){
  for(unsigned g=0;g<7;g++)for(actor_id=0;actor_id<2;actor_id++){
   const uint64_t actor=actor_id==1?0x200000:0x100000;
   state=states[g];state2=states2[g];action=actions[g];item=1;
-  for(stage_id=0;stage_id<600;stage_id++)for(floor_id=0;floor_id<20;floor_id++){
+  for(stage_id=0;stage_id<800;stage_id++)for(floor_id=0;floor_id<72;floor_id++){
    unsigned expected=(stage_id>=1&&stage_id<=10)||
-    (stage_id==301&&floor_id>=1&&floor_id<=4)||(stage_id==501&&floor_id>=1&&floor_id<=11);
+    (stage_id==301&&floor_id>=1&&floor_id<=4)||(stage_id==501&&floor_id>=1&&floor_id<=11)||
+    ((stage_id==701||stage_id==702)&&floor_id>=1&&floor_id<=68);
    assert(guards[g](actor)==expected);checks++;
   }
   stage_id=501;floor_id=1;
