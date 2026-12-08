@@ -236,6 +236,26 @@ for(unsigned rate:{60u,120u,240u}){
  assert(catherine_native_environment_brightness(actor_address,256,150,bits(.1f))==256);
  assert(!native_environments.count(actor_address));
 }
+// A paused dispatcher may omit the callback altogether for many render epochs.
+// Retain both fractional property responses, with no accumulated catch-up time.
+for(unsigned rate:{60u,120u,240u}){
+ native_environments.clear();tick=10;dt_bits=bits(1.f/rate);
+ const float target[3]={1,.7f,.4f};
+ unsigned colour=catherine_native_environment_rgb(actor_address,0,bits(.7f),bits(.4f),bits(.1f));
+ unsigned brightness=catherine_native_environment_brightness(actor_address,0,150,bits(.1f));
+ auto held=native_environments.at(actor_address);assert(held.rgb.phase>0&&held.brightness.phase>0);
+ tick+=1200;dt_bits=0;
+ assert(catherine_native_environment_brightness(actor_address,brightness,150,bits(.1f))==brightness);
+ assert(catherine_native_environment_rgb(actor_address,colour,bits(.7f),bits(.4f),bits(.1f))==colour);
+ assert(native_environments.at(actor_address).rgb.phase==held.rgb.phase);
+ assert(native_environments.at(actor_address).brightness.phase==held.brightness.phase);
+ ++tick;dt_bits=bits(1.f/rate);
+ const auto rgb_expected=catherine_native_byte_response(&held.rgb,colour,target,.1f,1.f/rate);
+ const float display[3]={150.f/255,150.f/255,150.f/255};
+ const auto brightness_expected=catherine_native_byte_response(&held.brightness,brightness*0x10101u,display,.1f,1.f/rate)&255;
+ assert(catherine_native_environment_rgb(actor_address,colour,bits(.7f),bits(.4f),bits(.1f))==rgb_expected);
+ assert(catherine_native_environment_brightness(actor_address,brightness,150,bits(.1f))==brightness_expected);
+}
 // A one-render logical 30->10 handoff must preserve a whole authored impulse.
 for(unsigned rate:{30u,60u,120u,240u,1000u}){
  CatherineNativeFallImpulse impulse{};double distance=0;

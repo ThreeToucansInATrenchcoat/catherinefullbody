@@ -432,7 +432,7 @@ int catherine_native_script_camera_active(void){
 void catherine_native_script_camera_note(uint64_t owner,unsigned mode,float phase){
  native_script_camera_owner=owner;native_script_camera_mode=mode;uint32_t b;memcpy(&b,&phase,4);native_script_camera_phase=b;++native_script_camera_updates;
 }
-struct NativeEnvironment {uint64_t model=0,epoch=0;CatherineNativeByteResponse rgb{},brightness{};uint64_t rgb_epoch=~0ULL,brightness_epoch=~0ULL;};
+struct NativeEnvironment {uint64_t model=0;CatherineNativeByteResponse rgb{},brightness{};uint64_t rgb_epoch=~0ULL,brightness_epoch=~0ULL;};
 static std::map<uint64_t,NativeEnvironment> native_environments;
 std::atomic<uint64_t> native_environment_updates{0},native_environment_owner{0};
 std::atomic<uint32_t> native_environment_rgb{0};
@@ -441,9 +441,10 @@ uint32_t catherine_native_environment_rgb(uint64_t owner,uint32_t source,uint32_
  uint64_t model=0,vt=0;if(!block_identity(owner,vt,model)||vt!=0x7000ac2fd0ULL)return source;
  uint64_t epoch=catherine_announcement_frame_clock()>>32;
  auto& state=native_environments[owner];
- if(state.model!=model||epoch-state.epoch>1)state={model,epoch,{}};
+ // Constructor/exit reset owns lifetime; a callback gap can be a pause.
+ if(state.model!=model)state=NativeEnvironment{model};
  if(state.rgb_epoch==epoch&&state.rgb.valid&&(source&0xffffffu)==state.rgb.published)return state.rgb.published;
- state.rgb_epoch=epoch;state.epoch=epoch;
+ state.rgb_epoch=epoch;
  float target[3]={1,0,0},gain;memcpy(target+1,&green_bits,4);memcpy(target+2,&blue_bits,4);memcpy(&gain,&gain_bits,4);
  uint32_t value=catherine_native_byte_response(&state.rgb,source,target,gain,block_dt());
  native_environment_owner=owner;native_environment_rgb=value;++native_environment_updates;return value;
@@ -454,9 +455,10 @@ uint32_t catherine_native_environment_brightness(uint64_t owner,uint32_t source,
  uint64_t model=0,vt=0;if(source>255||target>255||!block_identity(owner,vt,model)||vt!=0x7000ac2fd0ULL)return source;
  const uint64_t epoch=catherine_announcement_frame_clock()>>32;
  auto& state=native_environments[owner];
- if(state.model!=model||epoch-state.epoch>1)state={model,epoch,{}};
+ // Constructor/exit reset owns lifetime; a callback gap can be a pause.
+ if(state.model!=model)state=NativeEnvironment{model};
  if(state.brightness_epoch==epoch&&state.brightness.valid&&(state.brightness.published&255u)==source)return source;
- state.brightness_epoch=epoch;state.epoch=epoch;
+ state.brightness_epoch=epoch;
  float gain;memcpy(&gain,&gain_bits,4);const float normalised=target/255.f;
  const float targets[3]={normalised,normalised,normalised};
  return catherine_native_byte_response(&state.brightness,source*0x10101u,targets,gain,block_dt())&255u;
