@@ -10,13 +10,23 @@ def run(a,fps):
  out=ROOT/'Build/native-motion';tag=f'beta-pair-{a.level}-{fps}-{time.time_ns()}';ini=out/(tag+'.ini')
  ini.write_text('[Catherine]\nVersion=7\ndevmenu=true\nTextLanguage=en\n'+f'Fps={fps}\nWindowHeight=720\nVSync=false\nAntiAliasing=0\nP1Device=qa:controller-1\nP2Device=qa:controller-2\n[Game]\nPuzzleDifficulty=0\nPuzzleType=0\n')
  ui.a=SimpleNamespace(prefix=tag,exe=str(a.exe),assets_pak=a.assets_pak)
- s=ui.Session('en',level=a.level,p2=True,settings_from=ini);p=None;rows=[]
+ s=ui.Session('en',level=a.level,p2=True,settings_from=ini,renderer_env=['CATHERINE_QA_NATIVE_PLAYER_MOTION=1']if getattr(a,'coherent',False)else []);p=None;rows=[];coherent=[];missed=0
  try:
   s.send('wait_ready',target=a.level);s.send('wait',seconds=2);s.cap('before');p=NativeProbe(s)
   registry=p.q(0x7000ccadf0);actors=[p.q(registry+i*8)for i in range(2)];models=[p.q(x+0x20)for x in actors]
+  record_after=p.value('qa_native_player_motion_count')if getattr(a,'coherent',False)else 0
+  def collect(label):
+   nonlocal record_after,missed
+   if not getattr(a,'coherent',False):return
+   from native_motion_player_records import read_player_records
+   batch=read_player_records(p,record_after)
+   if batch is None:return
+   record_after=batch['after'];missed+=batch['missed']
+   coherent.extend(dict(label=label,**r)for r in batch['records'])
   def pad(player,buttons=0,lx=0,ly=0):
    at=p.pad.data+104*player;C.memset(at,0,40);C.memmove(at,struct.pack('<QiiiiII',buttons,lx,ly,0,0,2,int(player==1)),32)
   def sample(label,t):
+   collect(label)
    players=[]
    for actor in actors:
     model=p.q(actor+0x20)
@@ -47,19 +57,19 @@ def run(a,fps):
   begin=time.monotonic()
   while time.monotonic()-begin<2:sample('settle',begin);time.sleep(.003)
   s.cap('after')
-  result=dict(level=a.level,fps=fps,qa=str(s.folder),samples=rows,final=rows[-1]['players'],
+  result=dict(level=a.level,fps=fps,qa=str(s.folder),samples=rows,coherent=coherent,coherent_missed=missed,final=rows[-1]['players'],
    states=[dict(collections.Counter(hex(r['players'][i]['state'])for r in rows))for i in range(2)],
    note='Real controller approach/contact discovery; no actor state or position writes.')
-  (out/(tag+'.json')).write_text(json.dumps(result,indent=2));print(json.dumps({k:v for k,v in result.items()if k!='samples'}),flush=True);return result
+  (out/(tag+'.json')).write_text(json.dumps(result,indent=2));print(json.dumps({k:v for k,v in result.items()if k not in('samples','coherent')}),flush=True);return result
  finally:
   if p:pad(0);pad(1);p.close()
   s.close()
 
 if __name__=='__main__':
- p=argparse.ArgumentParser();p.add_argument('--assets-pak',type=Path,required=True);p.add_argument('--exe',type=Path,default=ROOT/'Build/Catherine1.exe');p.add_argument('--level',type=int,default=21001);p.add_argument('--output',type=Path,required=True);p.add_argument('--fps',default='30,240');p.add_argument('--sequence',default='1:right,1:right,2:left,2:left');a=p.parse_args();results=[]
+ p=argparse.ArgumentParser();p.add_argument('--assets-pak',type=Path,required=True);p.add_argument('--exe',type=Path,default=ROOT/'Build/Catherine1.exe');p.add_argument('--level',type=int,default=21001);p.add_argument('--output',type=Path,required=True);p.add_argument('--fps',default='30,240');p.add_argument('--coherent',action='store_true');p.add_argument('--observe-only',action='store_true');p.add_argument('--sequence',default='1:right,1:right,2:left,2:left');a=p.parse_args();results=[]
  for fps in map(int,a.fps.split(',')):
   results.append(run(a,fps));a.output.write_text(json.dumps(dict(results=results),indent=2))
- if {r['fps']for r in results}>={30,240}:
+ if not a.observe_only and {r['fps']for r in results}>={30,240}:
   reference=next(r for r in results if r['fps']==30);native=next(r for r in results if r['fps']==240);comparisons=[]
   for label in dict.fromkeys(s['label']for s in reference['samples']):
    if label in('origin','settle'):continue

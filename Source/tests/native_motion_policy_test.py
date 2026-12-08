@@ -18,6 +18,9 @@ subprocess.run([compiler,'-std=c++20','-O2','-D_CRT_SECURE_NO_WARNINGS',
                 '-I'+str(OUT),'-I'+str(ROOT/'Source/native-motion'),str(fixture),
                 '-o',str(OUT/'policy.exe')],check=True)
 subprocess.run([str(OUT/'policy.exe')],check=True)
+subprocess.run([str(OUT/'policy.exe'),'field-default'],check=True)
+subprocess.run([str(OUT/'policy.exe'),'field-disabled'],check=True)
+subprocess.run([str(OUT/'policy.exe'),'effects-disabled'],check=True)
 clock=ROOT/'Source/imports/timing-audit/boss-cadence-evidence/practical-rocket-camera-interpolation-release/timing-ticks.c'
 code=clock.read_text()+r'''
 #include <assert.h>

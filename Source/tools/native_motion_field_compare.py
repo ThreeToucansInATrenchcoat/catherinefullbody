@@ -16,8 +16,10 @@ def run(args,level,fps):
     ini.write_text('[Catherine]\nVersion=7\ndevmenu=true\nTextLanguage=en\n'
         f'Fps={fps}\nWindowHeight=720\nVSync=false\nAntiAliasing=0\nP1Device=qa:controller-1\n')
     ui.a=SimpleNamespace(prefix=f'beta-field-{level}-{fps}-{time.time_ns()}',exe=str(args.exe),assets_pak=args.assets_pak)
-    session=ui.Session('en',level=level,settings_from=ini,
-        renderer_env=['CATHERINE_NATIVE_FIELD=1','CATHERINE_QA_NATIVE_CAMERA=1','CATHERINE_QA_NATIVE_FIELD_PHASE=1',f'CATHERINE_NATIVE_SCRIPT_CAMERAS={int(args.script_cameras)}'])
+    field_mode=getattr(args,'field_mode','on')
+    flags=['CATHERINE_QA_NATIVE_CAMERA=1','CATHERINE_QA_NATIVE_FIELD_PHASE=1',f'CATHERINE_NATIVE_SCRIPT_CAMERAS={int(args.script_cameras)}']
+    if field_mode!='default':flags.append(f'CATHERINE_NATIVE_FIELD={int(field_mode=="on")}')
+    session=ui.Session('en',level=level,settings_from=ini,renderer_env=flags)
     p=None
     try:
         session.send('wait_ready',target=level);session.send('wait',seconds=3)
@@ -30,6 +32,7 @@ def run(args,level,fps):
         actor=root+(0x80 if is_pub else 0x30)
         assert root and p.q(actor)in(0x70009f74b0,0x70009f7f70),'No initialized field player'
         owner=actor+0x10
+        visual_clock_name=next(line.split()[1]for line in p.text.splitlines()if ' visual_clock.llvm.'in line)
         def phase_sample():
             for _ in range(4):
                 sequence=p.value('qa_native_field_phase_sequence')
@@ -50,19 +53,26 @@ def run(args,level,fps):
                 values=[struct.unpack('<f',struct.pack('<I',v))[0]for v in row[2:]]
                 camera=dict(owner=hex(row[0]),caller=hex(row[1]),eye=values[:3],target=values[3:])
             state=p.q(actor+(0x5a0 if is_pub else 0x878))
-            return dict(phase=phase_sample(),position=coords,target=target,published=published,clip=p.clip(model)if model and noted==owner else None,camera=camera,state_offset=state-actor,script_updates=p.value('native_script_camera_updates'),script_mode=p.value('native_script_camera_mode','<I'),script_phase=p.value('native_script_camera_phase','<f'))
+            return dict(visual_clock=hex(p.value(visual_clock_name)),phase=phase_sample(),position=coords,target=target,published=published,clip=p.clip(model)if model and noted==owner else None,camera=camera,state_offset=state-actor,script_updates=p.value('native_script_camera_updates'),script_mode=p.value('native_script_camera_mode','<I'),script_phase=p.value('native_script_camera_phase','<f'))
         stand_samples=[]
         if is_pub:
             start=time.monotonic();p.input(buttons=1);time.sleep(.1);p.input()
             while time.monotonic()-start<5:
                 stand_samples.append(dict(t=time.monotonic()-start,**sample()));time.sleep(.01)
             session.cap('after-stand')
-        before=sample();samples=[];start=time.monotonic()
+        phase_limit=getattr(args,'release_clip_time',None)
+        if phase_limit is not None:assert not is_pub and 0<phase_limit<1.5,'Clip release currently covers the landing walk only'
+        before=sample();samples=[];start=time.monotonic();release_phase=None
         p.input(lx=32767)
-        while time.monotonic()-start<1:
-            samples.append(dict(t=time.monotonic()-start,**sample()));time.sleep(.003)
+        while time.monotonic()-start<(3 if phase_limit is not None else 1):
+            row=dict(t=time.monotonic()-start,**sample());samples.append(row)
+            phase=row['phase']
+            if phase_limit is not None and phase and phase['clip']['id']==21 and phase['clip']['elapsed']>=phase_limit:
+                release_phase=phase;break
+            time.sleep(.003)
+        if phase_limit is not None:assert release_phase,'Walking clip did not reach the requested phase'
         p.input();session.send('wait',seconds=1);after=sample();session.cap('after')
-        row=dict(level=level,fps=fps,qa=str(session.folder),before=before,after=after,samples=samples,stand_samples=stand_samples,
+        row=dict(field_mode=field_mode,release_clip_time=phase_limit,release_phase=release_phase,level=level,fps=fps,qa=str(session.folder),before=before,after=after,samples=samples,stand_samples=stand_samples,
             native_updates=p.value('native_field_updates'),
             distinct_positions=len({tuple(s['position'])for s in samples}),
             distinct_published=len({tuple(s['published'])for s in samples if s['published']}),
@@ -78,6 +88,8 @@ if __name__=='__main__':
     parser=argparse.ArgumentParser();parser.add_argument('--assets-pak',type=Path,required=True)
     parser.add_argument('--exe',type=Path,default=ROOT/'Build/Catherine.exe')
     parser.add_argument('--script-cameras',action='store_true')
+    parser.add_argument('--release-clip-time',type=float)
+    parser.add_argument('--field-mode',choices=('default','on','off'),default='on')
     parser.add_argument('--levels',default='5100,5001');parser.add_argument('--fps',default='30,240')
     parser.add_argument('--output',type=Path,default=ROOT/'Build/native-motion/field-comparison.json')
     args=parser.parse_args()

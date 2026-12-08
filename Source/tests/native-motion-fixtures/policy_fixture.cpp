@@ -24,9 +24,10 @@ void put(unsigned at,uint32_t v){std::memcpy(actor.data()+at,&v,4);}uint32_t get
 #include "native_field_response.h"
 #include "native_feedback_response.h"
 #include "native_script_camera.h"
-int main(){_putenv_s("CATHERINE_NATIVE_FIELD","1");_putenv_s("CATHERINE_NATIVE_BLOCKS","1");_putenv_s("CATHERINE_DIRECT_CHARACTERS","1");uint64_t vt=0x7000abff90ULL;memcpy(actor.data(),&vt,8);put(0x178,13);put(0x240,1);put(0x180,bits(1));native_walk_active=1;unsigned checks=0;
-dt_bits=bits(1.f/240);assert(catherine_native_effects_active());assert(catherine_native_script_camera_active());assert(!catherine_native_environment_active());assert(!catherine_native_visual_active());assert(!catherine_native_field_enabled());native_field_active=1;assert(catherine_native_field_enabled());
+int main(int argc,char**argv){const bool effects_expected=argc==1||strcmp(argv[1],"effects-disabled");_putenv_s("CATHERINE_NATIVE_ENVIRONMENT",effects_expected?"":"0");_putenv_s("CATHERINE_NATIVE_VISUALS",effects_expected?"":"0");const bool field_expected=argc==1||strcmp(argv[1],"field-disabled");_putenv_s("CATHERINE_NATIVE_FIELD",argc==1?"1":field_expected?"":"0");_putenv_s("CATHERINE_NATIVE_BLOCKS","1");_putenv_s("CATHERINE_DIRECT_CHARACTERS","1");uint64_t vt=0x7000abff90ULL;memcpy(actor.data(),&vt,8);put(0x178,13);put(0x240,1);put(0x180,bits(1));native_walk_active=1;unsigned checks=0;
+dt_bits=bits(1.f/240);assert(catherine_native_effects_active());assert(catherine_native_script_camera_active());assert(bool(catherine_native_environment_active())==effects_expected);assert(bool(catherine_native_visual_active())==effects_expected);assert(!catherine_native_field_enabled());native_field_active=1;assert(bool(catherine_native_field_enabled())==field_expected);
 legacy=1;assert(!catherine_native_field_enabled());legacy=0;dt_bits=bits(-1);assert(!catherine_native_field_enabled());native_field_active=0;
+if(argc>1){if(!effects_expected){puts("PASS: explicit native environment/scalar overrides retain the legacy paths.");return 0;}puts(field_expected?"PASS: native field enabled with no environment override.":"PASS: explicit native field override disables the candidate.");return 0;}
 for(unsigned stage=0;stage<800;++stage)for(unsigned floor=0;floor<72;++floor){
  bool campaign=stage>=1&&stage<=10&&floor>=1&&floor<=16;
  assert(catherine::window_area::puzzle_stage_range(stage,floor)==campaign);
@@ -208,8 +209,58 @@ for(unsigned rate:{60u,120u,240u}){
  assert(catherine_native_environment_brightness(actor_address,256,150,bits(.1f))==256);
  assert(!native_environments.count(actor_address));
 }
+// A one-render logical 30->10 handoff must preserve a whole authored impulse.
+for(unsigned rate:{30u,60u,120u,240u,1000u}){
+ CatherineNativeFallImpulse impulse{};double distance=0;
+ for(unsigned frame=0;frame<rate;frame++){
+  const float step=catherine_native_fall_impulse(&impulse,frame==0?30.f:10.f,1.f/rate);
+  assert(step>0);distance+=step;
+  const double elapsed=double(frame+1)/rate;
+  assert(fabs(distance-(300.*elapsed+600.*fmin(elapsed,1./30.)))<.00005);
+ }
+ assert(fabs(distance-320.)<.00005);
+ const auto held=impulse;assert(catherine_native_fall_impulse(&impulse,10.f,0)==0);
+ assert(impulse.remaining==held.remaining);
+}
+// Brightness may publish first; RGB needs its own once-per-frame epoch.
+// A real external colour write in that frame must also start a new response.
+for(unsigned rate:{60u,120u,240u}){
+ native_environments.clear();dt_bits=bits(1.f/rate);unsigned colour=0,brightness=0;
+ CatherineNativeByteResponse expected{};const float target[3]={1.f,.7f,.4f};
+ for(unsigned frame=1;frame<=rate;frame++){
+  tick=frame;
+  brightness=catherine_native_environment_brightness(actor_address,brightness,150,bits(.1f));
+  const auto reference=catherine_native_byte_response(&expected,colour,target,.1f,1.f/rate);
+  colour=catherine_native_environment_rgb(actor_address,colour,bits(.7f),bits(.4f),bits(.1f));
+  assert(colour==reference);
+  assert(catherine_native_environment_rgb(actor_address,colour,bits(.7f),bits(.4f),bits(.1f))==colour);
+ }
+ const unsigned external=0x804020u;
+ const auto reference=catherine_native_byte_response(&expected,external,target,.1f,1.f/rate);
+ assert(catherine_native_environment_rgb(actor_address,external,bits(.7f),bits(.4f),bits(.1f))==reference);
+ catherine_native_environment_reset(actor_address);
+}
 tick=0;memcpy(actor.data(),&player_vt,8);
 assert(catherine_native_environment_brightness(actor_address,12,150,bits(.1f))==12);
 assert(!native_environments.count(actor_address));
+// Production fall wrapper: exact owner signature, duplicate-frame reads,
+// paused time, model reuse and a lost lifetime must not share impulse time.
+put(0x18c,0x801);put(0x190,0);put(0x178,11);put(0x240,1);
+for(unsigned rate:{60u,120u,240u}){
+ native_fall_impulses.clear();dt_bits=bits(1.f/rate);double distance=0;
+ for(unsigned frame=0;frame<rate;frame++){
+  tick=1000+frame;put(0x190,frame==0?0:1);const auto source=bits(frame==0?30.f:10.f);
+  const auto result=catherine_native_fall_step(actor_address,source);
+  assert(catherine_native_fall_step(actor_address,source)==result);
+  float step;memcpy(&step,&result,4);distance+=step;
+ }
+ assert(fabs(distance-320.)<.0001);
+ ++tick;dt_bits=0;assert(catherine_native_fall_step(actor_address,bits(10.f))==0);
+ dt_bits=bits(1.f/rate);uint64_t replacement=model+64;memcpy(actor.data()+0x20,&replacement,8);++tick;
+ {const auto b=catherine_native_fall_step(actor_address,bits(30.f));float v;memcpy(&v,&b,4);assert(fabs(v-30.f*30.f/rate)<.00002);}
+ tick+=3;{const auto b=catherine_native_fall_step(actor_address,bits(10.f));float v;memcpy(&v,&b,4);assert(fabs(v-10.f*30.f/rate)<.00002);}
+ memcpy(actor.data()+0x20,&model,8);
+}
+native_fall_impulses.clear();
 printf("PASS %u native movement evaluations across states, input flags and frame rates; normal speed, authored counters, pause and invalid lifetime/delta guards. Camera, field yaw and recursive fade response timing passed.\n",checks);
 }

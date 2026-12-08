@@ -32,7 +32,7 @@ int catherine_native_walk_sample(void){
  // Field producers publish live current-state motion under their separate flag.
  // Retire all render-pose history for that scope without admitting field actors
  // into puzzle-only collision and block code.
- static const bool native_field=[] {const char*p=std::getenv("CATHERINE_NATIVE_FIELD");return p&&std::strcmp(p,"0");}();
+ static const bool native_field=[] {const char*p=std::getenv("CATHERINE_NATIVE_FIELD");return !p||std::strcmp(p,"0");}();
  return active||(field&&native_field);
 }
 int catherine_native_walk_actor(uint64_t actor){
@@ -49,8 +49,9 @@ int catherine_native_walk_actor(uint64_t actor){
  switch(core){case 1:case 5:case 0xb:case 0x11:case 0x21:case 0xc1:case 0x101:case 0x281:case 0x401:case 0x801:case 0x1001:case 0x2001:case 0x4081:case 0x8081:case 0x10001:case 0x010000c1: return 1;default:return 0;}
 
 }
-uint64_t catherine_native_walk_enter(uint64_t actor){if(catherine_native_walk_actor(actor))++native_walk_updates;return 0;}
-void catherine_native_walk_leave(uint64_t,uint64_t){}
+void catherine_qa_native_player_motion(uint64_t,unsigned);
+uint64_t catherine_native_walk_enter(uint64_t actor){catherine_qa_native_player_motion(actor,0);if(catherine_native_walk_actor(actor))++native_walk_updates;return 0;}
+void catherine_native_walk_leave(uint64_t actor,uint64_t){catherine_qa_native_player_motion(actor,1);}
 uint32_t catherine_native_motion_step(uint64_t actor,uint32_t bits){
  if(!catherine_native_walk_actor(actor))return bits;
  float value,dt;uint32_t db;memcpy(&value,&bits,4);if(!read(0x70031cc1e8ULL,db))return bits;memcpy(&dt,&db,4);
@@ -59,7 +60,7 @@ uint32_t catherine_native_motion_step(uint64_t actor,uint32_t bits){
 }
 int catherine_native_walk_hold_age(uint64_t actor){return catherine_native_walk_actor(actor)&&!catherine_timing_tick();}
 int catherine_native_field_enabled(void){
- static const bool enabled=[] {const char* p=std::getenv("CATHERINE_NATIVE_FIELD");return p&&std::strcmp(p,"0");}();
+ static const bool enabled=[] {const char* p=std::getenv("CATHERINE_NATIVE_FIELD");return !p||std::strcmp(p,"0");}();
  if(!enabled||!native_field_active.load(std::memory_order_acquire)||!catherine_high_refresh_active())return 0;
  uint8_t legacy=1;uint32_t bits=0;float dt=0;
  if(!read(0x7000d06360ULL,legacy)||(legacy&1)||!read(0x70031cc1e8ULL,bits))return 0;
@@ -106,6 +107,40 @@ void catherine_native_class9_observe(uint64_t owner,unsigned mode,uint64_t calle
  if(!enabled)return;uint64_t vt=0;read(owner,vt);
  qa_native_class9_owner=owner;qa_native_class9_mode=mode;qa_native_class9_caller=caller;qa_native_class9_vt=vt;++qa_native_class9_calls;
  catherine_qa_native_boss_event(owner,mode,0,caller);
+}
+// Opt-in coherent player publications, including logical state transitions.
+// The before/after records share the producer thread; external QA can distinguish
+// a changed action from asynchronous model/clip reads without altering gameplay.
+struct QaPlayerMotion {
+ uint64_t sequence,actor,model,frame;
+ uint32_t event,state,flags,action,age,steps,clip,tick;
+ float position[3],velocity[3],fall_step,clip_time,delta;
+ int32_t grid[3];
+};
+static_assert(sizeof(QaPlayerMotion)==112);
+__attribute__((used)) QaPlayerMotion qa_native_player_motion_records[4096]{};
+__attribute__((used)) std::atomic<uint64_t> qa_native_player_motion_sequence{0},qa_native_player_motion_count{0};
+void catherine_qa_native_player_motion(uint64_t actor,unsigned event){
+ static const bool enabled=[] {const char*p=getenv("CATHERINE_QA_NATIVE_PLAYER_MOTION");return p&&!strcmp(p,"1");}();
+ if(!enabled)return;
+ uint64_t registry=0,registered[2]{},vt=0;
+ if(!read(0x7000ccadf0ULL,registry)||!registry||!read(registry,registered)||
+    (actor!=registered[0]&&actor!=registered[1])||!read(actor,vt)||vt!=0x7000abff90ULL)return;
+ QaPlayerMotion row{};row.actor=actor;row.event=event;row.frame=catherine_announcement_frame_clock()>>32;row.tick=catherine_timing_tick();
+ if(!read(actor+0x20,row.model)||!row.model||!read(actor+0x18c,row.state)||!read(actor+0x190,row.flags)||
+    !read(actor+0x178,row.action)||!read(actor+0x17c,row.age)||!read(actor+0x240,row.steps)||
+    !read(row.model+0x5d0,row.position)||!read(actor+0x160,row.velocity)||!read(actor+0x188,row.fall_step)||
+    !read(actor+0x138,row.grid)||!read(0x70031cc1e8ULL,row.delta))return;
+ uint64_t parent=0,ctrl=0,entries=0;uint16_t slot=0,index=0;row.clip=UINT32_MAX;
+ if(read(row.model+0x468,parent)&&parent&&read(parent+0x70,ctrl)&&ctrl&&read(ctrl+0x66,slot)&&slot<4&&
+    read(ctrl+0x24+16*slot,index)&&index<4096&&read(ctrl+8,entries)&&entries){
+  read(ctrl+0x20,row.clip);read(entries+32*uint64_t(index)+4,row.clip_time);
+ }
+ const auto count=qa_native_player_motion_count.load(std::memory_order_relaxed);row.sequence=count+1;
+ qa_native_player_motion_sequence.fetch_add(1,std::memory_order_acq_rel);
+ qa_native_player_motion_records[count%4096]=row;
+ qa_native_player_motion_count.store(count+1,std::memory_order_relaxed);
+ qa_native_player_motion_sequence.fetch_add(1,std::memory_order_release);
 }
 // Capture component, published model and clip clock on the producer thread.
 // External readers use the sequence counter, rather than mixing live frames.
@@ -192,6 +227,7 @@ extern "C" uint32_t catherine_native_camera_step(uint32_t bits){if(!catherine_na
 
 #include <map>
 #include "native_byte_response.h"
+#include "native_fall_impulse.h"
 #include <array>
 #include <algorithm>
 namespace {
@@ -317,6 +353,22 @@ unsigned catherine_native_block_step(uint64_t p,unsigned bits){
  auto&b=it->second;uint64_t epoch=native_walk_frames.load(std::memory_order_relaxed);float speed;memcpy(&speed,&bits,4);if(!std::isfinite(speed))return 0;
  if(b.fall_epoch==epoch)return 0;b.fall_epoch=epoch;speed*=block_dt()*30.f;memcpy(&bits,&speed,4);++native_block_fall_updates;return bits;
 }
+struct NativeFallImpulse {uint64_t model=0,epoch=~0ULL;CatherineNativeFallImpulse impulse{};uint32_t result=0;};
+static std::map<uint64_t,NativeFallImpulse> native_fall_impulses;
+uint32_t catherine_native_fall_step(uint64_t owner,uint32_t bits){
+ catherine_qa_native_player_motion(owner,2);
+ uint64_t vt=0,model=0;uint32_t state=0,flags=0,action=0;
+ if(!catherine_native_walk_actor(owner)||!block_identity(owner,vt,model)||vt!=0x7000abff90ULL||
+    !read(owner+0x18c,state)||!read(owner+0x190,flags)||!read(owner+0x178,action)||
+    (state&0x7fffffffU)!=0x801u||(flags&~1u)!=0||action!=11u)return catherine_native_motion_step(owner,bits);
+ const uint64_t epoch=catherine_announcement_frame_clock()>>32;
+ auto& saved=native_fall_impulses[owner];
+ if(saved.model!=model||epoch-saved.epoch>1)saved={model,~0ULL,{}};
+ if(saved.epoch==epoch)return saved.result;
+ float source;memcpy(&source,&bits,4);
+ const float result=catherine_native_fall_impulse(&saved.impulse,source,block_dt());
+ saved.epoch=epoch;memcpy(&saved.result,&result,4);return saved.result;
+}
 std::atomic<uint64_t> native_effect_updates{0},native_effect_last_owner{0};
 std::atomic<uint64_t> qa_effect_job_updates{0},qa_effect_job_owner{0},qa_effect_job_caller{0};
 std::atomic<uint64_t> native_script_camera_updates{0},native_script_camera_owner{0};
@@ -334,7 +386,7 @@ int catherine_native_script_camera_active(void){
 void catherine_native_script_camera_note(uint64_t owner,unsigned mode,float phase){
  native_script_camera_owner=owner;native_script_camera_mode=mode;uint32_t b;memcpy(&b,&phase,4);native_script_camera_phase=b;++native_script_camera_updates;
 }
-struct NativeEnvironment {uint64_t model=0,epoch=0;CatherineNativeByteResponse rgb{},brightness{};uint64_t brightness_epoch=~0ULL;};
+struct NativeEnvironment {uint64_t model=0,epoch=0;CatherineNativeByteResponse rgb{},brightness{};uint64_t rgb_epoch=~0ULL,brightness_epoch=~0ULL;};
 static std::map<uint64_t,NativeEnvironment> native_environments;
 std::atomic<uint64_t> native_environment_updates{0},native_environment_owner{0};
 std::atomic<uint32_t> native_environment_rgb{0};
@@ -344,8 +396,8 @@ uint32_t catherine_native_environment_rgb(uint64_t owner,uint32_t source,uint32_
  uint64_t epoch=catherine_announcement_frame_clock()>>32;
  auto& state=native_environments[owner];
  if(state.model!=model||epoch-state.epoch>1)state={model,epoch,{}};
- if(state.epoch==epoch&&state.rgb.valid)return state.rgb.published;
- state.epoch=epoch;
+ if(state.rgb_epoch==epoch&&state.rgb.valid&&(source&0xffffffu)==state.rgb.published)return state.rgb.published;
+ state.rgb_epoch=epoch;state.epoch=epoch;
  float target[3]={1,0,0},gain;memcpy(target+1,&green_bits,4);memcpy(target+2,&blue_bits,4);memcpy(&gain,&gain_bits,4);
  uint32_t value=catherine_native_byte_response(&state.rgb,source,target,gain,block_dt());
  native_environment_owner=owner;native_environment_rgb=value;++native_environment_updates;return value;
@@ -370,7 +422,7 @@ int catherine_native_effects_active(void){
 }
 std::atomic<uint64_t> native_scalar_updates{0},native_scalar_owner{0};
 int catherine_native_visual_active(void){
- static const bool enabled=[] {const char*p=getenv("CATHERINE_NATIVE_VISUALS");return p&&strcmp(p,"0");}();
+ static const bool enabled=[] {const char*p=getenv("CATHERINE_NATIVE_VISUALS");return !p||strcmp(p,"0");}();
  if(!enabled||!catherine_high_refresh_active())return 0;
  uint8_t legacy=1;float dt=block_dt();return read(0x7000d06360ULL,legacy)&&!(legacy&1)&&std::isfinite(dt)&&dt>=0&&dt<=.1f;
 }
@@ -380,7 +432,7 @@ uint32_t catherine_native_visual_step(uint64_t owner,uint32_t bits){
  value*=block_dt()*30.f;memcpy(&bits,&value,4);native_scalar_owner=owner;++native_scalar_updates;return bits;
 }
 int catherine_native_environment_active(void){
- static const bool enabled=[] {const char*p=getenv("CATHERINE_NATIVE_ENVIRONMENT");return p&&strcmp(p,"0");}();
+ static const bool enabled=[] {const char*p=getenv("CATHERINE_NATIVE_ENVIRONMENT");return !p||strcmp(p,"0");}();
  return enabled&&catherine_native_effects_active();
 }
 void catherine_native_effect_note(uint64_t owner){native_effect_last_owner=owner;++native_effect_updates;}

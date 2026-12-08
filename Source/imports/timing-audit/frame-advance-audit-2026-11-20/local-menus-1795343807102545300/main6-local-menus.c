@@ -45229,6 +45229,7 @@ L_7000132dc4:;
 
 void f_7000132e10(Cpu *c) {
     FN_ENTER(0x7000132e10ull);
+    const unsigned native_waypoint_camera=catherine_native_camera_active() && c->x[30]==0x700013127cull;
     Flags F = {0};
     uint64_t x8 = c->x[8], x9 = c->x[9], x11 = c->x[11], x19 = c->x[19], x20 = c->x[20], sp_ = c->sp;
     sp_ = (uint64_t)(sp_ - 0x40ull);
@@ -45301,8 +45302,8 @@ void f_7000132e10(Cpu *c) {
     fp_op_s(c, FOP_ADD, 2, 2, 4);
     goto L_70001330a4;
 L_7000132f24:;
-    /* Only the active authored waypoint traversal advances at30Hz. */
-    if (catherine_high_refresh_active() && !(LD8(0x7000d06360ull)&1u) && !catherine_timing_tick()) goto L_70001330f8;
+    /* Legacy traversal is authored; native traversal advances the live phase. */
+    if (!native_waypoint_camera && catherine_high_refresh_active() && !(LD8(0x7000d06360ull)&1u) && !catherine_timing_tick()) goto L_70001330f8;
     { uint64_t ea = x19 + 0x268ull; c->v[1] = LD32(ea); }
     c->v[2] = 0x3f800000ull;
     fp_op_s(c, FOP_DIV, 1, 2, 1);
@@ -45310,6 +45311,7 @@ L_7000132f24:;
     { uint64_t ea = x19 + 0x260ull; uint64_t v = (uint64_t)(int64_t)(int32_t)LD32(ea); x9 = (uint64_t)(v); }
     { uint64_t ea = x19 + 0x26cull; c->v[0] = LD32(ea); }
     fp_op_s(c, FOP_MUL, 1, 1, 3);
+    if(native_waypoint_camera)c->v[1]=catherine_native_camera_step(VS32(1));
     c->x[10] = (uint32_t)((uint32_t)x9 + 0x1ull);
     x11 = (uint64_t)(x19 + 0x1f0ull);
     x8 = (uint64_t)(x11 + ((uint64_t)(int64_t)(int32_t)c->x[10] << 4));
@@ -45330,6 +45332,8 @@ L_7000132f24:;
     { uint64_t ea = x19 + 0x1b4ull; ST32(ea, VS32(1)); }
     { uint64_t ea = x19 + 0x1b0ull; ST32(ea, VS32(4)); }
     if (fc_nz(&F, CC_LT)) { goto L_70001330f8; }
+    // Publish the endpoint every render; advance the waypoint only on its ordered authored tick.
+    if(native_waypoint_camera && !catherine_timing_tick())goto L_70001330f8;
     { uint64_t ea = x19 + 0x264ull; uint64_t v = LD32(ea); x11 = (uint64_t)(v); }
     (void)(fsub32(&F, (uint32_t)c->x[10], (uint32_t)((uint32_t)x11)));
     { uint64_t ea = x19 + 0x260ull; ST32(ea, (uint32_t)c->x[10]); }

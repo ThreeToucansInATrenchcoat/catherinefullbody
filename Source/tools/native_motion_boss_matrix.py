@@ -32,7 +32,7 @@ def run(args):
     for level in map(int,args.levels.split(',')):
         reports=[]
         for fps in (30,240):
-            case=SimpleNamespace(assets_pak=args.assets_pak,exe=args.exe,level=level,fps=fps,seconds=args.seconds,autoplay=True)
+            case=SimpleNamespace(assets_pak=args.assets_pak,exe=args.exe,level=level,fps=fps,seconds=args.seconds,autoplay=not getattr(args,'no_autoplay',False))
             reports.append(qa.run(case))
         reference,candidate=map(rates,reports);shared=reference.keys()&candidate.keys();failures=[]
         for clip in shared:
@@ -43,4 +43,4 @@ def run(args):
         rows.append(row);output.write_text(json.dumps(rows,indent=2));print(json.dumps(row),flush=True)
 
 if __name__=='__main__':
-    p=argparse.ArgumentParser();p.add_argument('--assets-pak',type=Path,required=True);p.add_argument('--exe',type=Path,default=ROOT/'Build/Catherine1.exe');p.add_argument('--levels',default='10203,10303,10402,10503,10604,10705,10801,10802,10905,10906,11001,11002,11003,11004');p.add_argument('--seconds',type=float,default=25);p.add_argument('--output',type=Path,default=ROOT/'Build/native-motion/boss-matrix.json');run(p.parse_args())
+    p=argparse.ArgumentParser();p.add_argument('--assets-pak',type=Path,required=True);p.add_argument('--exe',type=Path,default=ROOT/'Build/Catherine1.exe');p.add_argument('--levels',default='10203,10303,10402,10503,10604,10705,10801,10802,10905,10906,11001,11002,11003,11004');p.add_argument('--seconds',type=float,default=25);p.add_argument('--no-autoplay',action='store_true');p.add_argument('--output',type=Path,default=ROOT/'Build/native-motion/boss-matrix.json');run(p.parse_args())

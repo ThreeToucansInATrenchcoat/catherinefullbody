@@ -15416,7 +15416,8 @@
         "C:/catherine/recomp/Source/native-motion/direct_speed.cpp",
         "C:/catherine/recomp/Source/platform/host_memory.h",
         "C:/catherine/recomp/Source/imports/timing-audit/window-area-title-2026-11-18/window_area_title.h",
-        "C:/catherine/recomp/Source/native-motion/native_byte_response.h"
+        "C:/catherine/recomp/Source/native-motion/native_byte_response.h",
+        "C:/catherine/recomp/Source/native-motion/native_fall_impulse.h"
       ]
     }
   ],
