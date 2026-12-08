@@ -6,18 +6,23 @@ namespace Catherine.AssetSetup;
 
 sealed class Installer {
  readonly string root,pending;string pack;AssetManifest manifest;readonly bool profileLocked;string? detectedLocale;bool selectionLocked;readonly Action<ProgressState> progress;readonly CancellationToken cancel;
+ readonly byte[] hashBuffer=new byte[1024*1024];
+ readonly Dictionary<string,string> invalid=new(StringComparer.OrdinalIgnoreCase);
  readonly Dictionary<string,InputFile> missing;readonly bool headless;readonly Func<bool,string?> select;readonly Action<string> warn;
  bool folderMode;
  readonly Dictionary<string,string> locations=new(StringComparer.OrdinalIgnoreCase);
  readonly HashSet<string> sourceFolders=new(StringComparer.OrdinalIgnoreCase);
  public Installer(string root,string pack,bool headless,Action<ProgressState> progress,Func<bool,string?> select,Action<string> warn,CancellationToken cancel,bool forcePacked=false,AssetManifest? profile=null){this.root=Path.GetFullPath(root);this.pack=Path.GetFullPath(pack);pending=Path.Combine(root,"Pending");this.headless=headless;this.progress=progress;this.select=select;this.warn=warn;this.cancel=cancel;folderMode=!forcePacked&&AssetStorageSettings.FolderMode(this.root);manifest=profile??AssetManifest.Load(AssetProfiles.ManifestPath(this.root,this.pack));if(manifest.Locale=="ru")folderMode=false;profileLocked=profile!=null||File.Exists(this.pack)||(Path.GetFileName(this.pack).Equals("assets-jpn.pak",StringComparison.OrdinalIgnoreCase)||Path.GetFileName(this.pack).Equals("assets-asian.pak",StringComparison.OrdinalIgnoreCase));missing=manifest.Files.ToDictionary(x=>x.Path,StringComparer.OrdinalIgnoreCase);}
  void Report(string stage,string detail,double fraction){cancel.ThrowIfCancellationRequested();progress(new(stage,detail,Math.Clamp(fraction,0,1)));}
- static bool Matches(string path,InputFile f){using var s=File.OpenRead(path);return f.AcceptsSize(s.Length)&&f.Accepts(s.Length,Convert.ToHexString(SHA256.HashData(s)));}
+ bool Matches(string path,InputFile f){using var input=File.OpenRead(path);using var hash=IncrementalHash.CreateHash(HashAlgorithmName.SHA256);int n;while((n=input.Read(hashBuffer))!=0){cancel.ThrowIfCancellationRequested();hash.AppendData(hashBuffer,0,n);}return f.Accepts(input.Length,Convert.ToHexString(hash.GetHashAndReset()));}
  IEnumerable<string> Walk(string folder){
-  var stack=new Stack<string>();stack.Push(folder);while(stack.Count>0){cancel.ThrowIfCancellationRequested();string dir=stack.Pop();string[] paths;try{paths=Directory.GetFileSystemEntries(dir);}catch(UnauthorizedAccessException){continue;}foreach(string p in paths){FileAttributes a;try{a=File.GetAttributes(p);}catch(IOException){continue;}if((a&FileAttributes.ReparsePoint)!=0)continue;if((a&FileAttributes.Directory)!=0)stack.Push(p);else yield return p;}}
+  var stack=new Stack<string>();stack.Push(folder);while(stack.Count>0){cancel.ThrowIfCancellationRequested();string dir=stack.Pop();string[] paths;try{paths=Directory.GetFileSystemEntries(dir);}catch(Exception e)when(e is IOException or UnauthorizedAccessException){warn("Could not scan the selected folder. "+e.Message);continue;}foreach(string p in paths){FileAttributes a;try{a=File.GetAttributes(p);}catch(IOException){continue;}if((a&FileAttributes.ReparsePoint)!=0)continue;if((a&FileAttributes.Directory)!=0)stack.Push(p);else yield return p;}}
  }
  public void Scan(string folder){
-  if(!Directory.Exists(folder))return;folder=Path.GetFullPath(folder);
+  if(!Directory.Exists(folder))return;folder=SourceDiscovery.Normalize(folder);
+  var roots=SourceDiscovery.FindRoots(folder,progress,cancel);
+  if(roots.Count>1)throw new InvalidDataException("Multiple extracted game sets were found. Select one set in setup instead of combining files from different folders.");
+  if(roots.Count==1)folder=roots[0];
   var detected=profileLocked||selectionLocked&&manifest.Locale!="western"?null:AssetProfiles.DetectSources(root,sourceFolders.Append(folder),cancel);
   if(detected is not null){
    if(detected.SourceComplete)selectionLocked=true;
@@ -27,7 +32,7 @@ sealed class Installer {
    if(detected.Locale=="ru"&&pack.Equals(Path.Combine(root,"assets.pak"),StringComparison.OrdinalIgnoreCase))pack=Path.Combine(root,"assets-russian.pak");
    File.WriteAllText(Path.Combine(root,"assets-detected.json"),JsonSerializer.Serialize(new{Profile=AssetProfiles.Id(detected.Locale),Source=folder,Package=pack,Detection="small source fingerprints"}));
    if(detected.Locale!=manifest.Locale){
-    var previous=sourceFolders.ToArray();manifest=detected;missing.Clear();locations.Clear();sourceFolders.Clear();foreach(var file in manifest.Files)missing.Add(file.Path,file);
+    var previous=sourceFolders.ToArray();manifest=detected;missing.Clear();invalid.Clear();locations.Clear();sourceFolders.Clear();foreach(var file in manifest.Files)missing.Add(file.Path,file);
     Report("Detected game version",manifest.Locale=="ru"?"Russian translation files":manifest.Locale=="ja"?"Japanese game files":manifest.Locale=="asian"?"Chinese / Korean game files":"North American / European game files",0);
     foreach(string source in previous)Scan(source);
    }
@@ -36,8 +41,13 @@ sealed class Installer {
   foreach(string path in Walk(folder)){
    Report("Scanning files",Path.GetRelativePath(folder,path),(manifest.Files.Count-missing.Count)/(double)manifest.Files.Count);
    if(!byName.TryGetValue(Path.GetFileName(path),out var candidates))continue;long size=new FileInfo(path).Length;
-   foreach(var f in candidates){if(!missing.ContainsKey(f.Path)||!f.AcceptsSize(size))continue;Report("Checking game files",f.Path,(manifest.Files.Count-missing.Count)/(double)manifest.Files.Count);
-    if(!Matches(path,f))continue;locations[f.Path]=Path.GetFullPath(path);missing.Remove(f.Path);
+   foreach(var f in candidates){
+    if(!missing.ContainsKey(f.Path))continue;
+    if(!f.AcceptsSize(size)){invalid.TryAdd(f.Path,$"Wrong size ({size:N0} bytes). Expected {string.Join(" or ",new[]{f.Size}.Concat(f.Alternatives.Select(v=>v.Size)).Select(n=>$"{n:N0}"))} bytes; the file may be truncated or from another version.");continue;}
+    Report("Checking game files",f.Path,(manifest.Files.Count-missing.Count)/(double)manifest.Files.Count);
+    try{if(!Matches(path,f)){invalid[f.Path]="Checksum mismatch: the file is damaged, modified, or from an unsupported game/update version.";continue;}}
+    catch(Exception e)when(e is IOException or UnauthorizedAccessException){invalid[f.Path]="Cannot read file: "+e.Message;continue;}
+    locations[f.Path]=Path.GetFullPath(path);missing.Remove(f.Path);invalid.Remove(f.Path);
    }
   }
  }
@@ -62,7 +72,7 @@ sealed class Installer {
    Scan(pending);Scan(Path.Combine(root,"assets"));Scan(Path.Combine(root,"RussianPatch"));Scan(Path.Combine(root,"PATCH"));if(!OperatingSystem.IsWindows())Scan(Path.Combine(root,"Assets"));foreach(string source in previous.Concat(sources).Distinct(StringComparer.OrdinalIgnoreCase))Scan(source);
    while(missing.Count>0){
     bool update=missing.Values.All(f=>f.Kind=="update");string message=update?"Update files are required. Please select the folder containing your extracted update files.":"Game files are required. Please select the folder containing your extracted game files.";
-    File.WriteAllText(Path.Combine(root,"assets-missing.txt"),message+Environment.NewLine+$"Missing {missing.Count} of {manifest.Files.Count} required files."+Environment.NewLine+string.Join(Environment.NewLine,missing.Keys.Order(StringComparer.Ordinal)));
+    File.WriteAllText(Path.Combine(root,"assets-missing.txt"),message+Environment.NewLine+$"{missing.Count} of {manifest.Files.Count} required files are missing or invalid."+Environment.NewLine+string.Join(Environment.NewLine,missing.Keys.Order(StringComparer.Ordinal).Select(path=>path+" — "+(invalid.TryGetValue(path,out string? reason)?reason:"Missing"))));
     if(headless||scanOnly)throw new FileNotFoundException(message+" See assets-missing.txt.");warn(message);string? selected=select(update);if(selected==null)throw new OperationCanceledException();
     try{Scan(selected);}catch(Exception e)when(e is IOException or UnauthorizedAccessException){warn("Could not scan the selected folder. "+e.Message);}
    }

@@ -296,6 +296,7 @@
         "C:/catherine/recomp/Source/platform/screenshot_capture.inc",
         "C:/catherine/recomp/Source/imports/base/guest-timing/include/phone_mouse_pc.h",
         "C:/catherine/recomp/Source/native-motion/native_ui_slide.h",
+        "C:/catherine/recomp/Source/native-motion/native_save_tween.h",
         "C:/catherine/recomp/Source/imports/base/guest-timing/include/menu_mouse_pc.h"
       ]
     },
@@ -585,7 +586,8 @@
         "C:/catherine/recomp/Source/platform/screenshot_capture.inc",
         "C:/catherine/recomp/Source/imports/base/guest-timing/include/russian_asset_paths.h",
         "C:/catherine/recomp/Source/imports/base/guest-timing/include/russian_asset_index.h",
-        "C:/catherine/recomp/Source/native-motion/native_field_response.h"
+        "C:/catherine/recomp/Source/native-motion/native_field_response.h",
+        "C:/catherine/recomp/Source/native-motion/native_distortion_uv.h"
       ]
     },
     {

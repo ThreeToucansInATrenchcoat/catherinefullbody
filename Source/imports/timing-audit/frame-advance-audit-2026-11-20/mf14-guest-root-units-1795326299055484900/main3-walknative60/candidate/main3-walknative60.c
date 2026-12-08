@@ -12,6 +12,7 @@
 #include "simd.h"
 #include "app_elapsed.h"
 #include "timing_clock.h"
+#include "C:/catherine/recomp/Source/native-motion/native_distortion_uv.h"
 #include "walking_position_sample.h"
 #include "C:/catherine/recomp/Source/native-motion/native_field_response.h"
 void catherine_native_field_note(uint64_t,uint64_t);
@@ -7042,6 +7043,7 @@ void f_700008c040(Cpu *c) {
 void f_700008c0a0(Cpu *c) {
     FN_ENTER(0x700008c0a0ull);
     Flags F = {0};
+    uint32_t native_distortion_app_step=0; int native_distortion_reset=0, native_distortion_present=0; float native_distortion_values[3];
     uint64_t x0 = c->x[0], x8 = c->x[8], x19 = c->x[19], x21 = c->x[21], x30 = c->x[30], sp_ = c->sp;
     sp_ = (uint64_t)(sp_ - 0x90ull);
     { uint64_t ea = sp_ + 48; ST64(ea, VS64(13)); ST64(ea + 8, VS64(12)); }
@@ -7069,6 +7071,7 @@ void f_700008c0a0(Cpu *c) {
     { uint64_t ea = x19 + 0x70ull; c->v[8] = LD32(ea); }
     F.nz = cmp_s(c, VSF32(1), VSF32(0));
     if (fc_nz(&F, CC_EQ)) { goto L_700008c124; }
+    native_distortion_reset=1;
     x8 = (uint64_t)(0x7000d02000ull);
     x8 = (uint64_t)(x8 + 0x2dcull);
     c->x[9] = (uint64_t)(0x70009f5000ull);
@@ -7084,6 +7087,7 @@ L_700008c124:;
     c->x[9] = (uint32_t)(0x68ull);
     x8 = (uint64_t)((fc_logic32(&F, CC_EQ)) ? c->x[9] : (uint64_t)(x8));
     { uint64_t ea = x0 + x8; c->v[0] = LD32(ea); }
+    native_distortion_app_step=VS32(0);
     F.nz = cmp_s(c, VSF32(0), 0);
     if (fc_nz(&F, CC_EQ)) { goto L_700008c1fc; }
     x8 = (uint64_t)(0x7000d02000ull);
@@ -7135,14 +7139,15 @@ L_700008c1a8:;
     fp_op_s(c, FOP_DIV, 0, 0, 9);
     { uint64_t ea = x21 + 0x8ull; ST32(ea, VS32(0)); }
 L_700008c1fc:;
+    native_distortion_present=catherine_native_distortion_values(c,x19,native_distortion_app_step,native_distortion_reset,native_distortion_values);
     x21 = (uint64_t)(0x7000d02000ull);
     x21 = (uint64_t)(x21 + 0x2e0ull);
     c->x[22] = (uint64_t)(0x70009f5000ull);
     c->x[22] = (uint64_t)(c->x[22] + 0xc38ull);
-    { uint64_t ea = x21 + 0; u128 a = LD32(ea), b = LD32(ea + 4); c->v[0] = a; c->v[1] = b; }
+    { uint64_t ea = x21 + 0; u128 a = LD32(ea), b = LD32(ea + 4); if(native_distortion_present)b=catherine_distortion_bits(native_distortion_values[1]); c->v[0] = a; c->v[1] = b; }
     { uint64_t ea = x19 + 116; u128 a = LD32(ea), b = LD32(ea + 4); c->v[2] = a; c->v[3] = b; }
     fp_op_s(c, FOP_MUL, 9, 1, 3);
-    { uint64_t ea = c->x[22] + 0x0ull; c->v[1] = LD32(ea); }
+    { uint64_t ea = c->x[22] + 0x0ull; c->v[1] = LD32(ea); if(native_distortion_present)c->v[1]=catherine_distortion_bits(native_distortion_values[2]); }
     fp_op_s(c, FOP_MUL, 10, 3, 1);
     fp_op_s(c, FOP_DIV, 1, 9, 3);
     c->v[4] = 0xbf000000ull;
@@ -7188,6 +7193,7 @@ L_700008c1fc:;
     { uint64_t ea = c->x[20] + 0x0ull; uint64_t v = LD64(ea); x8 = (uint64_t)(v); }
     x0 = (uint64_t)(sp_ + 0x0ull);
     { uint64_t ea = sp_ + 0x28ull; ST64(ea, x8); }
+    catherine_native_distortion_observe(x19,native_distortion_app_step,native_distortion_present,sp_);
     x30 = 0x700008c2d0ull; c->x[0] = x0; c->x[8] = x8; c->x[30] = x30; f_70002d3990(c); x0 = c->x[0]; x8 = c->x[8]; x30 = c->x[30];
     goto L_700008c374;
 L_700008c2d4:;

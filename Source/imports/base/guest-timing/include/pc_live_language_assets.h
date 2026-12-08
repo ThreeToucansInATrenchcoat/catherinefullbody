@@ -226,6 +226,7 @@ extern "C" uint64_t catherine_localized_message(uint64_t source,uint64_t bank) {
 }
 extern "C" uint64_t catherine_language_raw_text(uint64_t raw) {
     catherine::russian_language::update(unsigned(catherine_text_language_index()));
+    if(const auto phone=catherine::russian_language::phone_raw_text(raw,unsigned(catherine_text_language_index())))return phone;
     if(catherine::russian_language::asian(catherine_text_language_index()))return catherine::asian_language::raw_text(raw);
     using namespace catherine::live_language;
     if(!raw)return 0;

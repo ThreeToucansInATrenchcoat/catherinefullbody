@@ -68,11 +68,13 @@ def driver(exe, out):
             size = [rect.right - rect.left, rect.bottom - rect.top]
             assert size[0] <= 1280 and size[1] <= 720, size
             u.PostMessageW(setup[0]['hwnd'], 0x10, 0, 0)
-            assert proc.wait(timeout=20) == 2, 'Setup cancellation did not exit cleanly'
+            assert proc.wait(timeout=20) == 0, 'Closing setup must be a successful, quiet exit'
+            assert not any(w['visible'] and w['text'] == 'Catherine: Full Body' for w in windows()), 'Closing setup showed an error dialog'
+            assert 'Asset setup did not complete' not in (out / 'game.log').read_text(errors='replace'), 'Closing setup logged a startup error'
             assert not (out / 'assets.pak').exists()
             return dict(passed=True, direct_game_setup=True, single_button=True,
                 open_folder_initial=True, no_automatic_picker=True,
-                window_size=size, close_cancels=True, controls=controls)
+                window_size=size, close_cancels=True, close_exits_without_error=True, controls=controls)
         finally:
             for window in windows():
                 if window['visible'] and window['text'] == 'Catherine Full Body Setup':

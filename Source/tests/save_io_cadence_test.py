@@ -28,6 +28,8 @@ code = r'''
 typedef struct {uint64_t x[32],sp;} Cpu;
 static unsigned high,legacy,advances;
 int catherine_high_refresh_active(void){return high;}
+/* Keep this authored-clock comparison independent of native scope discovery. */
+int catherine_native_walk_sample(void){return 0;}
 #define LD8(address) (assert((address)==0x7000d06360ull),legacy)
 #define FN_ENTER(address) ((void)0)
 #include "timing-ticks.c"

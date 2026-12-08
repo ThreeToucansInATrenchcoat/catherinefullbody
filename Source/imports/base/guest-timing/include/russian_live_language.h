@@ -21,6 +21,34 @@ struct Main {
 };
 inline Main& original(){static Main value;return value;}
 inline std::atomic<uintptr_t>& original_address(){static std::atomic<uintptr_t> value{0};return value;}
+// These raw phone captions are edited in place (and the send question moves
+// eight bytes). They have no changed absolute pointer for the pointer index to
+// restore. Font handles may also retain a private copy of their UTF-16 text.
+inline uint64_t phone_raw_text(uint64_t raw,unsigned language){
+    if(!raw || (language!=0 && language!=8) || !available())return 0;
+    if(language==8 && !original_address().load())return 0;
+    const auto& main=original();if(!main.data)return 0;
+    constexpr uint64_t guest=0x7000000000ull;
+    static const unsigned rows[][2]={
+        {0x79db60,0x79db68},
+        {0xacc46a,0xacc46a},{0xacc48a,0xacc48a},
+        {0xad8cf0,0xad8cf0},{0xad8d10,0xad8d10},
+        {0xae0f68,0xae0f68},{0xae0fe8,0xae0fe8}
+    };
+    const auto source=uint64_t(uintptr_t(main.data));
+    auto equal=[](uint64_t a,uint64_t b){
+        const auto* left=reinterpret_cast<const uint16_t*>(uintptr_t(a));
+        const auto* right=reinterpret_cast<const uint16_t*>(uintptr_t(b));
+        for(unsigned i=0;i<128;++i){if(left[i]!=right[i])return false;if(!left[i])return true;}
+        return false;
+    };
+    for(const auto& row:rows){
+        const uint64_t english=source+row[0],russian=guest+row[1];
+        if(raw==guest+row[0] || raw==russian || raw==english || equal(raw,english) || equal(raw,russian))
+            return language==8?russian:english;
+    }
+    return 0;
+}
 // Invoked only by guest rendering hooks, after the module is mapped. Change
 // immutable caption-table pointers, preserving any slot the game has repurposed.
 inline void update(unsigned language){

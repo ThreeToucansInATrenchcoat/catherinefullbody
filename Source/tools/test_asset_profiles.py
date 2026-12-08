@@ -4,7 +4,7 @@ import json,subprocess,tempfile
 R=Path(__file__).resolve().parents[2]
 with tempfile.TemporaryDirectory(prefix='asset-profiles-',dir=R/'Build') as folder:
     directory=Path(folder)
-    sources=[R/'Source/asset_setup'/name for name in ['Models.cs','AssetProfiles.cs','PackageVerification.cs']]
+    sources=[R/'Source/asset_setup'/name for name in ['Models.cs','AssetProfiles.cs','SourceDiscovery.cs','PackageVerification.cs']]
     sources.append(R/'Source/tests/asset_profiles_test.cs')
     items=''.join(f'<Compile Include="{p}" />'for p in sources)
     project='<Project Sdk="Microsoft.NET.Sdk"><PropertyGroup><OutputType>Exe</OutputType><TargetFramework>net10.0-windows</TargetFramework><ImplicitUsings>enable</ImplicitUsings><Nullable>enable</Nullable><EnableDefaultCompileItems>false</EnableDefaultCompileItems></PropertyGroup><ItemGroup>'+items+'</ItemGroup></Project>'

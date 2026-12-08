@@ -26,6 +26,8 @@ subprocess.run(["python", str(root/"Source/tests/cpu_buffer_fallback_test.py")],
 subprocess.run(["python", str(root/"Source/tests/render_fallback_test.py")], check=True)
 subprocess.run(["python", str(root/"Source/tests/texture_write_fallback_test.py")], check=True)
 subprocess.run(["python", str(root/"Source/tests/save_io_cadence_test.py")], check=True)
+subprocess.run([sys.executable, str(root/"Source/tests/native_save_menu_test.py")], check=True)
+subprocess.run([sys.executable, str(root/"Source/tests/native_distortion_test.py")], check=True)
 subprocess.run(["python", str(root/"Source/tests/persistent_unlocks_test.py")], check=True)
 subprocess.run(["python", str(root/"Source/tests/regional_archive_lifecycle_test.py")], check=True)
 subprocess.run(["python", str(root/"Source/tools/settings_ini_check.py")], check=True)

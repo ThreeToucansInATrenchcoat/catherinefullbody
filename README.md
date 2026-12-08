@@ -1,11 +1,15 @@
 # Catherine: Full Body PC Port
 
+**Beta v1.3 - smoother gameplay, still very much a beta.** This branch contains ongoing work on native movement, animation and camera updates at higher frame rates. Your mileage may vary: bugs, visual glitches, timing issues and performance differences may remain. Testing currently focuses on the main campaign.
+
+Use a separate folder from the stable installation. Beta packages are built by [GitHub Actions](https://github.com/ThreeToucansInATrenchcoat/catherinefullbody/actions/workflows/release.yml); the [stable release](https://github.com/ThreeToucansInATrenchcoat/catherinefullbody/releases/latest) remains available separately. See the [Beta changelog](.github/1.3-beta-notes.md).
+
 Based on the Switch version of the game, there was a shadps4 wrapper of this game available but that version is still locked to 30fps and is more of a no-frill type of recomp. I'm still going to thank and appreciate its existence though, because this was what got me interested in the game again.
 
 ## Features
 
 - Native Windows and Linux support.
-- 60 FPS by default, with an optional 40 FPS cap and an uncapped option. Code patches and interpolation enable higher frame rates, You'd be surprised just how many things broke when you go over 30 fps, most have been fixed but there may be minor things left that still run at the wrong speed.
+- 60 FPS by default, with an optional 40 FPS cap and an uncapped option. This Beta uses ongoing native movement and animation work for smoother gameplay above 30 FPS; some timing and visual issues may remain.
 - Full keyboard and mouse support.
 - Native 21:9 and 32:9 ultrawide support, with proportioned gameplay, HUD, menus, dialogue, tutorials and cutscenes. Rapunzel retains its centred cabinet layout.
 - Button prompts switch automatically between keyboard and mouse icons and the active controller’s icons.

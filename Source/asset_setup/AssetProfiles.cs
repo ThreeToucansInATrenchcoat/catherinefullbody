@@ -63,14 +63,22 @@ static class AssetProfiles {
  public static AssetManifest? DetectSources(string root,IEnumerable<string> folders,CancellationToken cancel){
   var manifests=Manifests.Select(n=>Path.Combine(root,n)).Where(File.Exists).Select(AssetManifest.Load).ToList();
   var profiles=Profiles(root);var files=new Dictionary<string,List<(string Path,long Size)>>(StringComparer.OrdinalIgnoreCase);
-  var pending=new Stack<string>(folders.Where(Directory.Exists).Select(Path.GetFullPath));var visited=new HashSet<string>(OperatingSystem.IsWindows()?StringComparer.OrdinalIgnoreCase:StringComparer.Ordinal);
+  var pending=new Stack<string>(folders.Where(Directory.Exists).Select(SourceDiscovery.Normalize));var visited=new HashSet<string>(OperatingSystem.IsWindows()?StringComparer.OrdinalIgnoreCase:StringComparer.Ordinal);
+  var setRoots=new HashSet<string>(OperatingSystem.IsWindows()?StringComparer.OrdinalIgnoreCase:StringComparer.Ordinal);
   while(pending.Count>0){
    cancel.ThrowIfCancellationRequested();string directory=pending.Pop();if(!visited.Add(directory))continue;string[] entries;
    try{entries=Directory.GetFileSystemEntries(directory);}catch(UnauthorizedAccessException){continue;}
    foreach(string path in entries){
     cancel.ThrowIfCancellationRequested();FileAttributes attributes;try{attributes=File.GetAttributes(path);}catch(IOException){continue;}
     if((attributes&FileAttributes.ReparsePoint)!=0)continue;
-    if((attributes&FileAttributes.Directory)!=0){pending.Push(path);continue;}
+    if((attributes&FileAttributes.Directory)!=0){
+     if(Path.GetFileName(path).Equals("romfs",StringComparison.OrdinalIgnoreCase)||Path.GetFileName(path).Equals("exefs",StringComparison.OrdinalIgnoreCase)){
+      setRoots.Add(directory);
+      // A broad path must be resolved by setup before a profile can be locked.
+      if(setRoots.Count>1)return null;
+     }
+     pending.Push(path);continue;
+    }
     string name=Path.GetFileName(path);if(!files.TryGetValue(name,out var list))files[name]=list=new();
     list.Add((path,new FileInfo(path).Length));
    }

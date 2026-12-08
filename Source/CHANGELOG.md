@@ -1,5 +1,24 @@
 # Changelog
 
+## Beta v1.3 - Smoother gameplay
+
+An experimental build focused on smoother gameplay, especially above 30 FPS. This is still very much a beta, so your mileage may vary.
+
+- Continued work on native, frame-rate-driven movement and animation for Vincent, blocks, pickups, sheep, other characters and campaign bosses.
+- Smoother puzzle cameras, with ongoing native camera and motion work in field and story scenes.
+- Smoother phone photo slides, Load menu animations and animated boss distortion effects.
+- Preserved authored gameplay and random-event timing while improving visual updates between logical ticks.
+- Includes the latest setup-folder discovery, clearer setup errors, quiet setup cancellation and Russian phone confirmation fixes.
+
+Testing currently focuses on the main campaign. Visual glitches, timing issues and performance differences may remain; optional modes still need further testing. Use a separate folder from your stable installation.
+
+## Unreleased
+
+- Closing setup with X or Cancel now exits quietly without a startup error.
+- Setup now corrects selections inside `exefs` or `romfs`, searches parent folders for extracted sets, and offers a chooser when multiple valid sets are found.
+- Added a readable missing/invalid-file report, Back navigation, and Open Full Log through the default text editor.
+- Fixed Russian phone send-confirmation text appearing when English is selected in a Russian asset package.
+
 ## 1.2.2
 
 - ~~Added **Fast FMV/Cutscene Skip**, enabled by default. Press the normal skip button without pausing first; the original “Skipped” voice line still plays. Available beside Skip Intro in Advanced, with translations for every supported language.~~

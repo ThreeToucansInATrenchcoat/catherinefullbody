@@ -22,6 +22,17 @@ Body Setup window and select your extracted game files. For the Western release,
 update files together. The Japanese and Chinese/Korean base releases do not need an update. The button changes to Cancel while setup is working,
 and returns to Open Folder if another folder is needed. The progress bar is
 visible throughout; the current scan stage and filename appear above it.
+You can select the extracted set itself, exefs/, or any folder inside romfs/.
+Setup automatically returns to the folder containing exefs/ and romfs/. You can
+also select a parent folder: setup searches its subfolders for separate sets.
+One valid set is used automatically; when several are valid, select one from the
+list and click Choose. Back returns to Open Folder without selecting a set.
+
+If files are missing, invalid, or unreadable, setup lists their paths and reasons.
+Click Back to select another folder, or Open Full Log to open the complete text
+report in your default .txt application. The report is assets-setup-report.txt
+beside the executable. No files from different discovered sets are combined.
+
 Setup does not accept encrypted game containers and
 does not perform decryption. assets-missing.txt lists the outstanding paths.
 When only update inputs remain, setup asks for the extracted update files.

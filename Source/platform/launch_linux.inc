@@ -133,6 +133,7 @@ static int run_asset_setup(const char *root, char **argv) {
     int status = run_asset_tool(root, args, !headless && (getenv("DISPLAY") || getenv("WAYLAND_DISPLAY"))
                                             ? progress_arg : NULL);
     if (prepare_only) return status;
+    if (status == 2) return 0; // User closed/cancelled setup.
     if (status == 127)
         return asset_setup_error("The asset installer stopped unexpectedly. See assets-errors.log.");
     if (status == 3)

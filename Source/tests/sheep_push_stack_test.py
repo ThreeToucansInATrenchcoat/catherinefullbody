@@ -21,6 +21,7 @@ static void ST8(uint64_t p, uint32_t v) { mem[p]=v; }
 static uint32_t fsub32(Flags* f,uint32_t a,uint32_t b) {f->eq=a==b;return a-b;}
 static bool fc_sub32(Flags* f,int) {return f->eq;}
 static bool catherine_hold_p1_action15_counter(uint64_t) {return hold;}
+static bool catherine_native_walk_actor(uint64_t) {return false;}
 static void checked(Cpu* c) {
     ++calls;
     if(c->sp!=1024 || c->x[20]!=4096) {

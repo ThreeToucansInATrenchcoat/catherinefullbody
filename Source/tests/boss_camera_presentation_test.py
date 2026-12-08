@@ -11,6 +11,8 @@ code=r'''
 #include "boss_camera_presentation.h"
 static unsigned high=1;
 int catherine_high_refresh_active(void){return high;}
+/* Exercise the authored presentation fallback in this comparison fixture. */
+int catherine_native_walk_sample(void){return 0;}
 #include "timing-ticks.c"
 static CatherineBossCameraKey key(unsigned layout){
     return (CatherineBossCameraKey){.owner=1,.component=2,.stage=3,

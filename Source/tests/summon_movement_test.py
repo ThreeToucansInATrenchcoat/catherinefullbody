@@ -27,6 +27,7 @@ extern "C" int catherine_high_refresh_active(){return high;}
 #undef memcpy
 struct Context {uint64_t x[32]{};};
 static bool catherine_hold_puzzle_action_step(uint64_t,uint64_t){return false;}
+static bool catherine_native_walk_actor(uint64_t){return false;}
 static bool movement_held(uint64_t actor,unsigned steps=1){
  Context context;Context* c=&context;c->x[20]=steps;uint64_t x19=actor;
  return GATE;

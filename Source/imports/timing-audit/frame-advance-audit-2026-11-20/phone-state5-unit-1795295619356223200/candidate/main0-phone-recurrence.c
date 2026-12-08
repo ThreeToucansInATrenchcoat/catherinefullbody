@@ -4,6 +4,7 @@
 #include "simd.h"
 #include "phone_timing.h"
 #include "C:/catherine/recomp/Source/native-motion/native_ui_slide.h"
+#include "C:/catherine/recomp/Source/native-motion/native_save_tween.h"
 #include "phone_mail_tween.h"
 #include "regional_phone_mail.h"
 #include "phone_save_mouse_pc.h"
@@ -715,6 +716,8 @@ void f_7000000260(Cpu *c) {
 
 void f_7000000280(Cpu *c) {
     FN_ENTER(0x7000000280ull);
+    const int native_save_clock=catherine_native_save_clock(c->x[0]);
+    const int native_save_frozen=native_save_clock&&catherine_native_save_frozen();
     Flags F = {0};
     uint64_t x0 = c->x[0], x8 = c->x[8], x19 = c->x[19], x20 = c->x[20], x30 = c->x[30], sp_ = c->sp;
     { uint64_t ea = sp_ - 32; ST64(ea, x20); ST64(ea + 8, x19); sp_ = ea; }
@@ -723,12 +726,21 @@ void f_7000000280(Cpu *c) {
     { uint64_t ea = x0 + 0x0ull; uint64_t v = LD64(ea); x8 = (uint64_t)(v); }
     { uint64_t ea = x8 + 0x18ull; uint64_t v = LD64(ea); x8 = (uint64_t)(v); }
     x19 = (uint64_t)(0ull | x0);
+    if(native_save_clock&&(native_save_frozen||(!catherine_native_save_tick(x19)&&
+       (!LD32(x19+8)||LD8(x19+0x12)!=0xffu||LD8(x19+0x13)!=0xffu)))){
+        x0=1;c->x[19]=x19;c->sp=sp_;goto L_native_save_post;
+    }
+    if(native_save_clock&&!LD32(x19+8))
+        catherine_native_save_tween_reset(x19+(LD64(x19)==0x7000ae4e30ull?0xb44ull:0x50ull));
     c->pc = x8; x30 = 0x700000029cull; c->x[8] = x8; c->x[19] = x19; c->x[30] = x30; c->sp = sp_; rt_dispatch(c); x0 = c->x[0]; x8 = c->x[8]; x30 = c->x[30];
+L_native_save_post:;
     { uint64_t ea = x19 + 0x0ull; uint64_t v = LD64(ea); x8 = (uint64_t)(v); }
     { uint64_t ea = x8 + 0x20ull; uint64_t v = LD64(ea); x8 = (uint64_t)(v); }
     x20 = (uint32_t)(0u | (uint32_t)x0);
     x0 = (uint64_t)(0ull | x19);
     c->pc = x8; x30 = 0x70000002b0ull; c->x[0] = x0; c->x[8] = x8; c->x[20] = x20; c->x[30] = x30; rt_dispatch(c); x0 = c->x[0]; x8 = c->x[8]; x30 = c->x[30];
+    /* Save visuals run each render; their FSM still commits at authored ticks. */
+    if(native_save_clock&&(native_save_frozen||!catherine_native_save_tick(x19)))goto L_7000000360;
     { uint64_t ea = x19 + 0xcull; uint64_t v = LD32(ea); x8 = (uint64_t)(v); }
     c->x[9] = (uint32_t)(0u | 0xfffeull);
     (void)(fsub32(&F, (uint32_t)x8, (uint32_t)((uint32_t)c->x[9])));
@@ -749,6 +761,7 @@ L_70000002d8:;
     { uint64_t ea = x19 + 0x10ull; ST8(ea, (uint32_t)x8); }
     x8 = (uint32_t)(0u | 0xff00ull);
     { uint64_t ea = x19 + 17; ST16(ea, (uint32_t)x8); }
+    catherine_native_save_enter(x19);
     goto L_700000031c;
 L_7000000300:;
     x30 = 0x7000000304ull; c->x[8] = x8; c->x[30] = x30; f_700009c1a0(c); x0 = c->x[0]; x8 = c->x[8]; x30 = c->x[30];
@@ -810,6 +823,8 @@ void f_7000000380(Cpu *c) {
 
 void f_7000000390(Cpu *c) {
     FN_ENTER(0x7000000390ull);
+    if(catherine_native_save_clock(c->x[0])&&
+       (catherine_native_save_frozen()||!catherine_native_save_tick(c->x[0])))return;
     const uint64_t phone_state5_entry_lr=c->x[30];
     Flags F = {0};
     uint64_t x0 = c->x[0], x8 = c->x[8], x9 = c->x[9], x19 = c->x[19], x30 = c->x[30], sp_ = c->sp;
@@ -841,6 +856,7 @@ L_70000003c8:;
     { uint64_t ea = x19 + 0x10ull; ST8(ea, (uint32_t)x8); }
     { uint64_t ea = x19 + 0x12ull; ST8(ea, (uint32_t)x9); }
     { uint64_t ea = x19 + 0x8ull; ST32(ea, 0u); }
+    catherine_native_save_enter(x19);
     { uint64_t ea = sp_ + 16; uint64_t a = LD64(ea), b = LD64(ea + 8); c->x[29] = (uint64_t)(a); x30 = (uint64_t)(b); }
     { uint64_t ea = sp_; uint64_t v = LD64(ea); sp_ = sp_ + 32; x19 = (uint64_t)(v); }
     c->x[8] = x8; c->x[9] = x9; c->x[19] = x19; c->x[30] = x30; c->sp = sp_; return;
@@ -14260,6 +14276,10 @@ L_700000ba28:;
 
 void f_700000ba40(Cpu *c) {
     FN_ENTER(0x700000ba40ull);
+    uint64_t native_save_result;
+    if(catherine_native_save_tween(c->x[0],c->x[30],&native_save_result)){
+        c->x[0]=native_save_result;return;
+    }
     if (!catherine_phone_mail_panel_tick(c->x[30])) {
         c->x[0] = 1;
         return;
@@ -35413,6 +35433,15 @@ L_700001e244:;
 
 void f_700001e250(Cpu *c) {
     FN_ENTER(0x700001e250ull);
+    /* Natural Save cards update here directly, then draw tails into f390. */
+    if(catherine_native_save_clock(c->x[0])&&
+       (catherine_native_save_frozen()||(!catherine_native_save_tick(c->x[0])&&
+        (!LD32(c->x[0]+8)||LD8(c->x[0]+0x12)!=0xffu||LD8(c->x[0]+0x13)!=0xffu||
+         (LD8(c->x[0]+0x10)==1u&&LD8(c->x[0]+0x11)==1u))))){
+        c->x[0]=1;return;
+    }
+    if(catherine_native_save_clock(c->x[0])&&!LD32(c->x[0]+8))
+        catherine_native_save_tween_reset(c->x[0]+0x50ull);
     Flags F = {0};
     uint64_t x0 = c->x[0], x1 = c->x[1], x8 = c->x[8], x9 = c->x[9];
     { uint64_t ea = x0 + 0x21ull; uint64_t v = LD8(ea); x9 = (uint64_t)(v); }

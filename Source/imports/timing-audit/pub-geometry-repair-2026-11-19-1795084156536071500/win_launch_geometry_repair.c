@@ -228,6 +228,8 @@ int WINAPI wWinMain(HINSTANCE instance, HINSTANCE previous, PWSTR command_line, 
     if(!profile_selected && !*pack_path)find_auto_asset_pack(directory,pack_path,ARRAYSIZE(pack_path));
     int setup_status = catherine_asset_setup_launch(pack_path, game_path, update_path, prepare_only);
     if (prepare_only) return setup_status;
+    // Closing setup is an intentional exit, not a startup failure.
+    if (setup_status == 2) return 0;
     if (setup_status)
         return startup_error(L"Asset setup did not complete. See assets-errors.log in the game data folder.",
                              !redirected && !getenv("NX_HEADLESS"));
