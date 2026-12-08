@@ -17,7 +17,7 @@ def run(args,level,fps):
         f'Fps={fps}\nWindowHeight=720\nVSync=false\nAntiAliasing=0\nP1Device=qa:controller-1\n')
     ui.a=SimpleNamespace(prefix=f'beta-field-{level}-{fps}-{time.time_ns()}',exe=str(args.exe),assets_pak=args.assets_pak)
     session=ui.Session('en',level=level,settings_from=ini,
-        renderer_env=['CATHERINE_NATIVE_FIELD=1','CATHERINE_QA_NATIVE_CAMERA=1'])
+        renderer_env=['CATHERINE_NATIVE_FIELD=1','CATHERINE_QA_NATIVE_CAMERA=1',f'CATHERINE_NATIVE_SCRIPT_CAMERAS={int(args.script_cameras)}'])
     p=None
     try:
         session.send('wait_ready',target=level);session.send('wait',seconds=3)
@@ -37,7 +37,7 @@ def run(args,level,fps):
                 values=[struct.unpack('<f',struct.pack('<I',v))[0]for v in row[2:]]
                 camera=dict(owner=hex(row[0]),caller=hex(row[1]),eye=values[:3],target=values[3:])
             state=p.q(actor+(0x5a0 if level in (5100,5200,6100,7100,8100)else 0x878))
-            return dict(position=coords,target=target,published=published,camera=camera,state_offset=state-actor)
+            return dict(position=coords,target=target,published=published,camera=camera,state_offset=state-actor,script_updates=p.value('native_script_camera_updates'),script_mode=p.value('native_script_camera_mode','<I'),script_phase=p.value('native_script_camera_phase','<f'))
         stand_samples=[]
         if level in (5100,5200,6100,7100,8100):
             start=time.monotonic();p.input(buttons=1);time.sleep(.1);p.input()
@@ -53,7 +53,7 @@ def run(args,level,fps):
             native_updates=p.value('native_field_updates'),
             distinct_positions=len({tuple(s['position'])for s in samples}),
             distinct_published=len({tuple(s['published'])for s in samples if s['published']}),
-            camera_count=p.value('qa_native_camera_count','<I'))
+            camera_count=p.value('qa_native_camera_count','<I'),script_updates=p.value('native_script_camera_updates'))
         (out/f'field-{level}-{fps}.json').write_text(json.dumps(row,indent=2))
         print(json.dumps({k:v for k,v in row.items()if k not in ('samples','stand_samples')}),flush=True)
         return row
@@ -64,6 +64,7 @@ def run(args,level,fps):
 if __name__=='__main__':
     parser=argparse.ArgumentParser();parser.add_argument('--assets-pak',type=Path,required=True)
     parser.add_argument('--exe',type=Path,default=ROOT/'Build/Catherine.exe')
+    parser.add_argument('--script-cameras',action='store_true')
     parser.add_argument('--levels',default='5100,5001');parser.add_argument('--fps',default='30,240')
     args=parser.parse_args()
     rows=[run(args,level,fps)for level in map(int,args.levels.split(','))for fps in map(int,args.fps.split(','))]

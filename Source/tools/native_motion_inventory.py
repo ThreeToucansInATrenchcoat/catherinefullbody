@@ -4,6 +4,8 @@ import argparse
 import collections
 import json
 import re
+import subprocess
+import ast
 from build_workspace import configure_workspace, relocate_text
 
 ROOT = Path(__file__).resolve().parents[2]
@@ -54,14 +56,31 @@ def inventory():
             if markers.search(line) and not line.lstrip().startswith(('//', '/*', '*')):
                 matches.append({'line': number, 'code': line.strip()[:240]})
         if matches: sites.append({'path': relative, 'sites': matches, 'status': 'pending review'})
-    catalog = (ROOT/'Source/imports/base/dev-start/runtime/dev_loader_catalog.inc').read_text()
-    pattern = re.compile(r'\{\{1,(\d+),(\d+),(\d+),(-?\d+),(-?\d+),(-?\d+),(-?\d+),(-?\d+),(-?\d+),"([^"]+)"')
-    destinations = []
+    # Expand the actual catalog macros/includes. Reading only the parent
+    # file silently omitted optional modes, authored events and movies.
+    catalog_path=ROOT/'Source/imports/base/dev-start/runtime/dev_loader_catalog.inc'
+    compiler=json.loads((ROOT/'Source/build-manifest.json').read_text())['compiler']
+    catalog=subprocess.check_output([compiler,'-E','-P','-x','c',str(catalog_path),
+        '-DCATHERINE_DEV_CAN_LOAD=1','-DCATHERINE_DEV_BABEL=6',
+        '-DCATHERINE_DEV_COLOSSEUM=7','-DCATHERINE_DEV_RAPUNZEL=8'],text=True)
+    numeric=r'(-?\d+(?:\s*\+\s*\d+)*)'
+    label=r'((?:"(?:[^"\\]|\\.)*"\s*)+)'
+    pattern=re.compile(r'\{\{\s*1\s*,\s*'+r'\s*,\s*'.join([numeric]*9)+r'\s*,\s*'+label)
+    def integer(expression):
+        node=ast.parse(expression,mode='eval').body
+        def value(n):
+            if isinstance(n,ast.Constant)and type(n.value)is int:return n.value
+            if isinstance(n,ast.UnaryOp)and isinstance(n.op,ast.USub):return -value(n.operand)
+            if isinstance(n,ast.BinOp)and isinstance(n.op,ast.Add):return value(n.left)+value(n.right)
+            raise ValueError(expression)
+        return value(node)
+    destinations=[]
     for match in pattern.finditer(catalog):
-        values = [int(v) for v in match.groups()[:-1]]
-        row = dict(zip(('id','kind','caps','slot','day','stage','floor','difficulty','route'), values))
-        row.update(label=match.groups()[-1], status='pending', comparisons={})
-        destinations.append(row)
+        values=[integer(v)for v in match.groups()[:-1]]
+        row=dict(zip(('id','kind','caps','slot','day','stage','floor','difficulty','route'),values))
+        title=''.join(json.loads(v)for v in re.findall(r'"(?:[^"\\]|\\.)*"',match.groups()[-1]))
+        row.update(label=title,status='pending',comparisons={});destinations.append(row)
+    assert len({d['id']for d in destinations})==len(destinations),'duplicate catalog targets'
     return {'baseline': '30 FPS, render interpolation disabled',
             'targets': [60,120,240,'uncapped'], 'active_files_with_presentation_paths': sites,
             'destinations': destinations,'authored_tick_gates':timing_gates,

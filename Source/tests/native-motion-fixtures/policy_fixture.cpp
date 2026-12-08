@@ -9,7 +9,7 @@
 #include <algorithm>
 extern "C" {extern std::atomic<unsigned> native_walk_active;unsigned catherine_timing_tick();int catherine_high_refresh_active();int catherine_native_walk_actor(uint64_t);uint64_t catherine_native_walk_enter(uint64_t);void catherine_native_walk_leave(uint64_t,uint64_t);int catherine_native_walk_hold_age(uint64_t);}
 std::array<uint8_t,0x1000> actor{};uint64_t actor_address=uint64_t(actor.data()),registered=actor_address,cell=uint64_t(&registered);uint32_t dt_bits=0;uint8_t legacy=0;unsigned tick=0;
-extern "C" unsigned catherine_timing_tick(){return tick;}extern "C" int catherine_high_refresh_active(){return 1;}
+extern "C" unsigned catherine_timing_tick(){return tick;}extern "C" uint64_t catherine_announcement_frame_clock(){return uint64_t(tick)<<32;}extern "C" int catherine_high_refresh_active(){return 1;}
 std::array<uint8_t,1024> paired_block{}, clip_parent{}, clip_ctrl{}, clip_entries{}, clip_lengths{};
 std::array<uint8_t,0x80040> topology{};bool topology_enabled=false;
 namespace {
@@ -23,9 +23,15 @@ void put(unsigned at,uint32_t v){std::memcpy(actor.data()+at,&v,4);}uint32_t get
 #include "native_camera_response.h"
 #include "native_field_response.h"
 #include "native_feedback_response.h"
+#include "native_script_camera.h"
 int main(){_putenv_s("CATHERINE_NATIVE_FIELD","1");_putenv_s("CATHERINE_NATIVE_BLOCKS","1");_putenv_s("CATHERINE_DIRECT_CHARACTERS","1");uint64_t vt=0x7000abff90ULL;memcpy(actor.data(),&vt,8);put(0x178,13);put(0x240,1);put(0x180,bits(1));native_walk_active=1;unsigned checks=0;
-dt_bits=bits(1.f/240);assert(!catherine_native_field_enabled());native_field_active=1;assert(catherine_native_field_enabled());
+dt_bits=bits(1.f/240);assert(catherine_native_effects_active());assert(catherine_native_script_camera_active());assert(!catherine_native_environment_active());assert(!catherine_native_visual_active());assert(!catherine_native_field_enabled());native_field_active=1;assert(catherine_native_field_enabled());
 legacy=1;assert(!catherine_native_field_enabled());legacy=0;dt_bits=bits(-1);assert(!catherine_native_field_enabled());native_field_active=0;
+for(unsigned stage=0;stage<600;++stage)for(unsigned floor=0;floor<20;++floor){
+ bool campaign=stage>=1&&stage<=10&&floor>=1&&floor<=16;
+ assert(catherine::window_area::puzzle_stage_range(stage,floor)==campaign);
+ assert(catherine::window_area::puzzle_stage_range(stage,floor,true)==(campaign||((stage==301&&floor>=1&&floor<=4)||(stage==501&&floor>=1&&floor<=11))));
+}
 for(unsigned state:{1u,5u,0xbu,0x11u,0x21u,0xc1u,0x101u,0x281u,0x401u,0x801u,0x1001u,0x2001u,0x4081u,0x8081u,0x10001u,0x010000c1u})
 for(unsigned state2:{0u,0x800u,0x10000000u,0x20000000u,0x40000000u,0x80000000u})
 for(unsigned rate:{40u,60u,120u,240u,1000u}){
@@ -83,6 +89,36 @@ assert(catherine_native_feedback_gain(bits(.1f),bits(.2f),bits(1),bits(NAN),bits
 
 
 
+for(float duration:{.1f,.5f,1.f,2.f})for(unsigned rate:{60u,120u,240u}){
+ float time=0,current=.2f,reference=.2f,reference_time=0;
+ for(unsigned i=0;i<unsigned(duration*rate)+2;++i){
+  const float prior=time;time+=1.f/rate;float authored=fminf(1.f,time/duration);
+  auto b=catherine_native_feedback_double_gain(bits(prior),bits(time),bits(duration),bits(1.f/rate),bits(authored));float gain;memcpy(&gain,&b,4);
+  float desired=current+(1-current)*gain;current+=(desired-current)*gain;
+  if((i+1)%(rate/30)==0){reference_time+=1.f/30;float g=fminf(1.f,reference_time/duration);float target=reference+(1-reference)*g;reference+=(target-reference)*g;assert(fabs(current-reference)<.00002f);}
+ }
+ assert(fabs(current-1)<.00001f);
+}
+
+// Byte properties retain fractional producer state so high refresh cannot
+// stall a small fade. Compare with independent authored float/byte rounding.
+for(unsigned rate:{30u,60u,120u,240u})for(float gain:{.05f,.1f,.2f,.5f}){
+ CatherineNativeByteResponse state{};uint32_t value=0x634521,reference=value;
+ const float target[3]={1,.3f,.6f};
+ for(unsigned i=0;i<rate*2;++i){
+  value=catherine_native_byte_response(&state,value,target,gain,1.f/rate);
+  if((i+1)%(rate/30)==0){
+   uint32_t next=0;
+   for(unsigned ch=0;ch<3;++ch){float v=float((reference>>(ch*8))&255)/255.f;v+=(target[ch]-v)*gain;next|=(uint32_t)(v*255.f)<<(ch*8);}
+   reference=next;
+   for(unsigned ch=0;ch<3;++ch)assert(abs(int((reference>>(ch*8))&255)-int((value>>(ch*8))&255))<=1);
+  }
+ }
+ uint32_t held=value;assert(catherine_native_byte_response(&state,value,target,gain,0)==held);
+ assert(catherine_native_byte_response(&state,value,target,gain,NAN)==held);
+ assert(catherine_native_byte_response(&state,0x123456,target,gain,0)==0x123456);
+}
+
 uint64_t model=actor_address+0x800;memcpy(actor.data()+0x20,&model,8);put(0xec,2);
 for(unsigned rate:{40u,60u,120u,240u,1000u}){
  catherine_native_block_forget(actor_address);dt_bits=bits(1.f/rate);unsigned age=0;double distance=0;
@@ -131,5 +167,20 @@ topology_enabled=true;std::array<int32_t,3> old_grid{5,15,11},new_grid{4,15,11};
 uint64_t zero=0;memcpy(paired_block.data()+0x368,&zero,8);auto old_cell=topology.data()+0x38+15*0x2800+11*0x280+5*0x28;auto new_cell=old_cell-0x28;memcpy(old_cell+0x18,&pb,8);
 assert(!catherine_native_interaction_ready(actor_address,1));memcpy(new_cell+0x18,&pb,8);memcpy(new_cell+0x10,&flags,4);assert(!catherine_native_interaction_ready(actor_address,1));memcpy(old_cell+0x18,&zero,8);assert(catherine_native_interaction_ready(actor_address,1));
 
+// Camera keys are evaluated from script time, without rendered pose history.
+for(unsigned rate:{30u,60u,120u,240u,1000u}){
+ CatherineNativeScriptCamera camera{};double phase=0;
+ for(unsigned frame=0;frame<rate*2;++frame){
+  unsigned logical=(unsigned)floor(double(frame)*30/rate+1e-6);
+  assert(catherine_native_script_phase(&camera,1,2,25,200,logical,frame,1.f/rate,&phase));
+  assert(fabs(phase-double(frame)*30/rate)<.0001);
+ }
+ double held=phase;assert(catherine_native_script_phase(&camera,1,2,25,200,camera.frame,camera.epoch+1,0,&phase));assert(phase==held);
+ assert(catherine_native_script_phase(&camera,1,2,25,200,0,camera.epoch+1,1.f/rate,&phase)&&phase==0);
+ assert(catherine_native_script_phase(&camera,1,3,25,200,8,camera.epoch+1,1.f/rate,&phase)&&phase==8);
+ assert(!catherine_native_script_phase(&camera,1,3,25,200,8,0,-1,&phase));
+}
+uint32_t ka[11]{},kb[11]{},kr[11]{};for(unsigned i=0;i<11;++i){ka[i]=bits(float(i));kb[i]=bits(float(i+10));}
+assert(catherine_native_script_keys(ka,kb,.25,kr));for(unsigned i:{0u,1u,2u,3u,4u,5u,9u,10u})assert(kr[i]==bits(i+2.5f));for(unsigned i:{6u,7u,8u})assert(kr[i]==ka[i]);
 printf("PASS %u native movement evaluations across states, input flags and frame rates; normal speed, authored counters, pause and invalid lifetime/delta guards. Camera, field yaw and recursive fade response timing passed.\n",checks);
 }

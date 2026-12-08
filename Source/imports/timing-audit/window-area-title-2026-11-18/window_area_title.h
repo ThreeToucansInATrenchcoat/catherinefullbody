@@ -18,14 +18,18 @@ template<class Reader> struct Probe {
 };
 inline bool address(uint64_t p) {return p>=0x10000ull&&p<0x800000000000ull&&(p&7)==0;}
 inline bool guest_code(uint64_t p) {return p>=0x7000000000ull&&p<0x7001000000ull&&(p&3)==0;}
-template<class Reader> Area puzzle(Reader& read) {
+inline bool puzzle_stage_range(unsigned stage,unsigned floor,bool optional=false){
+ return (stage>=1&&stage<=10&&floor>=1&&floor<=16)||
+        (optional&&((stage==301&&floor>=1&&floor<=4)||(stage==501&&floor>=1&&floor<=11)));
+}
+template<class Reader> Area puzzle(Reader& read,bool optional=false) {
  Probe<Reader> p{read};Area out;const auto registry=p.pointer(0x7000ccadf0ull);if(!address(registry))return out;
  const auto actor=p.pointer(registry);if(!address(actor))return out;
  const auto actor_vt=p.pointer(actor);if(!guest_code(actor_vt)||p.pointer(actor_vt+0x60,false)!=0x70001bf390ull||p.pointer(actor_vt+0x140,false)!=0x7000151fb0ull)return out;
  const auto holder=p.pointer(0x7000cca5d8ull);if(!address(holder))return out;const auto manager=p.pointer(holder);if(!address(manager))return out;
  const auto stage=p.pointer(manager+0x668);if(!address(stage)||!guest_code(p.pointer(stage)))return out;
  out.stage=p.number(stage+0x18);out.floor=p.number(stage+0x1c);
- if(out.stage<1||out.stage>10||out.floor<1||out.floor>16||!p.stable())return {};
+ if(!puzzle_stage_range(out.stage,out.floor,optional)||!p.stable())return {};
  // Recheck scalar identity as a natural progression/retry can reuse the object.
  if(p.number(stage+0x18)!=out.stage||p.number(stage+0x1c)!=out.floor||!p.valid)return {};
  out.kind=Area::Puzzle;return out;
@@ -39,8 +43,8 @@ template<class Reader> Area world(Reader& read,bool pub) {
  const auto config_holder=p.pointer(0x7000cc9f60ull);if(address(config_holder)){const auto config=p.pointer(config_holder);if(address(config)){const unsigned day=p.number(config+0x9b60);if(day>=1&&day<=14)out.day=day;}}
  if(!p.stable())return {};out.kind=pub?Area::Pub:Area::Landing;return out;
 }
-template<class Reader> Area current(Reader& read) {
- const Area level=puzzle(read),pub=world(read,true),landing=world(read,false);
+template<class Reader> Area current(Reader& read,bool optional=false) {
+ const Area level=puzzle(read,optional),pub=world(read,true),landing=world(read,false);
  const unsigned candidates=(level.kind!=Area::Unknown)+(pub.kind!=Area::Unknown)+(landing.kind!=Area::Unknown);
  // A load/teardown overlap is temporarily unlabeled, never an old requested area.
  if(candidates!=1)return {};return level.kind!=Area::Unknown?level:pub.kind!=Area::Unknown?pub:landing;

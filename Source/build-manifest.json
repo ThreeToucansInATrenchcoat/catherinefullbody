@@ -668,7 +668,8 @@
         "C:/catherine/recomp/Source/platform/fps_counter_raster.h",
         "C:/catherine/recomp/Source/platform/screenshot.h",
         "C:/catherine/recomp/Source/platform/screenshot_png.h",
-        "C:/catherine/recomp/Source/platform/screenshot_capture.inc"
+        "C:/catherine/recomp/Source/platform/screenshot_capture.inc",
+        "C:/catherine/recomp/Source/native-motion/native_script_camera.h"
       ]
     },
     {
@@ -1112,7 +1113,8 @@
         "C:/catherine/recomp/Source/platform/fps_counter_raster.h",
         "C:/catherine/recomp/Source/platform/screenshot.h",
         "C:/catherine/recomp/Source/platform/screenshot_png.h",
-        "C:/catherine/recomp/Source/platform/screenshot_capture.inc"
+        "C:/catherine/recomp/Source/platform/screenshot_capture.inc",
+        "C:/catherine/recomp/Source/native-motion/native_camera_response.h"
       ]
     },
     {
@@ -15413,7 +15415,8 @@
       "dependencies": [
         "C:/catherine/recomp/Source/native-motion/direct_speed.cpp",
         "C:/catherine/recomp/Source/platform/host_memory.h",
-        "C:/catherine/recomp/Source/imports/timing-audit/window-area-title-2026-11-18/window_area_title.h"
+        "C:/catherine/recomp/Source/imports/timing-audit/window-area-title-2026-11-18/window_area_title.h",
+        "C:/catherine/recomp/Source/native-motion/native_byte_response.h"
       ]
     }
   ],

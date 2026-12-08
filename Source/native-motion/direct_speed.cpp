@@ -4,9 +4,12 @@
 #include <cstring>
 #include <cstdlib>
 #include <cmath>
+#include <array>
+#include <algorithm>
 #include "C:/catherine/recomp/Source/platform/host_memory.h"
 #include "C:/catherine/recomp/Source/imports/timing-audit/window-area-title-2026-11-18/window_area_title.h"
 extern "C" unsigned catherine_timing_tick(void);
+extern "C" uint64_t catherine_announcement_frame_clock(void);
 extern "C" int catherine_high_refresh_active(void);
 extern "C" int catherine_direct_character_actor(uint64_t);
 extern "C" int catherine_direct_character_active(void);
@@ -21,9 +24,14 @@ std::atomic<uint64_t> native_walk_frames{0},native_walk_updates{0};
 std::atomic<uint32_t> native_walk_step_bits{0};
 int catherine_native_walk_sample(void){
  static const bool enabled=[] {const char* p=std::getenv("CATHERINE_NATIVE_WALK");return !p||std::strcmp(p,"0");}();
- bool active=false,field=false;if(enabled){auto reader=[](uint64_t p,void* out,size_t n){return p>=0x10000&&n<=0x7fffffffffffULL&&p<=0x7fffffffffffULL-n&&catherine_host_read(reinterpret_cast<const void*>(p),out,n);};const auto area=catherine::window_area::current(reader);active=area.kind==catherine::window_area::Area::Puzzle;field=area.kind==catherine::window_area::Area::Pub||area.kind==catherine::window_area::Area::Landing;}
+ bool active=false,field=false;if(enabled){auto reader=[](uint64_t p,void* out,size_t n){return p>=0x10000&&n<=0x7fffffffffffULL&&p<=0x7fffffffffffULL-n&&catherine_host_read(reinterpret_cast<const void*>(p),out,n);};const auto area=catherine::window_area::current(reader,true);active=area.kind==catherine::window_area::Area::Puzzle;field=area.kind==catherine::window_area::Area::Pub||area.kind==catherine::window_area::Area::Landing;}
  native_field_active.store(field,std::memory_order_release);
- native_walk_active.store(active,std::memory_order_release);if(active)++native_walk_frames;return active;
+ native_walk_active.store(active,std::memory_order_release);if(active)++native_walk_frames;
+ // Field producers publish live current-state motion under their separate flag.
+ // Retire all render-pose history for that scope without admitting field actors
+ // into puzzle-only collision and block code.
+ static const bool native_field=[] {const char*p=std::getenv("CATHERINE_NATIVE_FIELD");return p&&std::strcmp(p,"0");}();
+ return active||(field&&native_field);
 }
 int catherine_native_walk_actor(uint64_t actor){
  if(!native_walk_active.load(std::memory_order_acquire)||!catherine_high_refresh_active()||actor<0x10000||actor>0x7ffffffff000ULL)return 0;
@@ -62,6 +70,48 @@ void catherine_native_field_note(uint64_t owner,uint64_t model){
 }
 }
 
+// Owned-process actor inventory. It observes the actual stage update entry,
+// including bosses outside the ordinary sheep/block collection lists.
+namespace {
+struct NativeActorRecord {
+ uint64_t actor,vt,model,frame,updates;
+ uint32_t category,subtype;
+ float position[3];uint32_t padding;
+};
+static_assert(sizeof(NativeActorRecord)==64);
+}
+extern "C" {
+__attribute__((used)) NativeActorRecord qa_native_actor_roster[256]{};
+std::atomic<uint64_t> qa_native_actor_sequence{0};
+std::atomic<unsigned> qa_native_actor_count{0};
+__attribute__((used)) std::atomic<uint64_t> qa_native_class9_calls{0},qa_native_class9_owner{0},qa_native_class9_caller{0},qa_native_class9_vt{0};
+__attribute__((used)) std::atomic<unsigned> qa_native_class9_mode{0};
+void catherine_native_class9_observe(uint64_t owner,unsigned mode,uint64_t caller){
+ static const bool enabled=[] {const char*p=getenv("CATHERINE_QA_NATIVE_ACTORS");return p&&strcmp(p,"0");}();
+ if(!enabled)return;uint64_t vt=0;read(owner,vt);
+ qa_native_class9_owner=owner;qa_native_class9_mode=mode;qa_native_class9_caller=caller;qa_native_class9_vt=vt;++qa_native_class9_calls;
+}
+void catherine_native_actor_observe(uint64_t actor){
+ static const bool enabled=[] {const char*p=getenv("CATHERINE_QA_NATIVE_ACTORS");return p&&strcmp(p,"0");}();
+ if(!enabled)return;
+ uint64_t vt=0,model=0;uint32_t category=0,subtype=0;std::array<float,3> position{};
+ if(!read(actor,vt)||vt<0x7000000000ULL||vt>=0x7001000000ULL||!read(actor+0x20,model)||!model||
+    !read(actor+0xe0,category)||!read(actor+0xe4,subtype)||!read(model+0x5d0,position))return;
+ for(float p:position)if(!std::isfinite(p))return;
+ unsigned count=qa_native_actor_count.load(std::memory_order_relaxed),slot=0;
+ while(slot<count&&qa_native_actor_roster[slot].actor!=actor)++slot;
+ if(slot>=256)return;
+ qa_native_actor_sequence.fetch_add(1,std::memory_order_acq_rel);
+ auto& row=qa_native_actor_roster[slot];
+ if(row.actor!=actor||row.vt!=vt||row.model!=model)row={actor,vt,model,0,0,category,subtype,{0,0,0},0};
+ row.category=category;row.subtype=subtype;
+ row.frame=catherine_announcement_frame_clock()>>32;++row.updates;
+ std::copy(position.begin(),position.end(),row.position);
+ if(slot==count)qa_native_actor_count.store(count+1,std::memory_order_relaxed);
+ qa_native_actor_sequence.fetch_add(1,std::memory_order_release);
+}
+}
+
 extern "C" {
 std::atomic<uint64_t> native_camera_owner{0},native_camera_calls{0},native_camera_updates{0};
 std::atomic<unsigned> native_camera_layout{0};
@@ -82,6 +132,7 @@ void catherine_native_camera_note(uint64_t owner,unsigned layout){
 extern "C" uint32_t catherine_native_camera_step(uint32_t bits){if(!catherine_native_camera_active())return bits;float value,dt;uint32_t db;memcpy(&value,&bits,4);if(!read(0x70031cc1e8ULL,db))return bits;memcpy(&dt,&db,4);if(!std::isfinite(value))return bits;value*=dt*30.f;memcpy(&bits,&value,4);return bits;}
 
 #include <map>
+#include "native_byte_response.h"
 #include <array>
 #include <algorithm>
 namespace {
@@ -208,16 +259,77 @@ unsigned catherine_native_block_step(uint64_t p,unsigned bits){
  if(b.fall_epoch==epoch)return 0;b.fall_epoch=epoch;speed*=block_dt()*30.f;memcpy(&bits,&speed,4);++native_block_fall_updates;return bits;
 }
 std::atomic<uint64_t> native_effect_updates{0},native_effect_last_owner{0};
-std::atomic<uint64_t> qa_effect_job_updates{0},qa_effect_job_owner{0};
+std::atomic<uint64_t> qa_effect_job_updates{0},qa_effect_job_owner{0},qa_effect_job_caller{0};
+std::atomic<uint64_t> native_script_camera_updates{0},native_script_camera_owner{0};
+std::atomic<uint32_t> native_script_camera_mode{0},native_script_camera_phase{0};
+std::atomic<uint64_t> qa_native_script_camera_owner{0},qa_native_script_camera_calls{0};
+void catherine_native_script_camera_observe(uint64_t owner){
+ static const bool qa=[] {const char*p=getenv("CATHERINE_QA_NATIVE_CAMERA");return p&&strcmp(p,"0");}();
+ if(qa){qa_native_script_camera_owner=owner;++qa_native_script_camera_calls;}
+}
+int catherine_native_script_camera_active(void){
+ static const bool enabled=[] {const char*p=getenv("CATHERINE_NATIVE_SCRIPT_CAMERAS");return !p||strcmp(p,"0");}();
+ if(!enabled||!catherine_high_refresh_active())return 0;
+ uint8_t legacy=1;float dt=block_dt();return read(0x7000d06360ULL,legacy)&&!(legacy&1)&&std::isfinite(dt)&&dt>=0&&dt<=.1f;
+}
+void catherine_native_script_camera_note(uint64_t owner,unsigned mode,float phase){
+ native_script_camera_owner=owner;native_script_camera_mode=mode;uint32_t b;memcpy(&b,&phase,4);native_script_camera_phase=b;++native_script_camera_updates;
+}
+struct NativeEnvironment {uint64_t model=0,epoch=0;CatherineNativeByteResponse rgb{};};
+static std::map<uint64_t,NativeEnvironment> native_environments;
+std::atomic<uint64_t> native_environment_updates{0},native_environment_owner{0};
+std::atomic<uint32_t> native_environment_rgb{0};
+void catherine_native_environment_reset(uint64_t owner){native_environments.erase(owner);}
+uint32_t catherine_native_environment_rgb(uint64_t owner,uint32_t source,uint32_t green_bits,uint32_t blue_bits,uint32_t gain_bits){
+ uint64_t model=0,vt=0;if(!block_identity(owner,vt,model)||vt!=0x7000ac2fd0ULL)return source;
+ uint64_t epoch=catherine_announcement_frame_clock()>>32;
+ auto& state=native_environments[owner];
+ if(state.model!=model||epoch-state.epoch>1)state={model,epoch,{}};
+ if(state.epoch==epoch&&state.rgb.valid)return state.rgb.published;
+ state.epoch=epoch;
+ float target[3]={1,0,0},gain;memcpy(target+1,&green_bits,4);memcpy(target+2,&blue_bits,4);memcpy(&gain,&gain_bits,4);
+ uint32_t value=catherine_native_byte_response(&state.rgb,source,target,gain,block_dt());
+ native_environment_owner=owner;native_environment_rgb=value;++native_environment_updates;return value;
+}
 int catherine_native_effects_active(void){
- static const bool enabled=[] {const char*p=getenv("CATHERINE_NATIVE_EFFECTS");return p&&strcmp(p,"0");}();
+ static const bool enabled=[] {const char*p=getenv("CATHERINE_NATIVE_EFFECTS");return !p||strcmp(p,"0");}();
  if(!enabled||!native_walk_active.load(std::memory_order_acquire)||!catherine_high_refresh_active())return 0;
  uint8_t legacy=1;const float dt=block_dt();return read(0x7000d06360ULL,legacy)&&!(legacy&1)&&std::isfinite(dt)&&dt>=0&&dt<=.1f;
 }
+std::atomic<uint64_t> native_scalar_updates{0},native_scalar_owner{0};
+int catherine_native_visual_active(void){
+ static const bool enabled=[] {const char*p=getenv("CATHERINE_NATIVE_VISUALS");return p&&strcmp(p,"0");}();
+ if(!enabled||!catherine_high_refresh_active())return 0;
+ uint8_t legacy=1;float dt=block_dt();return read(0x7000d06360ULL,legacy)&&!(legacy&1)&&std::isfinite(dt)&&dt>=0&&dt<=.1f;
+}
+uint32_t catherine_native_visual_step(uint64_t owner,uint32_t bits){
+ if(!catherine_native_visual_active())return bits;
+ float value;memcpy(&value,&bits,4);if(!std::isfinite(value))return bits;
+ value*=block_dt()*30.f;memcpy(&bits,&value,4);native_scalar_owner=owner;++native_scalar_updates;return bits;
+}
+int catherine_native_environment_active(void){
+ static const bool enabled=[] {const char*p=getenv("CATHERINE_NATIVE_ENVIRONMENT");return p&&strcmp(p,"0");}();
+ return enabled&&catherine_native_effects_active();
+}
 void catherine_native_effect_note(uint64_t owner){native_effect_last_owner=owner;++native_effect_updates;}
-void catherine_effect_job_observe(uint64_t owner){
+struct NativeEffectRecord {uint64_t sequence,owner,caller,parent,model;uint32_t elapsed,duration;float before[4],target[4],after[4];};
+static_assert(sizeof(NativeEffectRecord)==96);
+__attribute__((used)) NativeEffectRecord qa_native_effect_records[1024]{};
+__attribute__((used)) std::atomic<uint64_t> qa_native_effect_sequence{0},qa_native_effect_count{0};
+void catherine_effect_job_observe(uint64_t owner,uint64_t caller,uint64_t before){
  static const bool enabled=[] {const char*p=getenv("CATHERINE_QA_NATIVE_EFFECTS");return p&&strcmp(p,"0");}();
- if(enabled){qa_effect_job_owner=owner;++qa_effect_job_updates;}
+ if(enabled){
+  NativeEffectRecord row{};row.owner=owner;row.caller=caller;
+  if(!read(owner+0x30,row.parent)||!read(owner+0x68,row.model)||!row.model||
+     !read(owner+0x38,row.elapsed)||!read(owner+0x3c,row.duration)||
+     !read(before,row.before)||!read(owner+0x50,row.target)||!read(row.model+0x628,row.after))return;
+  qa_native_effect_sequence.fetch_add(1,std::memory_order_acq_rel);
+  uint64_t count=qa_native_effect_count.load(std::memory_order_relaxed);row.sequence=count+1;
+  qa_native_effect_records[count%1024]=row;
+  qa_native_effect_count.store(count+1,std::memory_order_relaxed);
+  qa_native_effect_sequence.fetch_add(1,std::memory_order_release);
+  qa_effect_job_owner=owner;qa_effect_job_caller=caller;++qa_effect_job_updates;
+ }
 }
 }
 

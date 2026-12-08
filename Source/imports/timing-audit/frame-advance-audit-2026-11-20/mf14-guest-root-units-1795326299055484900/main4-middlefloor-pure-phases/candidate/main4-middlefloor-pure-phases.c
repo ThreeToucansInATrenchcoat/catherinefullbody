@@ -8,6 +8,11 @@ extern void catherine_native_camera_note(unsigned long long,unsigned);
 #include "world_hotload_guest.h"
 #include "camera_filter_clock.h"
 #include "rocket_camera_sample.h"
+#include "C:/catherine/recomp/Source/native-motion/native_script_camera.h"
+int catherine_native_script_camera_active(void);
+void catherine_native_script_camera_observe(uint64_t);
+void catherine_native_script_camera_note(uint64_t,unsigned,float);
+static _Thread_local CatherineNativeScriptCamera native_script_camera;
 
 void f_70000001c0(Cpu *c);
 void f_70000272d0(Cpu *c);
@@ -44823,8 +44828,25 @@ L_70000d77c8:;
     { uint64_t ea = c->x[22] + (x8 << 3); uint64_t v = LD64(ea); x8 = (uint64_t)(v); }
     c->x[23] = (uint32_t)(0x2cull);
     x8 = (uint64_t)(x8 + x9 * c->x[23]);
+    catherine_native_script_camera_observe(x19);
     const uint32_t rocket_mode = LD32(x19 + 0x48ull);
-    if (rocket_mode == 25u || rocket_mode == 26u) {
+    if(catherine_native_script_camera_active()) {
+        const uint64_t table=LD64(c->x[22]+rocket_mode*8ull);
+        const uint32_t count=LD32(0x70007b4814ull+rocket_mode*4ull), frame=LD32(x19+0x4cull);
+        uint32_t dt_bits=LD32(0x70031cc1e8ull);float dt;double phase;memcpy(&dt,&dt_bits,4);
+        if(catherine_native_script_phase(&native_script_camera,x19,table,rocket_mode,count,frame,
+           (uint32_t)(catherine_announcement_frame_clock()>>32),dt,&phase)) {
+            uint32_t k=(uint32_t)phase,next=k+1<count?k+1:k,a[11],b[11];
+            for(unsigned i=0;i<11;++i){a[i]=LD32(table+44ull*k+4ull*i);b[i]=LD32(table+44ull*next+4ull*i);}
+            rocket_row_valid=catherine_native_script_keys(a,b,phase-k,rocket_row);
+            if(rocket_row_valid){
+                // Discrete fields follow the authored event row, not the visual clock.
+                for(unsigned i=6;i<9;++i)rocket_row[i]=LD32(table+44ull*frame+4ull*i);
+                catherine_native_script_camera_note(x19,rocket_mode,(float)phase);
+            }
+        }
+        memset(&catherine_rocket_camera_context,0,sizeof catherine_rocket_camera_context);
+    } else if (rocket_mode == 25u || rocket_mode == 26u) {
         rocket_row_valid = catherine_rocket_camera_row(&catherine_rocket_camera_context,
             x19, rocket_mode, LD64(c->x[22] + rocket_mode * 8ull),
             (int32_t)LD32(0x70007b4814ull + rocket_mode * 4ull),
