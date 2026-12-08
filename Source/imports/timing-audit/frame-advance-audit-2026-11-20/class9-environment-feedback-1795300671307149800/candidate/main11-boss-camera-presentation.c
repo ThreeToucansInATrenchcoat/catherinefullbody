@@ -32264,8 +32264,9 @@ void f_70001877d0(Cpu *c) {
     const unsigned class7_shake_authored_scope = catherine_high_refresh_active() &&
         !(LD8(0x7000d06360ull) & 1u) && c->x[30] == 0x70001962c8ull &&
         c->x[1] && c->x[0] == c->x[1] + 0x508ull &&
-        LD64(c->x[1]) == 0x7000ac2c48ull && LD32(c->x[1]+0xe0ull) == 3u &&
-        LD32(c->x[1]+0xe4ull) == 7u && LD64(c->x[0]) == 0x7000ac2df8ull;
+        // Live Class7 owners have 0/0 in the old category fields. The exact
+        // caller, parent type and embedded-controller identity own this scope.
+        LD64(c->x[1]) == 0x7000ac2c48ull && LD64(c->x[0]) == 0x7000ac2df8ull;
     Flags F = {0};
     uint64_t x0 = c->x[0], x1 = c->x[1], x8 = c->x[8], x19 = c->x[19], x21 = c->x[21], x30 = c->x[30];
     c->sp = (uint64_t)(c->sp - 0x70ull);

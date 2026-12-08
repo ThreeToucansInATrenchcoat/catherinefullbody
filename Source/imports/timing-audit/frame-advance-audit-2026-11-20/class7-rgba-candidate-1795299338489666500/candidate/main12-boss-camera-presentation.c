@@ -13233,6 +13233,10 @@ void f_700019f580(Cpu *c) {
 
 void f_700019f5c0(Cpu *c) {
     FN_ENTER(0x700019f5c0ull);
+    // A paused elapsed producer must not reapply floating-point residual deltas.
+    if(c->x[1]==1u && catherine_high_refresh_active() && !(LD8(0x7000d06360ull)&1u) &&
+       !(LD32(0x70031cc1e8ull)&0x7fffffffu)){c->x[0]=0;return;}
+
     Flags F = {0};
     uint64_t x0 = c->x[0], x8 = c->x[8], x19 = c->x[19], x20 = c->x[20], x30 = c->x[30], sp_ = c->sp;
     { uint64_t ea = sp_ - 32; ST64(ea, x20); ST64(ea + 8, x19); sp_ = ea; }
@@ -13252,6 +13256,10 @@ L_700019f5f4:;
     { uint64_t ea = x19 + 0x88ull; c->v[0] = LD32(ea); }
     F.nz = cmp_s(c, VSF32(0), 0);
     if (fc_nz(&F, CC_LE)) { goto L_700019f638; }
+    // The start delay is an authored wait, independent of native curve samples.
+    // Keep its original nominal subtraction and admission on the ordered tick.
+    if(catherine_high_refresh_active() && !(LD8(0x7000d06360ull)&1u) && !catherine_timing_tick())
+        goto L_700019f818;
     x30 = 0x700019f604ull; c->x[19] = x19; c->x[30] = x30; c->sp = sp_; f_700009c1a0(c); x0 = c->x[0]; x8 = c->x[8]; x30 = c->x[30];
     { uint64_t ea = x0 + 0x10ull; uint64_t v = LD32(ea); x8 = (uint64_t)(v); }
     (void)(flogic32(&F, (uint32_t)x8 & 0x1ull));
@@ -13259,8 +13267,6 @@ L_700019f5f4:;
     c->x[9] = (uint32_t)(0x68ull);
     x8 = (uint64_t)((fc_logic32(&F, CC_EQ)) ? c->x[9] : (uint64_t)(x8));
     { uint64_t ea = x0 + x8; c->v[0] = LD32(ea); }
-    if (catherine_high_refresh_active() && !(LD8(0x7000d06360ull) & 1u))
-        c->v[0] = catherine_app_elapsed_step(VS32(0), 0x3d088889u, LD32(0x70031cc1e8ull));
     { uint64_t ea = x19 + 0x88ull; c->v[1] = LD32(ea); }
     fp_op_s(c, FOP_SUB, 0, 1, 0);
     { uint64_t ea = x19 + 0x88ull; ST32(ea, VS32(0)); }
