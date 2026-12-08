@@ -1,5 +1,9 @@
 # Beta Branch: known issues
 
+## Native Stage 9-6 autoplay can stop at an intermediate point
+
+In the private Safety 9-6 comparison on the same f3f95f1e build, 240 FPS shows the type-84 end-of-autoplay notice at progress 103 / player (1200,15375,5850). The 30 FPS route continues to the progress-114 test stop without that notice. Confirming and starting autoplay again lets the native route continue higher, so the notice does not establish full floor completion. Treat this as a route/decision timing regression candidate until traced; the successful natural boss recovery comparison does not validate it. Evidence: Build/native-motion/class9-natural-recovery-acceptance.json and its raw 30/240 captures.
+
 ## Reported native-motion performance loss remains open
 
 The user reported roughly 200 FPS less in the first tested level. Short private background starting-platform idle/hop comparisons at 720p and the captured current graphics settings do not reproduce that loss. They do not establish foreground performance or cover heavy block, climbing, NPC and boss workloads. Keep the report open for the requested optimisation pass after native coverage; no performance fix is claimed. Evidence and executable/settings identities are recorded in COVERAGE.md and Build/native-motion/performance.
