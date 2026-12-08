@@ -216,6 +216,30 @@ for(unsigned rate:{40u,60u,120u,240u,1000u}){
  catherine_native_block_forget(actor_address);assert(catherine_native_block_list(list,4)==0);
 }
 
+// Settling creates and advances its first authored step in the same stage
+// transaction. Seven successive one-cell drops must not acquire seven extra
+// simulation ticks at high refresh. Slides retain their separate clip clock.
+put(0xec,0x20);
+for(unsigned rate:{60u,120u,240u,1000u})for(unsigned jitter:{0u,1u}){
+ catherine_native_block_forget(actor_address);dt_bits=bits(1.f/rate);
+ for(unsigned cell_drop=0;cell_drop<7;++cell_drop){
+  put(0x10c,100-cell_drop);unsigned age=0,committed=~0u,fresh_poses=0;float previous=0;
+  for(unsigned frame=0;frame<=rate/3+2;++frame){
+   tick=frame==0||(frame*30/rate!=(frame-1)*30/rate);++native_walk_frames;
+   dt_bits=bits((jitter?(frame%3?.998f:.999f):1.f)/rate);
+   age=catherine_native_block_advance(actor_address,age,10);
+   const unsigned same=catherine_native_block_advance(actor_address,age,10);assert(same==age);
+   auto phase_bits=catherine_native_block_phase(actor_address,age);float phase;memcpy(&phase,&phase_bits,4);
+   if(frame==0)assert(fabs(phase-1.f)<.00001f);
+   fresh_poses+=phase!=previous;assert(phase>=previous&&phase<=10);previous=phase;
+   if(tick&&age>9){committed=frame;break;}
+  }
+  assert(committed!=~0u);assert(fabs(double(committed)/rate-.3)<=1./rate+.00001);
+  assert(fresh_poses>=rate/4);
+ }
+}
+tick=0;put(0xec,2);
+
 registered=0;native_walk_active=1;put(0x18c,0x2001);put(0x190,0);put(0x178,13);put(0x240,1);dt_bits=bits(1.f/240);
 // Native turn: quarter turn must take the authored time, including the last partial step.
 registered=actor_address;uint64_t player_vt=0x7000abff90ULL;memcpy(actor.data(),&player_vt,8);put(0x18c,0x10001);put(0x118,bits(90));put(0x880,3);

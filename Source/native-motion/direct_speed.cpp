@@ -449,17 +449,27 @@ unsigned catherine_native_block_advance(uint64_t p,unsigned counter,unsigned dur
  if(!catherine_native_block_active())return counter+1;
  catherine_native_block_note(p);auto it=blocks.find(p);if(it==blocks.end())return counter+1;
  auto&b=it->second;std::array<uint32_t,7> key{};for(unsigned i=0;i<3;i++){read(p+0x108+4*i,key[i]);read(p+0x138+4*i,key[i+3]);}read(p+0xec,key[6]);key[6]&=0x100000a2;
- if(!b.phase_valid||b.key!=key||counter!=b.counter){b.phase=counter;b.counter=counter;b.key=key;b.phase_valid=true;b.epoch=~0ULL;b.owner=0;}
+ const bool fresh=!b.phase_valid||b.key!=key||counter!=b.counter;
+ if(fresh){b.phase=counter;b.counter=counter;b.key=key;b.phase_valid=true;b.epoch=~0ULL;b.owner=0;}
+ // A one-cell settling transaction performs its first full authored step in
+ // the same ordered call that creates it. Starting that call with only a
+ // render fraction adds a simulation tick to every cell in a falling column.
+ // Subsequent visual steps stay fractional; commits still use the stage tick.
+ const bool settling=duration==10&&(key[6]&0xa2u)==0x20u;
+ const bool settling_start=fresh&&settling&&catherine_timing_tick()&&block_dt()>0.f;
  b.duration=duration;
  uint64_t owner=0;if(interaction_owner(p,owner))b.owner=owner;
  uint64_t epoch=native_walk_frames.load(std::memory_order_relaxed);
  if(b.epoch!=epoch){
   double clip_phase=0;
   if(interaction_phase(p,duration,clip_phase))b.phase=(std::max)(b.phase,clip_phase);
-  else b.phase+=double(block_dt())*30.;
+  else b.phase+=settling_start?1.:double(block_dt())*30.;
+  if(settling&&catherine_timing_tick()&&block_dt()>0.f)++b.counter;
   b.epoch=epoch;++native_block_phase_updates;
  }
- b.counter=unsigned(std::floor(b.phase+1e-6));float phase=float(b.phase);uint32_t bits;memcpy(&bits,&phase,4);native_block_last_phase=bits;return b.counter;
+ // Settling topology follows authored ticks, not rounded fractional drawing
+ // time. A tiny elapsed-time deficit must not postpone a whole falling column.
+ if(!settling)b.counter=unsigned(std::floor(b.phase+1e-6));float phase=float(b.phase);uint32_t bits;memcpy(&bits,&phase,4);native_block_last_phase=bits;return b.counter;
 }
 unsigned catherine_native_block_phase(uint64_t p,unsigned counter){
  auto it=blocks.find(p);float phase=it!=blocks.end()&&it->second.phase_valid?float((std::min)(it->second.phase,double(it->second.duration))):float(counter);unsigned b;memcpy(&b,&phase,4);return b;
