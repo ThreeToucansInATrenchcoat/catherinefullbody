@@ -1,13 +1,19 @@
 """Relocate the recorded build into an isolated worktree without editing main."""
-from pathlib import Path
+from pathlib import Path, PurePath
 import json
 import re
 
 CANONICAL = 'C:/catherine/recomp'
 
 def relocate_text(value, root):
-    return re.sub(r'C:[/\\]+catherine[/\\]+recomp(?=[/\\]|$)',
-                  lambda _: Path(root).as_posix(), value, flags=re.I)
+    # Restrict separator normalization to the relocated path, including quoted
+    # resource paths with spaces; other strings can contain C escape sequences.
+    pattern = r'C:[/\\]+catherine[/\\]+recomp(?=[/\\\"\']|$)(?P<suffix>(?:[/\\]+[^/\\\r\n\"\'<>|]*)*)'
+    def replace(match):
+        suffix = re.sub(r'[/\\]+', '/', match.group('suffix'))
+        destination = root if isinstance(root, PurePath) else Path(root)
+        return destination.as_posix() + suffix
+    return re.sub(pattern, replace, value, flags=re.I)
 
 def configure_workspace(root, manifest):
     root = Path(root).resolve()

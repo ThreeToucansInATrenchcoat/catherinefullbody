@@ -672,7 +672,9 @@
         "C:/catherine/recomp/Source/platform/screenshot.h",
         "C:/catherine/recomp/Source/platform/screenshot_png.h",
         "C:/catherine/recomp/Source/platform/screenshot_capture.inc",
-        "C:/catherine/recomp/Source/native-motion/native_script_camera.h"
+        "C:/catherine/recomp/Source/native-motion/native_script_camera.h",
+        "C:/catherine/recomp/Source/imports/base/guest-timing/include/lounge_clone_cleanup.h",
+        "C:/catherine/recomp/Source/platform/error_log.h"
       ]
     },
     {

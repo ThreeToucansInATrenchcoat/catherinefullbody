@@ -2,9 +2,10 @@
 from pathlib import Path
 import json
 import subprocess
+from build_workspace import configure_workspace
 
 ROOT = Path(__file__).resolve().parents[2]
-manifest = json.loads((ROOT / 'Source/build-manifest.json').read_text())
+manifest = configure_workspace(ROOT, json.loads((ROOT / 'Source/build-manifest.json').read_text()))
 unit = next(row for row in manifest['units'] if row['id'] == 8)
 source = Path(unit['source'])
 for i, arg in enumerate(unit['command']):
@@ -17,6 +18,9 @@ text = source.read_text()
 start = text.index('void f_70000bb340(Cpu *c) {')
 end = text.index('\nvoid f_', start + 1)
 function = text[start:end]
+assert 'catherine_lounge_clone_inactive(c)' in function, (
+    f'Selected lounge teardown lacks the inactive-model guard: {source}')
+print(f'Checking selected lounge teardown: {source}', flush=True)
 out = ROOT / 'Build/bathroom-crash/cleanup-check'
 out.mkdir(parents=True, exist_ok=True)
 preamble = r'''#include "lounge_clone_cleanup.h"

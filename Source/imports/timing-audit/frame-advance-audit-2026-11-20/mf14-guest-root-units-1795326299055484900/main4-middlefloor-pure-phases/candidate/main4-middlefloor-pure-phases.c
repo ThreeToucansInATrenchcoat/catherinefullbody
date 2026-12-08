@@ -8,6 +8,7 @@ extern void catherine_native_camera_note(unsigned long long,unsigned);
 #include "world_hotload_guest.h"
 #include "camera_filter_clock.h"
 #include "rocket_camera_sample.h"
+#include "lounge_clone_cleanup.h"
 #include "C:/catherine/recomp/Source/native-motion/native_script_camera.h"
 int catherine_native_script_camera_active(void);
 void catherine_native_script_camera_observe(uint64_t);
@@ -9727,6 +9728,7 @@ void f_70000bb300(Cpu *c) {
 
 void f_70000bb340(Cpu *c) {
     FN_ENTER(0x70000bb340ull);
+    if (catherine_lounge_clone_inactive(c)) return;
     uint64_t x0 = c->x[0], x8 = c->x[8], x19 = c->x[19], x29 = c->x[29], x30 = c->x[30], sp_ = c->sp;
     { uint64_t ea = sp_ - 32; ST64(ea, x19); sp_ = ea; }
     { uint64_t ea = sp_ + 16; ST64(ea, x29); ST64(ea + 8, x30); }
