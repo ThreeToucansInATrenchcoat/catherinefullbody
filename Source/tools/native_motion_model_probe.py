@@ -91,7 +91,9 @@ def run(a,level,fps):
   summary=[dict(model=model,ids=ids,publications=len(rs),frames=len({r['frame']for r in rs}),
     positions=len({tuple(r['position'])for r in rs}),rotations=len({tuple(r['rotation'])for r in rs}),
     clips=sorted({r['clip']['id']for r in rs if r['clip']}),clip_times=len({(r['clip']['id'],r['clip']['elapsed'])for r in rs if r['clip']}))for(model,ids),rs in groups.items()]
-  result=dict(level=level,fps=fps,qa=str(s.folder),model_record_stride=model_row(p).size,resources=resources,resource_missed=resource_missed,coherent_missed=missed,native_walk_active=p.value('native_walk_active','<I'),native_field_active=p.value('native_field_active','<I'),native_story_active=p.value('native_story_active','<I'),legacy_eligible_records=sum(bool(r['render_clock']&0x80000000)for r in rows),models=summary,samples=rows,timeline=timeline,
+  try:presentation=p.value('native_presentation_active','<I')
+  except StopIteration:presentation=None  # Fixed V1 images predate the remaining-scope flag.
+  result=dict(level=level,fps=fps,qa=str(s.folder),native_presentation_active=presentation,model_record_stride=model_row(p).size,resources=resources,resource_missed=resource_missed,coherent_missed=missed,native_walk_active=p.value('native_walk_active','<I'),native_field_active=p.value('native_field_active','<I'),native_story_active=p.value('native_story_active','<I'),legacy_eligible_records=sum(bool(r['render_clock']&0x80000000)for r in rows),models=summary,samples=rows,timeline=timeline,
    status='Producer discovery only; each authored phase still needs timing/cadence comparison.')
   artifact=out/(tag+'.json.gz');artifact.write_bytes(gzip.compress(json.dumps(result,separators=(',',':')).encode(),compresslevel=1))
   summary=dict(level=level,fps=fps,qa=str(s.folder),artifact=str(artifact),coherent_missed=missed,models=summary,status=result['status'])
@@ -99,11 +101,15 @@ def run(a,level,fps):
    assert resource_missed==0,'Filename identity records were lost'
    assert any(r['ids'][0]==0xffffffff and r.get('resource_serial')for r in rows),'No bound filename-loaded model was observed'
   if getattr(a,'require_native_presentation',False):
-   assert rows and p.value('native_presentation_active','<I')==1,'Native presentation retirement was not active'
+   assert presentation==1,'Native presentation retirement was not active'
+   assert rows,'No model publications: an encoded movie or a non-model scene cannot establish model coverage'
    assert all(not(r['render_clock']&0x80000000)for r in rows),'Legacy history became eligible'
   if getattr(a,'legacy_presentation',False)and fps>30:
    assert not p.value('native_presentation_active','<I'),'Explicit remaining-scope override was ignored'
    assert rows and sum(bool(r['render_clock']&0x80000000)for r in rows)>len(rows)*.8,'Legacy comparison clock did not resume'
+  if getattr(a,'require_native_lifetime',False):
+   assert any(t.get('native_story_active')for t in timeline),'The authored scene lifetime was not observed'
+   assert all(not(r['render_clock']&0x80000000)for r in rows),'Legacy pose/camera history remained eligible during narration'
   if a.require_native_scene:
    assert rows and any(t.get('native_story_active')for t in timeline),'The authored scene scope was not observed'
    assert all(not(r['render_clock']&0x80000000)for r in rows),'Legacy pose/camera history remained eligible in the scene'
@@ -117,7 +123,7 @@ def run(a,level,fps):
   s.close()
 
 if __name__=='__main__':
- p=argparse.ArgumentParser();p.add_argument('--assets-pak',type=Path,required=True);p.add_argument('--exe',type=Path,default=ROOT/'Build/Catherine.exe');p.add_argument('--levels',default='100004030');p.add_argument('--fps',default='30,240');p.add_argument('--seconds',type=float,default=20);p.add_argument('--output',type=Path,required=True);p.add_argument('--require-native-scene',action='store_true');p.add_argument('--legacy-story',action='store_true');p.add_argument('--require-filename-identities',action='store_true');p.add_argument('--require-native-presentation',action='store_true');p.add_argument('--legacy-presentation',action='store_true');a=p.parse_args();assert not(a.require_native_presentation and a.legacy_presentation);assert not(a.legacy_story and a.require_native_scene);results=[]
+ p=argparse.ArgumentParser();p.add_argument('--assets-pak',type=Path,required=True);p.add_argument('--exe',type=Path,default=ROOT/'Build/Catherine.exe');p.add_argument('--levels',default='100004030');p.add_argument('--fps',default='30,240');p.add_argument('--seconds',type=float,default=20);p.add_argument('--output',type=Path,required=True);p.add_argument('--require-native-scene',action='store_true');p.add_argument('--require-native-lifetime',action='store_true',help='Check narration task lifetime without asserting that a 3D model must animate');p.add_argument('--legacy-story',action='store_true');p.add_argument('--require-filename-identities',action='store_true');p.add_argument('--require-native-presentation',action='store_true');p.add_argument('--legacy-presentation',action='store_true');a=p.parse_args();assert not(a.require_native_presentation and a.legacy_presentation);assert not(a.legacy_story and(a.require_native_scene or a.require_native_lifetime));results=[]
  for level in map(int,a.levels.split(',')):
   for fps in map(int,a.fps.split(',')):
    results.append(run(a,level,fps));a.output.write_text(json.dumps(dict(results=results),indent=2))

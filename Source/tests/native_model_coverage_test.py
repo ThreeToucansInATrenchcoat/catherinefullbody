@@ -74,3 +74,27 @@ mixed_native['samples'] += named[1]['samples']
 mixed_native['resources'] = named[1]['resources']
 assert len(compare_cases([mixed_reference, mixed_native])['results']) == 2
 print('PASS: per-scene coverage and filename identities reject missing, pending, lost or reused bindings.')
+
+# A real startup/title model must not make an otherwise empty story scene pass.
+title_only = [named_capture(30, 10, '0x10000', 'field/obj/m091_001.GMD'),
+              named_capture(240, 20, '0x50000', 'field/obj/m091_001.GMD')]
+assert not compare_cases(title_only)['passed']
+for report in title_only:report['level'] = 0
+assert compare_cases(title_only)['passed']
+print('PASS: title transition resources cannot supply another scene coverage.')
+
+# The actual SDK advances using the previous publication's delta. Include
+# strongly different loader stalls; indexing the current delta must not pass.
+from native_motion_model_validate import rates
+clock_cases=[]
+for fps,stall in ((30,1.8),(240,.3)):
+ report=capture(3,fps);phase=0
+ for i,row in enumerate(report['samples']):
+  row['delta']=stall if i==2 else 1/fps
+  row['clip']['elapsed']=phase
+  phase+=row['delta']*1.3
+ measured=next(iter(rates(report).values()))['rate']
+ assert abs(measured-1.3)<1e-10, measured
+ clock_cases.append(report)
+assert compare_cases(clock_cases)['passed']
+print('PASS: variable elapsed clocks compare the actual SDK publication order.')

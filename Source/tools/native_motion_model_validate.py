@@ -5,6 +5,15 @@ import argparse,collections,gzip,json,statistics
 def load(path):
  return json.loads(gzip.decompress(path.read_bytes())if path.suffix=='.gz'else path.read_text())
 
+# These filename resources were identified in ordinary title startup. They can
+# remain alive while a requested scene loads; their clips cannot establish that
+# another scene animated. Numeric/other filename identities remain unchanged.
+TITLE_RESOURCES = frozenset({
+ 'title/title_filter.gmd', 'field/bg/e_f091_001.gmd',
+ 'field/obj/e_m091_008.gmd',
+ *(f'field/obj/m091_{i:03}.gmd' for i in (1,2,3,4,5,7,9,10,11,12)),
+})
+
 def rates(report):
  assert report['coherent_missed']==0,'Common-model observations were lost'
  assert report.get('resource_missed',0)==0,'Model resource identity observations were lost'
@@ -20,7 +29,9 @@ def rates(report):
   if ids[0]==0xffffffff:
    if not serial:continue  # Older captures retain anonymous models as discovery.
    assert serial in resources and resources[serial][0]==row['model'],'Filename model lacks a completed binding for its lifetime'
-   ids=('path',resources[serial][1])
+   path=resources[serial][1]
+   if report['level']!=0 and path.replace('\\','/').lower()in TITLE_RESOURCES:continue
+   ids=('path',path)
   owners[row['model'],ids,serial][row['frame']]=row
  values=collections.defaultdict(list)
  for (model,ids,serial),frames in owners.items():
@@ -31,7 +42,11 @@ def rates(report):
    # lifecycle separate from the preceding continuously advancing interval.
    if segment and (row['clip']['id']!=segment[-1][0]['clip']['id']or row['clip']['elapsed']<=segment[-1][0]['clip']['elapsed']or row['frame']!=segment[-1][0]['frame']+1):
     segments.append(segment);segment=[];time=0
-   time+=row['delta'];segment.append((row,time))
+   # The SDK consumes the preceding publication's elapsed clock. The current
+   # global clock is published after that advance, so assigning it backwards
+   # can turn a loader stall into a spurious animation-speed mismatch.
+   if segment:time+=segment[-1][0]['delta']
+   segment.append((row,time))
   if segment:segments.append(segment)
   for segment in segments:
    if len(segment)<8:continue

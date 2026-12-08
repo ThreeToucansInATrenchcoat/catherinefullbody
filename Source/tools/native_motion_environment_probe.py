@@ -21,27 +21,19 @@ def run(a):
   initial_boss_state=struct.unpack('<5I',p.read(boss+0x190,20))if boss else None
   boss_methods={hex(offset):hex(p.q(p.q(boss)+offset))for offset in (0x128,0x130,0x138,0x140)}if boss else {}
   phase_table=[hex(0x70007cb3f8+v)for v in struct.unpack('<4i',p.read(0x70007cb3f8,16))]
-  begin=time.monotonic();goal_detected=None;goal_confirm=None;goal_input_phase=0;goal_question_seen=False
+  begin=time.monotonic();high_idle_detected=None
   while time.monotonic()-begin<a.seconds:
    now=time.monotonic()-begin
-   if a.finish_stage:
+   if a.stop_at_high_idle:
     registry=p.q(0x7000ccadf0);player=p.q(registry)if registry else 0
     model=p.q(player+0x20)if player else 0
     if model:
      xyz=struct.unpack('<3f',p.read(model+0x5d0,12));clip=p.clip(model)
-     if goal_detected is None and xyz[1]>15000 and clip and clip['id']==200:goal_detected=now
-     question=p.value('catherine_pc_question_mouse_owner')
-     question_ready=bool(question and struct.unpack('<I',p.read(question+8,4))[0]==4 and struct.unpack('<I',p.read(question+0xe8,4))[0]>=15 and not struct.unpack('<I',p.read(question+0xf0,4))[0])
-     if goal_detected is not None and question_ready:goal_question_seen=True
-     if goal_confirm is None and goal_detected is not None and now-goal_detected>1 and question_ready:
-      goal_confirm=now;goal_input_phase=1;p.input(buttons=2)
-     if goal_confirm is not None:
-      elapsed=now-goal_confirm
-      if goal_input_phase==1 and elapsed>.2:p.input();goal_input_phase=2
-      if goal_input_phase==2 and elapsed>1.5:p.input(buttons=1<<13,ly=32767);goal_input_phase=3
-      if goal_input_phase==3 and elapsed>2.2:p.input();goal_input_phase=4
-      if goal_input_phase==4 and elapsed>2.7:p.input(buttons=2);goal_input_phase=5
-      if goal_input_phase==5 and elapsed>2.9:p.input();goal_input_phase=6
+     # Clip 200 is ordinary idle. Height 15000 does NOT establish the goal.
+     # Observe the formerly misidentified location without answering menus.
+     if high_idle_detected is None and xyz[1]>15000 and clip and clip['id']==200:high_idle_detected=now
+     if high_idle_detected is not None and now-high_idle_detected>=5:
+      p.input();s.cap('high-idle-before-input');break
    base=p.q(0x7000cc9498);fog=p.q(0x7000ccaf50);light=p.q(0x7000ccaf58)
    rows.append(dict(t=time.monotonic()-begin,rgb=struct.unpack('<3f',p.read(base+0x6490,12)),
     fog=struct.unpack('<3f',p.read(fog+8,12)),light=struct.unpack('<3f',p.read(light+8,12)),
@@ -51,11 +43,13 @@ def run(a):
   event_count=min(256,p.value('qa_native_boss_event_count','<I'));events=[]
   for values in struct.iter_unpack('<2Q10I',p.read(p.symbol('qa_native_boss_events'),event_count*56)):
    events.append(dict(owner=hex(values[0]),caller=hex(values[1]),mode=values[2],event=values[3],state=values[4:9],phase=values[9],timer=struct.unpack('<f',struct.pack('<I',values[10]))[0],flags=hex(values[11])))
-  report=dict(difficulty=a.difficulty,mortal=a.mortal,autoplay=not a.no_autoplay,finish_stage=a.finish_stage,goal_detected_time=goal_detected,goal_question_seen=goal_question_seen,goal_confirm_time=goal_confirm,events=events,event_count=event_count,phase_table=phase_table,initial_boss_state=initial_boss_state,boss_methods=boss_methods,fps=a.fps,qa=str(s.folder),samples=rows,native_updates=p.value('native_environment_updates'),
+  report=dict(difficulty=a.difficulty,mortal=a.mortal,autoplay=not a.no_autoplay,stop_at_high_idle=a.stop_at_high_idle,high_idle_detected_time=high_idle_detected,confirmed_goal=False,events=events,event_count=event_count,phase_table=phase_table,initial_boss_state=initial_boss_state,boss_methods=boss_methods,fps=a.fps,qa=str(s.folder),samples=rows,native_updates=p.value('native_environment_updates'),
     class9_calls=p.value('qa_native_class9_calls'),class9_mode=p.value('qa_native_class9_mode','<I'),class9_vt=hex(p.value('qa_native_class9_vt')),class9_caller=hex(p.value('qa_native_class9_caller')),colours=len({tuple(r['rgb'])for r in rows}),fog_values=len({tuple(r['fog'])for r in rows}),light_values=len({tuple(r['light'])for r in rows}))
   (out/(tag+'.json')).write_text(json.dumps(report,indent=2));print(json.dumps({k:v for k,v in report.items()if k not in('samples','events')}),flush=True)
  finally:
   if p:p.close()
   s.close()
 if __name__=='__main__':
- p=argparse.ArgumentParser();p.add_argument('--assets-pak',type=Path,required=True);p.add_argument('--exe',type=Path,default=ROOT/'Build/Catherine.exe');p.add_argument('--fps',type=int,default=240);p.add_argument('--seconds',type=float,default=35);p.add_argument('--finish-stage',action='store_true');p.add_argument('--difficulty',type=int,default=0);p.add_argument('--mortal',action='store_true');p.add_argument('--no-autoplay',action='store_true');run(p.parse_args())
+ p=argparse.ArgumentParser();p.add_argument('--assets-pak',type=Path,required=True);p.add_argument('--exe',type=Path,default=ROOT/'Build/Catherine.exe');p.add_argument('--fps',type=int,default=240);p.add_argument('--seconds',type=float,default=35);p.add_argument('--stop-at-high-idle',action='store_true',help='Observe idle above height 15000; this is not proof of reaching the goal');p.add_argument('--finish-stage',action='store_true',help=argparse.SUPPRESS);p.add_argument('--difficulty',type=int,default=0);p.add_argument('--mortal',action='store_true');p.add_argument('--no-autoplay',action='store_true');args=p.parse_args()
+ if args.finish_stage:p.error('The old height/clip-200 heuristic identified ordinary idle, not a verified goal; automatic menu answers were removed. Use --stop-at-high-idle to observe it.')
+ run(args)

@@ -10,7 +10,9 @@ def run(a,fps):
  out=ROOT/'Build/native-motion';tag=f'beta-pair-{a.level}-{fps}-{time.time_ns()}';ini=out/(tag+'.ini')
  ini.write_text('[Catherine]\nVersion=7\ndevmenu=true\nTextLanguage=en\n'+f'Fps={fps}\nWindowHeight=720\nVSync=false\nAntiAliasing=0\nP1Device=qa:controller-1\nP2Device=qa:controller-2\n[Game]\nPuzzleDifficulty=0\nPuzzleType=0\n')
  ui.a=SimpleNamespace(prefix=tag,exe=str(a.exe),assets_pak=a.assets_pak)
- s=ui.Session('en',level=a.level,p2=True,settings_from=ini,renderer_env=['CATHERINE_QA_NATIVE_PLAYER_MOTION=1']if getattr(a,'coherent',False)else []);p=None;rows=[];coherent=[];missed=0
+ flags=(['CATHERINE_QA_NATIVE_PLAYER_MOTION=1']if getattr(a,'coherent',False)else [])+(['CATHERINE_DEV_INFINITE_HEALTH=0']if getattr(a,'mortal',False)else [])
+ if getattr(a,'legacy',False):flags += [name+'=0'for name in('CATHERINE_NATIVE_WALK','CATHERINE_NATIVE_CAMERA','CATHERINE_NATIVE_BLOCKS','CATHERINE_DIRECT_CHARACTERS','CATHERINE_DIRECT_PLAYER','CATHERINE_NATIVE_ALL_SCOPES')]
+ s=ui.Session('en',level=a.level,p2=True,settings_from=ini,renderer_env=flags);p=None;rows=[];coherent=[];missed=0
  try:
   s.send('wait_ready',target=a.level);s.send('wait',seconds=2);s.cap('before');p=NativeProbe(s)
   registry=p.q(0x7000ccadf0);actors=[p.q(registry+i*8)for i in range(2)];models=[p.q(x+0x20)for x in actors]
@@ -55,18 +57,21 @@ def run(a,fps):
     time.sleep(.002)
    pad(player);s.send('wait',seconds=.2)
   begin=time.monotonic()
-  while time.monotonic()-begin<2:sample('settle',begin);time.sleep(.003)
+  while time.monotonic()-begin<getattr(a,'settle_seconds',2):sample('settle',begin);time.sleep(.003)
   s.cap('after')
-  result=dict(level=a.level,fps=fps,qa=str(s.folder),samples=rows,coherent=coherent,coherent_missed=missed,final=rows[-1]['players'],
+  result=dict(level=a.level,fps=fps,legacy=getattr(a,'legacy',False),mortal=getattr(a,'mortal',False),settle_seconds=getattr(a,'settle_seconds',2),qa=str(s.folder),samples=rows,coherent=coherent,coherent_missed=missed,final=rows[-1]['players'],
    states=[dict(collections.Counter(hex(r['players'][i]['state'])for r in rows))for i in range(2)],
    note='Real controller approach/contact discovery; no actor state or position writes.')
   (out/(tag+'.json')).write_text(json.dumps(result,indent=2));print(json.dumps({k:v for k,v in result.items()if k not in('samples','coherent')}),flush=True);return result
+ except Exception as error:
+  (out/(tag+'-failed.json')).write_text(json.dumps(dict(level=a.level,fps=fps,qa=str(s.folder),error=repr(error),samples=rows,coherent=coherent,coherent_missed=missed),indent=2))
+  raise
  finally:
   if p:pad(0);pad(1);p.close()
   s.close()
 
 if __name__=='__main__':
- p=argparse.ArgumentParser();p.add_argument('--assets-pak',type=Path,required=True);p.add_argument('--exe',type=Path,default=ROOT/'Build/Catherine1.exe');p.add_argument('--level',type=int,default=21001);p.add_argument('--output',type=Path,required=True);p.add_argument('--fps',default='30,240');p.add_argument('--coherent',action='store_true');p.add_argument('--observe-only',action='store_true');p.add_argument('--sequence',default='1:right,1:right,2:left,2:left');a=p.parse_args();results=[]
+ p=argparse.ArgumentParser();p.add_argument('--assets-pak',type=Path,required=True);p.add_argument('--exe',type=Path,default=ROOT/'Build/Catherine1.exe');p.add_argument('--level',type=int,default=21001);p.add_argument('--output',type=Path,required=True);p.add_argument('--fps',default='30,240');p.add_argument('--coherent',action='store_true');p.add_argument('--observe-only',action='store_true');p.add_argument('--mortal',action='store_true');p.add_argument('--legacy',action='store_true',help='Restore the retained pre-native puzzle comparison path');p.add_argument('--settle-seconds',type=float,default=2);p.add_argument('--sequence',default='1:right,1:right,2:left,2:left');a=p.parse_args();assert 0<a.settle_seconds<=15;results=[]
  for fps in map(int,a.fps.split(',')):
   results.append(run(a,fps));a.output.write_text(json.dumps(dict(results=results),indent=2))
  if not a.observe_only and {r['fps']for r in results}>={30,240}:
