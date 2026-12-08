@@ -49,10 +49,19 @@ def validate_reference_quality(row):
     assert max(deltas)<.05,('Stalled 30 FPS reference; recapture before judging native timing',row['timing_quality'])
     assert .030<statistics.median(deltas)<.037,('Reference did not sustain 30 FPS',row['timing_quality'])
 
+def validate_native_quality(row):
+    frames={sample['frame']:sample for sample in row['samples']if 'frame'in sample}
+    if not frames:return
+    deltas=[sample['delta']for sample in frames.values()]
+    row['timing_quality']=dict(observed_frames=len(frames),median_delta=statistics.median(deltas),max_delta=max(deltas))
+    assert max(deltas)<.05,('Stalled native capture; recapture before judging action timing',row['timing_quality'])
+
+
 def validate(results):
     reference=next(r for r in results if r['fps']==30)
     validate_reference_quality(reference)
     for row in results:
+        if row['fps']!=30:validate_native_quality(row)
         row['phases']=phases(row)
     for row in results:
         # Compare authored actions separately. Submission latency is intentionally
@@ -124,6 +133,7 @@ def run(args, fps):
         holder=probe.q(0x7000cca5d8);manager=probe.q(holder);stage=probe.q(manager+0x668);vt=probe.q(actor)
         context=dict(vtable=hex(vt),getter=hex(probe.q(vt+0x60)),update=hex(probe.q(vt+0x140)),stage=struct.unpack('<2I',probe.read(stage+0x18,8)))
         origin=position();samples=[];start=time.monotonic();released=False;started=False;settled=None
+        turn_only=getattr(args,'turn_only',False)
         direction=getattr(args,'direction','left')
         buttons,lx,ly={'left':(1<<12,-32767,0),'right':(1<<14,32767,0),
                        'up':(1<<13,0,32767),'down':(1<<15,0,-32767)}[direction]
@@ -136,7 +146,7 @@ def run(args, fps):
                             'turn_counter':struct.unpack('<I',probe.read(actor+0x87c,4))[0],
                             'turn_length':struct.unpack('<I',probe.read(actor+0x880,4))[0],
                             'turn_angle':struct.unpack('<f',probe.read(actor+0x118,4))[0]})
-            if action in (1,5,0xb,0x11,0x21,0xc1,0x101,0x281,0x401,0x801,0x1001,0x2001,0x4081,0x8081,0x010000c1):
+            if (turn_only and action==0x10001) or (not turn_only and action in (1,5,0xb,0x11,0x21,0xc1,0x101,0x281,0x401,0x801,0x1001,0x2001,0x4081,0x8081,0x010000c1)):
                 started=True
                 if not released:neutral();released=True
             if started and action in (0,0x80):
@@ -147,16 +157,16 @@ def run(args, fps):
         if not started or settled is None:session.cap('failed-movement')
         assert started and settled is not None,('Movement did not finish',samples[-1])
         end=position();distance=math.dist(origin,end)
-        assert (distance>1 or state()==0x80)and distance<301,(fps,origin,end,distance,state())
+        assert ((turn_only and distance<.001)or distance>1 or state()==0x80)and distance<301,(fps,origin,end,distance,state())
         moving=[s for s in samples if math.dist(s['position'],origin)>.001 and math.dist(s['position'],end)>.001]
         turns=[s for s in samples if s['state']==0x10001]
         assert all(math.dist(s['position'],origin)<.001 for s in turns), 'Root moved during turning'
         if getattr(args,'captures',True):session.cap('after')
-        result={'player':player_number,'fps':fps,'level':args.level,'context':context,'native_scope':probe.value('native_walk_active','<I'),'qa':str(session.folder),'manual_input':True,
+        result={'player':player_number,'fps':fps,'level':args.level,'context':context,'native_scope':probe.value('native_walk_active','<I'),'qa':str(session.folder),'manual_input':True,'action_kind':'turn'if turn_only else 'movement',
                 'distance':distance,'stationary_anchor':distance<=1,'duration':settled-start,'final_state':state(),
                 'turn_duration':turns[-1]['t']-turns[0]['t'] if turns else 0,
                 'distinct_moving_positions':len(set(tuple(s['position'])for s in moving)),
-                'origin':origin,'end':end,'distinct_clip_times':len({s['clip']for s in samples if s['state']not in (0,0x10001) and s['clip']is not None}),'samples':samples}
+                'origin':origin,'end':end,'distinct_clip_times':len({s['clip']for s in samples if s['state']not in ((0,)if turn_only else (0,0x10001)) and s['clip']is not None}),'samples':samples}
         return result
     finally:
         if probe:probe.close()
@@ -169,6 +179,7 @@ if __name__=='__main__':
     parser.add_argument('--level',type=int,default=10202)
     parser.add_argument('--fps',default='30,60,120,240')
     parser.add_argument('--player',type=int,choices=(1,2),default=1)
+    parser.add_argument('--turn-only',action='store_true')
     parser.add_argument('--direction',choices=['left','right','up','down'],default='left')
     parser.add_argument('--output',type=Path,default=ROOT/'Build/native-motion/manual-comparison.json')
     args=parser.parse_args();results=[]

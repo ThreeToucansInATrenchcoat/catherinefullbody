@@ -27,20 +27,26 @@ def rates(report):
    if duration>.4 and advance>.1:values[ids,a['clip']['id']].append(dict(rate=advance/duration,frames=len(segment)))
  return {k:dict(rate=statistics.median(x['rate']for x in v),segments=len(v),frames=sum(x['frames']for x in v))for k,v in values.items()}
 
-if __name__=='__main__':
- p=argparse.ArgumentParser();p.add_argument('--input',type=Path,required=True);p.add_argument('--output',type=Path,required=True);p.add_argument('--expected-levels');a=p.parse_args()
- cases=load(a.input)['results'];cases=[load(Path(r['artifact']))if 'artifact'in r else r for r in cases];results=[]
- if a.expected_levels:
-  expected=set(map(int,a.expected_levels.split(',')));assert {r['level']for r in cases}==expected,'An expected scene was not captured'
-  assert all(any(r['level']==level and r['fps']==fps for r in cases)for level in expected for fps in(30,240)),'A reference or native scene capture is missing'
- for level in sorted({r['level']for r in cases}):
-  reference=next(r for r in cases if r['level']==level and r['fps']==30);native=next(r for r in cases if r['level']==level and r['fps']>30)
-  r,n=rates(reference),rates(native)
-  for key in sorted(r.keys()&n.keys()):
+def compare_cases(cases,expected_levels=None):
+ levels=set(expected_levels) if expected_levels is not None else {r['level']for r in cases}
+ results=[];coverage=[]
+ for level in sorted(levels):
+  references=[r for r in cases if r['level']==level and r['fps']==30]
+  natives=[r for r in cases if r['level']==level and r['fps']>30]
+  if len(references)!=1 or len(natives)!=1:
+   coverage.append(dict(level=level,compared=0,passed=False,reason='One reference and one native capture are required'));continue
+  r,n=rates(references[0]),rates(natives[0]);shared=r.keys()&n.keys()
+  for key in sorted(shared):
    error=abs(n[key]['rate']/r[key]['rate']-1)
    fresh=n[key]['frames']>2*r[key]['frames']
    results.append(dict(level=level,model_ids=key[0],clip=key[1],reference=r[key],native=n[key],relative_error=error,passed=error<.05 and fresh))
- assert results,'No matching continuously advancing authored model clips'
- result=dict(passed=all(r['passed']for r in results),results=results,scope='Observed continuously advancing model clips; stopped endpoints, root motion and unobserved phases remain separate.')
- a.output.write_text(json.dumps(result,indent=2));print(json.dumps(dict(passed=result['passed'],compared=len(results),max_relative_error=max(r['relative_error']for r in results),failures=[r for r in results if not r['passed']])))
+  coverage.append(dict(level=level,compared=len(shared),passed=bool(shared) and all(row['passed']for row in results if row['level']==level),reason=None if shared else 'No shared advancing clips; this scene is not accepted'))
+ return dict(passed=bool(coverage) and all(r['passed']for r in coverage),levels=coverage,results=results,scope='Observed continuously advancing model clips; stopped endpoints, root motion and unobserved phases remain separate.')
+
+if __name__=='__main__':
+ p=argparse.ArgumentParser();p.add_argument('--input',type=Path,required=True);p.add_argument('--output',type=Path,required=True);p.add_argument('--expected-levels');a=p.parse_args()
+ cases=load(a.input)['results'];cases=[load(Path(r['artifact']))if 'artifact'in r else r for r in cases]
+ expected=set(map(int,a.expected_levels.split(',')))if a.expected_levels else None
+ result=compare_cases(cases,expected)
+ a.output.write_text(json.dumps(result,indent=2));print(json.dumps(dict(passed=result['passed'],compared=len(result['results']),max_relative_error=max((r['relative_error']for r in result['results']),default=None),failed_levels=[r for r in result['levels']if not r['passed']],failures=[r for r in result['results']if not r['passed']])))
  if not result['passed']:raise SystemExit(1)

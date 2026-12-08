@@ -49,16 +49,16 @@ def run(a,level,fps):
   summary=[dict(model=model,ids=ids,publications=len(rs),frames=len({r['frame']for r in rs}),
     positions=len({tuple(r['position'])for r in rs}),rotations=len({tuple(r['rotation'])for r in rs}),
     clips=sorted({r['clip']['id']for r in rs if r['clip']}),clip_times=len({(r['clip']['id'],r['clip']['elapsed'])for r in rs if r['clip']}))for(model,ids),rs in groups.items()]
+  result=dict(level=level,fps=fps,qa=str(s.folder),coherent_missed=missed,native_story_active=p.value('native_story_active','<I'),legacy_eligible_records=sum(bool(r['render_clock']&0x80000000)for r in rows),models=summary,samples=rows,timeline=timeline,
+   status='Producer discovery only; each authored phase still needs timing/cadence comparison.')
+  artifact=out/(tag+'.json.gz');artifact.write_bytes(gzip.compress(json.dumps(result,separators=(',',':')).encode(),compresslevel=1))
+  summary=dict(level=level,fps=fps,qa=str(s.folder),artifact=str(artifact),coherent_missed=missed,models=summary,status=result['status'])
   if a.require_native_scene:
    assert rows and p.value('native_story_active','<I')==1,'The authored scene scope was not admitted'
    assert all(not(r['render_clock']&0x80000000)for r in rows),'Legacy pose/camera history remained eligible in the scene'
   if a.legacy_story and fps>30:
    assert not p.value('native_story_active','<I'),'Explicit legacy story override was ignored'
    assert rows and sum(bool(r['render_clock']&0x80000000)for r in rows)>len(rows)*.8,'Legacy comparison clock did not resume'
-  result=dict(level=level,fps=fps,qa=str(s.folder),coherent_missed=missed,native_story_active=p.value('native_story_active','<I'),legacy_eligible_records=sum(bool(r['render_clock']&0x80000000)for r in rows),models=summary,samples=rows,timeline=timeline,
-   status='Producer discovery only; each authored phase still needs timing/cadence comparison.')
-  artifact=out/(tag+'.json.gz');artifact.write_bytes(gzip.compress(json.dumps(result,separators=(',',':')).encode(),compresslevel=1))
-  summary=dict(level=level,fps=fps,qa=str(s.folder),artifact=str(artifact),coherent_missed=missed,models=summary,status=result['status'])
   print(json.dumps(dict(level=level,fps=fps,qa=str(s.folder),coherent_missed=missed,models=len(summary['models']),root_moving=sum(r['positions']>1 for r in summary['models']))),flush=True)
   return summary
  finally:
