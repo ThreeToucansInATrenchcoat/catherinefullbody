@@ -55,7 +55,7 @@ class RelocationTests(unittest.TestCase):
 
     def test_complete_constructor_with_recorded_windows_resource(self):
         with tempfile.TemporaryDirectory(prefix='workspace relocation ') as directory:
-            root = Path(directory)
+            root = Path(directory).resolve()
             resources = root / 'Source/resources'
             resources.mkdir(parents=True)
             header = root / 'Source/sample.h'
