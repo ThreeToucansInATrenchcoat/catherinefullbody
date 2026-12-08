@@ -19,7 +19,13 @@ if not a.assets_pak and (B/'assets-verification.json').is_file():
 if a.assets_pak:
  for receipt in a.assets_pak.resolve().parent.glob('assets-verification-*.json'):shutil.copy2(receipt,out/receipt.name)
 shutil.copytree(B/'CathAssets',out/'CathAssets',copy_function=q.hardlink)
-exe=out/'Catherine.exe';shutil.copyfile(B/a.exe,exe);shutil.copyfile((B/a.exe).with_suffix('.map'),exe.with_suffix('.map'))
+# build.py moves prior exe/map names aside before linking. Immutable snapshots
+# can share those file records; saves/settings always remain separate copies.
+exe=out/'Catherine.exe'
+for source,destination in ((B/a.exe,exe),((B/a.exe).with_suffix('.map'),exe.with_suffix('.map'))):
+ try:os.link(source,destination)
+ except OSError:shutil.copyfile(source,destination)
+exe_snapshot_hash=q.sha(exe);map_snapshot_hash=q.sha(exe.with_suffix('.map'))
 shutil.copyfile(a.version_from or B/'version.txt',out/'version.txt')
 if not a.fresh_save:shutil.copyfile(a.save_from or B/'save.dat',out/'save.dat')
 (out/'catherine-settings.ini').write_text(f'[Catherine]\nVersion=7\nTextLanguage={a.text_language}\ndevmenu=true\nFps={a.fps}\nWindowHeight={0 if a.auto_window else a.height}\nVSync=false\nTripleBuffering=false\nFullscreen=false\nInternalUpscaling={1 if a.auto_upscale else {720:0,1080:2,1440:3,2160:4}[a.height]}\nAntiAliasing={a.aa}\nBlackBarUltrawide={str(a.black_bars).lower()}\nAspectRatio={a.picture_aspect}\nMovieInterpolation=0\nP1Device=keyboard\nP2Device={"qa:controller-2" if a.p2 else "none"}\n[Game]\nPuzzleDifficulty=2\nPuzzleType=0\n')
@@ -224,4 +230,5 @@ finally:
  if probe:probe.close()
  if proc and proc.poll()is None:proc.terminate();proc.wait(15)
  log.close();unchanged=all(q.sha(B/n)==digest for n,digest in protected.items());assert unchanged
- result=dict(exe_sha256=q.sha(exe),user_data_unchanged=unchanged,captures=captures);(out/'validation.json').write_text(json.dumps(result,indent=2));emit({'closed':True,'user_data_unchanged':unchanged})
+ final_exe_hash=q.sha(exe);final_map_hash=q.sha(exe.with_suffix('.map'));assert final_exe_hash==exe_snapshot_hash and final_map_hash==map_snapshot_hash,'Owned executable/map snapshot changed'
+ result=dict(exe_sha256=final_exe_hash,map_sha256=final_map_hash,snapshots_unchanged=True,user_data_unchanged=unchanged,captures=captures);(out/'validation.json').write_text(json.dumps(result,indent=2));emit({'closed':True,'user_data_unchanged':unchanged})
