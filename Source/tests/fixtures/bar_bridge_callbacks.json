@@ -1,0 +1,66 @@
+{
+  "original_to_candidate": {
+    "54edc90548eb9e36e7de9b9cce5e0aa6181a39130d825ffc7b31868f27ace24b": {
+      "callback": "083fb0",
+      "new": "1501b45a287385d3e9fe405d9af4e10a98752f482a49cc0ee5b179ca1275a209"
+    },
+    "965c3416edd1c27389a6a66979b1cb65855e8aa178e6cc8a1e014da5e236fde6": {
+      "callback": "084650",
+      "new": "ebd0c6ddb7eee1b364a58b601d02b393fbaa3b467349a05df54d62aa0ff6e1ae"
+    },
+    "421157c9bb98ad7c18a3613f73d8ce5fbbfb448fd5e34bb891fd4abf7bb2a573": {
+      "callback": "084720",
+      "new": "de7f72af6816db773efa7984bae57d78cd72a51c58f8a901242a7d8e876bc392"
+    },
+    "b187d25c5acef997cb44aac49a7cad05d85592981ee9e6d60dae5f277b7071ae": {
+      "callback": "083fb0",
+      "new": "e8bf7463ee344cc8fff9eb7bf9acc6b94231ede7c072da10ff6d2af3597f3964"
+    },
+    "6d48f40c5c53aaed229a81a20860cf3d86b4193e8695492f996a6b2745e82d99": {
+      "callback": "084720",
+      "new": "379bddc88c8551a726b5ed31a3d7782776c374f15cf8527bdca28e3f5c2ec145"
+    },
+    "f0a107751144a36f7f6f57df7babb4bc438ca95f18e32e272ef8139f82775a7a": {
+      "callback": "083fb0",
+      "new": "b64b8ec5e6c3760ef0f7f90e33af990ec5d3b01db7ec02f8b8f68ede0a38736b"
+    },
+    "072bcda791825338b6e9f23c6fbbc6588e2ef34ced4a0e95dc2d9fff0fa22fca": {
+      "callback": "083fb0",
+      "new": "a2646349e478dee4f29d5b2318e57e675f6dd9cea3f2998e04c4243d14555d5f"
+    },
+    "ef5d22d87dd27a09ffad0a3d88a78a2fd80f29bad71dc95ad033842f46e35717": {
+      "callback": "084650",
+      "new": "5b9cb6c8cf1be42216f7d74eb210cd874f611c2bfd796309397c240ecba06ef7"
+    },
+    "a133fd024f38246f9788faa8f7e433d83c87ab5031fc643785bbb16c4ddcb63d": {
+      "callback": "083fb0",
+      "new": "8527ce281789cf319806d899fb48f981d4b7d0262bcfc56b40e86de43f190dd8"
+    },
+    "4cefb16ae6b68c4e01298235a5488c926e5347531935c3b6d57a9528b5b3e187": {
+      "callback": "084650",
+      "new": "54f284604e865127b6faa3dd57bf0e5d9e7f6ea837f4c65c5f0cdc834a43c14d"
+    },
+    "3ad2beb43d831ea5de6da95cf5817eaa41409e965a20e392ed270e9b10ee0776": {
+      "callback": "084720",
+      "new": "5028953686d75a076a2531f42266f4ef66f542420d12bbcfed6244caa5742fb1"
+    },
+    "a641853be70e80c73996fc3a15cc2cd0241836077e92391079c9e8085c15b0c2": {
+      "callback": "083fb0",
+      "new": "52f5f9cc53d20c0b0505a8a5552c124a2acc76cccc889ff68659e9b5babd59e4"
+    }
+  },
+  "accepted": [
+    "1501b45a287385d3e9fe405d9af4e10a98752f482a49cc0ee5b179ca1275a209",
+    "379bddc88c8551a726b5ed31a3d7782776c374f15cf8527bdca28e3f5c2ec145",
+    "5028953686d75a076a2531f42266f4ef66f542420d12bbcfed6244caa5742fb1",
+    "52f5f9cc53d20c0b0505a8a5552c124a2acc76cccc889ff68659e9b5babd59e4",
+    "54f284604e865127b6faa3dd57bf0e5d9e7f6ea837f4c65c5f0cdc834a43c14d",
+    "5b9cb6c8cf1be42216f7d74eb210cd874f611c2bfd796309397c240ecba06ef7",
+    "8527ce281789cf319806d899fb48f981d4b7d0262bcfc56b40e86de43f190dd8",
+    "a2646349e478dee4f29d5b2318e57e675f6dd9cea3f2998e04c4243d14555d5f",
+    "b64b8ec5e6c3760ef0f7f90e33af990ec5d3b01db7ec02f8b8f68ede0a38736b",
+    "de7f72af6816db773efa7984bae57d78cd72a51c58f8a901242a7d8e876bc392",
+    "e8bf7463ee344cc8fff9eb7bf9acc6b94231ede7c072da10ff6d2af3597f3964",
+    "ebd0c6ddb7eee1b364a58b601d02b393fbaa3b467349a05df54d62aa0ff6e1ae"
+  ]
+}

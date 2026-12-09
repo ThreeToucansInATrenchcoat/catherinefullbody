@@ -1,0 +1,10 @@
+static void reset(unsigned age,float opacity,int pipeline){memset(&m,0,sizeof m);memset(m.stack,0xcd,sizeof m.stack);m.worldh=(uintptr_t)m.stage;m.taskh=(uintptr_t)m.task;
+ put(m.cc,0x15d8,(uintptr_t)&m.worldh);put(m.cc,0x2640,(uintptr_t)&m.taskh);put(m.cc,0x2650,(uint64_t)0x7000ad96d0ull);put(m.cc,0x2638,(uint64_t)0x7000ad96a8ull);put(m.stage,0,(uint64_t)0x7000ad96e0ull);put(m.stage,0x668,(uintptr_t)m.stage);put(m.stage,0x18,2u);put(m.task,0,(uint64_t)0x7000ad96b8ull);put(m.task,8,10u);
+ put(m.cc,0x900,(uintptr_t)&m.counter);m.counter=age;put(m.cc,0x498,(uintptr_t)m.display);put(m.display,0x6480,1280u);put(m.display,0x6484,720u);put(m.app,0x30,(uintptr_t)m.fx);put(m.cc,0x488,(uintptr_t)&m.worldh);m.vbase=(uintptr_t)m.out[0];put(m.display,0x6210,(uintptr_t)&m.vbase);put(m.cc,0x5f60,(uintptr_t)m.formats);
+ put(m.fx0,0,(uintptr_t)m.vt0);put(m.fx2,0,(uintptr_t)m.vt2);m.vt0[4]=m.vt2[4]=0x6002;m.vt0[5]=m.vt2[5]=0x6001;m.fx0[0x28]=m.fx2[0x28]=1;
+ for(unsigned i=0;i<7;++i)put(m.cc,0x908+8*i,(uintptr_t)(m.saved+i));put(m.cc,0x938,(uintptr_t)m.base);put(m.cc,0x940,(uintptr_t)(m.base+4));put(m.base,0,-30.f);put(m.cc,0x5d98,(uintptr_t)m.renderer);
+ const unsigned cs[][2]={{0xea4,0x44870000},{0x1190,0x437f0000},{0x1270,0x44f00000},{0x1590,0x4b7fffff},{0x1950,0x42200000}};for(auto&v:cs)put(m.constants,v[0],v[1]);
+ put(m.cc,0xe58,(uintptr_t)&m.vbase);put(m.cc,0xe40,(uintptr_t)&m.vbase);put(m.batch,0x28,(uintptr_t)m.list);put(m.list,0x18,(uintptr_t)m.quad);put(m.batch,0x50,opacity);put(m.batch,0xb0,pipeline?0u:~0u);put(m.quad,8,(uintptr_t)m.links[0]);put(m.quad,0x10,4u);put(m.quad,0x24,6u);
+ for(unsigned i=0;i<4;++i){put(m.links[i],0x18,(uintptr_t)m.vertices[i]);put(m.links[i],0x30,i==3?0ull:(uint64_t)(uintptr_t)m.links[i+1]);}
+}
+static Cpu initial(uint64_t lr,unsigned fp){Cpu c={};for(unsigned i=0;i<31;++i)c.x[i]=0x12340000+i;for(unsigned i=0;i<32;++i)c.v[i]=((u128)(0x56780000+i)<<64)|(0x123456780000ull+i);c.sp=(uintptr_t)(m.stack+sizeof m.stack);c.x[30]=lr;c.fpcr=fp;return c;}

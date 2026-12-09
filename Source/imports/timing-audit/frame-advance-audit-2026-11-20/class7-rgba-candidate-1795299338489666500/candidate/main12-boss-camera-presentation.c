@@ -2370,6 +2370,7 @@ static uint32_t catherine_campaign_view_filter_weight(uint64_t owner, uint32_t b
     memcpy(&bits, &base, 4);
     return bits;
 }
+#include "C:/catherine/recomp/Source/native-motion/native_camera_neutral.h"
 void f_7000196850(Cpu *c) {
     FN_ENTER(0x7000196850ull);
     const unsigned native_camera=catherine_native_camera_active()&&!(LD32(c->x[0]+16)&32u);
@@ -2377,6 +2378,7 @@ void f_7000196850(Cpu *c) {
     catherine_native_camera_note(c->x[0],native_camera_layout);
     uint32_t campaign_mouse_y_previous=LD32(c->x[0]+0x344ull),campaign_mouse_x_previous=LD32(c->x[0]+0x3b0ull),campaign_mouse_base_angle=0;
     int32_t campaign_mouse_y_input=0,campaign_mouse_x_input=0;
+    unsigned camera_y_neutral=0,camera_x_neutral=0;
     /* Controller offsets retain native30 updates; mouse and scripted view stay live. */
     const unsigned controller_camera_hold = !native_camera && catherine_high_refresh_active() && !(LD8(0x7000d06360ull)&1u) && catherine_config_setting(PC_CAMERA_INPUT_LAYOUT,0)!=0 && !(LD32(c->x[0]+16)&32u) && !catherine_timing_tick();
     const u128 controller_view_previous=controller_camera_hold?LD128(c->x[0]+0x360ull):0;
@@ -2672,6 +2674,7 @@ L_7000196bfc:;
     { uint64_t ea = x19 + 0x344ull; ST32(ea, (uint32_t)x8); }
     goto L_7000196c84;
 L_7000196c60:;
+    camera_y_neutral=1;
     x8 = (uint64_t)(0x7000719000ull);
     { uint64_t ea = x19 + 0x344ull; c->v[0] = LD32(ea); }
     { uint64_t ea = x8 + 0x5f8ull; c->v[1] = LD32(ea); }
@@ -2682,8 +2685,9 @@ L_7000196c60:;
     fp_op_s(c, FOP_MUL, 0, 0, 1);
     { uint64_t ea = x19 + 0x344ull; ST32(ea, VS32(0)); }
 L_7000196c84:;
+    if(!native_camera||native_camera_layout==0||!camera_y_neutral)catherine_camera_neutral_forget(x19,0);
     if(controller_camera_hold) ST32(x19+0x344ull,campaign_mouse_y_previous);
-    if(native_camera&&native_camera_layout!=0) ST32(x19+0x344ull,catherine_native_camera_response(campaign_mouse_y_previous,LD32(x19+0x344ull),LD32(0x7000719c50ull),LD32(0x70031cc1e8ull)));
+    if(native_camera&&native_camera_layout!=0) ST32(x19+0x344ull,(camera_y_neutral && catherine_boss_camera_known_vptr(LD64(x19)) ? catherine_native_camera_neutral(c,x19,0,campaign_mouse_y_previous,LD32(x19+0x344ull),LD32(0x70007195f8ull),LD32(0x7000719c50ull),LD32(0x70031cc1e8ull)) : catherine_native_camera_response(campaign_mouse_y_previous,LD32(x19+0x344ull),LD32(0x7000719c50ull),LD32(0x70031cc1e8ull))));
     else ST32(x19+0x344ull,catherine_campaign_mouse_axis(x19,campaign_mouse_y_previous,campaign_mouse_y_input,LD32(x19+0x344ull),0,0));
     x8 = (uint64_t)(0x7000cc9000ull);
     { uint64_t ea = x8 + 0xa90ull; uint64_t v = LD64(ea); x8 = (uint64_t)(v); }
@@ -2810,6 +2814,7 @@ L_7000196e50:;
     if (((x8 >> 5) & 1) == 0) { goto L_7000196e8c; }
     goto L_7000196f00;
 L_7000196e5c:;
+    camera_x_neutral=1;
     x9 = (uint64_t)(0x7000719000ull);
     { uint64_t ea = x19 + 0x3b0ull; c->v[0] = LD32(ea); }
     { uint64_t ea = x9 + 0xf70ull; c->v[1] = LD32(ea); }
@@ -2859,8 +2864,9 @@ L_7000196ef8:;
 L_7000196f00:;
     c->v[17] = 0x3f800000ull;
 L_7000196f04:;
+    if(!native_camera||native_camera_layout==0||!camera_x_neutral)catherine_camera_neutral_forget(x19,1);
     if(controller_camera_hold) ST32(x19+0x3b0ull,campaign_mouse_x_previous);
-    if(native_camera&&native_camera_layout!=0) ST32(x19+0x3b0ull,catherine_native_camera_response(campaign_mouse_x_previous,LD32(x19+0x3b0ull),LD32(0x7000719c50ull),LD32(0x70031cc1e8ull)));
+    if(native_camera&&native_camera_layout!=0) ST32(x19+0x3b0ull,(camera_x_neutral && catherine_boss_camera_known_vptr(LD64(x19)) ? catherine_native_camera_neutral(c,x19,1,campaign_mouse_x_previous,LD32(x19+0x3b0ull),LD32(0x7000719f70ull),LD32(0x7000719c50ull),LD32(0x70031cc1e8ull)) : catherine_native_camera_response(campaign_mouse_x_previous,LD32(x19+0x3b0ull),LD32(0x7000719c50ull),LD32(0x70031cc1e8ull))));
     else ST32(x19+0x3b0ull,catherine_campaign_mouse_axis(x19,campaign_mouse_x_previous,campaign_mouse_x_input,LD32(x19+0x3b0ull),1,campaign_mouse_base_angle));
     { uint64_t ea = sp_ + 0x30ull; c->v[0] = LD128(ea); }
     { uint64_t ea = x19 + 0x3bcull; uint64_t v = LD32(ea); x8 = (uint64_t)(v); }

@@ -72,6 +72,12 @@ assert harness.count('/* ACTUAL_CALLBACKS */') == 1
 code = harness.replace('/* ACTUAL_CALLBACKS */', original + '\n' + callback)
 (OUT / 'fixture.cpp').write_text(code, encoding='utf-8')
 (OUT / 'native_distortion_uv.h').write_bytes(header.read_bytes())
+undo_filter = ROOT / 'Source/native-motion/native_undo_filter.h'
+(OUT / 'native_undo_filter.h').write_bytes(undo_filter.read_bytes())
+task_filter = ROOT / 'Source/native-motion/native_task_filter.h'
+(OUT / 'native_task_filter.h').write_bytes(task_filter.read_bytes())
+task_filter_qa = ROOT / 'Source/native-motion/native_task_filter_qa.h'
+(OUT / 'native_task_filter_qa.h').write_bytes(task_filter_qa.read_bytes())
 (OUT / 'publisher.c').write_bytes(clock.read_bytes())
 compiler = manifest['compiler'] if os.name == 'nt' else os.environ.get('CC', 'clang')
 cxx = compiler if os.name == 'nt' else os.environ.get('CXX', 'clang++')
@@ -99,6 +105,8 @@ run(command, 'compile.log')
 runs = []
 for qa in (False, True):
     env = os.environ.copy()
+    env['CATHERINE_QA_NATIVE_UNDO_FILTER'] = '0'
+    env['CATHERINE_QA_NATIVE_TASK_FILTER'] = '0'
     env['CATHERINE_QA_NATIVE_DISTORTION'] = '1' if qa else '0'
     env['CATHERINE_NATIVE_DISTORTION'] = '1'
     result = run([str(OUT / 'fixture.exe'), str(OUT / f'trace-qa-{int(qa)}.jsonl')],
@@ -117,6 +125,8 @@ rejected_command = [str(OUT / 'fixture-rejected.cpp') if x == str(OUT / 'fixture
                     else x for x in command]
 run(rejected_command, 'compile-rejected.log')
 env = os.environ.copy()
+env['CATHERINE_QA_NATIVE_UNDO_FILTER'] = '0'
+env['CATHERINE_QA_NATIVE_TASK_FILTER'] = '0'
 env['CATHERINE_QA_NATIVE_DISTORTION'] = '0'
 env['CATHERINE_NATIVE_DISTORTION'] = '1'
 control = subprocess.run([str(OUT / 'fixture-rejected.exe'), str(OUT / 'trace-rejected.jsonl')],
@@ -125,9 +135,27 @@ control = subprocess.run([str(OUT / 'fixture-rejected.exe'), str(OUT / 'trace-re
 negative = json.loads(control.stdout)
 assert control.returncode == 2 and negative['payload_mismatches'] > 0
 assert negative['logical_rng_mismatches'] == 0
+# Removing only the post-authored sine substitution must independently fail.
+sine_line = 'c->v[0]=catherine_distortion_bits(native_distortion_values[0]);'
+assert code.count(sine_line) == 1, 'Expected exactly one native sine substitution'
+sine_control = code.replace(sine_line, '(void)0; /* missing-sine negative control */')
+(OUT / 'fixture-no-sine.cpp').write_text(sine_control, encoding='utf-8')
+sine_command = [str(OUT / 'fixture-no-sine.cpp') if x == str(OUT / 'fixture.cpp')
+                else str(OUT / 'fixture-no-sine.exe') if x == str(OUT / 'fixture.exe')
+                else x for x in command]
+run(sine_command, 'compile-no-sine.log')
+control = subprocess.run([str(OUT / 'fixture-no-sine.exe'), str(OUT / 'trace-no-sine.jsonl')],
+                         capture_output=True, text=True, env=env)
+(OUT / 'run-no-sine.log').write_text(control.stdout + control.stderr, encoding='utf-8')
+missing_sine = json.loads(control.stdout)
+assert control.returncode == 2 and missing_sine['payload_mismatches'] > 0
+assert missing_sine['logical_rng_mismatches'] == 0
+assert all(row['cases'] == 41690 and row['payload_mismatches'] == 0
+           and row['logical_rng_mismatches'] == 0 for row in runs)
 report = dict(passed=True, runs=runs, rejected_no_native_values=negative,
+              rejected_missing_sine=missing_sine,
               inputs={str(p.relative_to(ROOT)): hashlib.sha256(p.read_bytes()).hexdigest()
-                      for p in (source, clock, header)},
+                      for p in (source, clock, header, undo_filter, task_filter, task_filter_qa)},
               scope='Sequential CPU producer and command-input regression; no game assets, GPU or concurrency claim.')
 (OUT / 'result.json').write_text(json.dumps(report, indent=2), encoding='utf-8')
 print(json.dumps(report))

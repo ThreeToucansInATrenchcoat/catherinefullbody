@@ -1,0 +1,288 @@
+{
+  "locations": {
+    "06c670": 6,
+    "06c460": 6,
+    "06c810": 6,
+    "07c070": 6,
+    "083fb0": 6,
+    "084650": 6,
+    "084720": 6,
+    "07b270": 6,
+    "07b490": 6,
+    "07b4b0": 6,
+    "084490": 6,
+    "084350": 6,
+    "084450": 6,
+    "0844d0": 6,
+    "2fa4b0": 26,
+    "2de7e0": 26,
+    "2de6b0": 26,
+    "5c8010": 45
+  },
+  "original": {
+    "06c670": "2aa3a144ae345b850610be3d4ea4d999519af78d011ff328fad8e9545e8e4d2f",
+    "06c460": "18b9e09df96d32742709fff04d0e912b4be16f413a452911adf998bc53f7f33d",
+    "06c810": "7918619f7f425717b8bf984b7a92bccf2bd8a5727d43a005038057d94c9a6477",
+    "07c070": "ed6013df5f71d391cfff67aa5f37cee667f0dae93969e88405162f1463c308de",
+    "083fb0": "4e06b40d067bdde763f3dc42f16f5dc1bf56424b0e8a315d842bcdef87235c62",
+    "084650": "e560657a47910508608235f124534568f7a391e3cb6da20b2fa07739d81e9b43",
+    "084720": "6d48f40c5c53aaed229a81a20860cf3d86b4193e8695492f996a6b2745e82d99",
+    "07b270": "cac5542aec34c1f68f3d3a2c59fd690f887f3c1cfa181d8fa936724dbfaea7aa",
+    "07b490": "f2a724d83c583b2264d8557d36f7d1f46295d050f6acab974cadcece9193eceb",
+    "07b4b0": "252dd5eea957747854d595145d7bd644a578132de573ae35deee5dabd3705216",
+    "084490": "85c90ed0d75dedce682990bb21259a7ecc091c1d86cd6d17f13d4c46ea9046fb",
+    "084350": "f4b9365d60f7fdc82c324df47188f23529e0b44aa6c86cdef3ca1d09206d23d2",
+    "084450": "ebde7fd3d7594dfc174e54656780fb6ccc98ed9f3846ca4d95f23c76dfa43234",
+    "0844d0": "b21bb6dfc8a96952d73074f69fb28894c553140a8011747c2d72cca3353bc432",
+    "2fa4b0": "a72258e2ac03d83ef5479064f8649787a962625bf38db9cf2dbec72c2ca7c5ba",
+    "2de7e0": "c724a674c7e722262d7ee75b4e021d0025515fcaa1bf6f2fc7b7f85d739cdabf",
+    "2de6b0": "3cd5e735ab200afab46279cbca49e9d7090af9e6e02fbb5f745ded5415abb1e5",
+    "5c8010": "ac7b0f9c494c42d066881e55c081f607dc7df4d0727966b29d9ebe539c4ffdeb"
+  },
+  "candidate": {
+    "06c670": "924a9a2e0b8f73b412c2e2945201c362133d84fc584fdbafb6efca8117cda5d1",
+    "06c460": "a13be8659a7fe8814c493798d2b31eaea97f1560b62d3a91d54ab45c146be29c",
+    "06c810": "e90c67173163a6bf2bc6e56f9d450d6f8bc04be38b0e64b4e0216a9b48f5fe12",
+    "07c070": "ecd017a1c74adf03d50a501cc861884b63f50d1496c8326213c1d05a21a3da96",
+    "083fb0": "4ab069d49023b8df09ec7004c2af0064ae18c263196136b8f4470295344d217a",
+    "084650": "0b3889e46a0cfe521110424058f31ae8d200432e37279b1196b04c770310c2ae",
+    "084720": "379bddc88c8551a726b5ed31a3d7782776c374f15cf8527bdca28e3f5c2ec145",
+    "07b270": "cac5542aec34c1f68f3d3a2c59fd690f887f3c1cfa181d8fa936724dbfaea7aa",
+    "07b490": "f2a724d83c583b2264d8557d36f7d1f46295d050f6acab974cadcece9193eceb",
+    "07b4b0": "252dd5eea957747854d595145d7bd644a578132de573ae35deee5dabd3705216",
+    "084490": "85c90ed0d75dedce682990bb21259a7ecc091c1d86cd6d17f13d4c46ea9046fb",
+    "084350": "f4b9365d60f7fdc82c324df47188f23529e0b44aa6c86cdef3ca1d09206d23d2",
+    "084450": "ebde7fd3d7594dfc174e54656780fb6ccc98ed9f3846ca4d95f23c76dfa43234",
+    "0844d0": "b21bb6dfc8a96952d73074f69fb28894c553140a8011747c2d72cca3353bc432",
+    "2fa4b0": "a72258e2ac03d83ef5479064f8649787a962625bf38db9cf2dbec72c2ca7c5ba",
+    "2de7e0": "c724a674c7e722262d7ee75b4e021d0025515fcaa1bf6f2fc7b7f85d739cdabf",
+    "2de6b0": "3cd5e735ab200afab46279cbca49e9d7090af9e6e02fbb5f745ded5415abb1e5",
+    "5c8010": "ac7b0f9c494c42d066881e55c081f607dc7df4d0727966b29d9ebe539c4ffdeb"
+  },
+  "insertions": {
+    "06c670": [
+      {
+        "line": 2,
+        "text": "    catherine_qa_bar_begin(c,c->x[0]); /* BAR_QA */\n"
+      },
+      {
+        "line": 22,
+        "text": "    catherine_qa_bar_end(c); /* BAR_QA */\n"
+      }
+    ],
+    "06c460": [
+      {
+        "line": 31,
+        "text": "    catherine_qa_bar_scalar(c,(uint32_t)x19,backdrop_tick); /* BAR_QA */\n"
+      }
+    ],
+    "06c810": [
+      {
+        "line": 2,
+        "text": "    catherine_qa_bar_retire(); /* BAR_QA */\n"
+      }
+    ],
+    "07c070": [
+      {
+        "line": 2,
+        "text": "    const uint64_t bar_entry_lr=c->x[30]; catherine_qa_bar_creator(bar_entry_lr); const uint32_t bar_words[4]={(uint32_t)c->x[0],(uint32_t)c->x[1],(uint32_t)c->x[2],(uint32_t)c->x[3]}; /* BAR_QA */\n"
+      },
+      {
+        "line": 117,
+        "text": "    catherine_qa_bar_tag(c->x[21],c->x[23],bar_entry_lr,bar_words); /* BAR_QA */\n"
+      }
+    ],
+    "083fb0": [
+      {
+        "line": 46,
+        "text": "    catherine_qa_bar_alloc(x19,x20); /* BAR_QA */\n"
+      }
+    ],
+    "084650": [
+      {
+        "line": 2,
+        "text": "    const uint32_t bar_start=catherine_qa_bar_first(c->x[3]); /* BAR_QA */\n"
+      },
+      {
+        "line": 35,
+        "text": "    catherine_qa_bar_alpha(c,c->x[0],c->x[2],(uint32_t)x8-1,x11,VS32(4),VS32(5)); /* BAR_QA */\n"
+      },
+      {
+        "line": 58,
+        "text": "    catherine_qa_bar_pack(c,c->x[0],c->x[2],c->x[1],bar_start); /* BAR_QA */\n"
+      }
+    ],
+    "084720": [
+      {
+        "line": 206,
+        "text": "    catherine_qa_bar_submit(c,c->x[22],x2,(uint32_t)c->x[20],0x70002de7e0ull); /* BAR_QA */\n"
+      },
+      {
+        "line": 214,
+        "text": "    catherine_qa_bar_submit(c,c->x[22],x2,(uint32_t)c->x[20],0x70002de6b0ull); /* BAR_QA */\n"
+      }
+    ]
+  },
+  "qa_replacements": {
+    "06c670": [
+      [
+        "    catherine_qa_bar_end(c); /* BAR_QA */",
+        ""
+      ],
+      [
+        "    catherine_qa_bar_begin(c,c->x[0]); /* BAR_QA */",
+        ""
+      ]
+    ],
+    "06c460": [
+      [
+        "    catherine_qa_bar_scalar(c,(uint32_t)x19,backdrop_tick); /* BAR_QA */",
+        ""
+      ]
+    ],
+    "06c810": [
+      [
+        "    catherine_qa_bar_retire(); /* BAR_QA */",
+        ""
+      ]
+    ],
+    "07c070": [
+      [
+        "    catherine_qa_bar_tag(c->x[21],c->x[23],bar_entry_lr,bar_words); /* BAR_QA */",
+        ""
+      ],
+      [
+        "    const uint64_t bar_entry_lr=c->x[30]; catherine_qa_bar_creator(bar_entry_lr); const uint32_t bar_words[4]={(uint32_t)c->x[0],(uint32_t)c->x[1],(uint32_t)c->x[2],(uint32_t)c->x[3]}; /* BAR_QA */",
+        "    const uint64_t bar_entry_lr=c->x[30]; const uint32_t bar_words[4]={(uint32_t)c->x[0],(uint32_t)c->x[1],(uint32_t)c->x[2],(uint32_t)c->x[3]}; /* NATIVE_BAR_CAPTURE */"
+      ]
+    ],
+    "083fb0": [
+      [
+        "    catherine_qa_bar_alloc(x19,x20); /* BAR_QA */",
+        ""
+      ]
+    ],
+    "084650": [
+      [
+        "    catherine_qa_bar_pack(c,c->x[0],c->x[2],c->x[1],bar_start); /* BAR_QA */",
+        ""
+      ],
+      [
+        "    catherine_qa_bar_alpha(c,c->x[0],c->x[2],(uint32_t)x8-1,x11,VS32(4),VS32(5)); /* BAR_QA */",
+        ""
+      ],
+      [
+        "    const uint32_t bar_start=catherine_qa_bar_first(c->x[3]); /* BAR_QA */",
+        ""
+      ]
+    ],
+    "084720": [
+      [
+        "    catherine_qa_bar_submit(c,c->x[22],x2,(uint32_t)c->x[20],0x70002de6b0ull); /* BAR_QA */",
+        ""
+      ],
+      [
+        "    catherine_qa_bar_submit(c,c->x[22],x2,(uint32_t)c->x[20],0x70002de7e0ull); /* BAR_QA */",
+        ""
+      ]
+    ],
+    "07b270": [],
+    "07b490": [],
+    "07b4b0": [],
+    "084490": [],
+    "084350": [],
+    "084450": [],
+    "0844d0": [],
+    "2fa4b0": [],
+    "2de7e0": [],
+    "2de6b0": [],
+    "5c8010": []
+  },
+  "native_ops": {
+    "06c670": [
+      {
+        "start": 2,
+        "end": 2,
+        "text": "    catherine_qa_bar_begin(c,c->x[0]); /* BAR_QA */\n"
+      },
+      {
+        "start": 23,
+        "end": 23,
+        "text": "    catherine_qa_bar_end(c); /* BAR_QA */\n"
+      }
+    ],
+    "06c460": [
+      {
+        "start": 31,
+        "end": 31,
+        "text": "    catherine_qa_bar_scalar(c,(uint32_t)x19,backdrop_tick); /* BAR_QA */\n"
+      }
+    ],
+    "06c810": [
+      {
+        "start": 2,
+        "end": 2,
+        "text": "    catherine_qa_bar_retire(); /* BAR_QA */\n"
+      }
+    ],
+    "07c070": [
+      {
+        "start": 2,
+        "end": 3,
+        "text": "    const uint64_t bar_entry_lr=c->x[30]; catherine_qa_bar_creator(bar_entry_lr); const uint32_t bar_words[4]={(uint32_t)c->x[0],(uint32_t)c->x[1],(uint32_t)c->x[2],(uint32_t)c->x[3]}; /* BAR_QA */\n"
+      },
+      {
+        "start": 119,
+        "end": 119,
+        "text": "    catherine_qa_bar_tag(c->x[21],c->x[23],bar_entry_lr,bar_words); /* BAR_QA */\n"
+      }
+    ],
+    "083fb0": [
+      {
+        "start": 46,
+        "end": 46,
+        "text": "    catherine_qa_bar_alloc(x19,x20); /* BAR_QA */\n"
+      }
+    ],
+    "084650": [
+      {
+        "start": 2,
+        "end": 2,
+        "text": "    const uint32_t bar_start=catherine_qa_bar_first(c->x[3]); /* BAR_QA */\n"
+      },
+      {
+        "start": 35,
+        "end": 35,
+        "text": "    catherine_qa_bar_alpha(c,c->x[0],c->x[2],(uint32_t)x8-1,x11,VS32(4),VS32(5)); /* BAR_QA */\n"
+      },
+      {
+        "start": 58,
+        "end": 58,
+        "text": "    catherine_qa_bar_pack(c,c->x[0],c->x[2],c->x[1],bar_start); /* BAR_QA */\n"
+      }
+    ],
+    "084720": [
+      {
+        "start": 206,
+        "end": 206,
+        "text": "    catherine_qa_bar_submit(c,c->x[22],x2,(uint32_t)c->x[20],0x70002de7e0ull); /* BAR_QA */\n"
+      },
+      {
+        "start": 214,
+        "end": 214,
+        "text": "    catherine_qa_bar_submit(c,c->x[22],x2,(uint32_t)c->x[20],0x70002de6b0ull); /* BAR_QA */\n"
+      }
+    ],
+    "07b270": [],
+    "07b490": [],
+    "07b4b0": [],
+    "084490": [],
+    "084350": [],
+    "084450": [],
+    "0844d0": [],
+    "2fa4b0": [],
+    "2de7e0": [],
+    "2de6b0": [],
+    "5c8010": []
+  }
+}

@@ -13,6 +13,10 @@
 #include "app_elapsed.h"
 #include "timing_clock.h"
 #include "C:/catherine/recomp/Source/native-motion/native_distortion_uv.h"
+#include "C:/catherine/recomp/Source/native-motion/native_undo_filter.h"
+#define CATHERINE_TASK_FILTER_QA_IMPLEMENTATION 1
+#include "C:/catherine/recomp/Source/native-motion/native_task_filter_qa.h"
+#undef CATHERINE_TASK_FILTER_QA_IMPLEMENTATION
 #include "walking_position_sample.h"
 #include "C:/catherine/recomp/Source/native-motion/native_field_response.h"
 void catherine_native_field_note(uint64_t,uint64_t);
@@ -7160,6 +7164,9 @@ L_700008c1fc:;
     /* Output the retained UV phase on intermediate renders. */
     if (!catherine_high_refresh_active() || (LD8(0x7000d06360ull)&1u) || catherine_timing_tick()) fp_op_s(c, FOP_ADD, 0, 2, 0);
     { uint64_t ea = x21 + 0x0ull; ST32(ea, VS32(0)); }
+    /* Re-read the post-authored phase base; presentation changes only v0. */
+    if (native_distortion_present && catherine_native_distortion_values(c,x19,native_distortion_app_step,native_distortion_reset,native_distortion_values))
+        c->v[0]=catherine_distortion_bits(native_distortion_values[0]);
     fp_op_s(c, FOP_SUB, 11, 4, 1);
     fp_op_s(c, FOP_ADD, 1, 3, 3);
     fp_op_s(c, FOP_MUL, 6, 1, 1);
@@ -7206,7 +7213,7 @@ L_700008c2d4:;
     { uint64_t ea = sp_ + 12; ST64(ea, x8); }
     x8 = (uint32_t)(0xffffffffull);
     x0 = (uint64_t)(sp_ + 0x0ull);
-    { uint64_t ea = sp_ + 0x8ull; ST32(ea, VS32(0)); }
+    { uint64_t ea = sp_ + 0x8ull; ST32(ea, catherine_native_task_filter_shader_bits_qa(c,x19,VS32(0))); }
     { uint64_t ea = sp_ + 0x18ull; ST8(ea, 0u); }
     { uint64_t ea = sp_ + 0x14ull; ST32(ea, (uint32_t)x8); }
     x30 = 0x700008c308ull; c->x[0] = x0; c->x[8] = x8; c->x[19] = x19; c->x[30] = x30; c->sp = sp_; f_70002d3170(c); x0 = c->x[0]; x8 = c->x[8]; x30 = c->x[30];

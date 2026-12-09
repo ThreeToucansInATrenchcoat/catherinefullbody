@@ -36,9 +36,9 @@ static int catherine_native_distortion_values(Cpu *c, uint64_t owner,
     const uint32_t epoch=(uint32_t)(frame>>32);
     const uint64_t holder=LD64(0x7000cc9f10ull),texture=holder?LD64(holder):0;
     const uint32_t base[3]={LD32(0x7000d022e0ull),LD32(0x7000d022e4ull),LD32(0x70009f5c38ull)};
-    /* The observed native case is the two retarget-driven UV curves. The
-       independent sine-phase update remains exactly in the original callback. */
-    const uint32_t increment[3]={0,LD32(owner+0x7c),LD32(owner+0x7c)};
+    /* Current producer increments. The callback re-evaluates phase after its
+       original authored global update; all original stores and RNG remain. */
+    const uint32_t increment[3]={LD32(owner+0x74),LD32(owner+0x7c),LD32(owner+0x7c)};
     float progress=catherine_timing_progress();
     const float step=catherine_distortion_float(app_step_bits);
     const float dt=catherine_distortion_float((uint32_t)frame);

@@ -50,7 +50,7 @@ extern "C" void catherine_timing_publish(uint32_t);
 extern "C" float catherine_timing_progress(void);
 extern "C" uint64_t catherine_announcement_frame_clock(void);
 extern "C" uint64_t catherine_camera_render_clock(void);
-// Placeholder for future candidate progress API: no production API is simulated yet.
+// Actual producer-clock API is linked from the current C timing publisher.
 void f_700009c1a0(Cpu*c){c->x[0]=(uintptr_t)app;}
 void f_70002f38a0(Cpu*c){rngstate=1664525u*rngstate+1013904223u;c->x[0]=rngstate;++rngcalls;}
 void f_70005c8010(Cpu*c){float a;memcpy(&a,&c->v[0],4);a=sinf(a);memcpy(&c->v[0],&a,4);}
@@ -62,6 +62,12 @@ template<class T>static void put(unsigned char*p,unsigned off,T v){memcpy(p+off,
 
 int catherine_native_presentation_enabled(void){return native_enabled;}
 #include "native_distortion_uv.h"
+#include "native_undo_filter.h"
+CatherineUndoFilterDerived catherine_native_undo_filter_state = {};
+#define CATHERINE_TASK_FILTER_QA_IMPLEMENTATION 1
+#include "native_task_filter_qa.h"
+#undef CATHERINE_TASK_FILTER_QA_IMPLEMENTATION
+CatherineTaskFilterDerived catherine_native_task_filter_state = {};
 /* ACTUAL_CALLBACKS */
 struct State{std::array<unsigned char,36> globals;unsigned rng,rngstate,kind;std::array<unsigned char,48> output;};
 static unsigned qa_draws=0;
@@ -92,7 +98,20 @@ static void testframe(const char*name,bool expect_native,bool freeze){
    bool unchanged=!fresh&&memcmp(&b,base+i,4)==0; if(tick&&!freeze)unchanged=false;
    float v=b;if(unchanged&&freeze)v=value[i];else{if(unchanged&&p<lastprogress[i])p=lastprogress[i];if(p>0&&increment!=0){float delta=increment*p;v=b+delta;}if(increment>=0&&b<=1&&v>1)v=1;lastprogress[i]=p;}
    base[i]=b;value[i]=v;predict(expected,i?16:0,v);
-  }valid=true;prior_epoch=epoch;}
+  }
+  // Independent source-ordered alpha oracle, based on the original callback's
+  // post-authored phase. No helper cache or rendered-pose state is consulted.
+  static float phase_base=0,phase_value=0,phase_progress=0;
+  const float pb=loadf(paged0+0x2e0),pi=loadf(owner+0x74);float pp=freeze?0:progress;
+  const bool samephase=!fresh&&memcmp(&pb,&phase_base,4)==0;
+  float phase=pb;
+  if(samephase&&freeze)phase=phase_value;
+  else {if(samephase&&pp<phase_progress)pp=phase_progress;if(pp>0&&pi!=0){float delta=pi*pp;phase=pb+delta;}phase_progress=pp;}
+  float alpha=sinf(phase);alpha=loadf(owner+0x70)*alpha;alpha=alpha+(float)owner[0x6b];
+  if(alpha<0)alpha=0;else if(alpha>255)alpha=255;
+  expected[0x27]=(uint8_t)(unsigned)alpha;
+  phase_base=pb;phase_value=phase;
+  valid=true;prior_epoch=epoch;}
  if(expected!=actual.output){++payloadbad;if(payloadbad<10)fprintf(stderr,"payload %s epoch%u p%g tick%d frozen%d\n",name,epoch,progress,tick,freeze);}
  changed+=actual.output!=original.output;++cases;
  fprintf(tracefile,"{\"scenario\":\"%s\",\"epoch\":%u,\"tick\":%s,\"progress\":%.9g,\"rng\":%u,\"changed\":%s}\n",name,epoch,tick?"true":"false",progress,actual.rng,actual.output!=original.output?"true":"false");
@@ -103,11 +122,11 @@ int main(int argc,char**argv){assert(argc==2);
  put(constants,0x1190,0x437f0000u); //255.0f at guest71a190
  put(constants,0x1590,0x4b7fffffu); //16777215.0f at guest71a590
  tracefile=fopen(argv[1],"w");assert(tracefile);
- for(float phase:{0.f,.07f})for(unsigned subdivisions:{1u,2u,4u,8u,34u}){
+ for(float phase:{0.f,.07f,-.12f,1.25f,1000.f})for(unsigned subdivisions:{1u,2u,4u,8u,34u}){
   reset(phase);high=subdivisions>1;dt=1.f/(30*subdivisions);
   for(unsigned i=0;i<120*subdivisions;++i){++epoch;tick=i%subdivisions==0;progress=float(i%subdivisions)/subdivisions;testframe("fixed",high,false);}
  }
- for(unsigned reuse=0;reuse<3;++reuse){reset(0);high=true;float elapsed=0;unsigned authored=0;
+ for(unsigned reuse=0;reuse<4;++reuse){reset(std::array<float,4>{.07f,-.12f,1.25f,1000.f}[reuse]);high=true;float elapsed=0;unsigned authored=0;
   for(unsigned i=0;i<1800;++i){++epoch;dt=i%2?.0014f:.0006f;elapsed+=dt*30;tick=elapsed>=1;if(tick){elapsed-=1;++authored;}progress=elapsed;
    bool pause=i>=210&&i<240;bool invalid=i>=420&&i<430;bool longframe=i>=650&&i<655;
    if(pause){dt=0;put(app,0x68,0.f);}else put(app,0x68,1.f/30);
@@ -120,7 +139,7 @@ int main(int argc,char**argv){assert(argc==2);
  }
  // Actual callback period setup at fractional entry, selector+70, cap threshold,
  // texture fingerprint changes, paused repeated epoch, and native lifetime gaps.
- for(unsigned edge=0;edge<7;++edge){reset(0);high=true;dt=1.f/60;tick=false;progress=.73f;++epoch;testframe("fractional-initialization",true,false);
+ for(float phase_edge:{.07f,-.12f,1.25f,1000.f})for(unsigned edge=0;edge<7;++edge){reset(phase_edge);high=true;dt=1.f/60;tick=false;progress=.73f;++epoch;testframe("fractional-initialization",true,false);
   for(unsigned j=0;j<24;++j){++epoch;tick=j%2==0;progress=tick?0:.5f;
    if(edge==0&&j==5)put(owner,0x7c,.049f);
    if(edge==1){app[0x10]=1;put(app,0x68,0.f);put(app,0x70,1.f/30);}

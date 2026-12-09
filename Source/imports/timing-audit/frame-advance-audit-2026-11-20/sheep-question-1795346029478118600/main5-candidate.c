@@ -24,6 +24,7 @@ static uint64_t catherine_qa_first_reveal_receiver;
 static uint64_t catherine_qa_step_fade_receiver;
 static uint64_t catherine_qa_alpha_cycle_receiver;
 
+#include "C:/catherine/recomp/Source/native-motion/native_qa_ornament.h"
 void f_70000001c0(Cpu *c);
 void f_700003dad0(Cpu *c);
 void f_700003daf0(Cpu *c);
@@ -3017,6 +3018,7 @@ void f_70000e1ed0(Cpu *c) {
 
 void f_70000e23f0(Cpu *c) {
     FN_ENTER(0x70000e23f0ull);
+    const uint64_t native_qa_entry=c->x[0];
     uint64_t x0 = c->x[0], x8 = c->x[8], x9 = c->x[9], x13 = c->x[13], x19 = c->x[19], x30 = c->x[30];
     { uint64_t ea = c->sp - 32; ST64(ea, c->x[20]); ST64(ea + 8, x19); c->sp = ea; }
     { uint64_t ea = c->sp + 16; ST64(ea, c->x[29]); ST64(ea + 8, x30); }
@@ -3223,7 +3225,7 @@ void f_70000e23f0(Cpu *c) {
     { uint64_t ea = x19 + x8; ST64(ea, c->x[12]); }
     { uint64_t ea = c->sp + 16; uint64_t a = LD64(ea), b = LD64(ea + 8); c->x[29] = (uint64_t)(a); x30 = (uint64_t)(b); }
     { uint64_t ea = c->sp; uint64_t a = LD64(ea), b = LD64(ea + 8); c->sp = ea + 32; c->x[20] = (uint64_t)(a); x19 = (uint64_t)(b); }
-    c->x[8] = x8; c->x[9] = x9; c->x[13] = x13; c->x[19] = x19; c->x[30] = x30; return;
+    c->x[8] = x8; c->x[9] = x9; c->x[13] = x13; c->x[19] = x19; c->x[30] = x30; catherine_native_qa_construct(native_qa_entry); return;
     c->x[0] = x0; c->x[8] = x8; c->x[9] = x9; c->x[13] = x13; c->x[19] = x19; c->x[30] = x30; rt_udf(c, 0x70000e2728ull);
     c->x[0] = x0; c->x[8] = x8; c->x[9] = x9; c->x[13] = x13; c->x[19] = x19; c->x[30] = x30; rt_udf(c, 0x70000e272cull);
 }
@@ -15070,6 +15072,7 @@ L_70000ed210:;
 
 void f_70000ed230(Cpu *c) {
     FN_ENTER(0x70000ed230ull);
+    const unsigned native_qa_token=catherine_native_qa_begin(c,c->x[0],1);
     Flags F = {0};
     uint64_t x0 = c->x[0], x8 = c->x[8], x20 = c->x[20], x22 = c->x[22], x30 = c->x[30], sp_ = c->sp;
     sp_ = (uint64_t)(sp_ - 0xb0ull);
@@ -15414,7 +15417,7 @@ L_70000ed580:;
     c->x[5] = (uint32_t)(0u | 0u);
     c->x[6] = (uint32_t)(0u | 0u);
     sp_ = (uint64_t)(sp_ + 0xb0ull);
-    c->x[0] = x0; c->x[8] = x8; c->x[20] = x20; c->x[22] = x22; c->x[30] = x30; c->sp = sp_; __attribute__((musttail)) return f_70001f00a0(c);
+    c->x[0] = x0; c->x[8] = x8; c->x[20] = x20; c->x[22] = x22; c->x[30] = x30; c->sp = sp_; catherine_native_qa_tail(native_qa_token); __attribute__((musttail)) return f_70001f00a0(c);
 L_70000ed774:;
     { uint64_t ea = sp_ + 64; u128 a = LD64(ea), b = LD64(ea + 8); c->v[9] = a; c->v[8] = b; }
     { uint64_t ea = sp_ + 48; u128 a = LD64(ea), b = LD64(ea + 8); c->v[11] = a; c->v[10] = b; }
@@ -15427,7 +15430,7 @@ L_70000ed774:;
     { uint64_t ea = sp_ + 96; uint64_t a = LD64(ea), b = LD64(ea + 8); c->x[26] = (uint64_t)(a); c->x[25] = (uint64_t)(b); }
     { uint64_t ea = sp_ + 80; uint64_t a = LD64(ea), b = LD64(ea + 8); c->x[28] = (uint64_t)(a); c->x[27] = (uint64_t)(b); }
     sp_ = (uint64_t)(sp_ + 0xb0ull);
-    c->x[0] = x0; c->x[8] = x8; c->x[20] = x20; c->x[22] = x22; c->x[30] = x30; c->sp = sp_; return;
+    c->x[0] = x0; c->x[8] = x8; c->x[20] = x20; c->x[22] = x22; c->x[30] = x30; c->sp = sp_; catherine_native_qa_end(native_qa_token); return;
     c->x[0] = x0; c->x[8] = x8; c->x[20] = x20; c->x[22] = x22; c->x[30] = x30; c->sp = sp_; rt_udf(c, 0x70000ed7a4ull);
     c->x[0] = x0; c->x[8] = x8; c->x[20] = x20; c->x[22] = x22; c->x[30] = x30; c->sp = sp_; rt_udf(c, 0x70000ed7a8ull);
     c->x[0] = x0; c->x[8] = x8; c->x[20] = x20; c->x[22] = x22; c->x[30] = x30; c->sp = sp_; rt_udf(c, 0x70000ed7acull);
@@ -19079,6 +19082,7 @@ void f_70000f0a90(Cpu *c) {
 
 void f_70000f0ad0(Cpu *c) {
     FN_ENTER(0x70000f0ad0ull);
+    const uint64_t native_qa_entry=c->x[0];
     Flags F = {0};
     uint64_t x0 = c->x[0], x8 = c->x[8], x19 = c->x[19], x20 = c->x[20], x30 = c->x[30], sp_ = c->sp;
     { uint64_t ea = sp_ - 80; ST64(ea, VS64(11)); ST64(ea + 8, VS64(10)); sp_ = ea; }
@@ -19144,7 +19148,7 @@ L_70000f0b48:;
     { uint64_t ea = sp_ + 64; uint64_t a = LD64(ea), b = LD64(ea + 8); c->x[29] = (uint64_t)(a); x30 = (uint64_t)(b); }
     { uint64_t ea = sp_ + 48; uint64_t a = LD64(ea), b = LD64(ea + 8); x20 = (uint64_t)(a); x19 = (uint64_t)(b); }
     { uint64_t ea = sp_; u128 a = LD64(ea), b = LD64(ea + 8); c->v[11] = a; c->v[10] = b; sp_ = ea + 80; }
-    c->x[19] = x19; c->x[20] = x20; c->x[30] = x30; c->sp = sp_; return;
+    c->x[19] = x19; c->x[20] = x20; c->x[30] = x30; c->sp = sp_; catherine_native_qa_rebind(native_qa_entry); return;
     c->x[0] = x0; c->x[8] = x8; c->x[19] = x19; c->x[20] = x20; c->x[30] = x30; c->sp = sp_; rt_udf(c, 0x70000f0bccull);
 }
 
@@ -19971,6 +19975,7 @@ L_70000f1660:;
 
 void f_70000f1680(Cpu *c) {
     FN_ENTER(0x70000f1680ull);
+    const unsigned native_qa_token=catherine_native_qa_begin(c,c->x[0],0);
     Flags F = {0};
     uint64_t x0 = c->x[0], x8 = c->x[8], x9 = c->x[9], x19 = c->x[19], x30 = c->x[30], sp_ = c->sp;
     sp_ = (uint64_t)(sp_ - 0xa0ull);
@@ -20439,7 +20444,7 @@ L_70000f1d3c:;
     { uint64_t ea = sp_ + 128; uint64_t a = LD64(ea), b = LD64(ea + 8); c->x[20] = (uint64_t)(a); x19 = (uint64_t)(b); }
     { uint64_t ea = sp_ + 112; uint64_t a = LD64(ea), b = LD64(ea + 8); c->x[22] = (uint64_t)(a); c->x[21] = (uint64_t)(b); }
     sp_ = (uint64_t)(sp_ + 0xa0ull);
-    c->x[0] = x0; c->x[8] = x8; c->x[9] = x9; c->x[19] = x19; c->x[30] = x30; c->sp = sp_; return;
+    c->x[0] = x0; c->x[8] = x8; c->x[9] = x9; c->x[19] = x19; c->x[30] = x30; c->sp = sp_; catherine_native_qa_end(native_qa_token); return;
 L_70000f1d64:;
     x8 = (uint64_t)(0x700071a000ull);
     { uint64_t ea = x8 + 0x190ull; c->v[13] = LD32(ea); }
@@ -20591,7 +20596,7 @@ L_70000f1f58:;
     { uint64_t ea = sp_ + 128; uint64_t a = LD64(ea), b = LD64(ea + 8); c->x[20] = (uint64_t)(a); x19 = (uint64_t)(b); }
     { uint64_t ea = sp_ + 112; uint64_t a = LD64(ea), b = LD64(ea + 8); c->x[22] = (uint64_t)(a); c->x[21] = (uint64_t)(b); }
     sp_ = (uint64_t)(sp_ + 0xa0ull);
-    c->x[0] = x0; c->x[8] = x8; c->x[19] = x19; c->x[30] = x30; c->sp = sp_; __attribute__((musttail)) return f_700007ce30(c);
+    c->x[0] = x0; c->x[8] = x8; c->x[19] = x19; c->x[30] = x30; c->sp = sp_; catherine_native_qa_end(native_qa_token); __attribute__((musttail)) return f_700007ce30(c);
 L_70000f1f88:;
     { uint64_t ea = x19 + 0xc0ull; c->v[0] = LD32(ea); }
 L_70000f1f8c:;

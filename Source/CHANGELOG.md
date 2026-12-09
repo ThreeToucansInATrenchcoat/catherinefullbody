@@ -2,6 +2,16 @@
 
 ## Beta v1.3 - Smoother gameplay
 
+Current Beta source update:
+
+- Native stage fades and Undo-related visual filters, with authored gameplay state preserved.
+- Native loading-icon, goal-screen and question-screen ornament animation, plus smoother bar-message fades.
+- Native confessional colour/opacity evaluation; controlled checks and the live 30 FPS baseline pass, with 60 FPS verification still in progress.
+- Improved boss-camera directional response and return to neutral.
+- Added regression fixtures and optional diagnostics for timing, object lifetimes and final vertex output.
+
+This remains an experimental snapshot. Main-campaign coverage, remaining boss/effect checks and performance work are ongoing; this is not a claim that every animation has been verified.
+
 An experimental build focused on smoother gameplay, especially above 30 FPS. This is still very much a beta, so your mileage may vary.
 
 - Continued work on native, frame-rate-driven movement and animation for Vincent, blocks, pickups, sheep, other characters and campaign bosses.

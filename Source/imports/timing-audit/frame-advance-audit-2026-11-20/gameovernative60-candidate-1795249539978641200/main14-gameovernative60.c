@@ -375,6 +375,11 @@ void f_70005c8290(Cpu *c);
 void f_70005c83b0(Cpu *c);
 void f_70005c83c0(Cpu *c);
 
+#include "C:/catherine/recomp/Source/native-motion/native_goal_ornament.h"
+#define CATHERINE_NATIVE_QA_IMPLEMENTATION
+#include "C:/catherine/recomp/Source/native-motion/native_qa_ornament.h"
+#undef CATHERINE_NATIVE_QA_IMPLEMENTATION
+
 void f_70001ea090(Cpu *c) {
     FN_ENTER(0x70001ea090ull);
     GameOverRngCache *go_cache=catherine_game_over_visual_begin(c->x[0]);
@@ -6758,6 +6763,7 @@ L_70001efcd8:;
 
 void f_70001efd10(Cpu *c) {
     FN_ENTER(0x70001efd10ull);
+    catherine_native_qa_geometry(c,0);
     Flags F = {0};
     uint64_t x0 = c->x[0], x8 = c->x[8], x21 = c->x[21], x25 = c->x[25], x28 = c->x[28], sp_ = c->sp;
     sp_ = (uint64_t)(sp_ - 0x120ull);
@@ -6903,14 +6909,14 @@ L_70001eff00:;
     x8 = (uint64_t)(x8 + c->x[11]);
     { uint64_t ea = c->x[20] + 0x0ull; uint64_t v = LD64(ea); c->x[11] = (uint64_t)(v); }
     { uint64_t ea = sp_ + 104; u128 a = LD32(ea), b = LD32(ea + 4); c->v[23] = a; c->v[22] = b; }
-    { uint64_t ea = c->x[11] + c->x[13]; c->v[2] = LD8(ea); }
-    { uint64_t ea = c->x[11] + c->x[10]; c->v[3] = LD8(ea); }
+    { uint64_t ea = c->x[11] + c->x[13]; c->v[2] = LD8(ea); catherine_native_qa_corner(0,ea,(uint32_t)c->v[2]); }
+    { uint64_t ea = c->x[11] + c->x[10]; c->v[3] = LD8(ea); catherine_native_qa_corner(1,ea,(uint32_t)c->v[3]); }
     FP_SETS(2, fromint_s(c, VS32(2), 32, 1, 0));
     FP_SETS(3, fromint_s(c, VS32(3), 32, 1, 0));
     fp_op_s(c, FOP_MUL, 16, 10, 7);
     fp_op_s(c, FOP_MUL, 7, 9, 1);
-    { uint64_t ea = c->x[11] + c->x[12]; c->v[4] = LD8(ea); }
-    { uint64_t ea = c->x[11] + x8; c->v[5] = LD8(ea); }
+    { uint64_t ea = c->x[11] + c->x[12]; c->v[4] = LD8(ea); catherine_native_qa_corner(2,ea,(uint32_t)c->v[4]); }
+    { uint64_t ea = c->x[11] + x8; c->v[5] = LD8(ea); catherine_native_qa_corner(3,ea,(uint32_t)c->v[5]); }
     fp_op_s(c, FOP_MUL, 1, 10, 1);
     fp_op_s(c, FOP_SUB, 6, 6, 20);
     fp_op_s(c, FOP_SUB, 18, 7, 20);
@@ -6958,7 +6964,7 @@ L_70001eff00:;
     { uint64_t ea = sp_ + 0x30ull; ST32(ea, VS32(16)); }
     { uint64_t ea = sp_ + 0x28ull; ST32(ea, VS32(11)); }
     { uint64_t ea = sp_ + 0x10ull; ST32(ea, VS32(17)); }
-    c->x[30] = 0x70001f0024ull; c->x[0] = x0; c->x[8] = x8; c->x[25] = x25; c->x[28] = x28; f_700007cab0(c); x0 = c->x[0]; x8 = c->x[8];
+    c->x[30] = 0x70001f0024ull; c->x[0] = x0; c->x[8] = x8; c->x[25] = x25; c->x[28] = x28; catherine_native_qa_quad(c); f_700007cab0(c); x0 = c->x[0]; x8 = c->x[8];
     VW(vu64, 1, 20, VREG(vu64, 8) | VREG(vu64, 8));
     VW(vu64, 1, 17, VREG(vu64, 13) | VREG(vu64, 13));
     VW(vu64, 1, 0, VREG(vu64, 15) | VREG(vu64, 15));
@@ -6996,6 +7002,7 @@ L_70001f006c:;
 
 void f_70001f00a0(Cpu *c) {
     FN_ENTER(0x70001f00a0ull);
+    const unsigned native_qa_tail=catherine_native_qa_take_tail(); catherine_native_qa_geometry(c,1);
     Flags F = {0};
     uint64_t x8 = c->x[8], x22 = c->x[22], x25 = c->x[25], x27 = c->x[27], x28 = c->x[28], sp_ = c->sp;
     sp_ = (uint64_t)(sp_ - 0x120ull);
@@ -7128,14 +7135,14 @@ L_70001f025c:;
     x8 = (uint64_t)(x8 + c->x[11]);
     { uint64_t ea = c->x[21] + 0x0ull; uint64_t v = LD64(ea); c->x[11] = (uint64_t)(v); }
     { uint64_t ea = sp_ + 112; u128 a = LD32(ea), b = LD32(ea + 4); c->v[22] = a; c->v[21] = b; }
-    { uint64_t ea = c->x[11] + c->x[13]; c->v[2] = LD8(ea); }
-    { uint64_t ea = c->x[11] + c->x[10]; c->v[3] = LD8(ea); }
+    { uint64_t ea = c->x[11] + c->x[13]; c->v[2] = LD8(ea); catherine_native_qa_corner(0,ea,(uint32_t)c->v[2]); }
+    { uint64_t ea = c->x[11] + c->x[10]; c->v[3] = LD8(ea); catherine_native_qa_corner(1,ea,(uint32_t)c->v[3]); }
     FP_SETS(2, fromint_s(c, VS32(2), 32, 1, 0));
     FP_SETS(3, fromint_s(c, VS32(3), 32, 1, 0));
     fp_op_s(c, FOP_MUL, 16, 8, 7);
     fp_op_s(c, FOP_MUL, 7, 9, 1);
-    { uint64_t ea = c->x[11] + c->x[12]; c->v[4] = LD8(ea); }
-    { uint64_t ea = c->x[11] + x8; c->v[5] = LD8(ea); }
+    { uint64_t ea = c->x[11] + c->x[12]; c->v[4] = LD8(ea); catherine_native_qa_corner(2,ea,(uint32_t)c->v[4]); }
+    { uint64_t ea = c->x[11] + x8; c->v[5] = LD8(ea); catherine_native_qa_corner(3,ea,(uint32_t)c->v[5]); }
     fp_op_s(c, FOP_MUL, 1, 8, 1);
     fp_op_s(c, FOP_SUB, 6, 6, 19);
     fp_op_s(c, FOP_SUB, 18, 7, 19);
@@ -7182,7 +7189,7 @@ L_70001f025c:;
     { uint64_t ea = sp_ + 0x0ull; ST32(ea, 0u); }
     c->x[3] = (uint32_t)((uint32_t)x25 | (uint32_t)x8);
     c->x[5] = (uint32_t)(0u | (uint32_t)c->x[19]);
-    c->x[30] = 0x70001f037cull; c->x[8] = x8; c->x[22] = x22; c->x[25] = x25; c->x[27] = x27; c->x[28] = x28; f_700007cab0(c); x8 = c->x[8];
+    c->x[30] = 0x70001f037cull; c->x[8] = x8; c->x[22] = x22; c->x[25] = x25; c->x[27] = x27; c->x[28] = x28; catherine_native_qa_quad(c); f_700007cab0(c); x8 = c->x[8];
     VW(vu64, 1, 19, VREG(vu64, 11) | VREG(vu64, 11));
     VW(vu64, 1, 0, VREG(vu64, 15) | VREG(vu64, 15));
     x22 = (uint32_t)((uint32_t)x22 + 0x1ull);
@@ -7212,7 +7219,7 @@ L_70001f03bc:;
     { uint64_t ea = sp_ + 208; uint64_t a = LD64(ea), b = LD64(ea + 8); c->x[26] = (uint64_t)(a); x25 = (uint64_t)(b); }
     { uint64_t ea = sp_ + 192; uint64_t a = LD64(ea), b = LD64(ea + 8); x28 = (uint64_t)(a); x27 = (uint64_t)(b); }
     sp_ = (uint64_t)(sp_ + 0x120ull);
-    c->x[8] = x8; c->x[22] = x22; c->x[25] = x25; c->x[27] = x27; c->x[28] = x28; c->sp = sp_; return;
+    c->x[8] = x8; c->x[22] = x22; c->x[25] = x25; c->x[27] = x27; c->x[28] = x28; c->sp = sp_; if(native_qa_tail!=UINT32_MAX)catherine_native_qa_end(native_qa_tail); return;
     c->x[8] = x8; c->x[22] = x22; c->x[25] = x25; c->x[27] = x27; c->x[28] = x28; c->sp = sp_; rt_udf(c, 0x70001f03ecull);
 }
 
@@ -7231,6 +7238,7 @@ void f_70001f03f0(Cpu *c) {
 
 void f_70001f0410(Cpu *c) {
     FN_ENTER(0x70001f0410ull);
+    const uint64_t native_qa_entry_o=c->x[0];
     // Stage-name ornament tweens need elapsed time; the banner's hold uses a separate timestamp.
     const uint64_t caller = c->x[30];
     const int stage_name_glyph =
@@ -7317,7 +7325,7 @@ L_70001f04a4:;
     x0 = (uint32_t)(0u | 0x1ull);
     { uint64_t ea = sp_ + 32; uint64_t a = LD64(ea), b = LD64(ea + 8); x29 = (uint64_t)(a); x30 = (uint64_t)(b); }
     { uint64_t ea = sp_; c->v[10] = LD64(ea); sp_ = sp_ + 48; }
-    c->x[0] = x0; c->x[19] = x19; c->x[29] = x29; c->x[30] = x30; c->sp = sp_; return;
+    c->x[0] = x0; c->x[19] = x19; c->x[29] = x29; c->x[30] = x30; c->sp = sp_; catherine_native_qa_actual_note(c,native_qa_entry_o,caller); return;
 }
 
 void f_70001f0520(Cpu *c) {
@@ -19303,7 +19311,7 @@ L_70001fab6c:;
     x0 = (uint64_t)(0ull | c->x[21]);
     c->x[1] = (uint32_t)(0u | (uint32_t)x20);
     c->x[2] = (uint32_t)(0u | 0u);
-    x30 = 0x70001faba0ull; c->x[0] = x0; c->x[30] = x30; f_70001ef0e0(c); x0 = c->x[0]; x8 = c->x[8]; x30 = c->x[30];
+    x30 = 0x70001faba0ull; c->x[0] = x0; c->x[30] = x30; f_70001ef0e0(c); x0 = c->x[0]; x8 = c->x[8]; x30 = c->x[30]; catherine_native_goal_buffer_write(c,x19,c->x[22],0);
     { uint64_t ea = c->x[22] + 0x38ull; c->v[0] = LD32(ea); }
     { uint64_t ea = x19 + 0x38ull; c->v[1] = LD32(ea); }
     fp_op_s(c, FOP_MUL, 3, 0, 1);
@@ -19314,7 +19322,7 @@ L_70001fab6c:;
     c->x[2] = (uint32_t)(0u | 0x1ull);
     x0 = (uint64_t)(0ull | c->x[21]);
     c->x[1] = (uint32_t)(0u | (uint32_t)x20);
-    x30 = 0x70001fabccull; c->x[0] = x0; c->x[30] = x30; f_70001ef0e0(c); x0 = c->x[0]; x8 = c->x[8]; x30 = c->x[30];
+    x30 = 0x70001fabccull; c->x[0] = x0; c->x[30] = x30; f_70001ef0e0(c); x0 = c->x[0]; x8 = c->x[8]; x30 = c->x[30]; catherine_native_goal_buffer_write(c,x19,c->x[22],1);
     { uint64_t ea = c->x[22] + 0x38ull; c->v[0] = LD32(ea); }
     { uint64_t ea = x19 + 0x38ull; c->v[1] = LD32(ea); }
     fp_op_s(c, FOP_MUL, 0, 0, 1);
@@ -19325,7 +19333,7 @@ L_70001fab6c:;
     c->x[2] = (uint32_t)(0u | 0x2ull);
     x0 = (uint64_t)(0ull | c->x[21]);
     c->x[1] = (uint32_t)(0u | (uint32_t)x20);
-    x30 = 0x70001fabf8ull; c->x[0] = x0; c->x[30] = x30; f_70001ef0e0(c); x0 = c->x[0]; x8 = c->x[8]; x30 = c->x[30];
+    x30 = 0x70001fabf8ull; c->x[0] = x0; c->x[30] = x30; f_70001ef0e0(c); x0 = c->x[0]; x8 = c->x[8]; x30 = c->x[30]; catherine_native_goal_buffer_write(c,x19,c->x[22],2);
     { uint64_t ea = c->x[22] + 0x38ull; c->v[0] = LD32(ea); }
     { uint64_t ea = x19 + 0x38ull; c->v[1] = LD32(ea); }
     fp_op_s(c, FOP_MUL, 3, 0, 1);
@@ -19336,7 +19344,7 @@ L_70001fab6c:;
     c->x[2] = (uint32_t)(0u | 0x3ull);
     x0 = (uint64_t)(0ull | c->x[21]);
     c->x[1] = (uint32_t)(0u | (uint32_t)x20);
-    x30 = 0x70001fac24ull; c->x[0] = x0; c->x[30] = x30; f_70001ef0e0(c); x0 = c->x[0]; x8 = c->x[8]; x30 = c->x[30];
+    x30 = 0x70001fac24ull; c->x[0] = x0; c->x[30] = x30; f_70001ef0e0(c); x0 = c->x[0]; x8 = c->x[8]; x30 = c->x[30]; catherine_native_goal_buffer_write(c,x19,c->x[22],3);
     { uint64_t ea = c->x[22] + 0x38ull; c->v[0] = LD32(ea); }
     { uint64_t ea = x19 + 0x38ull; c->v[1] = LD32(ea); }
     fp_op_s(c, FOP_MUL, 3, 0, 1);
@@ -19346,7 +19354,7 @@ L_70001fab6c:;
     c->x[3] = (uint32_t)(toint_s(c, VSF32(0), 3, 0, 32, 0));
     x0 = (uint64_t)(0ull | c->x[21]);
     c->x[1] = (uint32_t)(0u | (uint32_t)x20);
-    x30 = 0x70001fac4cull; c->x[0] = x0; c->x[30] = x30; f_70001ef0e0(c); x0 = c->x[0]; x8 = c->x[8]; x30 = c->x[30];
+    x30 = 0x70001fac4cull; c->x[0] = x0; c->x[30] = x30; f_70001ef0e0(c); x0 = c->x[0]; x8 = c->x[8]; x30 = c->x[30]; catherine_native_goal_buffer_write(c,x19,c->x[22],4);
     x20 = (uint64_t)(x20 + 0x1ull);
     c->x[22] = (uint64_t)(c->x[22] + 0x70ull);
     (void)(fsub64(&F, x20, 0x8ull));
@@ -21764,6 +21772,7 @@ L_70001fd020:;
     x29 = (uint64_t)(sp_ + 0x30ull);
     x8 = (uint32_t)(0u | 0x1ull);
     { uint64_t ea = x0 + 96; ST32(ea, (uint32_t)x8); ST32(ea + 4, (uint32_t)c->x[2]); }
+    catherine_native_goal_enter(x0);
     { uint64_t ea = x0 + 0x38ull; uint64_t v = LD32(ea); x8 = (uint64_t)(v); }
     x19 = (uint64_t)(0ull | x0);
     { uint64_t ea = x0 + 0x44ull; ST32(ea, 0u); }

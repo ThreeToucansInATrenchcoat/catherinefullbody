@@ -4,6 +4,10 @@
 #include "simd.h"
 #include "timing_clock.h"
 #include "app_elapsed.h"
+#include "C:/catherine/recomp/Source/native-motion/native_task_filter.h"
+#include "C:/catherine/recomp/Source/native-motion/qa_stage_alpha.h"
+#include "C:/catherine/recomp/Source/native-motion/native_stage_alpha.h"
+CatherineTaskFilterDerived catherine_native_task_filter_state={0};
 #include "camera_filter_clock.h"
 #include "menu_timing.h"
 #include "config_menu_pc.h"
@@ -47358,6 +47362,8 @@ void f_7000054740(Cpu *c) {
 
 void f_7000054750(Cpu *c) {
     FN_ENTER(0x7000054750ull);
+    catherine_native_task_filter_reset();
+    catherine_native_stage_alpha_reset();
     uint64_t x0 = c->x[0], x8 = c->x[8], x9 = c->x[9], x19 = c->x[19], x30 = c->x[30], sp_ = c->sp;
     { uint64_t ea = sp_ - 32; ST64(ea, x19); sp_ = ea; }
     { uint64_t ea = sp_ + 16; ST64(ea, c->x[29]); ST64(ea + 8, x30); }
@@ -47439,6 +47445,8 @@ L_7000054864:;
 
 void f_7000054870(Cpu *c) {
     FN_ENTER(0x7000054870ull);
+    const uint64_t native_task_filter_caller=c->x[30];
+    unsigned native_task_filter_ordinary=0;
     const int campaign_fade_hold=((c->x[30]==0x70000d5ed0ull || c->x[30]==0x70002219c4ull || c->x[30]==0x7000222270ull || c->x[30]==0x7000056764ull || c->x[30]==0x70000f66b4ull) && catherine_high_refresh_active() && !(LD8(0x7000d06360ull)&1u) && !catherine_timing_tick());
     Flags F = {0};
     uint64_t x0 = c->x[0], x1 = c->x[1], x8 = c->x[8], x9 = c->x[9], x30 = c->x[30], sp_ = c->sp;
@@ -47459,6 +47467,7 @@ void f_7000054870(Cpu *c) {
     { uint64_t ea = x8 + 0x950ull; c->v[0] = LD32(ea); }
     goto L_70000548b4;
 L_70000548b0:;
+    native_task_filter_ordinary=1;
     c->v[0] = 0x41a00000ull;
 L_70000548b4:;
     { uint64_t ea = c->x[19] + 0x0ull; c->v[1] = LD32(ea); }
@@ -47482,7 +47491,11 @@ L_70000548b4:;
     x1 = (uint32_t)(0u | 0x3ull);
     c->x[2] = (uint32_t)(0u | 0u);
     c->x[3] = (uint32_t)(0u | 0u);
+    catherine_native_stage_alpha_begin(c,native_task_filter_caller,c->x[19],(uint32_t)x0,native_task_filter_ordinary);
+    catherine_qa_stage_alpha_begin(native_task_filter_caller,c->x[19],(uint32_t)x0,native_task_filter_ordinary);
     x30 = 0x700005490cull; c->x[0] = x0; c->x[1] = x1; c->x[8] = x8; c->x[30] = x30; f_700007bf50(c); x0 = c->x[0]; x1 = c->x[1]; x8 = c->x[8]; x9 = c->x[9]; x30 = c->x[30];
+    catherine_qa_stage_alpha_end();
+    catherine_native_stage_alpha_end();
     x30 = 0x7000054910ull; c->x[30] = x30; f_700009c1a0(c); x0 = c->x[0]; x1 = c->x[1]; x8 = c->x[8]; x9 = c->x[9]; x30 = c->x[30];
     { uint64_t ea = x0 + 0x30ull; uint64_t v = LD64(ea); x0 = (uint64_t)(v); }
     x1 = (uint32_t)(0u | 0u);
@@ -47532,6 +47545,7 @@ L_7000054960:;
     fp_op_s(c, FOP_DIV, 0, 0, 1);
     x0 = (uint32_t)(0u | 0u);
     { uint64_t ea = x8 + 0x40ull; ST32(ea, VS32(0)); }
+    catherine_native_task_filter_note(x8,LD32(c->x[19]),VS32(0),native_task_filter_caller,native_task_filter_ordinary);
 L_70000549c4:;
     { uint64_t ea = sp_ + 16; uint64_t a = LD64(ea), b = LD64(ea + 8); c->x[29] = (uint64_t)(a); x30 = (uint64_t)(b); }
     { uint64_t ea = sp_; uint64_t v = LD64(ea); sp_ = sp_ + 32; c->x[19] = (uint64_t)(v); }

@@ -11,14 +11,42 @@ extern void catherine_qa_native_model_resource(uint64_t,uint64_t,unsigned);
 #include "simd.h"
 #include "app_elapsed.h"
 #include "timing_clock.h"
+#include "C:/catherine/recomp/Source/native-motion/qa_confessional.h"
+#include "C:/catherine/recomp/Source/native-motion/native_confessional_model_a.h"
+#include "C:/catherine/recomp/Source/native-motion/qa_confessional_post.h"
 #include "config_pc_host.h"
 #include "pc_question_mouse.h"
+#define CATHERINE_STAGE_ALPHA_QA_IMPLEMENTATION
+#include "C:/catherine/recomp/Source/native-motion/qa_stage_alpha.h"
+#undef CATHERINE_STAGE_ALPHA_QA_IMPLEMENTATION
+#define CATHERINE_NATIVE_STAGE_ALPHA_IMPLEMENTATION 1
+#include "C:/catherine/recomp/Source/native-motion/native_stage_alpha.h"
+#undef CATHERINE_NATIVE_STAGE_ALPHA_IMPLEMENTATION
+#define CATHERINE_NATIVE_STAGE_ALPHA_QA_IMPLEMENTATION 1
+#include "C:/catherine/recomp/Source/native-motion/qa_native_stage_alpha.h"
+#undef CATHERINE_NATIVE_STAGE_ALPHA_QA_IMPLEMENTATION
 extern void catherine_progress_loaded(unsigned char*);
 extern int catherine_dev_title_request(Cpu *c);
 #include "dev_loader_native.h"
 extern int catherine_dev_direct_boot_ready(Cpu*);
 extern uint64_t catherine_tutorial_message(uint64_t source);
 
+#include "C:/catherine/recomp/Source/native-motion/native_qa_ornament.h"
+#define CATHERINE_LOAD_ICON_QA_IMPLEMENTATION 1
+#include "C:/catherine/recomp/Source/native-motion/qa_load_icon.h"
+#undef CATHERINE_LOAD_ICON_QA_IMPLEMENTATION
+#define CATHERINE_NATIVE_LOAD_ICON_IMPLEMENTATION 1
+#include "C:/catherine/recomp/Source/native-motion/native_load_icon.h"
+#undef CATHERINE_NATIVE_LOAD_ICON_IMPLEMENTATION
+#define CATHERINE_BAR_MSGWINDOW_QA_IMPLEMENTATION 1
+#include "C:/catherine/recomp/Source/native-motion/qa_bar_msgwindow.h"
+#undef CATHERINE_BAR_MSGWINDOW_QA_IMPLEMENTATION
+#define CATHERINE_NATIVE_BAR_MODE0_IMPLEMENTATION 1
+#include "C:/catherine/recomp/Source/native-motion/native_bar_mode0.h"
+#undef CATHERINE_NATIVE_BAR_MODE0_IMPLEMENTATION
+#define CATHERINE_NATIVE_LOAD_ICON_QA_IMPLEMENTATION 1
+#include "C:/catherine/recomp/Source/native-motion/qa_native_load_icon.h"
+#undef CATHERINE_NATIVE_LOAD_ICON_QA_IMPLEMENTATION
 void f_70000001c0(Cpu *c);
 void f_7000000d70(Cpu *c);
 void f_7000001240(Cpu *c);
@@ -22146,6 +22174,8 @@ void f_700006c460(Cpu *c) {
     x8 = (uint64_t)(x8 + 0xb84ull);
     x19 = (uint32_t)((fc_sub32(&F, CC_NE)) ? (uint32_t)x10 : (uint32_t)((uint32_t)c->x[11]));
     { uint64_t ea = x8 + 0x18ull; ST32(ea, (uint32_t)x19); }
+    catherine_qa_bar_scalar(c,(uint32_t)x19,backdrop_tick); /* BAR_QA */
+    catherine_native_bar_scalar((uint32_t)x19,backdrop_tick); /* NATIVE_BAR */
     { uint64_t ea = x8 + 0x0ull; uint64_t v = LD8(ea); x8 = (uint64_t)(v); }
     x8 = (uint32_t)((uint32_t)x9 | (uint32_t)x8);
     if ((uint32_t)x8 == 0) { goto L_700006c560; }
@@ -22275,6 +22305,8 @@ L_700006c658:;
 
 void f_700006c670(Cpu *c) {
     FN_ENTER(0x700006c670ull);
+    catherine_qa_bar_begin(c,c->x[0]); /* BAR_QA */
+    catherine_native_bar_begin(c,c->x[0]); /* NATIVE_BAR */
     const uint64_t lounge_slot = LD64(0x7000cca2c8ull);
     // The bar's tutorial and dialogue backdrops have authored integer opacity steps.
     const unsigned backdrop_tick = !lounge_slot || !LD64(lounge_slot) ||
@@ -22295,6 +22327,8 @@ void f_700006c670(Cpu *c) {
     { uint64_t ea = sp_ + 16; uint64_t a = LD64(ea), b = LD64(ea + 8); c->x[29] = (uint64_t)(a); x30 = (uint64_t)(b); }
     x0 = (uint64_t)(0ull | 0ull);
     sp_ = (uint64_t)(sp_ + 0x20ull);
+    catherine_qa_bar_end(c); /* BAR_QA */
+    catherine_native_bar_end(); /* NATIVE_BAR */
     c->x[0] = x0; c->x[30] = x30; c->sp = sp_; return;
 L_700006c6ac:;
     x8 = (uint64_t)(0x7000d00000ull);
@@ -22397,6 +22431,8 @@ L_700006c7f0:;
 
 void f_700006c810(Cpu *c) {
     FN_ENTER(0x700006c810ull);
+    catherine_qa_bar_retire(); /* BAR_QA */
+    catherine_native_bar_retire(); /* NATIVE_BAR */
     uint64_t x0 = c->x[0], x19 = c->x[19], x29 = c->x[29], x30 = c->x[30], sp_ = c->sp;
     { uint64_t ea = sp_ - 32; ST64(ea, x19); sp_ = ea; }
     { uint64_t ea = sp_ + 16; ST64(ea, x29); ST64(ea + 8, x30); }
@@ -30483,6 +30519,8 @@ void f_70000736f0(Cpu *c) {
     x30 = 0x7000073734ull; c->x[0] = x0; c->x[8] = x8; c->x[20] = x20; c->x[30] = x30; f_700009da10(c); x0 = c->x[0]; x8 = c->x[8]; x30 = c->x[30];
     { uint64_t ea = x20 + 0x8ull; ST32(ea, 0u); }
     { uint64_t ea = x20 + 0x28ull; ST32(ea, 0u); }
+    catherine_qa_load_icon_retire(x20);
+    catherine_native_load_icon_retire(x20);
     c->x[22] = (uint64_t)(0ull | x20);
     { uint64_t ea = c->x[22] + 24; uint64_t v = LD64(ea); c->x[22] = ea; x8 = (uint64_t)(v); }
     if (x8 == 0) { goto L_7000073750; }
@@ -30572,6 +30610,8 @@ L_7000073858:;
     if (catherine_load_hold && (uint32_t)x8>0u) x8=(uint32_t)((uint32_t)x8-1u);
 
     FP_SETS(0, fromint_s(c, (uint32_t)x8, 32, 1, 0));
+    catherine_qa_load_icon_begin(c,x20,x19,catherine_load_age,(uint32_t)x8,VS32(0));
+    catherine_native_load_icon_begin(c,x20,x19,catherine_load_age,(uint32_t)x8,VS32(0));
     c->x[9] = (uint32_t)(catherine_load_age + !catherine_load_hold);
     x8 = (uint64_t)(0x7000719000ull);
     { uint64_t ea = x8 + 0xb24ull; c->v[1] = LD32(ea); }
@@ -30580,7 +30620,9 @@ L_7000073858:;
     { uint64_t ea = x8 + 0x70cull; c->v[1] = LD32(ea); }
     fp_op_s(c, FOP_DIV, 0, 0, 1);
     { uint64_t ea = x19 + 0x28ull; ST32(ea, (uint32_t)c->x[9]); }
+    catherine_qa_load_icon_sine(VS32(0),0);
     x30 = 0x7000073884ull; c->x[8] = x8; c->x[30] = x30; f_70005c8010(c); x0 = c->x[0]; x8 = c->x[8]; x30 = c->x[30];
+    catherine_qa_load_icon_sine(VS32(0),1);
     x8 = (uint64_t)(0x700071a000ull);
     { uint64_t ea = x8 + 0xdccull; c->v[1] = LD32(ea); }
     c->v[0] = VS32(0) & ~0x80000000u;
@@ -30591,10 +30633,12 @@ L_7000073858:;
     { uint64_t ea = x8 + 0x8ull; uint64_t v = LD64(ea); x0 = (uint64_t)(v); }
     fp_op_s(c, FOP_ADD, 0, 3, 1);
     x20 = (uint32_t)(toint_s(c, VSF32(0), 3, 0, 32, 1));
+    catherine_qa_load_icon_texture(x0);
     x30 = 0x70000738b0ull; c->x[0] = x0; c->x[8] = x8; c->x[20] = x20; c->x[30] = x30; f_7000305b30(c); x0 = c->x[0]; x8 = c->x[8]; x30 = c->x[30];
     { uint64_t ea = x19 + 0x20ull; uint64_t v = LD64(ea); x8 = (uint64_t)(v); }
     FP_SETS(8, fromint_s(c, (uint32_t)x0, 32, 0, 0));
     { uint64_t ea = x8 + 0x8ull; uint64_t v = LD64(ea); x0 = (uint64_t)(v); }
+    catherine_qa_load_icon_texture(x0);
     x30 = 0x70000738c0ull; c->x[0] = x0; c->x[8] = x8; c->x[30] = x30; f_7000305b40(c); x0 = c->x[0]; x8 = c->x[8]; x30 = c->x[30];
     FP_SETS(3, fromint_s(c, (uint32_t)x0, 32, 0, 0));
     x8 = (uint64_t)(0x7000719000ull);
@@ -30613,7 +30657,11 @@ L_7000073858:;
     c->x[3] = (uint32_t)(0u | 0u);
     c->x[4] = (uint32_t)(0u | 0u);
     { uint64_t ea = sp_ + 0x0ull; ST32(ea, (uint32_t)c->x[10]); }
+    catherine_qa_load_icon_argument((uint32_t)x0,catherine_load_age+!catherine_load_hold);
+    catherine_native_load_icon_argument((uint32_t)x0,catherine_load_age+!catherine_load_hold);
     x30 = 0x7000073908ull; c->x[0] = x0; c->x[8] = x8; c->x[30] = x30; f_700007b490(c); x0 = c->x[0]; x8 = c->x[8]; x30 = c->x[30];
+    catherine_qa_load_icon_finish(c);
+    catherine_native_load_icon_end();
     goto L_7000073914;
 L_700007390c:;
     x8 = (uint32_t)(0u | 0x2ull);
@@ -30728,6 +30776,8 @@ L_7000073a44:;
 
 void f_7000073a60(Cpu *c) {
     FN_ENTER(0x7000073a60ull);
+    catherine_qa_load_icon_retire(c->x[0]);
+    catherine_native_load_icon_retire(c->x[0]);
     uint64_t x0 = c->x[0], x8 = c->x[8], x19 = c->x[19], x29 = c->x[29], x30 = c->x[30], sp_ = c->sp;
     { uint64_t ea = sp_ - 32; ST64(ea, x19); sp_ = ea; }
     { uint64_t ea = sp_ + 16; ST64(ea, x29); ST64(ea + 8, x30); }
@@ -39781,6 +39831,8 @@ void f_700007b490(Cpu *c) {
 
 void f_700007b4b0(Cpu *c) {
     FN_ENTER(0x700007b4b0ull);
+    const uint64_t qa_load_icon_caller=c->x[30];
+    const uint64_t native_load_icon_caller=c->x[30];
     uint64_t x0 = c->x[0], x8 = c->x[8], x19 = c->x[19], x20 = c->x[20], x30 = c->x[30], sp_ = c->sp;
     sp_ = (uint64_t)(sp_ - 0x90ull);
     { uint64_t ea = sp_ + 32; ST64(ea, VS64(15)); ST64(ea + 8, VS64(14)); }
@@ -39883,6 +39935,8 @@ L_700007b56c:;
     x0 = (uint64_t)(0ull | x20);
     c->x[1] = (uint64_t)(0ull | c->x[21]);
     x30 = 0x700007b63cull; c->x[0] = x0; c->x[30] = x30; f_7000084350(c); x0 = c->x[0]; x8 = c->x[8]; x30 = c->x[30];
+    catherine_qa_load_icon_tag(c->x[20],c->x[21],qa_load_icon_caller);
+    catherine_native_load_icon_tag(c->x[20],c->x[21],native_load_icon_caller);
     { uint64_t ea = sp_ + 80; u128 a = LD64(ea), b = LD64(ea + 8); c->v[9] = a; c->v[8] = b; }
     { uint64_t ea = sp_ + 0x60ull; uint64_t v = LD64(ea); c->x[21] = (uint64_t)(v); }
     { uint64_t ea = sp_ + 64; u128 a = LD64(ea), b = LD64(ea + 8); c->v[11] = a; c->v[10] = b; }
@@ -40058,7 +40112,8 @@ L_700007b734:;
 }
 
 void f_700007b8c0(Cpu *c) {
-    FN_ENTER(0x700007b8c0ull);
+    FN_ENTER(0x700007b8c0ull); const uint64_t model_caller=c->x[30]; uint64_t post_token=0;
+    const uint64_t cf_caller=c->x[30];
     uint64_t x0 = c->x[0], x1 = c->x[1], x8 = c->x[8], x19 = c->x[19], x29 = c->x[29], sp_ = c->sp;
     sp_ = (uint64_t)(sp_ - 0x130ull);
     { uint64_t ea = sp_ + 192; ST64(ea, VS64(15)); ST64(ea + 8, VS64(14)); }
@@ -40156,7 +40211,7 @@ L_700007ba1c:;
     c->x[30] = 0x700007ba2cull; c->x[0] = x0; c->x[1] = x1; c->x[8] = x8; c->x[19] = x19; c->x[29] = x29; c->sp = sp_; f_700007b270(c); x0 = c->x[0]; x1 = c->x[1]; x8 = c->x[8];
     x1 = (uint32_t)(0u | 0x4ull);
     c->x[20] = (uint64_t)(0ull | x0);
-    c->x[30] = 0x700007ba38ull; c->x[1] = x1; f_7000083fb0(c); x0 = c->x[0]; x1 = c->x[1]; x8 = c->x[8];
+    c->x[30] = 0x700007ba38ull; c->x[1] = x1; f_7000083fb0(c); x0 = c->x[0]; x1 = c->x[1]; x8 = c->x[8]; qa_cf_quad(cf_caller,c->x[0]); cf_native_quad(model_caller,c->x[0]);
     { uint64_t ea = sp_ + 0xcull; c->v[3] = LD32(ea); }
     VW(vu64, 1, 0, VREG(vu64, 14) | VREG(vu64, 14));
     VW(vu64, 1, 1, VREG(vu64, 12) | VREG(vu64, 12));
@@ -40185,7 +40240,7 @@ L_700007ba1c:;
     fp_op_s(c, FOP_DIV, 3, 3, 2);
     fp_op_s(c, FOP_DIV, 0, 4, 2);
     { uint64_t ea = x29 - 104; ST32(ea, VS32(3)); ST32(ea + 4, VS32(0)); }
-    c->x[30] = 0x700007baacull; c->x[0] = x0; c->x[1] = x1; c->x[8] = x8; f_7000084450(c); x0 = c->x[0]; x1 = c->x[1]; x8 = c->x[8];
+    c->x[30] = 0x700007baacull; c->x[0] = x0; c->x[1] = x1; c->x[8] = x8; f_7000084450(c); x0 = c->x[0]; x1 = c->x[1]; x8 = c->x[8]; post_token=qa_cf_post_begin(c->x[20],c->x[21],model_caller); qa_cf_created(c,c->x[20],c->x[21],cf_caller); cf_native_created(c,c->x[21],model_caller); qa_cf_post_complete(c,c->x[20],c->x[21],model_caller,post_token);
     x8 = (uint64_t)(0x700071a000ull);
     { uint64_t ea = x8 + 0x270ull; c->v[0] = LD32(ea); }
     x8 = (uint64_t)(0x7000719000ull);
@@ -40495,6 +40550,8 @@ L_700007bd30:;
 
 void f_700007bf50(Cpu *c) {
     FN_ENTER(0x700007bf50ull);
+    const uint64_t native_stage_alpha_caller=c->x[30];
+    const uint64_t qa_stage_alpha_caller=c->x[30];
     uint64_t x0 = c->x[0], x1 = c->x[1], x8 = c->x[8], x19 = c->x[19], x30 = c->x[30], sp_ = c->sp;
     sp_ = (uint64_t)(sp_ - 0x70ull);
     { uint64_t ea = sp_ + 0x20ull; ST64(ea, VS64(12)); }
@@ -40528,6 +40585,7 @@ L_700007bfb4:;
     x1 = (uint32_t)(0u | 0x4ull);
     c->x[20] = (uint64_t)(0ull | x0);
     x30 = 0x700007bfccull; c->x[1] = x1; c->x[30] = x30; f_7000083fb0(c); x0 = c->x[0]; x1 = c->x[1]; x8 = c->x[8]; x30 = c->x[30];
+    catherine_qa_stage_alpha_tag(c->x[20],x0,qa_stage_alpha_caller);
     x8 = (uint32_t)(ROR32((uint32_t)x19, 24) & 0xffull);
     FP_SETS(0, fromint_s(c, (uint32_t)x8, 32, 1, 0));
     x8 = (uint32_t)(ROR32((uint32_t)x19, 16) & 0xffull);
@@ -40561,6 +40619,7 @@ L_700007bfb4:;
     fp_op_s(c, FOP_DIV, 2, 10, 2);
     fp_op_s(c, FOP_DIV, 3, 9, 3);
     x30 = 0x700007c050ull; c->x[0] = x0; c->x[1] = x1; c->x[8] = x8; c->x[30] = x30; f_7000084350(c); x0 = c->x[0]; x1 = c->x[1]; x8 = c->x[8]; x30 = c->x[30];
+    catherine_native_stage_alpha_tag(c->x[20],c->x[21],native_stage_alpha_caller);
     { uint64_t ea = sp_ + 56; u128 a = LD64(ea), b = LD64(ea + 8); c->v[9] = a; c->v[8] = b; }
     { uint64_t ea = sp_ + 0x20ull; c->v[12] = LD64(ea); }
     { uint64_t ea = sp_ + 40; u128 a = LD64(ea), b = LD64(ea + 8); c->v[11] = a; c->v[10] = b; }
@@ -40573,6 +40632,8 @@ L_700007bfb4:;
 
 void f_700007c070(Cpu *c) {
     FN_ENTER(0x700007c070ull);
+    const uint64_t bar_entry_lr=c->x[30]; catherine_qa_bar_creator(bar_entry_lr); const uint32_t bar_words[4]={(uint32_t)c->x[0],(uint32_t)c->x[1],(uint32_t)c->x[2],(uint32_t)c->x[3]}; /* BAR_QA */
+    catherine_native_bar_creator(bar_entry_lr); /* NATIVE_BAR */
     uint64_t x8 = c->x[8], x19 = c->x[19], x20 = c->x[20], x22 = c->x[22], x24 = c->x[24], sp_ = c->sp;
     sp_ = (uint64_t)(sp_ - 0xd0ull);
     { uint64_t ea = sp_ + 0x60ull; ST64(ea, VS64(12)); }
@@ -40688,6 +40749,8 @@ L_700007c0f0:;
     fp_op_s(c, FOP_DIV, 2, 10, 2);
     fp_op_s(c, FOP_DIV, 3, 9, 3);
     c->x[30] = 0x700007c234ull; c->x[8] = x8; f_7000084350(c); x8 = c->x[8];
+    catherine_qa_bar_tag(c->x[21],c->x[23],bar_entry_lr,bar_words); /* BAR_QA */
+    catherine_native_bar_tag(c->x[21],c->x[23],bar_entry_lr,bar_words); /* NATIVE_BAR */
     { uint64_t ea = sp_ + 128; u128 a = LD64(ea), b = LD64(ea + 8); c->v[9] = a; c->v[8] = b; }
     { uint64_t ea = sp_ + 0x60ull; c->v[12] = LD64(ea); }
     { uint64_t ea = sp_ + 112; u128 a = LD64(ea), b = LD64(ea + 8); c->v[11] = a; c->v[10] = b; }
@@ -41255,6 +41318,7 @@ void f_700007c840(Cpu *c) {
 
 void f_700007cab0(Cpu *c) {
     FN_ENTER(0x700007cab0ull);
+    const uint64_t native_qa_caller=c->x[30];
     uint64_t x0 = c->x[0], x8 = c->x[8], x21 = c->x[21], x22 = c->x[22], x29 = c->x[29], sp_ = c->sp;
     sp_ = (uint64_t)(sp_ - 0x1e0ull);
     { uint64_t ea = sp_ + 336; ST64(ea, VS64(15)); ST64(ea + 8, VS64(14)); }
@@ -41371,7 +41435,7 @@ void f_700007cab0(Cpu *c) {
     fp_op_s(c, FOP_DIV, 3, 3, 2);
     fp_op_s(c, FOP_DIV, 0, 4, 2);
     { uint64_t ea = x29 - 136; ST32(ea, VS32(3)); ST32(ea + 4, VS32(0)); }
-    c->x[30] = 0x700007cc80ull; c->x[0] = x0; c->x[8] = x8; f_7000084490(c); x0 = c->x[0]; x8 = c->x[8];
+    c->x[30] = 0x700007cc80ull; c->x[0] = x0; c->x[8] = x8; f_7000084490(c); catherine_native_qa_colors(c,c->x[20],native_qa_caller); x0 = c->x[0]; x8 = c->x[8];
     x8 = (uint64_t)(0x700071a000ull);
     { uint64_t ea = x8 + 0x270ull; c->v[0] = LD32(ea); }
     x8 = (uint64_t)(0x7000719000ull);
@@ -50188,6 +50252,12 @@ L_700008400c:;
     { uint64_t ea = x19 + 0x44ull; uint64_t v = LD32(ea); c->x[9] = (uint64_t)(v); }
     x8 = (uint32_t)((uint32_t)c->x[9] + (uint32_t)x8);
     { uint64_t ea = x19 + 0x44ull; ST32(ea, (uint32_t)x8); }
+    catherine_qa_stage_alpha_alloc(x19,x20);
+    catherine_qa_load_icon_alloc(x19,x20);
+    catherine_native_load_icon_alloc(x19,x20);
+    catherine_native_stage_alpha_alloc(x19,x20);
+    catherine_qa_bar_alloc(x19,x20); /* BAR_QA */
+    catherine_native_bar_alloc(x19,x20); /* NATIVE_BAR */
     x0 = (uint64_t)(0ull | x20);
     { uint64_t ea = sp_ + 32; uint64_t a = LD64(ea), b = LD64(ea + 8); c->x[29] = (uint64_t)(a); c->x[30] = (uint64_t)(b); }
     { uint64_t ea = sp_ + 16; uint64_t a = LD64(ea), b = LD64(ea + 8); x20 = (uint64_t)(a); x19 = (uint64_t)(b); }
@@ -50605,6 +50675,8 @@ L_700008455c:;
 
 void f_7000084560(Cpu *c) {
     FN_ENTER(0x7000084560ull);
+    uint32_t native_icon_opacity=0;
+    const uint32_t qa_load_icon_start=catherine_qa_load_icon_first(c->x[3]);
     Flags F = {0};
     uint64_t x1 = c->x[1], x3 = c->x[3], x9 = c->x[9], x10 = c->x[10], x12 = c->x[12], x13 = c->x[13];
     { uint64_t ea = c->x[2] + 0x10ull; uint64_t v = LD32(ea); c->x[8] = (uint64_t)(v); }
@@ -50636,10 +50708,12 @@ L_7000084584:;
     fp_op_s(c, FOP_MUL, 2, 2, 0);
     fp_op_s(c, FOP_MUL, 1, 1, 0);
     { uint64_t ea = x12 + 48; u128 a = LD32(ea), b = LD32(ea + 4); c->v[3] = a; c->v[4] = b; }
+    catherine_qa_load_icon_vertex_alpha(c,c->x[0],c->x[2],(uint32_t)c->x[8]-1,x12,VS32(4));
     x13 = (uint32_t)(toint_s(c, VSF32(2), 3, 0, 32, 0));
     fp_op_s(c, FOP_MUL, 2, 3, 0);
     x10 = (uint32_t)(toint_s(c, VSF32(1), 3, 0, 32, 0));
     { uint64_t ea = c->x[0] + 0x50ull; c->v[1] = LD32(ea); }
+    native_icon_opacity=VS32(1);
     fp_op_s(c, FOP_MUL, 1, 4, 1);
     x10 = (uint32_t)(ROR32((uint32_t)x10, 8) & 0xff000000ull);
     x10 = (uint32_t)(((uint32_t)x10 & 0xff000000ull) | ((((uint32_t)x10 & 0xff00ffffull) | (ROR32((uint32_t)x13, 16) & 0xff0000ull)) & 0xffffffull));
@@ -50650,7 +50724,7 @@ L_7000084584:;
     x10 = (uint32_t)((uint32_t)x10 | (uint32_t)x13);
     { uint64_t ea = x3 + 0x0ull; uint64_t v = (uint64_t)(int64_t)(int32_t)LD32(ea); x13 = (uint64_t)(v); }
     x13 = (uint64_t)(x1 + x13 * x9);
-    { uint64_t ea = x13 + 0xcull; ST32(ea, (uint32_t)x10); }
+    { uint64_t ea = x13 + 0xcull; ST32(ea, catherine_native_load_icon_bits_qa(c,c->x[0],c->x[2],(uint32_t)c->x[8]-1,x12,VS32(4),native_icon_opacity,(uint32_t)x10,0)); }
     { uint64_t ea = x3 + 0x0ull; uint64_t v = (uint64_t)(int64_t)(int32_t)LD32(ea); x13 = (uint64_t)(v); }
     x13 = (uint64_t)(x1 + x13 * x9);
     { uint64_t ea = x12 + 0x40ull; uint64_t v = LD32(ea); x10 = (uint64_t)(v); }
@@ -50666,6 +50740,7 @@ L_7000084584:;
     (void)(fsub32(&F, (uint32_t)c->x[8], (uint32_t)((uint32_t)x12)));
     if (fc_sub32(&F, CC_LT)) { goto L_7000084584; }
 L_7000084644:;
+    catherine_qa_load_icon_pack(c,c->x[0],c->x[2],c->x[1],qa_load_icon_start);
     c->x[9] = x9; c->x[10] = x10; c->x[12] = x12; c->x[13] = x13; return;
     c->x[9] = x9; c->x[10] = x10; c->x[12] = x12; c->x[13] = x13; rt_udf(c, 0x7000084648ull);
     c->x[9] = x9; c->x[10] = x10; c->x[12] = x12; c->x[13] = x13; rt_udf(c, 0x700008464cull);
@@ -50673,6 +50748,9 @@ L_7000084644:;
 
 void f_7000084650(Cpu *c) {
     FN_ENTER(0x7000084650ull);
+    const uint32_t bar_start=catherine_qa_bar_first(c->x[3]); /* BAR_QA */
+    uint64_t native_stage_alpha_vertex=0;
+    const uint32_t qa_stage_alpha_start=catherine_qa_stage_alpha_first(c->x[3]);
     Flags F = {0};
     uint64_t x3 = c->x[3], x8 = c->x[8], x9 = c->x[9], x10 = c->x[10], x11 = c->x[11], x12 = c->x[12];
     { uint64_t ea = c->x[2] + 0x10ull; uint64_t v = LD32(ea); x8 = (uint64_t)(v); }
@@ -50704,6 +50782,9 @@ L_7000084670:;
     fp_op_s(c, FOP_MUL, 1, 1, 0);
     { uint64_t ea = c->x[0] + 0x50ull; c->v[5] = LD32(ea); }
     { uint64_t ea = x11 + 48; u128 a = LD32(ea), b = LD32(ea + 4); c->v[3] = a; c->v[4] = b; }
+    catherine_qa_bar_alpha(c,c->x[0],c->x[2],(uint32_t)x8-1,x11,VS32(4),VS32(5)); /* BAR_QA */
+    native_stage_alpha_vertex=x11;
+    catherine_qa_stage_alpha_vertex_alpha(c,c->x[0],c->x[2],(uint32_t)x8-1,x11,VS32(4));
     x11 = (uint32_t)(toint_s(c, VSF32(2), 3, 0, 32, 0));
     fp_op_s(c, FOP_MUL, 2, 3, 0);
     x9 = (uint32_t)(toint_s(c, VSF32(1), 3, 0, 32, 0));
@@ -50717,7 +50798,7 @@ L_7000084670:;
     { uint64_t ea = x3 + 0x0ull; uint64_t v = (uint64_t)(int64_t)(int32_t)LD32(ea); x11 = (uint64_t)(v); }
     x9 = (uint32_t)((uint32_t)x9 | (uint32_t)x12);
     x11 = (uint64_t)(c->x[1] + (x11 << 4));
-    { uint64_t ea = x11 + 0xcull; ST32(ea, (uint32_t)x9); }
+    { uint64_t ea = x11 + 0xcull; ST32(ea, catherine_native_bar_bits(c,c->x[0],c->x[2],(uint32_t)x8-1,native_stage_alpha_vertex,VS32(4),VS32(5),catherine_native_stage_alpha_bits_qa(c,c->x[0],c->x[2],(uint32_t)x8-1,native_stage_alpha_vertex,(uint32_t)x9,VS32(4),VS32(5),0))); }
     { uint64_t ea = x3 + 0x0ull; uint64_t v = LD32(ea); x9 = (uint64_t)(v); }
     x9 = (uint32_t)((uint32_t)x9 + 0x1ull);
     { uint64_t ea = x3 + 0x0ull; ST32(ea, (uint32_t)x9); }
@@ -50725,6 +50806,8 @@ L_7000084670:;
     (void)(fsub32(&F, (uint32_t)x8, (uint32_t)((uint32_t)x11)));
     if (fc_sub32(&F, CC_LT)) { goto L_7000084670; }
 L_7000084710:;
+    catherine_qa_bar_pack(c,c->x[0],c->x[2],c->x[1],bar_start); /* BAR_QA */
+    catherine_qa_stage_alpha_pack(c,c->x[0],c->x[2],c->x[1],qa_stage_alpha_start);
     c->x[8] = x8; c->x[9] = x9; c->x[10] = x10; c->x[11] = x11; c->x[12] = x12; return;
     c->x[8] = x8; c->x[9] = x9; c->x[10] = x10; c->x[11] = x11; c->x[12] = x12; rt_udf(c, 0x7000084714ull);
     c->x[8] = x8; c->x[9] = x9; c->x[10] = x10; c->x[11] = x11; c->x[12] = x12; rt_udf(c, 0x7000084718ull);
@@ -50846,6 +50929,7 @@ L_7000084898:;
     c->x[5] = (uint32_t)(0u | (uint32_t)c->x[21]);
     (void)(fadd32(&F, (uint32_t)x8, 0x1ull));
     if (fc_add32(&F, CC_EQ)) { goto L_7000084a14; }
+    catherine_qa_load_icon_submit(c,c->x[22],x2,(uint32_t)c->x[20],0x70002de4c0ull);
     c->x[30] = 0x70000848c8ull; c->x[2] = x2; c->x[8] = x8; f_70002de4c0(c); x2 = c->x[2]; x8 = c->x[8]; x9 = c->x[9]; x10 = c->x[10]; x11 = c->x[11];
     goto L_7000084a20;
 L_70000848cc:;
@@ -50935,12 +51019,17 @@ L_70000849e0:;
     c->x[5] = (uint32_t)(0u | (uint32_t)c->x[21]);
     (void)(fadd32(&F, (uint32_t)x8, 0x1ull));
     if (fc_add32(&F, CC_EQ)) { goto L_7000084a1c; }
+    catherine_qa_stage_alpha_submit(c,c->x[22],x2,(uint32_t)c->x[20],0x70002de7e0ull);
+    catherine_qa_bar_submit(c,c->x[22],x2,(uint32_t)c->x[20],0x70002de7e0ull); /* BAR_QA */
     c->x[30] = 0x7000084a10ull; c->x[2] = x2; c->x[8] = x8; f_70002de7e0(c); x2 = c->x[2]; x8 = c->x[8]; x9 = c->x[9]; x10 = c->x[10]; x11 = c->x[11];
     goto L_7000084a20;
 L_7000084a14:;
+    catherine_qa_load_icon_submit(c,c->x[22],x2,(uint32_t)c->x[20],0x70002de360ull);
     c->x[30] = 0x7000084a18ull; c->x[2] = x2; c->x[8] = x8; f_70002de360(c); x2 = c->x[2]; x8 = c->x[8]; x9 = c->x[9]; x10 = c->x[10]; x11 = c->x[11];
     goto L_7000084a20;
 L_7000084a1c:;
+    catherine_qa_stage_alpha_submit(c,c->x[22],x2,(uint32_t)c->x[20],0x70002de6b0ull);
+    catherine_qa_bar_submit(c,c->x[22],x2,(uint32_t)c->x[20],0x70002de6b0ull); /* BAR_QA */
     c->x[30] = 0x7000084a20ull; c->x[2] = x2; c->x[8] = x8; f_70002de6b0(c); x2 = c->x[2]; x8 = c->x[8]; x9 = c->x[9]; x10 = c->x[10]; x11 = c->x[11];
 L_7000084a20:;
     { uint64_t ea = sp_ + 80; uint64_t a = LD64(ea), b = LD64(ea + 8); c->x[29] = (uint64_t)(a); c->x[30] = (uint64_t)(b); }

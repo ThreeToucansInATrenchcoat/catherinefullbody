@@ -1,0 +1,522 @@
+{
+  "functions": {
+    "700007b8c0": {
+      "unit": 6,
+      "sha256": "d6806ae63067774a75433e8cf628795842f9c9141edfe89610378b585b06accc",
+      "source": "Source\\imports\\timing-audit\\frame-advance-audit-2026-11-20\\mf14-guest-root-units-1795326299055484900\\main2-dialogstandard\\candidate\\main2-dialogstandard.c",
+      "source_insertions": [
+        [
+          63,
+          "const uint64_t cf_caller=c->x[30];\n    "
+        ],
+        [
+          5078,
+          " qa_cf_quad(cf_caller,c->x[0]);"
+        ],
+        [
+          6624,
+          " qa_cf_created(c,c->x[20],c->x[21],cf_caller);"
+        ]
+      ]
+    },
+    "7000083fb0": {
+      "unit": 6,
+      "sha256": "4ab069d49023b8df09ec7004c2af0064ae18c263196136b8f4470295344d217a",
+      "source": "Source\\imports\\timing-audit\\frame-advance-audit-2026-11-20\\mf14-guest-root-units-1795326299055484900\\main2-dialogstandard\\candidate\\main2-dialogstandard.c"
+    },
+    "70000844d0": {
+      "unit": 6,
+      "sha256": "b21bb6dfc8a96952d73074f69fb28894c553140a8011747c2d72cca3353bc432",
+      "source": "Source\\imports\\timing-audit\\frame-advance-audit-2026-11-20\\mf14-guest-root-units-1795326299055484900\\main2-dialogstandard\\candidate\\main2-dialogstandard.c"
+    },
+    "7000084450": {
+      "unit": 6,
+      "sha256": "ebde7fd3d7594dfc174e54656780fb6ccc98ed9f3846ca4d95f23c76dfa43234",
+      "source": "Source\\imports\\timing-audit\\frame-advance-audit-2026-11-20\\mf14-guest-root-units-1795326299055484900\\main2-dialogstandard\\candidate\\main2-dialogstandard.c"
+    },
+    "7000084200": {
+      "unit": 6,
+      "sha256": "e53f82ee3933337b536f05e4bf37da67af3dbd224c16527b2265065856425dce",
+      "source": "Source\\imports\\timing-audit\\frame-advance-audit-2026-11-20\\mf14-guest-root-units-1795326299055484900\\main2-dialogstandard\\candidate\\main2-dialogstandard.c"
+    },
+    "70000d1530": {
+      "unit": 8,
+      "sha256": "a4976aca54637b2b7556e450c072d7d1da52f74fe9befd2b9f39f18965bd12a2",
+      "source": "Source\\imports\\timing-audit\\frame-advance-audit-2026-11-20\\mf14-guest-root-units-1795326299055484900\\main4-middlefloor-pure-phases\\candidate\\main4-middlefloor-pure-phases.c",
+      "source_insertions": [
+        [
+          63,
+          "uint32_t cf_rng=0,cf_pre=0,cf_delta=0,cf_sine=0;qa_cf_producer(c->x[0],c->x[30]);\n    "
+        ],
+        [
+          2450,
+          " cf_rng=(uint32_t)c->x[0];"
+        ],
+        [
+          2841,
+          "cf_pre=(uint32_t)c->v[1];cf_delta=(uint32_t)c->v[0];\n    "
+        ],
+        [
+          3056,
+          "qa_cf_phase(0,(unsigned)(x22/4),cf_rng,cf_pre,cf_delta,(uint32_t)c->v[0]);\n    "
+        ],
+        [
+          3521,
+          "]; cf_sine=(uint32_t)c->v[0"
+        ],
+        [
+          3852,
+          "qa_cf_color(0,(unsigned)(x22/4-1),cf_sine,(uint32_t)x8);\n    "
+        ],
+        [
+          4094,
+          "]; cf_rng=(uint32_t)c->x[0"
+        ],
+        [
+          4487,
+          "cf_pre=(uint32_t)c->v[1];cf_delta=(uint32_t)c->v[0];\n    "
+        ],
+        [
+          4702,
+          "qa_cf_phase(1,(unsigned)(x22/4),cf_rng,cf_pre,cf_delta,(uint32_t)c->v[0]);\n    "
+        ],
+        [
+          5082,
+          "]; cf_sine=(uint32_t)c->v[0"
+        ],
+        [
+          5418,
+          "qa_cf_color(1,(unsigned)(x20/4-1),cf_sine,(uint32_t)x8);\n    "
+        ],
+        [
+          5501,
+          "qa_cf_flush(c);\n    "
+        ]
+      ]
+    },
+    "70000d08d0": {
+      "unit": 8,
+      "sha256": "29f49168dddffa0012a0efb891df2c0d6c7ef0426c42093b7b300c884ae08ad1",
+      "source": "Source\\imports\\timing-audit\\frame-advance-audit-2026-11-20\\mf14-guest-root-units-1795326299055484900\\main4-middlefloor-pure-phases\\candidate\\main4-middlefloor-pure-phases.c",
+      "source_insertions": [
+        [
+          56,
+          ");\n    qa_cf_draw(c->x[2],c->x[1]"
+        ],
+        [
+          42686,
+          "qa_cf_palette(x9+x8,(uint32_t)c->x[4]);\n    "
+        ]
+      ]
+    },
+    "70000cbb90": {
+      "unit": 8,
+      "sha256": "c665ec22159cbd35ff22f21d9af010bebe60649b83b211b9ee427b4ce26c7222",
+      "source": "Source\\imports\\timing-audit\\frame-advance-audit-2026-11-20\\mf14-guest-root-units-1795326299055484900\\main4-middlefloor-pure-phases\\candidate\\main4-middlefloor-pure-phases.c",
+      "source_insertions": [
+        [
+          45515,
+          "qa_cf_scope(x19,x19-0x300ull);\n    "
+        ],
+        [
+          45707,
+          "qa_cf_end();\n    "
+        ]
+      ]
+    },
+    "70000d03a0": {
+      "unit": 8,
+      "sha256": "28c50d5dad432b69a44aeb1f9cc1dc07c5136519363f298a75d3017009edabfb",
+      "source": "Source\\imports\\timing-audit\\frame-advance-audit-2026-11-20\\mf14-guest-root-units-1795326299055484900\\main4-middlefloor-pure-phases\\candidate\\main4-middlefloor-pure-phases.c",
+      "source_insertions": [
+        [
+          63,
+          "qa_cf_retire(c->x[0]-0x38ull);\n    "
+        ]
+      ]
+    },
+    "70000d04c0": {
+      "unit": 8,
+      "sha256": "ada502723c4a47dd5c235305bf976da25aaa18cd35c005b6d86017030d4a94ce",
+      "source": "Source\\imports\\timing-audit\\frame-advance-audit-2026-11-20\\mf14-guest-root-units-1795326299055484900\\main4-middlefloor-pure-phases\\candidate\\main4-middlefloor-pure-phases.c",
+      "source_insertions": [
+        [
+          63,
+          "qa_cf_retire(c->x[0]-0x38ull);\n    "
+        ]
+      ]
+    },
+    "70000d0540": {
+      "unit": 8,
+      "sha256": "02944d85fa361ad99dbc10c99fc6f11c53ee904332699bb6286042da71970154",
+      "source": "Source\\imports\\timing-audit\\frame-advance-audit-2026-11-20\\mf14-guest-root-units-1795326299055484900\\main4-middlefloor-pure-phases\\candidate\\main4-middlefloor-pure-phases.c",
+      "source_insertions": [
+        [
+          63,
+          "qa_cf_retire(c->x[0]-0x38ull);\n    "
+        ]
+      ]
+    },
+    "70000d05c0": {
+      "unit": 8,
+      "sha256": "a106531241e3ca22a427f7d2032d546faa902f2381639d0d36e13a152d823d6d",
+      "source": "Source\\imports\\timing-audit\\frame-advance-audit-2026-11-20\\mf14-guest-root-units-1795326299055484900\\main4-middlefloor-pure-phases\\candidate\\main4-middlefloor-pure-phases.c",
+      "source_insertions": [
+        [
+          63,
+          "qa_cf_retire(c->x[0]-0x38ull);\n    "
+        ]
+      ]
+    },
+    "70002f38a0": {
+      "unit": 26,
+      "sha256": "0d4d90c16a23fe059a859f2ad79cfc5a5fefef56d5d67bdf9f4b6fa7bf808919",
+      "source": "Source\\imports\\timing-audit\\frame-advance-audit-2026-11-20\\c20-guest-root-units-1795328664114866100\\main_0022_hook90\\candidate\\main_0022_hook90.c"
+    },
+    "70005c8010": {
+      "unit": 45,
+      "sha256": "ac7b0f9c494c42d066881e55c081f607dc7df4d0727966b29d9ebe539c4ffdeb",
+      "source": "Source\\imports\\base\\generated\\main\\main_0040.c"
+    },
+    "70054f6928": {
+      "unit": 78,
+      "sha256": "d34af23bbf459df9d528a90c978173f3659d1a88ae232937e235f27246b19d27",
+      "source": "Source\\imports\\base\\generated\\sdk\\sdk_0031.c"
+    },
+    "70054f74e0": {
+      "unit": 78,
+      "sha256": "9b22e3f8ddb91bbdf338c42bb7bb60368f5ef886f091e30b64837121f6e9a376",
+      "source": "Source\\imports\\base\\generated\\sdk\\sdk_0031.c"
+    },
+    "70054f8de8": {
+      "unit": 78,
+      "sha256": "d0fc8253f546b13784d643138fdfcafb6d09e72c1a8e40a34bc39eed308fa740",
+      "source": "Source\\imports\\base\\generated\\sdk\\sdk_0031.c"
+    },
+    "70054f7e08": {
+      "unit": 78,
+      "sha256": "c3c6cd06f9f9dfbae4efdbacf849c550d871f3e16f6e9869acf256beda5a4dbc",
+      "source": "Source\\imports\\base\\generated\\sdk\\sdk_0031.c"
+    },
+    "700553fef0": {
+      "unit": 81,
+      "sha256": "2c7c3dd0c1b5afa5834701448bdcfee8a3fce180b725d5170e319eb837ed63a7",
+      "source": "Source\\imports\\base\\generated\\sdk\\sdk_0034.c"
+    },
+    "700553ff00": {
+      "unit": 81,
+      "sha256": "7fae735a4b89c88a40c283c6a3534731ef9f5d3d8a19e8daac932b28cf0e89c8",
+      "source": "Source\\imports\\base\\generated\\sdk\\sdk_0034.c"
+    },
+    "700553ff10": {
+      "unit": 81,
+      "sha256": "e2e7960b8d9913a2d79ff03af0992733e639760a21d49ab4ee9aa37eeb1f062f",
+      "source": "Source\\imports\\base\\generated\\sdk\\sdk_0034.c"
+    }
+  },
+  "slots": [
+    {
+      "source": "700007b8c0",
+      "name": "old_700007b8c0",
+      "callee_prefix": "old",
+      "edits": [],
+      "marker": "/* CONFESSIONAL_ACTUAL_old_700007b8c0 */"
+    },
+    {
+      "source": "700007b8c0",
+      "name": "new_700007b8c0",
+      "callee_prefix": "new",
+      "edits": [
+        [
+          63,
+          "const uint64_t cf_caller=c->x[30];\n    "
+        ],
+        [
+          5078,
+          " qa_cf_quad(cf_caller,c->x[0]);"
+        ],
+        [
+          6624,
+          " qa_cf_created(c,c->x[20],c->x[21],cf_caller);"
+        ]
+      ],
+      "marker": "/* CONFESSIONAL_ACTUAL_new_700007b8c0 */"
+    },
+    {
+      "source": "7000083fb0",
+      "name": "f_7000083fb0",
+      "callee_prefix": null,
+      "edits": [],
+      "marker": "/* CONFESSIONAL_ACTUAL_f_7000083fb0 */"
+    },
+    {
+      "source": "70000844d0",
+      "name": "f_70000844d0",
+      "callee_prefix": null,
+      "edits": [],
+      "marker": "/* CONFESSIONAL_ACTUAL_f_70000844d0 */"
+    },
+    {
+      "source": "7000084450",
+      "name": "f_7000084450",
+      "callee_prefix": null,
+      "edits": [],
+      "marker": "/* CONFESSIONAL_ACTUAL_f_7000084450 */"
+    },
+    {
+      "source": "7000084200",
+      "name": "f_7000084200",
+      "callee_prefix": null,
+      "edits": [],
+      "marker": "/* CONFESSIONAL_ACTUAL_f_7000084200 */"
+    },
+    {
+      "source": "70000d1530",
+      "name": "old_70000d1530",
+      "callee_prefix": "old",
+      "edits": [],
+      "marker": "/* CONFESSIONAL_ACTUAL_old_70000d1530 */"
+    },
+    {
+      "source": "70000d1530",
+      "name": "new_70000d1530",
+      "callee_prefix": "new",
+      "edits": [
+        [
+          63,
+          "uint32_t cf_rng=0,cf_pre=0,cf_delta=0,cf_sine=0;qa_cf_producer(c->x[0],c->x[30]);\n    "
+        ],
+        [
+          2450,
+          " cf_rng=(uint32_t)c->x[0];"
+        ],
+        [
+          2841,
+          "cf_pre=(uint32_t)c->v[1];cf_delta=(uint32_t)c->v[0];\n    "
+        ],
+        [
+          3056,
+          "qa_cf_phase(0,(unsigned)(x22/4),cf_rng,cf_pre,cf_delta,(uint32_t)c->v[0]);\n    "
+        ],
+        [
+          3521,
+          "]; cf_sine=(uint32_t)c->v[0"
+        ],
+        [
+          3852,
+          "qa_cf_color(0,(unsigned)(x22/4-1),cf_sine,(uint32_t)x8);\n    "
+        ],
+        [
+          4094,
+          "]; cf_rng=(uint32_t)c->x[0"
+        ],
+        [
+          4487,
+          "cf_pre=(uint32_t)c->v[1];cf_delta=(uint32_t)c->v[0];\n    "
+        ],
+        [
+          4702,
+          "qa_cf_phase(1,(unsigned)(x22/4),cf_rng,cf_pre,cf_delta,(uint32_t)c->v[0]);\n    "
+        ],
+        [
+          5082,
+          "]; cf_sine=(uint32_t)c->v[0"
+        ],
+        [
+          5418,
+          "qa_cf_color(1,(unsigned)(x20/4-1),cf_sine,(uint32_t)x8);\n    "
+        ],
+        [
+          5501,
+          "qa_cf_flush(c);\n    "
+        ]
+      ],
+      "marker": "/* CONFESSIONAL_ACTUAL_new_70000d1530 */"
+    },
+    {
+      "source": "70000d08d0",
+      "name": "old_70000d08d0",
+      "callee_prefix": "old",
+      "edits": [],
+      "marker": "/* CONFESSIONAL_ACTUAL_old_70000d08d0 */"
+    },
+    {
+      "source": "70000d08d0",
+      "name": "new_70000d08d0",
+      "callee_prefix": "new",
+      "edits": [
+        [
+          56,
+          ");\n    qa_cf_draw(c->x[2],c->x[1]"
+        ],
+        [
+          42686,
+          "qa_cf_palette(x9+x8,(uint32_t)c->x[4]);\n    "
+        ]
+      ],
+      "marker": "/* CONFESSIONAL_ACTUAL_new_70000d08d0 */"
+    },
+    {
+      "source": "70000cbb90",
+      "name": "old_parent",
+      "callee_prefix": "old",
+      "edits": [],
+      "marker": "/* CONFESSIONAL_ACTUAL_old_parent */"
+    },
+    {
+      "source": "70000cbb90",
+      "name": "new_parent",
+      "callee_prefix": "new",
+      "edits": [
+        [
+          45515,
+          "qa_cf_scope(x19,x19-0x300ull);\n    "
+        ],
+        [
+          45707,
+          "qa_cf_end();\n    "
+        ]
+      ],
+      "marker": "/* CONFESSIONAL_ACTUAL_new_parent */"
+    },
+    {
+      "source": "70000d03a0",
+      "name": "f_70000d03a0",
+      "callee_prefix": null,
+      "edits": [],
+      "marker": "/* CONFESSIONAL_ACTUAL_f_70000d03a0 */"
+    },
+    {
+      "source": "70000d03a0",
+      "name": "new_constructor",
+      "callee_prefix": null,
+      "edits": [
+        [
+          63,
+          "qa_cf_retire(c->x[0]-0x38ull);\n    "
+        ]
+      ],
+      "marker": "/* CONFESSIONAL_ACTUAL_new_constructor */"
+    },
+    {
+      "source": "70000d04c0",
+      "name": "old_70000d04c0",
+      "callee_prefix": null,
+      "edits": [],
+      "marker": "/* CONFESSIONAL_ACTUAL_old_70000d04c0 */"
+    },
+    {
+      "source": "70000d04c0",
+      "name": "new_70000d04c0",
+      "callee_prefix": null,
+      "edits": [
+        [
+          63,
+          "qa_cf_retire(c->x[0]-0x38ull);\n    "
+        ]
+      ],
+      "marker": "/* CONFESSIONAL_ACTUAL_new_70000d04c0 */"
+    },
+    {
+      "source": "70000d0540",
+      "name": "old_70000d0540",
+      "callee_prefix": null,
+      "edits": [],
+      "marker": "/* CONFESSIONAL_ACTUAL_old_70000d0540 */"
+    },
+    {
+      "source": "70000d0540",
+      "name": "new_70000d0540",
+      "callee_prefix": null,
+      "edits": [
+        [
+          63,
+          "qa_cf_retire(c->x[0]-0x38ull);\n    "
+        ]
+      ],
+      "marker": "/* CONFESSIONAL_ACTUAL_new_70000d0540 */"
+    },
+    {
+      "source": "70000d05c0",
+      "name": "old_70000d05c0",
+      "callee_prefix": null,
+      "edits": [],
+      "marker": "/* CONFESSIONAL_ACTUAL_old_70000d05c0 */"
+    },
+    {
+      "source": "70000d05c0",
+      "name": "new_70000d05c0",
+      "callee_prefix": null,
+      "edits": [
+        [
+          63,
+          "qa_cf_retire(c->x[0]-0x38ull);\n    "
+        ]
+      ],
+      "marker": "/* CONFESSIONAL_ACTUAL_new_70000d05c0 */"
+    },
+    {
+      "source": "70002f38a0",
+      "name": "actual_rng",
+      "callee_prefix": null,
+      "edits": [],
+      "marker": "/* CONFESSIONAL_ACTUAL_actual_rng */"
+    },
+    {
+      "source": "70005c8010",
+      "name": "f_70005c8010",
+      "callee_prefix": null,
+      "edits": [],
+      "marker": "/* CONFESSIONAL_ACTUAL_f_70005c8010 */"
+    },
+    {
+      "source": "70054f6928",
+      "name": "f_70054f6928",
+      "callee_prefix": null,
+      "edits": [],
+      "marker": "/* CONFESSIONAL_ACTUAL_f_70054f6928 */"
+    },
+    {
+      "source": "70054f74e0",
+      "name": "f_70054f74e0",
+      "callee_prefix": null,
+      "edits": [],
+      "marker": "/* CONFESSIONAL_ACTUAL_f_70054f74e0 */"
+    },
+    {
+      "source": "70054f8de8",
+      "name": "f_70054f8de8",
+      "callee_prefix": null,
+      "edits": [],
+      "marker": "/* CONFESSIONAL_ACTUAL_f_70054f8de8 */"
+    },
+    {
+      "source": "70054f7e08",
+      "name": "f_70054f7e08",
+      "callee_prefix": null,
+      "edits": [],
+      "marker": "/* CONFESSIONAL_ACTUAL_f_70054f7e08 */"
+    },
+    {
+      "source": "700553fef0",
+      "name": "f_700553fef0",
+      "callee_prefix": null,
+      "edits": [],
+      "marker": "/* CONFESSIONAL_ACTUAL_f_700553fef0 */"
+    },
+    {
+      "source": "700553ff00",
+      "name": "f_700553ff00",
+      "callee_prefix": null,
+      "edits": [],
+      "marker": "/* CONFESSIONAL_ACTUAL_f_700553ff00 */"
+    },
+    {
+      "source": "700553ff10",
+      "name": "f_700553ff10",
+      "callee_prefix": null,
+      "edits": [],
+      "marker": "/* CONFESSIONAL_ACTUAL_f_700553ff10 */"
+    }
+  ]
+}

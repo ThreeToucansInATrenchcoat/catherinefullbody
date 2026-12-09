@@ -5,6 +5,8 @@
 #include "puzzle_hotload_guest.h"
 #include "puzzle_timing.h"
 #include "app_elapsed.h"
+#include "C:/catherine/recomp/Source/native-motion/native_undo_filter.h"
+CatherineUndoFilterDerived catherine_native_undo_filter_state;
 
 void f_70000001c0(Cpu *c);
 void f_7000034b90(Cpu *c);
@@ -35647,6 +35649,7 @@ L_70002340d0:;
 
 void f_70002340e0(Cpu *c) {
     FN_ENTER(0x70002340e0ull);
+    unsigned native_undo_fog_fresh=0;
     Flags F = {0};
     uint64_t x0 = c->x[0], x8 = c->x[8], x9 = c->x[9], x19 = c->x[19], x30 = c->x[30], sp_ = c->sp;
     sp_ = (uint64_t)(sp_ - 0x80ull);
@@ -35757,6 +35760,7 @@ L_7000234264:;
     { uint64_t ea = x19 + 0x494ull; ST32(ea, (uint32_t)x8); }
     goto L_7000234394;
 L_7000234270:;
+    native_undo_fog_fresh=1;
     { uint64_t ea = c->x[20] + 0x28ull; ST8(ea, (uint32_t)x8); }
     x8 = (uint64_t)(0ull | 0xc000000000000000ull);
     x0 = (uint32_t)(0xbbbull);
@@ -35835,6 +35839,7 @@ L_7000234348:;
     fp_op_s(c, FOP_MUL, 0, 0, 1);
     x0 = (uint32_t)(0u | 0u);
     { uint64_t ea = c->x[20] + 0x40ull; ST32(ea, VS32(0)); }
+    catherine_native_undo_filter_note(x19,c->x[20],(uint32_t)x8,VS32(0),native_undo_fog_fresh);
     goto L_70002343b0;
 L_7000234388:;
     x8 = (uint32_t)(0u | 0x3ull);

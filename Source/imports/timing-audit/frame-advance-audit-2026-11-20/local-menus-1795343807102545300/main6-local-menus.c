@@ -18,6 +18,8 @@ extern int catherine_native_walk_hold_age(unsigned long long);
 
 #include "puzzle_follow_sample.h"
 #include "puzzle_orbit_clock.h"
+#include "C:/catherine/recomp/Source/native-motion/qa_camera528.h"
+#include "C:/catherine/recomp/Source/native-motion/native_camera_directional.h"
 uint64_t catherine_camera_render_clock(void);
 static _Thread_local CatherinePuzzleFollowSample catherine_puzzle_follow_context;
 void f_70000001c0(Cpu *c);
@@ -42131,6 +42133,9 @@ L_700013021c:;
 
 void f_7000130240(Cpu *c) {
     FN_ENTER(0x7000130240ull);
+    CatherineQaCamera528 qa528_row;
+    const int qa528_active=catherine_qa_camera528_begin(c,&qa528_row);
+    int native_directional_camera=0;
     Flags F = {0};
     uint64_t x0 = c->x[0], x8 = c->x[8], x19 = c->x[19], x20 = c->x[20], x21 = c->x[21], sp_ = c->sp;
     sp_ = (uint64_t)(sp_ - 0x50ull);
@@ -42141,10 +42146,13 @@ void f_7000130240(Cpu *c) {
     x8 = (uint64_t)(0x700317f000ull);
     { uint64_t ea = x8 + 0x178ull; uint64_t v = LD8(ea); x8 = (uint64_t)(v); }
     x21 = (uint64_t)(0x7000719000ull);
+    if(qa528_active)qa528_row.override_byte=(uint32_t)x8;
     if (((x8 >> 0) & 1) == 0) { goto L_700013026c; }
     { uint64_t ea = x21 + 0x9d4ull; c->v[0] = LD32(ea); }
+    if(qa528_active)qa528_row.base_bits=VS32(0);
     goto L_7000130360;
 L_700013026c:;
+    native_directional_camera=catherine_native_camera_directional(c);
     x19 = (uint64_t)(0ull | x0);
     x0 = (uint32_t)(0xffffffffull);
     c->x[30] = 0x7000130278ull; c->x[0] = x0; c->x[8] = x8; c->x[19] = x19; c->x[21] = x21; c->sp = sp_; f_7000154c30(c); x0 = c->x[0]; x8 = c->x[8];
@@ -42165,7 +42173,8 @@ L_700013026c:;
     c->v[0] = fc_nz(&F, CC_MI) ? VS32(2) : VS32(1);
     /* Recompute the target/base every render. Hold only the directional
        authored offset, preserving every original call on logical updates. */
-    if (catherine_high_refresh_active() && !(LD8(0x7000d06360ull)&1u) && !catherine_timing_tick()) {
+    if ((native_directional_camera && (LD32(0x70031cc1e8ull)&0x7fffffffu)==0u) ||
+        (!native_directional_camera && catherine_high_refresh_active() && !(LD8(0x7000d06360ull)&1u) && !catherine_timing_tick())) {
         c->v[1]=LD32(x19+0x528ull);
         goto L_700013035c;
     }
@@ -42178,6 +42187,7 @@ L_700013026c:;
     x8 = (uint64_t)(0x700071a000ull);
     { uint64_t ea = x19 + 0x528ull; c->v[1] = LD32(ea); }
     { uint64_t ea = x8 + 0x380ull; c->v[2] = LD32(ea); }
+    if(native_directional_camera)c->v[2]=catherine_native_camera_step(VS32(2));
     x8 = (uint64_t)(0x7000719000ull);
     fp_op_s(c, FOP_ADD, 1, 1, 2);
     { uint64_t ea = x8 + 0xefcull; c->v[2] = LD32(ea); }
@@ -42189,6 +42199,7 @@ L_70001302ec:;
     if (fc_nz(&F, CC_PL)) { goto L_7000130314; }
     x8 = (uint64_t)(0x700071a000ull);
     { uint64_t ea = x8 + 0x518ull; c->v[2] = LD32(ea); }
+    if(native_directional_camera)c->v[2]=catherine_native_camera_step(VS32(2));
     fp_op_s(c, FOP_ADD, 1, 1, 2);
     F.nz = cmp_s(c, VSF32(1), 0);
     { uint64_t ea = x19 + 0x528ull; ST32(ea, VS32(1)); }
@@ -42198,6 +42209,7 @@ L_7000130314:;
     if (fc_nz(&F, CC_LE)) { goto L_700013035c; }
     x8 = (uint64_t)(0x700071a000ull);
     { uint64_t ea = x8 + 0xdfcull; c->v[2] = LD32(ea); }
+    if(native_directional_camera)c->v[2]=catherine_native_camera_step(VS32(2));
     fp_op_s(c, FOP_ADD, 1, 1, 2);
     F.nz = cmp_s(c, VSF32(1), 0);
     { uint64_t ea = x19 + 0x528ull; ST32(ea, VS32(1)); }
@@ -42210,6 +42222,7 @@ L_700013033c:;
     x8 = (uint64_t)(0x7000719000ull);
     { uint64_t ea = x19 + 0x528ull; c->v[1] = LD32(ea); }
     { uint64_t ea = x8 + 0x82cull; c->v[2] = LD32(ea); }
+    if(native_directional_camera)c->v[2]=catherine_native_camera_step(VS32(2));
     x8 = (uint64_t)(0x7000719000ull);
     fp_op_s(c, FOP_ADD, 1, 1, 2);
     { uint64_t ea = x8 + 0x98cull; c->v[2] = LD32(ea); }
@@ -42217,8 +42230,10 @@ L_700013033c:;
 L_7000130358:;
     { uint64_t ea = x19 + 0x528ull; ST32(ea, VS32(1)); }
 L_700013035c:;
+    if(qa528_active)qa528_row.base_bits=VS32(0);
     fp_op_s(c, FOP_ADD, 0, 0, 1);
 L_7000130360:;
+    if(qa528_active)catherine_qa_camera528_end(&qa528_row,VS32(0));
     { uint64_t ea = sp_ + 64; uint64_t a = LD64(ea), b = LD64(ea + 8); c->x[29] = (uint64_t)(a); c->x[30] = (uint64_t)(b); }
     { uint64_t ea = sp_ + 0x20ull; uint64_t v = LD64(ea); x21 = (uint64_t)(v); }
     { uint64_t ea = sp_ + 48; uint64_t a = LD64(ea), b = LD64(ea + 8); x20 = (uint64_t)(a); x19 = (uint64_t)(b); }

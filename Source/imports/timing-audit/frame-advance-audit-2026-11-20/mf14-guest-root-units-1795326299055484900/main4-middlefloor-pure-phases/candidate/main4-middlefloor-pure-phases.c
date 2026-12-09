@@ -4,6 +4,15 @@ extern void catherine_native_camera_note(unsigned long long,unsigned);
 #include "simd.h"
 #include "app_elapsed.h"
 #include "timing_clock.h"
+#define CATHERINE_CONFESSIONAL_QA_IMPLEMENTATION 1
+#include "C:/catherine/recomp/Source/native-motion/qa_confessional.h"
+#undef CATHERINE_CONFESSIONAL_QA_IMPLEMENTATION
+#define CF_MODEL_IMPLEMENTATION 1
+#include "C:/catherine/recomp/Source/native-motion/native_confessional_model_a.h"
+#undef CF_MODEL_IMPLEMENTATION
+#define CATHERINE_CONFESSIONAL_POST_QA_IMPLEMENTATION 1
+#include "C:/catherine/recomp/Source/native-motion/qa_confessional_post.h"
+#undef CATHERINE_CONFESSIONAL_POST_QA_IMPLEMENTATION
 #include "church_camera_transaction.h"
 #include "world_hotload_guest.h"
 #include "camera_filter_clock.h"
@@ -31148,7 +31157,9 @@ L_70000cc5a4:;
     x8 = (uint32_t)((uint32_t)x8 + confessional_tick);
     x0 = (uint64_t)(x19 + 0x38ull);
     { uint64_t ea = x19 + 0xcull; ST32(ea, (uint32_t)x8); }
+    qa_cf_scope(x19,x19-0x300ull); cf_native_scope(c,x19,x19-0x300ull);
     x30 = 0x70000cc5b8ull; c->x[0] = x0; c->x[8] = x8; c->x[9] = x9; c->x[10] = x10; c->x[30] = x30; f_70000d1530(c); x0 = c->x[0]; x8 = c->x[8]; x9 = c->x[9]; x10 = c->x[10]; x30 = c->x[30];
+    qa_cf_end(); cf_native_end();
     { uint64_t ea = c->sp + 0x50ull; c->v[8] = LD64(ea); }
     { uint64_t ea = c->sp + 144; uint64_t a = LD64(ea), b = LD64(ea + 8); c->x[29] = (uint64_t)(a); x30 = (uint64_t)(b); }
     { uint64_t ea = c->sp + 128; uint64_t a = LD64(ea), b = LD64(ea + 8); c->x[20] = (uint64_t)(a); x19 = (uint64_t)(b); }
@@ -35967,6 +35978,7 @@ void f_70000d0320(Cpu *c) {
 
 void f_70000d03a0(Cpu *c) {
     FN_ENTER(0x70000d03a0ull);
+    qa_cf_retire(c->x[0]-0x38ull); cf_native_retire(c->x[0]-0x38ull);
     Flags F = {0};
     uint64_t x0 = c->x[0], x8 = c->x[8], x19 = c->x[19], x22 = c->x[22], x24 = c->x[24], sp_ = c->sp;
     { uint64_t ea = sp_ - 80; ST64(ea, VS64(8)); sp_ = ea; }
@@ -36047,6 +36059,7 @@ L_70000d0470:;
 
 void f_70000d04c0(Cpu *c) {
     FN_ENTER(0x70000d04c0ull);
+    qa_cf_retire(c->x[0]-0x38ull); cf_native_retire(c->x[0]-0x38ull);
     uint64_t x0 = c->x[0], x8 = c->x[8], x19 = c->x[19], x20 = c->x[20], x30 = c->x[30], sp_ = c->sp;
     { uint64_t ea = sp_ - 32; ST64(ea, x20); ST64(ea + 8, x19); sp_ = ea; }
     { uint64_t ea = sp_ + 16; ST64(ea, c->x[29]); ST64(ea + 8, x30); }
@@ -36084,6 +36097,7 @@ void f_70000d04c0(Cpu *c) {
 
 void f_70000d0540(Cpu *c) {
     FN_ENTER(0x70000d0540ull);
+    qa_cf_retire(c->x[0]-0x38ull); cf_native_retire(c->x[0]-0x38ull);
     uint64_t x0 = c->x[0], x8 = c->x[8], x19 = c->x[19], x20 = c->x[20], x30 = c->x[30], sp_ = c->sp;
     { uint64_t ea = sp_ - 32; ST64(ea, x20); ST64(ea + 8, x19); sp_ = ea; }
     { uint64_t ea = sp_ + 16; ST64(ea, c->x[29]); ST64(ea + 8, x30); }
@@ -36121,6 +36135,7 @@ void f_70000d0540(Cpu *c) {
 
 void f_70000d05c0(Cpu *c) {
     FN_ENTER(0x70000d05c0ull);
+    qa_cf_retire(c->x[0]-0x38ull); cf_native_retire(c->x[0]-0x38ull);
     uint64_t x0 = c->x[0], x8 = c->x[8], x9 = c->x[9], x10 = c->x[10], x20 = c->x[20], sp_ = c->sp;
     { uint64_t ea = sp_ - 64; ST64(ea, c->x[23]); sp_ = ea; }
     { uint64_t ea = sp_ + 16; ST64(ea, c->x[22]); ST64(ea + 8, c->x[21]); }
@@ -36332,6 +36347,7 @@ L_70000d08a4:;
 
 void f_70000d08d0(Cpu *c) {
     FN_ENTER(0x70000d08d0ull);
+    qa_cf_draw(c->x[2],c->x[1]); cf_native_draw(c->x[2],c->x[1]);
     Flags F = {0};
     uint64_t x8 = c->x[8], x9 = c->x[9], x10 = c->x[10], x22 = c->x[22], x25 = c->x[25], sp_ = c->sp;
     { uint64_t ea = sp_ - 160; ST64(ea, VS64(15)); ST64(ea + 8, VS64(14)); sp_ = ea; }
@@ -37095,6 +37111,7 @@ L_70000d1118:;
     { uint64_t ea = c->x[19] + 24; u128 a = LD32(ea), b = LD32(ea + 4); c->v[1] = a; c->v[2] = b; }
     { uint64_t ea = c->x[19] + 32; u128 a = LD32(ea), b = LD32(ea + 4); c->v[3] = a; c->v[4] = b; }
     { uint64_t ea = x9 + x8; uint64_t v = LD32(ea); c->x[4] = (uint64_t)(v); }
+    qa_cf_palette(x9+x8,(uint32_t)c->x[4]); cf_native_palette(x9+x8,(uint32_t)c->x[4]);
     { uint64_t ea = sp_ + 0x0ull; ST8(ea, 0u); }
     c->x[30] = 0x70000d14a4ull; c->x[8] = x8; c->x[9] = x9; c->x[10] = x10; c->x[22] = x22; c->x[25] = x25; f_700007b8c0(c); x8 = c->x[8]; x9 = c->x[9]; x10 = c->x[10];
     { uint64_t ea = sp_ + 0x148ull; c->v[0] = LD32(ea); }
@@ -37137,7 +37154,8 @@ L_70000d14f8:;
 }
 
 void f_70000d1530(Cpu *c) {
-    FN_ENTER(0x70000d1530ull);
+    FN_ENTER(0x70000d1530ull); uint32_t model_delta=0; cf_native_producer(c->x[0],c->x[30]);
+    uint32_t cf_rng=0,cf_pre=0,cf_delta=0,cf_sine=0;qa_cf_producer(c->x[0],c->x[30]);
     Flags F = {0};
     uint64_t x8 = c->x[8], x19 = c->x[19], x20 = c->x[20], x22 = c->x[22], x23 = c->x[23], sp_ = c->sp;
     { uint64_t ea = sp_ - 96; ST64(ea, VS64(12)); sp_ = ea; }
@@ -37179,19 +37197,21 @@ L_70000d1584:;
     x20 = (uint32_t)((x20 & 0xffffffff0000ffffull) | 0xcccc0000ull);
     c->x[21] = (uint32_t)(0xaull);
 L_70000d15b8:;
-    c->x[30] = 0x70000d15bcull; c->x[8] = x8; c->x[19] = x19; c->x[20] = x20; c->x[22] = x22; c->x[23] = x23; c->sp = sp_; f_70002f38a0(c); x8 = c->x[8];
+    c->x[30] = 0x70000d15bcull; c->x[8] = x8; c->x[19] = x19; c->x[20] = x20; c->x[22] = x22; c->x[23] = x23; c->sp = sp_; f_70002f38a0(c); x8 = c->x[8]; cf_rng=(uint32_t)c->x[0];
     x8 = (uint64_t)(0ull + (uint64_t)(uint32_t)c->x[0] * (uint64_t)(uint32_t)x20);
     x8 = (uint64_t)(ROR64(x8, 35) & 0x1fffffffull);
     x8 = (uint32_t)((uint32_t)c->x[0] - (uint32_t)x8 * (uint32_t)c->x[21]);
     FP_SETS(0, fromint_s(c, (uint32_t)x8, 32, 1, 0));
     fp_op_s(c, FOP_DIV, 0, 0, 8);
     fp_op_s(c, FOP_ADD, 0, 0, 9);
-    { uint64_t ea = x23 + x22; c->v[1] = LD32(ea); }
+    { uint64_t ea = x23 + x22; c->v[1] = LD32(ea); } model_delta=(uint32_t)c->v[0];
+    cf_pre=(uint32_t)c->v[1];cf_delta=(uint32_t)c->v[0];
     fp_op_s(c, FOP_ADD, 0, 1, 0);
     fp_op_s(c, FOP_ADD, 1, 0, 10);
     F.nz = cmp_s(c, VSF32(0), VSF32(11));
     c->v[0] = fc_nz(&F, CC_GT) ? VS32(1) : VS32(0);
     { uint64_t ea = x23 + x22; ST32(ea, VS32(0)); }
+    qa_cf_phase(0,(unsigned)(x22/4),cf_rng,cf_pre,cf_delta,(uint32_t)c->v[0]); cf_native_phase(0,(unsigned)(x22/4),model_delta,(uint32_t)c->v[0]);
     x22 = (uint64_t)(x22 + 0x4ull);
     (void)(fsub64(&F, x22, 0x100ull));
     if (fc_sub64(&F, CC_NE)) { goto L_70000d15b8; }
@@ -37201,7 +37221,7 @@ L_70000d15b8:;
 L_70000d1604:;
     x23 = (uint64_t)(x19 + x22);
     { uint64_t ea = x23 + 0x1cull; c->v[0] = LD32(ea); }
-    c->x[30] = 0x70000d1610ull; c->x[8] = x8; c->x[22] = x22; c->x[23] = x23; f_70005c8010(c); x8 = c->x[8];
+    c->x[30] = 0x70000d1610ull; c->x[8] = x8; c->x[22] = x22; c->x[23] = x23; f_70005c8010(c); x8 = c->x[8]; cf_sine=(uint32_t)c->v[0];
     fp_op_s(c, FOP_MUL, 0, 0, 12);
     x8 = (uint32_t)(toint_s(c, VSF32(0), 3, 0, 32, 0));
     x8 = (uint32_t)((uint32_t)x8 + 0xa5ull);
@@ -37209,23 +37229,26 @@ L_70000d1604:;
     (void)(fsub64(&F, x22, 0x100ull));
     x8 = (uint32_t)((uint32_t)x8 | 0xffffff00ull);
     { uint64_t ea = x23 + 0x11cull; ST32(ea, (uint32_t)x8); }
+    qa_cf_color(0,(unsigned)(x22/4-1),cf_sine,(uint32_t)x8); cf_native_color(0,(unsigned)(x22/4-1),(uint32_t)x8);
     if (fc_sub64(&F, CC_NE)) { goto L_70000d1604; }
     x22 = (uint64_t)(0ull | 0ull);
     x23 = (uint64_t)(x19 + 0x224ull);
 L_70000d1638:;
-    c->x[30] = 0x70000d163cull; c->x[8] = x8; c->x[22] = x22; c->x[23] = x23; f_70002f38a0(c); x8 = c->x[8];
+    c->x[30] = 0x70000d163cull; c->x[8] = x8; c->x[22] = x22; c->x[23] = x23; f_70002f38a0(c); x8 = c->x[8]; cf_rng=(uint32_t)c->x[0];
     x8 = (uint64_t)(0ull + (uint64_t)(uint32_t)c->x[0] * (uint64_t)(uint32_t)x20);
     x8 = (uint64_t)(ROR64(x8, 35) & 0x1fffffffull);
     x8 = (uint32_t)((uint32_t)c->x[0] - (uint32_t)x8 * (uint32_t)c->x[21]);
     FP_SETS(0, fromint_s(c, (uint32_t)x8, 32, 1, 0));
     fp_op_s(c, FOP_DIV, 0, 0, 8);
     fp_op_s(c, FOP_ADD, 0, 0, 9);
-    { uint64_t ea = x23 + x22; c->v[1] = LD32(ea); }
+    { uint64_t ea = x23 + x22; c->v[1] = LD32(ea); } model_delta=(uint32_t)c->v[0];
+    cf_pre=(uint32_t)c->v[1];cf_delta=(uint32_t)c->v[0];
     fp_op_s(c, FOP_ADD, 0, 1, 0);
     fp_op_s(c, FOP_ADD, 1, 0, 10);
     F.nz = cmp_s(c, VSF32(0), VSF32(11));
     c->v[0] = fc_nz(&F, CC_GT) ? VS32(1) : VS32(0);
     { uint64_t ea = x23 + x22; ST32(ea, VS32(0)); }
+    qa_cf_phase(1,(unsigned)(x22/4),cf_rng,cf_pre,cf_delta,(uint32_t)c->v[0]); cf_native_phase(1,(unsigned)(x22/4),model_delta,(uint32_t)c->v[0]);
     x22 = (uint64_t)(x22 + 0x4ull);
     (void)(fsub64(&F, x22, 0x100ull));
     if (fc_sub64(&F, CC_NE)) { goto L_70000d1638; }
@@ -37233,7 +37256,7 @@ L_70000d1638:;
 L_70000d167c:;
     c->x[21] = (uint64_t)(x19 + x20);
     { uint64_t ea = c->x[21] + 0x224ull; c->v[0] = LD32(ea); }
-    c->x[30] = 0x70000d1688ull; c->x[8] = x8; c->x[20] = x20; c->x[22] = x22; f_70005c8010(c); x8 = c->x[8];
+    c->x[30] = 0x70000d1688ull; c->x[8] = x8; c->x[20] = x20; c->x[22] = x22; f_70005c8010(c); x8 = c->x[8]; cf_sine=(uint32_t)c->v[0];
     fp_op_s(c, FOP_MUL, 0, 0, 12);
     x8 = (uint32_t)(toint_s(c, VSF32(0), 3, 0, 32, 0));
     x8 = (uint32_t)((uint32_t)x8 + 0xa5ull);
@@ -37241,8 +37264,10 @@ L_70000d167c:;
     (void)(fsub64(&F, x20, 0x100ull));
     x8 = (uint32_t)((uint32_t)x8 | 0xffffff00ull);
     { uint64_t ea = c->x[21] + 0x324ull; ST32(ea, (uint32_t)x8); }
+    qa_cf_color(1,(unsigned)(x20/4-1),cf_sine,(uint32_t)x8); cf_native_color(1,(unsigned)(x20/4-1),(uint32_t)x8);
     if (fc_sub64(&F, CC_NE)) { goto L_70000d167c; }
 draw_confessional_highlights:;
+    qa_cf_flush(c);
     { uint64_t ea = x19 + 0x19ull; uint64_t v = LD8(ea); x8 = (uint64_t)(v); }
     if ((uint32_t)x8 == 0) { goto L_70000d16d0; }
     x8 = (uint64_t)(0x7000719000ull);
