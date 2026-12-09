@@ -1,6 +1,6 @@
 # Catherine: Full Body PC Port
 
-**Beta v1.3 - smoother gameplay, still very much a beta.** This branch contains ongoing work on native movement, animation and camera updates at higher frame rates. Your mileage may vary: bugs, visual glitches, timing issues and performance differences may remain. Testing currently focuses on the main campaign.
+**Beta v1.3 - smoother gameplay, still very much a beta.** This branch contains ongoing work on native movement, animation and camera updates at higher frame rates. Your mileage may vary: bugs, visual glitches, timing issues and performance differences may remain. Testing currently focuses on the main campaign!
 
 Use a separate folder from the stable installation. Beta packages are built by [GitHub Actions](https://github.com/ThreeToucansInATrenchcoat/catherinefullbody/actions/workflows/release.yml); the [stable release](https://github.com/ThreeToucansInATrenchcoat/catherinefullbody/releases/latest) remains available separately. See the [Beta changelog](.github/1.3-beta-notes.md).
 
