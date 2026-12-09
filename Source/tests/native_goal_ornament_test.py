@@ -48,17 +48,61 @@ def function(text, name):
     st = text.index('void f_7000' + name + '(Cpu *c) {')
     en = text.find('\nvoid ', st + 30)
     return text[st:len(text) if en < 0 else en].strip()
+def logical_shared(body, name):
+    # Compare authored logic exactly while executing the actual instrumented body.
+    # Only these count-qualified, separately tested observer hooks are projected.
+    hooks = []
+    if name == '1f0410':
+        hooks = [('    const uint64_t native_qa_entry_o=c->x[0];\n', ''),
+                 (' catherine_native_qa_actual_note(c,native_qa_entry_o,caller);', '')]
+    elif name == '1efd10':
+        hooks = [('    catherine_native_qa_geometry(c,0);\n', '')]
+        hooks += [(' catherine_native_qa_corner(%d,ea,(uint32_t)c->v[%d]);' % (k, k+2), '') for k in range(4)]
+        hooks += [(' catherine_native_qa_quad(c);', '')]
+    counts = [body.count(a) for a, _ in hooks]
+    assert not any(counts) or all(n == 1 for n in counts), 'Unknown/partial observer hooks: ' + name
+    for a, b in hooks:
+        body = body.replace(a, b)
+    return body
+
+
+def check_shared(current, original, name):
+    assert logical_shared(function(current, name), name) == function(original, name), 'Logical shared callback changed: ' + name
+
 units = [u for u in manifest['units'] if any((str(d).replace('\\', '/').endswith('/native-motion/native_goal_ornament.h') for d in u.get('dependencies', [])))]
 assert len(units) == 1, 'Expected one installed Goal callback owner'
 source = effective(units[0])
 current = source.read_text(encoding='utf-8')
 original = (FIX / 'native_goal_ornament_original.c').read_text(encoding='utf-8')
 for name in ('1f17d0', '1f0410', '1ef0e0', '1efd10', '1f03f0'):
-    assert function(current, name) == function(original, name), 'Logical shared callback changed: ' + name
+    check_shared(current, original, name)
+# Relocation cannot change the callback guard; logical/hook mutations still fail.
+projection_controls = []
+for label, prefix in [('Windows', 'D:/a/catherinefullbody/catherinefullbody/Source'), ('POSIX', '/tmp/checkout/Source')]:
+    relocated = current.replace('C:/catherine/recomp/Source', prefix).replace('C:/catherine/recomp-beta/Source', prefix)
+    for name in ('1f17d0', '1f0410', '1ef0e0', '1efd10', '1f03f0'):
+        check_shared(relocated, original, name)
+    projection_controls.append(label + '-relocation')
+for name in ('1f0410', '1efd10'):
+    body = function(current, name)
+    mutations = [body.replace('x0 = (uint32_t)(0u | 0x1ull);', 'x0 = (uint32_t)(0u | 0x2ull);', 1)] if name == '1f0410' else [body.replace('fp_op_s(c, FOP_MUL,', 'fp_op_s(c, FOP_ADD,', 1)]
+    hook = ' catherine_native_qa_actual_note(c,native_qa_entry_o,caller);' if name == '1f0410' else ' catherine_native_qa_quad(c);'
+    mutations += [body.replace(hook, '', 1), body.replace(hook, hook.replace('(c,', '(c+1,'), 1) if name == '1f0410' else body.replace(hook, ' catherine_native_qa_quad(c+1);', 1)]
+    for changed in mutations:
+        assert changed != body
+        try:
+            assert logical_shared(changed, name) == function(original, name)
+        except AssertionError:
+            projection_controls.append(name + '-mutation-refused')
+        else:
+            raise AssertionError('Logical/observer mutation accepted: ' + name)
 shared = '\n\n'.join((function(current, n) for n in ('1f17d0', '1f0410', '1ef0e0', '1efd10')))
 shared += '\n' + function(original, '1faa80').replace('void f_70001faa80(', 'void original_faa80(', 1) + '\n'
 header = ROOT / 'Source/native-motion/native_goal_ornament.h'
 (OUT / header.name).write_bytes(header.read_bytes())
+qa_headers = [ROOT / 'Source/native-motion' / n for n in ('native_qa_ornament.h', 'qa_completed.h')]
+for qa_header in qa_headers:
+    (OUT / qa_header.name).write_bytes(qa_header.read_bytes())
 current_updater = function(current, '1faa80').replace('void f_70001faa80(', 'void marker_native_preview(', 1)
 assert current_updater.count('catherine_native_goal_buffer_write') == 5, 'Missing actual buffer integration'
 current_init = function(current, '1fd010').replace('void f_70001fd010(', 'void marker_fresh_candidate(', 1)
@@ -86,13 +130,14 @@ def run(command, log, success=True):
         assert p.returncode != 0, (log, 'negative unexpectedly passed')
     return p
 run([cc, '-std=c11', '-O2', '-Dcatherine_high_refresh_active=harness_high', '-Dcatherine_native_walk_sample=harness_native', '-Dcatherine_timing_tick=actual_timing_tick', '-Dcatherine_announcement_frame_clock=actual_frame_clock', '-c', str(OUT / 'publisher.c'), '-o', str(OUT / 'publisher.obj')], 'publisher-compile.log')
+run([cc, '-std=c11', '-O2', '-ffp-contract=off', '-I' + str(ROOT / 'Source/imports/base/dev-start/runtime-nofn'), '-I' + str(OUT), '-c', str(FIX / 'native_goal_ornament_qa_storage.c'), '-o', str(OUT / 'native-qa.obj')], 'native-qa-compile.log')
 common = [cxx, '-std=c++20', '-O2', '-ffp-contract=off', '-march=x86-64-v3', '-fno-strict-aliasing', '-I' + str(ROOT / 'Source/imports/base/dev-start/runtime-nofn'), '-I' + str(ROOT / 'Source/imports/base/guest-timing/include')]
 
 def compile_run(name, text, negative=False):
     p = OUT / (name + '.cpp')
     p.write_text(text, encoding='utf-8')
     exe = OUT / (name + ('.exe' if os.name == 'nt' else ''))
-    run(common + [str(p), str(OUT / 'publisher.obj'), '-o', str(exe)], name + '-compile.log')
+    run(common + [str(p), str(OUT / 'publisher.obj'), str(OUT / 'native-qa.obj'), '-o', str(exe)], name + '-compile.log')
     return run([str(exe)], name + '-run.log', not negative)
 p = compile_run('accepted', code)
 accepted = json.loads(p.stdout)
@@ -120,7 +165,7 @@ for name, (changed, c) in variants.items():
     c = c.replace('#include "native_goal_ornament.h"', '#include "' + name + '.h"')
     bad = compile_run(name, c, True)
     negative.append(dict(name=name, rejected=True, exit_code=bad.returncode))
-report = dict(passed=True, accepted=accepted, edgecases=int(p.stderr.split('edgecases:')[1].split()[0]), private_stack_write_ledger=int(p.stderr.split('private_stack_write_ledger:')[1].split()[0]), negative_controls=negative, inputs={str(x.relative_to(ROOT)) if x.is_relative_to(ROOT) else x.name: hashlib.sha256(x.read_bytes()).hexdigest() for x in (source, header, clock, FIX / 'native_goal_ornament_original.c', FIX / 'native_goal_ornament_harness.cpp', FIX / 'native_goal_ornament_constants.h')}, scope='Actual current callbacks+actual C publisher against frozen authored logic. Synthetic source-shaped scalar seed/minimal constants; fullCpu/gueststack/logical/RNG/store-ledger exact; only40Bpresentationbuffer and packedvertex lowbytes maydiffer. No game assets, GPU or live admission claim.')
+report = dict(passed=True, real_disabled_native_qa=True, shared_projection_controls=projection_controls, accepted=accepted, edgecases=int(p.stderr.split('edgecases:')[1].split()[0]), private_stack_write_ledger=int(p.stderr.split('private_stack_write_ledger:')[1].split()[0]), negative_controls=negative, inputs={str(x.relative_to(ROOT)) if x.is_relative_to(ROOT) else x.name: hashlib.sha256(x.read_bytes()).hexdigest() for x in (source, header, clock, FIX / 'native_goal_ornament_original.c', FIX / 'native_goal_ornament_harness.cpp', FIX / 'native_goal_ornament_constants.h', FIX / 'native_goal_ornament_qa_storage.c', *qa_headers)}, scope='Actual current callbacks+actual C publisher against frozen authored logic. Synthetic source-shaped scalar seed/minimal constants; fullCpu/gueststack/logical/RNG/store-ledger exact; only40Bpresentationbuffer and packedvertex lowbytes maydiffer. No game assets, GPU or live admission claim.')
 assert report['edgecases'] == 122
 (OUT / 'result.json').write_text(json.dumps(report, indent=2), encoding='utf-8')
 print(json.dumps(report, indent=2))
