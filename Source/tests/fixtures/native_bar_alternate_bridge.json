@@ -1,0 +1,261 @@
+{
+  "06c670": {
+    "original": "924a9a2e0b8f73b412c2e2945201c362133d84fc584fdbafb6efca8117cda5d1",
+    "candidate": "0789ffaf2b571e2b48e31db927355eb5a3e314fdea5358995e0b7795659ecd0c",
+    "inverse_exact": true,
+    "operations": [
+      {
+        "old_start": 2,
+        "old_end": 2,
+        "old": "",
+        "new_start": 2,
+        "new_end": 3,
+        "new": "    catherine_native_bar_alt_begin(c,c->x[0]);\n"
+      },
+      {
+        "old_start": 6,
+        "old_end": 7,
+        "old": "    const unsigned backdrop_tick = !lounge_slot || !LD64(lounge_slot) ||\n",
+        "new_start": 7,
+        "new_end": 9,
+        "new": "    const unsigned alt_no_lounge = !lounge_slot || !LD64(lounge_slot);\n    const unsigned alt_fallback_step = alt_no_lounge ||\n"
+      },
+      {
+        "old_start": 8,
+        "old_end": 8,
+        "old": "",
+        "new_start": 10,
+        "new_end": 11,
+        "new": "    const unsigned backdrop_tick=catherine_native_bar_alt_step(alt_fallback_step);\n"
+      },
+      {
+        "old_start": 26,
+        "old_end": 27,
+        "old": "    c->x[0] = x0; c->x[30] = x30; c->sp = sp_; return;\n",
+        "new_start": 29,
+        "new_end": 30,
+        "new": "    c->x[0] = x0; c->x[30] = x30; c->sp = sp_; catherine_native_bar_alt_end(); return;\n"
+      },
+      {
+        "old_start": 38,
+        "old_end": 38,
+        "old": "",
+        "new_start": 41,
+        "new_end": 42,
+        "new": "    catherine_native_bar_alt_scalar((uint32_t)x8,backdrop_tick,alt_no_lounge);\n"
+      },
+      {
+        "old_start": 52,
+        "old_end": 52,
+        "old": "",
+        "new_start": 56,
+        "new_end": 57,
+        "new": "    catherine_native_bar_alt_scalar((uint32_t)x8,backdrop_tick,alt_no_lounge);\n"
+      },
+      {
+        "old_start": 64,
+        "old_end": 64,
+        "old": "",
+        "new_start": 69,
+        "new_end": 70,
+        "new": "    catherine_native_bar_alt_scalar((uint32_t)x8,backdrop_tick,alt_no_lounge);\n"
+      },
+      {
+        "old_start": 92,
+        "old_end": 92,
+        "old": "",
+        "new_start": 98,
+        "new_end": 99,
+        "new": "    catherine_native_bar_alt_scalar((uint32_t)x8,backdrop_tick,alt_no_lounge);\n"
+      },
+      {
+        "old_start": 97,
+        "old_end": 98,
+        "old": "    c->x[0] = x0; c->x[8] = x8; c->x[9] = x9; c->x[10] = x10; c->x[30] = x30; c->sp = sp_; return;\n",
+        "new_start": 104,
+        "new_end": 105,
+        "new": "    c->x[0] = x0; c->x[8] = x8; c->x[9] = x9; c->x[10] = x10; c->x[30] = x30; c->sp = sp_; catherine_native_bar_alt_end(); return;\n"
+      },
+      {
+        "old_start": 123,
+        "old_end": 124,
+        "old": "    c->x[0] = x0; c->x[30] = x30; c->sp = sp_; return;\n",
+        "new_start": 130,
+        "new_end": 131,
+        "new": "    c->x[0] = x0; c->x[30] = x30; c->sp = sp_; catherine_native_bar_alt_end(); return;\n"
+      }
+    ],
+    "accepted_prior_revisions": [
+      {
+        "original": "924a9a2e0b8f73b412c2e2945201c362133d84fc584fdbafb6efca8117cda5d1",
+        "candidate": "c27b3b502c467f9cb1daf7c74b0cd8cd7724672d29c84fcb33a246488c0eecb3",
+        "inverse_exact": true,
+        "operations": [
+          {
+            "old_start": 2,
+            "old_end": 2,
+            "old": "",
+            "new_start": 2,
+            "new_end": 3,
+            "new": "    catherine_native_bar_alt_begin(c,c->x[0]);\n"
+          },
+          {
+            "old_start": 6,
+            "old_end": 7,
+            "old": "    const unsigned backdrop_tick = !lounge_slot || !LD64(lounge_slot) ||\n",
+            "new_start": 7,
+            "new_end": 8,
+            "new": "    const unsigned alt_fallback_step = !lounge_slot || !LD64(lounge_slot) ||\n"
+          },
+          {
+            "old_start": 8,
+            "old_end": 8,
+            "old": "",
+            "new_start": 9,
+            "new_end": 10,
+            "new": "    const unsigned backdrop_tick=catherine_native_bar_alt_step(alt_fallback_step);\n"
+          },
+          {
+            "old_start": 26,
+            "old_end": 27,
+            "old": "    c->x[0] = x0; c->x[30] = x30; c->sp = sp_; return;\n",
+            "new_start": 28,
+            "new_end": 29,
+            "new": "    c->x[0] = x0; c->x[30] = x30; c->sp = sp_; catherine_native_bar_alt_end(); return;\n"
+          },
+          {
+            "old_start": 38,
+            "old_end": 38,
+            "old": "",
+            "new_start": 40,
+            "new_end": 41,
+            "new": "    catherine_native_bar_alt_scalar((uint32_t)x8,backdrop_tick);\n"
+          },
+          {
+            "old_start": 52,
+            "old_end": 52,
+            "old": "",
+            "new_start": 55,
+            "new_end": 56,
+            "new": "    catherine_native_bar_alt_scalar((uint32_t)x8,backdrop_tick);\n"
+          },
+          {
+            "old_start": 64,
+            "old_end": 64,
+            "old": "",
+            "new_start": 68,
+            "new_end": 69,
+            "new": "    catherine_native_bar_alt_scalar((uint32_t)x8,backdrop_tick);\n"
+          },
+          {
+            "old_start": 92,
+            "old_end": 92,
+            "old": "",
+            "new_start": 97,
+            "new_end": 98,
+            "new": "    catherine_native_bar_alt_scalar((uint32_t)x8,backdrop_tick);\n"
+          },
+          {
+            "old_start": 97,
+            "old_end": 98,
+            "old": "    c->x[0] = x0; c->x[8] = x8; c->x[9] = x9; c->x[10] = x10; c->x[30] = x30; c->sp = sp_; return;\n",
+            "new_start": 103,
+            "new_end": 104,
+            "new": "    c->x[0] = x0; c->x[8] = x8; c->x[9] = x9; c->x[10] = x10; c->x[30] = x30; c->sp = sp_; catherine_native_bar_alt_end(); return;\n"
+          },
+          {
+            "old_start": 123,
+            "old_end": 124,
+            "old": "    c->x[0] = x0; c->x[30] = x30; c->sp = sp_; return;\n",
+            "new_start": 129,
+            "new_end": 130,
+            "new": "    c->x[0] = x0; c->x[30] = x30; c->sp = sp_; catherine_native_bar_alt_end(); return;\n"
+          }
+        ]
+      }
+    ]
+  },
+  "06c810": {
+    "original": "e90c67173163a6bf2bc6e56f9d450d6f8bc04be38b0e64b4e0216a9b48f5fe12",
+    "candidate": "a50d10591efbe15ced8a654c1a03ee28b012cfbd204a9ff3984e323c60d51c25",
+    "inverse_exact": true,
+    "operations": [
+      {
+        "old_start": 2,
+        "old_end": 2,
+        "old": "",
+        "new_start": 2,
+        "new_end": 3,
+        "new": "    catherine_native_bar_alt_retire();\n"
+      }
+    ]
+  },
+  "07b490": {
+    "original": "f2a724d83c583b2264d8557d36f7d1f46295d050f6acab974cadcece9193eceb",
+    "candidate": "77af51ebadc9557ee3889e8b5087b4a6f9d11121b68aeb43f4d2c91fa90d1e3e",
+    "inverse_exact": true,
+    "operations": [
+      {
+        "old_start": 2,
+        "old_end": 2,
+        "old": "",
+        "new_start": 2,
+        "new_end": 3,
+        "new": "    catherine_native_bar_alt_creator(c->x[30]);\n"
+      }
+    ]
+  },
+  "07b4b0": {
+    "original": "252dd5eea957747854d595145d7bd644a578132de573ae35deee5dabd3705216",
+    "candidate": "54de4e8ad6c15160572aa8caca6b1be038cd3465c99687737156ff839278da26",
+    "inverse_exact": true,
+    "operations": [
+      {
+        "old_start": 2,
+        "old_end": 2,
+        "old": "",
+        "new_start": 2,
+        "new_end": 3,
+        "new": "    const uint64_t alt_caller=c->x[30];const uint32_t alt_word=(uint32_t)c->x[0];\n"
+      },
+      {
+        "old_start": 108,
+        "old_end": 108,
+        "old": "",
+        "new_start": 109,
+        "new_end": 110,
+        "new": "    {const uint32_t w[4]={alt_word,alt_word,alt_word,alt_word};catherine_native_bar_alt_tag(c->x[20],c->x[21],alt_caller,w);}\n"
+      }
+    ]
+  },
+  "083fb0": {
+    "original": "4ab069d49023b8df09ec7004c2af0064ae18c263196136b8f4470295344d217a",
+    "candidate": "6be1060299310db950c5523c098f8b50f84e0564c2afe20b878b3d3202fdb882",
+    "inverse_exact": true,
+    "operations": [
+      {
+        "old_start": 48,
+        "old_end": 48,
+        "old": "",
+        "new_start": 48,
+        "new_end": 49,
+        "new": "    catherine_native_bar_alt_alloc(x19,x20);\n"
+      }
+    ]
+  },
+  "084560": {
+    "original": "c516efceeec52a94744a1884d26233a985e3cca4183c954da70d369224c90ac7",
+    "candidate": "c40236ede8e2c6e4736e0583e446a4e43de023260a58de59761f61d4e1cd10e5",
+    "inverse_exact": true,
+    "operations": [
+      {
+        "old_start": 51,
+        "old_end": 52,
+        "old": "    { uint64_t ea = x13 + 0xcull; ST32(ea, catherine_native_load_icon_bits_qa(c,c->x[0],c->x[2],(uint32_t)c->x[8]-1,x12,VS32(4),native_icon_opacity,(uint32_t)x10,0)); }\n",
+        "new_start": 51,
+        "new_end": 52,
+        "new": "    { uint64_t ea = x13 + 0xcull; ST32(ea, catherine_native_bar_alt_bits(c,c->x[0],c->x[2],(uint32_t)c->x[8]-1,x12,VS32(4),native_icon_opacity,catherine_native_load_icon_bits_qa(c,c->x[0],c->x[2],(uint32_t)c->x[8]-1,x12,VS32(4),native_icon_opacity,(uint32_t)x10,0))); }\n"
+      }
+    ]
+  }
+}

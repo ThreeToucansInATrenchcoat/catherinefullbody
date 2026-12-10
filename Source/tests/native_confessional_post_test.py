@@ -1,3 +1,4 @@
+from native_bar_alternate_test_support import compile_bridge,legacy_path,copy_bridge
 from cf_post_test_support import strip_cf_post
 """Asset-free current-Source enabled confessional parameter-model regression."""
 from pathlib import Path
@@ -21,7 +22,7 @@ def effective(u):
  s=u['source'];seen=set()
  while s.replace('\\','/').lower()in aliases:
   k=s.replace('\\','/').lower();assert k not in seen;seen.add(k);s=aliases[k]
- return local(s)
+ return legacy_path(local(s))
 def function(text,n):
  a=text.index('void f_'+n+'(Cpu *c) {');b=text.index('\n}',a)+2;return text[a:b]
 
@@ -70,7 +71,7 @@ for slot in META['slots']:
  if slot['callee_prefix']:
   for t in ['70000d1530','70000d08d0','700007b8c0']:v=v.replace('f_'+t+'(c)',slot['callee_prefix']+'_'+t+'(c)')
  assert text.count(slot['marker'])==1;text=text.replace(slot['marker'],v)
-(B/'fixture.cpp').write_text(text)
+(B/'fixture.cpp').write_text(compile_bridge(text))
 for name in ['qa_stage_alpha.h','native_stage_alpha.h','qa_native_stage_alpha.h','qa_load_icon.h','qa_confessional.h','native_load_icon.h']:(B/name).write_bytes((R/'Source/native-motion'/name).read_bytes())
 (B/'storage.c').write_bytes((F/'base-storage.c').read_bytes());clock=effective(next(u for u in M['units']if u['id']==3));(B/'publisher.c').write_bytes(clock.read_bytes())
 

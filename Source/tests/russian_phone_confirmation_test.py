@@ -20,6 +20,6 @@ subprocess.run([compiler, '-std=c++20', '-O2', '-D_CRT_SECURE_NO_WARNINGS', '-I'
                 str(source), tinfl, '-o', str(out/'test.exe')], check=True)
 subprocess.run([str(out/'test.exe'), str(out/'western-main.image'), str(out/'russian-main.image')], check=True)
 (out/'result.json').write_text(json.dumps(dict(passed=True, production_raw_text_hook=True,
-    cases=['send question', 'three native Yes/No tables', 'cached captions', 'English/Russian round trip',
+    cases=['send question', 'three native Yes/No tables', 'Rin and Katherine follow/wait', 'four Autoplay captions', 'cached captions', 'English/Russian round trip',
            'other locales unchanged', 'Western-only pack unchanged', 'unrelated text unchanged'],
     module_sha256={p.name: hashlib.sha256(p.read_bytes()).hexdigest() for p in out.glob('*.image')}), indent=2))

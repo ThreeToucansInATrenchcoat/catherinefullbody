@@ -1,0 +1,10 @@
+{
+  "exact_after_explicit_frame_alias": true,
+  "direct_callback": "887C0",
+  "later_callback": "87A60",
+  "direct_alias": "x29=sp_+0x70 therefore x29-32=sp_+0x50",
+  "operations_equal": 91,
+  "sha256": "53efbf937af4a8851b1de9e2a94eb2fa0967f4756ea9a626478bb6a0b32d65ed",
+  "current_cpu_and_frame_captured_at_each_actual884F0_return": true,
+  "not_reusing_earlier_clip_snapshot": true
+}

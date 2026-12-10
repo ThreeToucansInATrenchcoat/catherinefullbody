@@ -1,3 +1,4 @@
+from native_bar_alternate_test_support import compile_bridge,legacy_path,copy_bridge
 from native_bar_test_support import native_bar_expected,native_bar_input
 from bar_test_support import materialize_bar,copy_bar_header
 
@@ -54,7 +55,7 @@ for suffix,body in [('old',old),('new',new)]:
   for x,y in [('f_700007b490(c)','texture_'+suffix+'(c)'),('f_700007b4b0(c)','alpha_'+suffix+'(c)'),('f_7000083fb0(c)','alloc_'+suffix+'(c)'),('f_7000084560(c)','pack_'+suffix+'(c)')]:s=s.replace(x,y)
   parts.append(s)
 code=(F/'native_load_icon_prefix.cpp').read_text()+'\n'+'\n'.join(kernels.values())+'\nvoid f_7005540140(Cpu*){abort();}\n'+common+'\n'+'\n'.join(parts)+'\n'+(F/'native_load_icon_tail.cpp').read_text()
-(D/'fixture.cpp').write_text(code);(D/'storage.c').write_bytes((F/'native_load_icon_storage.c').read_bytes());(D/'decision.c').write_bytes((F/'native_load_icon_decision_storage.c').read_bytes())
+(D/'fixture.cpp').write_text(compile_bridge(code));(D/'storage.c').write_bytes((F/'native_load_icon_storage.c').read_bytes());(D/'decision.c').write_bytes((F/'native_load_icon_decision_storage.c').read_bytes())
 for n in['native_load_icon_checks.py','native_load_icon_oracle.py','native_load_icon_fp.py','native_load_icon_decision_reader.py','native_load_icon_decision_join.py','native_load_icon_decision_reader_checks.py','native_load_icon_decision_checks.py']:(P/n).write_bytes((F/n).read_bytes())
 (P/'wire376.py').write_bytes((R/'Source/tests/fixtures/native_load_icon_qa_reader.py').read_bytes())
 cc=M['compiler']if os.name=='nt'else os.environ.get('CC','clang');cxx=cc if os.name=='nt'else os.environ.get('CXX','clang++');flags=['-O2','-ffp-contract=off','-fno-strict-aliasing','-march=x86-64-v3','-D_CRT_SECURE_NO_WARNINGS','-I'+str(R/'Source/imports/base/dev-start/runtime-nofn'),'-I'+str(R/'Source/imports/base/guest-timing/include'),'-I'+str(D)]

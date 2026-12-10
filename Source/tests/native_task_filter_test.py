@@ -97,6 +97,8 @@ if args.candidate_functions_dir:
     init=(args.candidate_functions_dir/'f_7000054750.candidate.c').read_text()
     update=(args.candidate_functions_dir/'f_7000054870.candidate.c').read_text()
 draw = function(unit7, 'f_700008c0a0')
+if os.environ.get('BF_CONSUMER_PREVIEW'):
+    draw=Path(os.environ['BF_CONSUMER_PREVIEW']).read_text()
 undo = function(unit19, 'f_70002340e0')
 renderer = function(unit26, 'f_7000302990')
 assert init.count('catherine_native_task_filter_reset();') == 1
@@ -121,6 +123,11 @@ renderer_code = (FIXTURES / 'native_task_filter_renderer.cpp').read_text(encodin
 assert renderer_code.count('/* CURRENT_RENDERER */') == 1
 renderer_code = renderer_code.replace('/* CURRENT_RENDERER */', renderer)
 headers = {}
+boss_header=Path(os.environ.get('BF_CORE_PREVIEW',ROOT/'Source/native-motion/native_boss_feedback_split.h'))
+headers['native_boss_feedback_split.h']=boss_header.read_bytes()
+for name,envname in [('native_boss_block_color.h','BF_COLOR_PREVIEW'),('qa_native_boss_feedback.h','BF_QA_PREVIEW')]:
+    path=Path(os.environ.get(envname,ROOT/'Source/native-motion'/name));headers[name]=path.read_bytes();inputs[str(path)]=hashlib.sha256(path.read_bytes()).hexdigest()
+inputs[str(boss_header)]=hashlib.sha256(boss_header.read_bytes()).hexdigest()
 for name in ('native_undo_filter.h', 'native_task_filter.h',
              'native_task_filter_qa.h', 'native_distortion_uv.h', 'qa_stage_alpha.h'):
     path = ROOT / 'Source/native-motion' / name
@@ -148,6 +155,7 @@ cflags = ['-std=c11', '-O2', '-ffp-contract=off', '-D_CRT_SECURE_NO_WARNINGS', *
 cxxflags = ['-std=c++20', '-O2', '-ffp-contract=off', '-march=x86-64-v3',
             '-fno-strict-aliasing', '-D_CRT_SECURE_NO_WARNINGS', *includes]
 env = os.environ.copy()
+env['CATHERINE_QA_NATIVE_BOSS_FEEDBACK']='0'
 env['CATHERINE_QA_NATIVE_STAGE_ALPHA']='0'
 env.update(CATHERINE_QA_NATIVE_DISTORTION='0', CATHERINE_QA_NATIVE_UNDO_FILTER='0',
            CATHERINE_QA_NATIVE_TASK_FILTER='0', CATHERINE_NATIVE_DISTORTION='1', CATHERINE_QA_STAGE_ALPHA='0')
@@ -180,9 +188,11 @@ def compile_fixture(label, code, task=None, undo_header=None):
         target.write_bytes((FIXTURES / ('native_task_filter_' + stem + '.c')).read_bytes())
         run([cc, *cflags, '-c', str(target), '-o', str(directory / (stem + '.obj'))],
             directory, stem + '-compile.log')
+    (directory/'boss_disabled.c').write_bytes((FIXTURES/'native_boss_feedback_disabled.c').read_bytes())
+    run([cc,*cflags,'-march=x86-64-v3','-c',str(directory/'boss_disabled.c'),'-o',str(directory/'boss_disabled.obj')],directory,'boss-disabled-compile.log')
     (directory / 'fixture.cpp').write_text(code, encoding='utf-8')
     run([cxx, *cxxflags, str(directory / 'fixture.cpp'), str(OUT / 'publisher.obj'),
-         str(directory / 'storage.obj'), str(directory / 'consumer.obj'),
+         str(directory / 'storage.obj'), str(directory / 'consumer.obj'),str(directory/'boss_disabled.obj'),
          '-o', str(directory / 'fixture.exe')], directory, 'compile.log')
     return directory
 

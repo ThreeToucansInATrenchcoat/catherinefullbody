@@ -1,3 +1,4 @@
+from native_bar_alternate_test_support import compile_bridge,legacy_path,copy_bridge
 from native_bar_test_support import native_bar_expected,native_bar_input
 """Actual mode0 MsgWindow producer, both creators, Source solid pack/indexed CPU submit.
 
@@ -45,7 +46,7 @@ for suffix,source in [('old',old),('new',new)]:
   text=source[n]
   for x in names:text=text.replace('f_7000'+x,'bar_'+x+'_'+suffix)
   parts.append(text)
-code=prefix+'\n'+protos+'\n'+common+'\n'+'\n'.join(parts)+'\n'+(FX/'native_bar_msgwindow_reset.cpp').read_text()+'\n'+(FX/'native_bar_msgwindow_harness.cpp').read_text();(F/'fixture.cpp').write_text(code)
+code=prefix+'\n'+protos+'\n'+common+'\n'+'\n'.join(parts)+'\n'+(FX/'native_bar_msgwindow_reset.cpp').read_text()+'\n'+(FX/'native_bar_msgwindow_harness.cpp').read_text();(F/'fixture.cpp').write_text(compile_bridge(code))
 header=a.header or R/'Source/native-motion/qa_bar_msgwindow.h'
 from native_bar_test_support import copy_native_bar_header
 copy_native_bar_header(F)

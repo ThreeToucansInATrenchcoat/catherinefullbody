@@ -1,3 +1,4 @@
+from native_bar_alternate_test_support import compile_bridge,legacy_path,copy_bridge
 """Asset-free actual current-VFS mode0 native bar regression.
 
 Original callbacks are frozen Source references. Current callbacks/core and the
@@ -22,7 +23,7 @@ def effective(u):
  s=u['source'];seen=set()
  while s.replace('\\','/').lower()in aliases:
   key=s.replace('\\','/').lower();assert key not in seen;seen.add(key);s=aliases[key]
- return local(s)
+ return legacy_path(local(s))
 def function(text,n):
  m=re.search(r'void f_7000'+n+r'\(Cpu \*c\) \{.*?(?=\nvoid |\Z)',text,re.S);assert m,n;return m[0].strip()
 units={i:effective(next(u for u in M['units']if u['id']==i))for i in set(META['locations'].values())};texts={i:p.read_text()for i,p in units.items()};reference=(FX/'reference.c').read_text();old={};new={}
@@ -50,7 +51,7 @@ for suffix,source in(('old',old),('new',new)):
   # controls inject deliberately wrong allocation/word arguments at this seam.
   if suffix=='new'and n=='07c070':text=text.replace('catherine_native_bar_tag(','fixture_native_bar_tag(')
   parts.append(text)
-(F/'fixture.cpp').write_text((FX/'prefix.cpp').read_text()+'\n'+protos+'\n'+common+'\n'+'\n'.join(parts)+'\n'+(FX/'reset.cpp').read_text()+'\n'+(FX/'setup.cpp').read_text()+'\n'+(FX/'harness.cpp').read_text());(F/'storage.c').write_bytes((FX/'storage.c').read_bytes())
+(F/'fixture.cpp').write_text(compile_bridge((FX/'prefix.cpp').read_text()+'\n'+protos+'\n'+common+'\n'+'\n'.join(parts)+'\n'+(FX/'reset.cpp').read_text()+'\n'+(FX/'setup.cpp').read_text()+'\n'+(FX/'harness.cpp').read_text()));copy_bridge(F,R);(F/'storage.c').write_bytes((FX/'storage.c').read_bytes())
 for name in('native_stage_alpha.h','qa_native_stage_alpha.h','qa_stage_alpha.h','qa_load_icon.h','native_load_icon.h','qa_bar_msgwindow.h'):shutil.copyfile(R/'Source/native-motion'/name,F/name)
 shutil.copyfile(R/'Source/native-motion/qa_load_icon.h',F/'qa_load_icon.candidate.h');header=a.header or R/'Source/native-motion/native_bar_mode0.h';shutil.copyfile(header,F/'native_bar_mode0.h')
 publisher=effective(next(u for u in M['units']if str(u['source']).replace('\\','/').endswith('/timing-ticks.c')));body=publisher.read_text();assert 'static _Thread_local uint32_t announcement_frame_epoch;'in body

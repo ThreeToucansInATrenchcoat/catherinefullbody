@@ -43,6 +43,6 @@ except Exception:results.append(dict(test='actual-writer-status-stickyfault',rej
 else:raise AssertionError('writer status accepted')
 # Missing actual84560 wrapper is a structural/data failure, never replaced by a
 # mirrored callback. The frozen pure core continues to run unchanged.
-code=(D/'fixture.cpp').read_text();needle='ST32(ea, catherine_native_load_icon_bits_qa(';assert code.count(needle)==1;d=compile_qa('missing-store-wrapper',code=code.replace(needle,'ST32(ea, catherine_native_load_icon_bits('));p=run(d/'fixture.exe','missing-wrapper');assert p.returncode!=0;results.append(dict(test='missing-store-wrapper',rejected=True))
+code=(D/'fixture.cpp').read_text();needle='catherine_native_load_icon_bits_qa(c,';assert code.count(needle)==1;d=compile_qa('missing-store-wrapper',code=code.replace(needle,'catherine_native_load_icon_bits(c,'));p=run(d/'fixture.exe','missing-wrapper');assert p.returncode!=0;results.append(dict(test='missing-store-wrapper',rejected=True))
 (D/'qa_native_load_icon.h').write_text(H)
 (P/'qa-checks-result.json').write_text(json.dumps(dict(passed=True,tests=results,real_C_storage=True,core_unmodified=True),indent=2));print(json.dumps(dict(passed=True,tests=len(results),actual_p0=joined['qualified_p0'])))

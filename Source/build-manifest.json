@@ -482,7 +482,17 @@
         "C:/catherine/recomp/Source/native-motion/qa_bar_msgwindow.h",
         "C:/catherine/recomp/Source/native-motion/native_bar_mode0.h",
         "C:/catherine/recomp/Source/native-motion/native_confessional_model_a.h",
-        "C:/catherine/recomp/Source/native-motion/qa_confessional_post.h"
+        "C:/catherine/recomp/Source/native-motion/qa_confessional_post.h",
+        "C:/catherine/recomp/Source/native-motion/native_shake_flow.h",
+        "C:/catherine/recomp/Source/native-motion/native_shake_admission.h",
+        "C:/catherine/recomp/Source/native-motion/qa_native_shake_done.h",
+        "C:/catherine/recomp/Source/native-motion/gauge_activeclip_math.h",
+        "C:/catherine/recomp/Source/native-motion/gauge_clip_policy.h",
+        "C:/catherine/recomp/Source/native-motion/gauge_composed_math.h",
+        "C:/catherine/recomp/Source/native-motion/gauge_needle_policy.h",
+        "C:/catherine/recomp/Source/native-motion/native_bar_alt.h",
+        "C:/catherine/recomp/Source/native-motion/native_gauge_curve.h",
+        "C:/catherine/recomp/Source/native-motion/qa_completed.h"
       ]
     },
     {
@@ -606,7 +616,14 @@
         "C:/catherine/recomp/Source/native-motion/native_distortion_uv.h",
         "C:/catherine/recomp/Source/native-motion/native_undo_filter.h",
         "C:/catherine/recomp/Source/native-motion/native_task_filter.h",
-        "C:/catherine/recomp/Source/native-motion/native_task_filter_qa.h"
+        "C:/catherine/recomp/Source/native-motion/native_task_filter_qa.h",
+        "C:/catherine/recomp/Source/native-motion/native_boss_feedback_split.h",
+        "C:/catherine/recomp/Source/native-motion/qa_native_boss_feedback.h",
+        "C:/catherine/recomp/Source/native-motion/gauge_activeclip_math.h",
+        "C:/catherine/recomp/Source/native-motion/gauge_clip_policy.h",
+        "C:/catherine/recomp/Source/native-motion/gauge_composed_math.h",
+        "C:/catherine/recomp/Source/native-motion/gauge_needle_policy.h",
+        "C:/catherine/recomp/Source/native-motion/native_gauge_curve.h"
       ]
     },
     {
@@ -783,7 +800,8 @@
         "C:/catherine/recomp/Source/platform/screenshot_png.h",
         "C:/catherine/recomp/Source/platform/screenshot_capture.inc",
         "C:/catherine/recomp/Source/imports/base/guest-timing/include/movie_voice_track.h",
-        "C:/catherine/recomp/Source/native-motion/native_qa_ornament.h"
+        "C:/catherine/recomp/Source/native-motion/native_qa_ornament.h",
+        "C:/catherine/recomp/Source/native-motion/qa_completed.h"
       ]
     },
     {
@@ -1144,7 +1162,8 @@
         "C:/catherine/recomp/Source/platform/screenshot.h",
         "C:/catherine/recomp/Source/platform/screenshot_png.h",
         "C:/catherine/recomp/Source/platform/screenshot_capture.inc",
-        "C:/catherine/recomp/Source/native-motion/native_camera_response.h"
+        "C:/catherine/recomp/Source/native-motion/native_camera_response.h",
+        "C:/catherine/recomp/Source/native-motion/native_scripted_boss_camera.h"
       ]
     },
     {
@@ -1223,7 +1242,13 @@
         "C:/catherine/recomp/Source/platform/screenshot_capture.inc",
         "C:/catherine/recomp/Source/native-motion/native_camera_response.h",
         "C:/catherine/recomp/Source/native-motion/native_feedback_response.h",
-        "C:/catherine/recomp/Source/native-motion/native_camera_neutral.h"
+        "C:/catherine/recomp/Source/native-motion/native_camera_neutral.h",
+        "C:/catherine/recomp/Source/native-motion/qa_sdk10604.h",
+        "C:/catherine/recomp/Source/platform/host_memory.h",
+        "C:/catherine/recomp/Source/native-motion/native_boss_feedback_split.h",
+        "C:/catherine/recomp/Source/native-motion/qa_native_boss_feedback.h",
+        "C:/catherine/recomp/Source/native-motion/native_boss_block_color.h",
+        "C:/catherine/recomp/Source/native-motion/native_scripted_boss_camera.h"
       ]
     },
     {
@@ -1791,7 +1816,8 @@
         "C:/catherine/recomp/Source/platform/fps_counter_raster.h",
         "C:/catherine/recomp/Source/platform/screenshot.h",
         "C:/catherine/recomp/Source/platform/screenshot_png.h",
-        "C:/catherine/recomp/Source/platform/screenshot_capture.inc"
+        "C:/catherine/recomp/Source/platform/screenshot_capture.inc",
+        "C:/catherine/recomp/Source/native-motion/qa_sdk10604.h"
       ]
     },
     {
@@ -1855,7 +1881,14 @@
         "C:/catherine/recomp/Source/platform/fps_counter_raster.h",
         "C:/catherine/recomp/Source/platform/screenshot.h",
         "C:/catherine/recomp/Source/platform/screenshot_png.h",
-        "C:/catherine/recomp/Source/platform/screenshot_capture.inc"
+        "C:/catherine/recomp/Source/platform/screenshot_capture.inc",
+        "C:/catherine/recomp/Source/native-motion/qa_sdk10604.h",
+        "C:/catherine/recomp/Source/platform/host_memory.h",
+        "C:/catherine/recomp/Source/native-motion/gauge_activeclip_math.h",
+        "C:/catherine/recomp/Source/native-motion/gauge_clip_policy.h",
+        "C:/catherine/recomp/Source/native-motion/gauge_composed_math.h",
+        "C:/catherine/recomp/Source/native-motion/gauge_needle_policy.h",
+        "C:/catherine/recomp/Source/native-motion/native_gauge_curve.h"
       ]
     },
     {
@@ -2002,7 +2035,8 @@
         "C:/catherine/recomp/Source/platform/screenshot.h",
         "C:/catherine/recomp/Source/platform/screenshot_png.h",
         "C:/catherine/recomp/Source/platform/screenshot_capture.inc",
-        "C:/catherine/recomp/Source/imports/base/guest-timing/include/native_menu_exit_russian.h"
+        "C:/catherine/recomp/Source/imports/base/guest-timing/include/native_menu_exit_russian.h",
+        "C:/catherine/recomp/Source/native-motion/qa_sdk10604.h"
       ]
     },
     {

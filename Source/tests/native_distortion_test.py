@@ -11,9 +11,9 @@ import json
 import os
 import subprocess
 
-ROOT = Path(__file__).resolve().parents[2]
+ROOT = Path(os.environ.get('BF_PREVIEW_ROOT',Path(__file__).resolve().parents[2]))
 FIXTURES = Path(__file__).resolve().parent / 'fixtures'
-OUT = ROOT / 'Build' / 'native-distortion-test'
+OUT = Path(os.environ.get('BF_PREVIEW_OUT',ROOT / 'Build' / 'native-distortion-test'))
 OUT.mkdir(parents=True, exist_ok=True)
 manifest = json.loads((ROOT / 'Source/build-manifest.json').read_text())
 
@@ -61,6 +61,8 @@ source = effective_source(units[0])
 text = source.read_text(encoding='utf-8')
 start = text.index('void f_700008c0a0(Cpu *c) {')
 callback = text[start:text.index('\nvoid ', start + 30)]
+if os.environ.get('BF_CONSUMER_PREVIEW'):
+    callback=Path(os.environ['BF_CONSUMER_PREVIEW']).read_text()
 clock_units = [u for u in manifest['units'] if
                str(u['source']).replace('\\', '/').endswith('/timing-ticks.c')]
 assert len(clock_units) == 1, 'Expected one actual timing publisher'
@@ -79,6 +81,11 @@ task_filter = ROOT / 'Source/native-motion/native_task_filter.h'
 task_filter_qa = ROOT / 'Source/native-motion/native_task_filter_qa.h'
 (OUT / 'native_task_filter_qa.h').write_bytes(task_filter_qa.read_bytes())
 (OUT / 'publisher.c').write_bytes(clock.read_bytes())
+boss_header=Path(os.environ.get('BF_CORE_PREVIEW',ROOT/'Source/native-motion/native_boss_feedback_split.h'))
+(OUT/'native_boss_feedback_split.h').write_bytes(boss_header.read_bytes())
+for name,envname in [('native_boss_block_color.h','BF_COLOR_PREVIEW'),('qa_native_boss_feedback.h','BF_QA_PREVIEW')]:
+    path=Path(os.environ.get(envname,ROOT/'Source/native-motion'/name));(OUT/name).write_bytes(path.read_bytes())
+(OUT/'boss_disabled.c').write_bytes((FIXTURES/'native_boss_feedback_disabled.c').read_bytes())
 compiler = manifest['compiler'] if os.name == 'nt' else os.environ.get('CC', 'clang')
 cxx = compiler if os.name == 'nt' else os.environ.get('CXX', 'clang++')
 
@@ -95,16 +102,18 @@ run([compiler, '-std=c11', '-O2',
      '-Dcatherine_high_refresh_active=harness_high',
      '-Dcatherine_native_walk_sample=harness_native', '-c',
      str(OUT / 'publisher.c'), '-o', str(OUT / 'publisher.obj')], 'publisher-compile.log')
+run([compiler,'-std=c11','-O2','-ffp-contract=off','-march=x86-64-v3','-I'+str(ROOT/'Source/imports/base/dev-start/runtime-nofn'),'-c',str(OUT/'boss_disabled.c'),'-o',str(OUT/'boss_disabled.obj')], 'boss-disabled-compile.log')
 command = [cxx, '-std=c++20', '-O2', '-ffp-contract=off', '-march=x86-64-v3',
            '-fno-strict-aliasing',
            '-I' + str(ROOT / 'Source/imports/base/dev-start/runtime-nofn'),
            '-I' + str(ROOT / 'Source/imports/base/guest-timing/include'),
-           str(OUT / 'fixture.cpp'), str(OUT / 'publisher.obj'),
+           str(OUT / 'fixture.cpp'), str(OUT / 'publisher.obj'),str(OUT/'boss_disabled.obj'),
            '-o', str(OUT / 'fixture.exe')]
 run(command, 'compile.log')
 runs = []
 for qa in (False, True):
     env = os.environ.copy()
+    env['CATHERINE_QA_NATIVE_BOSS_FEEDBACK'] = '0'
     env['CATHERINE_QA_NATIVE_UNDO_FILTER'] = '0'
     env['CATHERINE_QA_NATIVE_TASK_FILTER'] = '0'
     env['CATHERINE_QA_NATIVE_DISTORTION'] = '1' if qa else '0'
@@ -125,6 +134,7 @@ rejected_command = [str(OUT / 'fixture-rejected.cpp') if x == str(OUT / 'fixture
                     else x for x in command]
 run(rejected_command, 'compile-rejected.log')
 env = os.environ.copy()
+env['CATHERINE_QA_NATIVE_BOSS_FEEDBACK'] = '0'
 env['CATHERINE_QA_NATIVE_UNDO_FILTER'] = '0'
 env['CATHERINE_QA_NATIVE_TASK_FILTER'] = '0'
 env['CATHERINE_QA_NATIVE_DISTORTION'] = '0'

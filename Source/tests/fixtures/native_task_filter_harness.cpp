@@ -87,6 +87,8 @@ void f_70005c8010(Cpu*c){float v;memcpy(&v,&c->v[0],4);v=sinf(v);memcpy(&c->v[0]
 void f_70002d3170(Cpu*c){note(c,8);drawkind=1;memcpy(packet.data(),mem(c->x[0]),28);if(capture_candidate&&packetfile)fwrite(packet.data(),28,1,packetfile);}
 void f_70002d3990(Cpu*c){note(c,9);drawkind=8;memcpy(packet.data(),mem(c->x[0]),28);}
 void f_70002d3830(Cpu*c){note(c,10);drawkind=7;memcpy(packet.data(),mem(c->x[0]),20);}
+#include "native_boss_feedback_split.h"
+#include "qa_native_boss_feedback.h"
 /* ACTUAL_CALLBACKS */
 static uint32_t bits(float f){uint32_t b;memcpy(&b,&f,4);return b;}
 template<class T>static void put(unsigned char*p,unsigned o,T v){memcpy(p+o,&v,sizeof v);}

@@ -1,15 +1,20 @@
 """Exercise the real boss recovery callback against its 30 Hz response."""
 from pathlib import Path
-import json,re,subprocess
-R=Path(__file__).resolve().parents[2];out=R/'Build/native-motion/environment-callback-test';out.mkdir(parents=True,exist_ok=True)
-p=R/'Source/imports/timing-audit/frame-advance-audit-2026-11-20/class9-environment-feedback-1795300671307149800/candidate/main11-boss-camera-presentation.c'
-s=p.read_text();a=s.index('void f_700018d1d0(Cpu *c) {');b=s.index('\nvoid ',a+20);callback=s[a:b]
+import json,re,subprocess,sys,argparse,os,shutil
+ap=argparse.ArgumentParser();ap.add_argument('--root',type=Path,default=Path(__file__).resolve().parents[2]);ap.add_argument('--preview',type=Path);ap.add_argument('--scripted-header',type=Path);a=ap.parse_args();R=a.root.resolve();out=R/'Build/native-motion/environment-callback-test';out.mkdir(parents=True,exist_ok=True)
+sys.path.insert(0,str(R/'Source/tests/fixtures'));import native_rotation_extract as e
+_,source=e.catalog()['700018d1d0'];start=source.index('void f_700018d1d0(Cpu *c) {');end=source.index('\nvoid ',start+20);actual=source[start:end]
+callback=a.preview.read_text()if a.preview else actual
+if a.preview:
+ norm=lambda text:re.sub(r'\s+','',text)
+ assert norm(callback.replace('    catherine_scripted_boss_camera_reset(x19);\n',''))==norm(actual),'Unreviewed recovery callback change'
 code=r'''
 #include "cpu.h"
 #include "simd.h"
 #include "app_elapsed.h"
 #include "native_camera_response.h"
 #include "native_byte_response.h"
+#include "native_scripted_boss_camera.h"
 #include <assert.h>
 #include <stdio.h>
 #include <stdlib.h>
@@ -29,6 +34,10 @@ static uint8_t* mem(uint64_t p){
  if(p==0x7000d06360ull)return (uint8_t*)&legacy;
  return (uint8_t*)(uintptr_t)p;
 }
+extern "C" unsigned char* scripted_bridge_mem(uint64_t p){return mem(p);}
+extern "C" int catherine_native_presentation_enabled(void){return 0;}
+extern "C" int fixture_env_high(void){return high;}
+extern "C" int fixture_env_native(void){return 0;}
 #undef LD8
 #undef LD32
 #undef LD64
@@ -45,8 +54,8 @@ static uint8_t* mem(uint64_t p){
 #define ST32(p,v) (*(uint32_t*)mem(p)=(uint32_t)(v))
 #define ST64(p,v) (*(uint64_t*)mem(p)=(uint64_t)(v))
 #define ST128(p,v) (*(u128*)mem(p)=(u128)(v))
-unsigned catherine_timing_tick(void){return tick;}
-int catherine_high_refresh_active(void){return high;}
+extern "C" unsigned catherine_timing_tick(void){return tick;}
+extern "C" int catherine_high_refresh_active(void){return high;}
 int catherine_native_environment_active(void){return high;}
 void catherine_native_environment_reset(uint64_t){response={};brightness_response={};}
 uint32_t catherine_native_environment_rgb(uint64_t,uint32_t source,uint32_t green,uint32_t blue,uint32_t gain){
@@ -121,7 +130,17 @@ int main(void){
  puts("PASS: actual recovery callback RGB, brightness, fog and light match 90 authored boundaries at 30/60/120/240 FPS, including init, pause, completion and exit reset.");
 }
 '''
+assert callback.count('catherine_scripted_boss_camera_reset(x19);')==1,'actual reset hook missing'
 (out/'callback.cpp').write_text(code)
+shutil.copyfile(Path(__file__).parent/'fixtures/native_environment_callback/scripted-storage.c',out/'scripted-storage.c')
+shutil.copyfile(a.scripted_header or R/'Source/native-motion/native_scripted_boss_camera.h',out/'native_scripted_boss_camera.h')
+sys.path.insert(0,str(R/'Source/tests/fixtures'));import native_rotation_extract as e
+u=next(u for u in e.manifest['units']if str(u['source']).replace('\\','/').endswith('/timing-ticks.c'));shutil.copyfile(e.effective(u),out/'publisher.c')
 compiler=json.loads((R/'Source/build-manifest.json').read_text())['compiler']
-subprocess.run([compiler,'-std=c++20','-O2','-march=x86-64-v3','-I'+str(R/'Source/imports/base/dev-start/runtime-nofn'),'-I'+str(R/'Source/imports/base/guest-timing/include'),'-I'+str(R/'Source/native-motion'),str(out/'callback.cpp'),'-o',str(out/'callback.exe')],check=True)
+compiler=compiler if os.name=='nt'else os.environ.get('CC','clang')
+cxx=compiler if os.name=='nt'else os.environ.get('CXX','clang++')
+incs=['-I'+str(R/'Source/imports/base/dev-start/runtime-nofn'),'-I'+str(R/'Source/imports/base/guest-timing/include'),'-I'+str(R/'Source/native-motion'),'-I'+str(out),'-I'+str(R/'Source/imports/timing-audit/frame-advance-audit-2026-11-20/boss-camera-presentation-proposal-1795286701673929800')]
+subprocess.run([compiler,'-std=c11','-O2',*incs,'-c',str(out/'scripted-storage.c'),'-o',str(out/'scripted-storage.obj')],check=True)
+subprocess.run([compiler,'-std=c11','-O2','-Dcatherine_high_refresh_active=fixture_env_high','-Dcatherine_native_walk_sample=fixture_env_native','-Dcatherine_timing_tick=fixture_env_tick','-c',str(out/'publisher.c'),'-o',str(out/'publisher.obj')],check=True)
+subprocess.run([cxx,'-std=c++20','-O2','-march=x86-64-v3',*incs,str(out/'callback.cpp'),str(out/'scripted-storage.obj'),str(out/'publisher.obj'),'-o',str(out/'callback.exe')],check=True)
 subprocess.run([str(out/'callback.exe')],check=True)

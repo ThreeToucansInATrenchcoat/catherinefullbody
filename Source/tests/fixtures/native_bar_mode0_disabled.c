@@ -46,3 +46,5 @@ static int fixture_native_bar_disabled(void){return 0;}
 #pragma pop_macro("LD32")
 #pragma pop_macro("LD16")
 #pragma pop_macro("LD8")
+
+#include "native_bar_alt_disabled.c"

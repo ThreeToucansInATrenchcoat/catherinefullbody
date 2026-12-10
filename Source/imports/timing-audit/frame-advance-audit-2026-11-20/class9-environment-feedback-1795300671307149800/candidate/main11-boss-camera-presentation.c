@@ -6,6 +6,7 @@ extern void catherine_native_class9_observe(uint64_t,unsigned,uint64_t);
 #include "simd.h"
 #include "app_elapsed.h"
 #include "timing_clock.h"
+#include "C:/catherine/recomp/Source/native-motion/native_scripted_boss_camera.h"
 #include "C:/catherine/recomp/Source/native-motion/native_camera_response.h"
 int catherine_native_environment_active(void);
 void catherine_native_environment_reset(uint64_t);
@@ -6240,6 +6241,9 @@ L_70001704d4:;
 
 void f_7000170500(Cpu *c) {
     FN_ENTER(0x7000170500ull);
+    extern int catherine_native_presentation_enabled(void);
+    const uint64_t recurring_caller = c->x[30];
+    int recurring_authored = 0;
     Flags F = {0};
     uint64_t x0 = c->x[0], x1 = c->x[1], x8 = c->x[8], x9 = c->x[9], x19 = c->x[19], x30 = c->x[30];
     c->sp = (uint64_t)(c->sp - 0xa0ull);
@@ -6401,6 +6405,15 @@ L_7000170748:;
     { uint64_t ea = x8 + 0xbd0ull; c->v[8] = LD32(ea); }
     F.nz = cmp_s(c, VSF32(0), VSF32(8));
     if (fc_nz(&F, CC_HI)) { goto L_7000170be4; }
+    if (catherine_high_refresh_active() && catherine_native_presentation_enabled() &&
+        (c->fpcr & 0x00c00000u) == 0 && recurring_caller == 0x700016fd78ull &&
+        LD64(x19) == 0x7000ac2220ull && LD32(x19 + 0x148ull) == 3u &&
+        !(LD8(0x7000d06360ull) & 1u)) {
+        const uint32_t recurring_dt = LD32(0x70031cc1e8ull);
+        recurring_authored = recurring_dt <= 0x3dcccccdu;
+    }
+    if (recurring_authored && !catherine_timing_tick()) goto L_7000170be4;
+
     x0 = (uint64_t)(0ull | x19);
     x1 = (uint32_t)(0u | 0u);
     x30 = 0x7000170770ull; c->x[0] = x0; c->x[1] = x1; c->x[8] = x8; c->x[30] = x30; f_700019beb0(c); x0 = c->x[0]; x1 = c->x[1]; x8 = c->x[8]; x9 = c->x[9]; x30 = c->x[30];
@@ -6703,7 +6716,7 @@ L_7000170bbc:;
     x9 = (uint32_t)(0x68ull);
     x8 = (uint64_t)((fc_logic32(&F, CC_EQ)) ? x9 : (uint64_t)(x8));
     { uint64_t ea = x0 + x8; c->v[0] = LD32(ea); }
-    if (catherine_high_refresh_active() && !(LD8(0x7000d06360ull) & 1u))
+    if (!recurring_authored && catherine_high_refresh_active() && !(LD8(0x7000d06360ull) & 1u))
         c->v[0]=catherine_app_elapsed_step(VS32(0),0x3d088889u,LD32(0x70031cc1e8ull));
     { uint64_t ea = x19 + 0x540ull; c->v[1] = LD32(ea); }
     fp_op_s(c, FOP_SUB, 0, 1, 0);
@@ -6781,7 +6794,7 @@ L_7000170cdc:;
     x9 = (uint32_t)(0x68ull);
     x8 = (uint64_t)((fc_logic32(&F, CC_EQ)) ? x9 : (uint64_t)(x8));
     { uint64_t ea = x0 + x8; c->v[0] = LD32(ea); }
-    if (catherine_high_refresh_active() && !(LD8(0x7000d06360ull) & 1u))
+    if (!recurring_authored && catherine_high_refresh_active() && !(LD8(0x7000d06360ull) & 1u))
         c->v[0]=catherine_app_elapsed_step(VS32(0),0x3d088889u,LD32(0x70031cc1e8ull));
     { uint64_t ea = x19 + 0x538ull; c->v[1] = LD32(ea); }
     fp_op_s(c, FOP_SUB, 0, 1, 0);
@@ -6797,7 +6810,7 @@ L_7000170d10:;
     x9 = (uint32_t)(0x68ull);
     x8 = (uint64_t)((fc_logic32(&F, CC_EQ)) ? x9 : (uint64_t)(x8));
     { uint64_t ea = x0 + x8; c->v[0] = LD32(ea); }
-    if (catherine_high_refresh_active() && !(LD8(0x7000d06360ull) & 1u))
+    if (!recurring_authored && catherine_high_refresh_active() && !(LD8(0x7000d06360ull) & 1u))
         c->v[0]=catherine_app_elapsed_step(VS32(0),0x3d088889u,LD32(0x70031cc1e8ull));
     { uint64_t ea = x19 + 0x53cull; c->v[1] = LD32(ea); }
     fp_op_s(c, FOP_SUB, 0, 1, 0);
@@ -9418,6 +9431,9 @@ L_70001731a0:;
 
 void f_70001731c0(Cpu *c) {
     FN_ENTER(0x70001731c0ull);
+    extern int catherine_native_presentation_enabled(void);
+    const uint64_t recurring_caller = c->x[30];
+    int recurring_authored = 0;
     Flags F = {0};
     uint64_t x0 = c->x[0], x1 = c->x[1], x8 = c->x[8], x9 = c->x[9], x19 = c->x[19], x30 = c->x[30];
     c->sp = (uint64_t)(c->sp - 0xa0ull);
@@ -9531,6 +9547,15 @@ L_700017334c:;
     { uint64_t ea = x8 + 0x7d0ull; c->v[8] = LD32(ea); }
     F.nz = cmp_s(c, VSF32(0), VSF32(8));
     if (fc_nz(&F, CC_HI)) { goto L_70001737c4; }
+    if (catherine_high_refresh_active() && catherine_native_presentation_enabled() &&
+        (c->fpcr & 0x00c00000u) == 0 && recurring_caller == 0x70001729e8ull &&
+        LD64(x19) == 0x7000ac23d8ull && LD32(x19 + 0x148ull) == 1u &&
+        !(LD8(0x7000d06360ull) & 1u)) {
+        const uint32_t recurring_dt = LD32(0x70031cc1e8ull);
+        recurring_authored = recurring_dt <= 0x3dcccccdu;
+    }
+    if (recurring_authored && !catherine_timing_tick()) goto L_70001737c4;
+
     x0 = (uint64_t)(0ull | x19);
     x1 = (uint32_t)(0u | 0u);
     x30 = 0x7000173374ull; c->x[0] = x0; c->x[1] = x1; c->x[8] = x8; c->x[30] = x30; f_700019beb0(c); x0 = c->x[0]; x1 = c->x[1]; x8 = c->x[8]; x9 = c->x[9]; x30 = c->x[30];
@@ -9824,7 +9849,7 @@ L_700017379c:;
     x9 = (uint32_t)(0x68ull);
     x8 = (uint64_t)((fc_logic32(&F, CC_EQ)) ? x9 : (uint64_t)(x8));
     { uint64_t ea = x0 + x8; c->v[0] = LD32(ea); }
-    if (catherine_high_refresh_active() && !(LD8(0x7000d06360ull) & 1u))
+    if (!recurring_authored && catherine_high_refresh_active() && !(LD8(0x7000d06360ull) & 1u))
         c->v[0] = catherine_app_elapsed_step(VS32(0), 0x3d088889u, LD32(0x70031cc1e8ull));
     { uint64_t ea = x19 + 0x538ull; c->v[1] = LD32(ea); }
     fp_op_s(c, FOP_SUB, 0, 1, 0);
@@ -9902,7 +9927,7 @@ L_70001738bc:;
     x9 = (uint32_t)(0x68ull);
     x8 = (uint64_t)((fc_logic32(&F, CC_EQ)) ? x9 : (uint64_t)(x8));
     { uint64_t ea = x0 + x8; c->v[0] = LD32(ea); }
-    if (catherine_high_refresh_active() && !(LD8(0x7000d06360ull) & 1u))
+    if (!recurring_authored && catherine_high_refresh_active() && !(LD8(0x7000d06360ull) & 1u))
         c->v[0] = catherine_app_elapsed_step(VS32(0), 0x3d088889u, LD32(0x70031cc1e8ull));
     { uint64_t ea = x19 + 0x530ull; c->v[1] = LD32(ea); }
     fp_op_s(c, FOP_SUB, 0, 1, 0);
@@ -9918,7 +9943,7 @@ L_70001738f0:;
     x9 = (uint32_t)(0x68ull);
     x8 = (uint64_t)((fc_logic32(&F, CC_EQ)) ? x9 : (uint64_t)(x8));
     { uint64_t ea = x0 + x8; c->v[0] = LD32(ea); }
-    if (catherine_high_refresh_active() && !(LD8(0x7000d06360ull) & 1u))
+    if (!recurring_authored && catherine_high_refresh_active() && !(LD8(0x7000d06360ull) & 1u))
         c->v[0] = catherine_app_elapsed_step(VS32(0), 0x3d088889u, LD32(0x70031cc1e8ull));
     { uint64_t ea = x19 + 0x534ull; c->v[1] = LD32(ea); }
     fp_op_s(c, FOP_SUB, 0, 1, 0);
@@ -12928,6 +12953,9 @@ L_7000176320:;
 
 void f_70001763f0(Cpu *c) {
     FN_ENTER(0x70001763f0ull);
+    extern int catherine_native_presentation_enabled(void);
+    const uint64_t recurring_caller = c->x[30];
+    int recurring_authored = 0;
     Flags F = {0};
     uint64_t x0 = c->x[0], x1 = c->x[1], x8 = c->x[8], x9 = c->x[9], x19 = c->x[19], x30 = c->x[30];
     c->sp = (uint64_t)(c->sp - 0xa0ull);
@@ -13040,6 +13068,15 @@ L_7000176578:;
     { uint64_t ea = x8 + 0xbd0ull; c->v[8] = LD32(ea); }
     F.nz = cmp_s(c, VSF32(0), VSF32(8));
     if (fc_nz(&F, CC_HI)) { goto L_70001769f8; }
+    if (catherine_high_refresh_active() && catherine_native_presentation_enabled() &&
+        (c->fpcr & 0x00c00000u) == 0 && recurring_caller == 0x7000175b3cull &&
+        LD64(x19) == 0x7000ac2588ull && LD32(x19 + 0x148ull) == 2u &&
+        !(LD8(0x7000d06360ull) & 1u)) {
+        const uint32_t recurring_dt = LD32(0x70031cc1e8ull);
+        recurring_authored = recurring_dt <= 0x3dcccccdu;
+    }
+    if (recurring_authored && !catherine_timing_tick()) goto L_70001769f8;
+
     x0 = (uint64_t)(0ull | x19);
     x1 = (uint32_t)(0u | 0u);
     x30 = 0x70001765a0ull; c->x[0] = x0; c->x[1] = x1; c->x[8] = x8; c->x[30] = x30; f_700019beb0(c); x0 = c->x[0]; x1 = c->x[1]; x8 = c->x[8]; x9 = c->x[9]; x30 = c->x[30];
@@ -13335,7 +13372,7 @@ L_70001769d0:;
     x9 = (uint32_t)(0x68ull);
     x8 = (uint64_t)((fc_logic32(&F, CC_EQ)) ? x9 : (uint64_t)(x8));
     { uint64_t ea = x0 + x8; c->v[0] = LD32(ea); }
-    if (catherine_high_refresh_active() && !(LD8(0x7000d06360ull) & 1u))
+    if (!recurring_authored && catherine_high_refresh_active() && !(LD8(0x7000d06360ull) & 1u))
         c->v[0] = catherine_app_elapsed_step(VS32(0), 0x3d088889u, LD32(0x70031cc1e8ull));
     { uint64_t ea = x19 + 0x540ull; c->v[1] = LD32(ea); }
     fp_op_s(c, FOP_SUB, 0, 1, 0);
@@ -13413,7 +13450,7 @@ L_7000176af0:;
     x9 = (uint32_t)(0x68ull);
     x8 = (uint64_t)((fc_logic32(&F, CC_EQ)) ? x9 : (uint64_t)(x8));
     { uint64_t ea = x0 + x8; c->v[0] = LD32(ea); }
-    if (catherine_high_refresh_active() && !(LD8(0x7000d06360ull) & 1u))
+    if (!recurring_authored && catherine_high_refresh_active() && !(LD8(0x7000d06360ull) & 1u))
         c->v[0] = catherine_app_elapsed_step(VS32(0), 0x3d088889u, LD32(0x70031cc1e8ull));
     { uint64_t ea = x19 + 0x538ull; c->v[1] = LD32(ea); }
     fp_op_s(c, FOP_SUB, 0, 1, 0);
@@ -13429,7 +13466,7 @@ L_7000176b24:;
     x9 = (uint32_t)(0x68ull);
     x8 = (uint64_t)((fc_logic32(&F, CC_EQ)) ? x9 : (uint64_t)(x8));
     { uint64_t ea = x0 + x8; c->v[0] = LD32(ea); }
-    if (catherine_high_refresh_active() && !(LD8(0x7000d06360ull) & 1u))
+    if (!recurring_authored && catherine_high_refresh_active() && !(LD8(0x7000d06360ull) & 1u))
         c->v[0] = catherine_app_elapsed_step(VS32(0), 0x3d088889u, LD32(0x70031cc1e8ull));
     { uint64_t ea = x19 + 0x53cull; c->v[1] = LD32(ea); }
     fp_op_s(c, FOP_SUB, 0, 1, 0);
@@ -18463,6 +18500,9 @@ L_700017b318:;
 
 void f_700017b340(Cpu *c) {
     FN_ENTER(0x700017b340ull);
+    extern int catherine_native_presentation_enabled(void);
+    const uint64_t recurring_caller = c->x[30];
+    int recurring_authored = 0;
     Flags F = {0};
     uint64_t x0 = c->x[0], x1 = c->x[1], x8 = c->x[8], x9 = c->x[9], x19 = c->x[19], x30 = c->x[30];
     c->sp = (uint64_t)(c->sp - 0xa0ull);
@@ -18629,6 +18669,15 @@ L_700017b59c:;
     { uint64_t ea = x8 + 0xf8ull; c->v[8] = LD32(ea); }
     F.nz = cmp_s(c, VSF32(0), VSF32(8));
     if (fc_nz(&F, CC_HI)) { goto L_700017ba30; }
+    if (catherine_high_refresh_active() && catherine_native_presentation_enabled() &&
+        (c->fpcr & 0x00c00000u) == 0 && recurring_caller == 0x700017ab08ull &&
+        LD64(x19) == 0x7000ac2738ull && LD32(x19 + 0x148ull) == 4u &&
+        !(LD8(0x7000d06360ull) & 1u)) {
+        const uint32_t recurring_dt = LD32(0x70031cc1e8ull);
+        recurring_authored = recurring_dt <= 0x3dcccccdu;
+    }
+    if (recurring_authored && !catherine_timing_tick()) goto L_700017ba30;
+
     x0 = (uint64_t)(0ull | x19);
     x1 = (uint32_t)(0u | 0u);
     x30 = 0x700017b5c4ull; c->x[0] = x0; c->x[1] = x1; c->x[8] = x8; c->x[30] = x30; f_700019beb0(c); x0 = c->x[0]; x1 = c->x[1]; x8 = c->x[8]; x9 = c->x[9]; x30 = c->x[30];
@@ -18931,7 +18980,7 @@ L_700017ba08:;
     x9 = (uint32_t)(0x68ull);
     x8 = (uint64_t)((fc_logic32(&F, CC_EQ)) ? x9 : (uint64_t)(x8));
     { uint64_t ea = x0 + x8; c->v[0] = LD32(ea); }
-    if (catherine_high_refresh_active() && !(LD8(0x7000d06360ull) & 1u))
+    if (!recurring_authored && catherine_high_refresh_active() && !(LD8(0x7000d06360ull) & 1u))
         c->v[0] = catherine_app_elapsed_step(VS32(0), 0x3d088889u, LD32(0x70031cc1e8ull));
     { uint64_t ea = x19 + 0x538ull; c->v[1] = LD32(ea); }
     fp_op_s(c, FOP_SUB, 0, 1, 0);
@@ -19009,7 +19058,7 @@ L_700017bb28:;
     x9 = (uint32_t)(0x68ull);
     x8 = (uint64_t)((fc_logic32(&F, CC_EQ)) ? x9 : (uint64_t)(x8));
     { uint64_t ea = x0 + x8; c->v[0] = LD32(ea); }
-    if (catherine_high_refresh_active() && !(LD8(0x7000d06360ull) & 1u))
+    if (!recurring_authored && catherine_high_refresh_active() && !(LD8(0x7000d06360ull) & 1u))
         c->v[0] = catherine_app_elapsed_step(VS32(0), 0x3d088889u, LD32(0x70031cc1e8ull));
     { uint64_t ea = x19 + 0x530ull; c->v[1] = LD32(ea); }
     fp_op_s(c, FOP_SUB, 0, 1, 0);
@@ -19025,7 +19074,7 @@ L_700017bb5c:;
     x9 = (uint32_t)(0x68ull);
     x8 = (uint64_t)((fc_logic32(&F, CC_EQ)) ? x9 : (uint64_t)(x8));
     { uint64_t ea = x0 + x8; c->v[0] = LD32(ea); }
-    if (catherine_high_refresh_active() && !(LD8(0x7000d06360ull) & 1u))
+    if (!recurring_authored && catherine_high_refresh_active() && !(LD8(0x7000d06360ull) & 1u))
         c->v[0] = catherine_app_elapsed_step(VS32(0), 0x3d088889u, LD32(0x70031cc1e8ull));
     { uint64_t ea = x19 + 0x534ull; c->v[1] = LD32(ea); }
     fp_op_s(c, FOP_SUB, 0, 1, 0);
@@ -22484,6 +22533,9 @@ L_700017ec48:;
 
 void f_700017ec70(Cpu *c) {
     FN_ENTER(0x700017ec70ull);
+    extern int catherine_native_presentation_enabled(void);
+    const uint64_t recurring_caller = c->x[30];
+    int recurring_authored = 0;
     Flags F = {0};
     uint64_t x0 = c->x[0], x1 = c->x[1], x8 = c->x[8], x9 = c->x[9], x19 = c->x[19], x30 = c->x[30];
     c->sp = (uint64_t)(c->sp - 0xa0ull);
@@ -22647,6 +22699,15 @@ L_700017eec0:;
     { uint64_t ea = x8 + 0xa38ull; c->v[8] = LD32(ea); }
     F.nz = cmp_s(c, VSF32(0), VSF32(8));
     if (fc_nz(&F, CC_HI)) { goto L_700017f338; }
+    if (catherine_high_refresh_active() && catherine_native_presentation_enabled() &&
+        (c->fpcr & 0x00c00000u) == 0 && recurring_caller == 0x700017e3f8ull &&
+        LD64(x19) == 0x7000ac28e8ull && LD32(x19 + 0x148ull) == 5u &&
+        !(LD8(0x7000d06360ull) & 1u)) {
+        const uint32_t recurring_dt = LD32(0x70031cc1e8ull);
+        recurring_authored = recurring_dt <= 0x3dcccccdu;
+    }
+    if (recurring_authored && !catherine_timing_tick()) goto L_700017f338;
+
     x0 = (uint64_t)(0ull | x19);
     x1 = (uint32_t)(0u | 0u);
     x30 = 0x700017eee8ull; c->x[0] = x0; c->x[1] = x1; c->x[8] = x8; c->x[30] = x30; f_700019beb0(c); x0 = c->x[0]; x1 = c->x[1]; x8 = c->x[8]; x9 = c->x[9]; x30 = c->x[30];
@@ -22940,7 +23001,7 @@ L_700017f310:;
     x9 = (uint32_t)(0x68ull);
     x8 = (uint64_t)((fc_logic32(&F, CC_EQ)) ? x9 : (uint64_t)(x8));
     { uint64_t ea = x0 + x8; c->v[0] = LD32(ea); }
-    if(catherine_high_refresh_active() && !(LD8(0x7000d06360ull)&1u))
+    if(!recurring_authored && catherine_high_refresh_active() && !(LD8(0x7000d06360ull)&1u))
         c->v[0]=catherine_app_elapsed_step(VS32(0),0x3d088889u,LD32(0x70031cc1e8ull));
     { uint64_t ea = x19 + 0x538ull; c->v[1] = LD32(ea); }
     fp_op_s(c, FOP_SUB, 0, 1, 0);
@@ -23018,7 +23079,7 @@ L_700017f430:;
     x9 = (uint32_t)(0x68ull);
     x8 = (uint64_t)((fc_logic32(&F, CC_EQ)) ? x9 : (uint64_t)(x8));
     { uint64_t ea = x0 + x8; c->v[0] = LD32(ea); }
-    if(catherine_high_refresh_active() && !(LD8(0x7000d06360ull)&1u))
+    if(!recurring_authored && catherine_high_refresh_active() && !(LD8(0x7000d06360ull)&1u))
         c->v[0]=catherine_app_elapsed_step(VS32(0),0x3d088889u,LD32(0x70031cc1e8ull));
     { uint64_t ea = x19 + 0x530ull; c->v[1] = LD32(ea); }
     fp_op_s(c, FOP_SUB, 0, 1, 0);
@@ -23034,7 +23095,7 @@ L_700017f464:;
     x9 = (uint32_t)(0x68ull);
     x8 = (uint64_t)((fc_logic32(&F, CC_EQ)) ? x9 : (uint64_t)(x8));
     { uint64_t ea = x0 + x8; c->v[0] = LD32(ea); }
-    if(catherine_high_refresh_active() && !(LD8(0x7000d06360ull)&1u))
+    if(!recurring_authored && catherine_high_refresh_active() && !(LD8(0x7000d06360ull)&1u))
         c->v[0]=catherine_app_elapsed_step(VS32(0),0x3d088889u,LD32(0x70031cc1e8ull));
     { uint64_t ea = x19 + 0x534ull; c->v[1] = LD32(ea); }
     fp_op_s(c, FOP_SUB, 0, 1, 0);
@@ -26495,6 +26556,9 @@ L_7000182554:;
 
 void f_7000182580(Cpu *c) {
     FN_ENTER(0x7000182580ull);
+    extern int catherine_native_presentation_enabled(void);
+    const uint64_t recurring_caller = c->x[30];
+    int recurring_authored = 0;
     Flags F = {0};
     uint64_t x0 = c->x[0], x1 = c->x[1], x8 = c->x[8], x9 = c->x[9], x19 = c->x[19], x30 = c->x[30];
     c->sp = (uint64_t)(c->sp - 0xa0ull);
@@ -26618,6 +26682,15 @@ L_7000182730:;
     { uint64_t ea = x8 + 0xf8ull; c->v[8] = LD32(ea); }
     F.nz = cmp_s(c, VSF32(0), VSF32(8));
     if (fc_nz(&F, CC_HI)) { goto L_7000182b34; }
+    if (catherine_high_refresh_active() && catherine_native_presentation_enabled() &&
+        (c->fpcr & 0x00c00000u) == 0 && recurring_caller == 0x7000181d78ull &&
+        LD64(x19) == 0x7000ac2a98ull && LD32(x19 + 0x148ull) == 6u &&
+        !(LD8(0x7000d06360ull) & 1u)) {
+        const uint32_t recurring_dt = LD32(0x70031cc1e8ull);
+        recurring_authored = recurring_dt <= 0x3dcccccdu;
+    }
+    if (recurring_authored && !catherine_timing_tick()) goto L_7000182b34;
+
     { uint64_t ea = x19 + 0x540ull; uint64_t v = LD32(ea); x1 = (uint64_t)(v); }
     x0 = (uint64_t)(0ull | x19);
     x30 = 0x7000182758ull; c->x[0] = x0; c->x[1] = x1; c->x[8] = x8; c->x[30] = x30; f_700019beb0(c); x0 = c->x[0]; x1 = c->x[1]; x8 = c->x[8]; x9 = c->x[9]; x30 = c->x[30];
@@ -26882,7 +26955,7 @@ L_7000182b0c:;
     x9 = (uint32_t)(0x68ull);
     x8 = (uint64_t)((fc_logic32(&F, CC_EQ)) ? x9 : (uint64_t)(x8));
     { uint64_t ea = x0 + x8; c->v[0] = LD32(ea); }
-    if (catherine_high_refresh_active() && !(LD8(0x7000d06360ull) & 1u))
+    if (!recurring_authored && catherine_high_refresh_active() && !(LD8(0x7000d06360ull) & 1u))
         c->v[0] = catherine_app_elapsed_step(VS32(0), 0x3d088889u, LD32(0x70031cc1e8ull));
     { uint64_t ea = x19 + 0x538ull; c->v[1] = LD32(ea); }
     fp_op_s(c, FOP_SUB, 0, 1, 0);
@@ -26971,7 +27044,7 @@ L_7000182c54:;
     x9 = (uint32_t)(0x68ull);
     x8 = (uint64_t)((fc_logic32(&F, CC_EQ)) ? x9 : (uint64_t)(x8));
     { uint64_t ea = x0 + x8; c->v[0] = LD32(ea); }
-    if (catherine_high_refresh_active() && !(LD8(0x7000d06360ull) & 1u))
+    if (!recurring_authored && catherine_high_refresh_active() && !(LD8(0x7000d06360ull) & 1u))
         c->v[0] = catherine_app_elapsed_step(VS32(0), 0x3d088889u, LD32(0x70031cc1e8ull));
     { uint64_t ea = x19 + 0x530ull; c->v[1] = LD32(ea); }
     fp_op_s(c, FOP_SUB, 0, 1, 0);
@@ -26987,7 +27060,7 @@ L_7000182c88:;
     x9 = (uint32_t)(0x68ull);
     x8 = (uint64_t)((fc_logic32(&F, CC_EQ)) ? x9 : (uint64_t)(x8));
     { uint64_t ea = x0 + x8; c->v[0] = LD32(ea); }
-    if (catherine_high_refresh_active() && !(LD8(0x7000d06360ull) & 1u))
+    if (!recurring_authored && catherine_high_refresh_active() && !(LD8(0x7000d06360ull) & 1u))
         c->v[0] = catherine_app_elapsed_step(VS32(0), 0x3d088889u, LD32(0x70031cc1e8ull));
     { uint64_t ea = x19 + 0x534ull; c->v[1] = LD32(ea); }
     fp_op_s(c, FOP_SUB, 0, 1, 0);
@@ -33983,6 +34056,8 @@ L_7000188f8c:;
 
 void f_7000188fa0(Cpu *c) {
     FN_ENTER(0x7000188fa0ull);
+    extern int catherine_native_presentation_enabled(void);
+    const uint64_t native_grid_caller=c->x[30];
     Flags F = {0};
     uint64_t x0 = c->x[0], x1 = c->x[1], x8 = c->x[8], x9 = c->x[9], x19 = c->x[19], x30 = c->x[30];
     c->sp = (uint64_t)(c->sp - 0x90ull);
@@ -34009,6 +34084,7 @@ void f_7000188fa0(Cpu *c) {
     x0 = (uint64_t)(0ull | x19);
     x8 = (uint32_t)((uint32_t)x8 & 0xfffffffdull);
     { uint64_t ea = x19 + 0x508ull; ST32(ea, 0u); }
+    catherine_scripted_boss_camera_reset(x19);
     { uint64_t ea = x19 + 0x14cull; ST32(ea, (uint32_t)x8); }
     x30 = 0x7000189008ull; c->x[0] = x0; c->x[1] = x1; c->x[8] = x8; c->x[19] = x19; c->x[30] = x30; f_70001983b0(c); x0 = c->x[0]; x1 = c->x[1]; x8 = c->x[8]; x9 = c->x[9]; x30 = c->x[30];
     c->v[9] = 0x41200000ull;
@@ -34147,6 +34223,10 @@ L_70001891f0:;
     { uint64_t ea = x8 + 0x950ull; c->v[1] = LD32(ea); }
     F.nz = cmp_s(c, VSF32(0), VSF32(1));
     if (fc_nz(&F, CC_HI)) { goto L_70001894e8; }
+    if(catherine_high_refresh_active() && catherine_native_presentation_enabled() && !(c->fpcr&0xc00000u) && native_grid_caller==0x7000188f6cull && LD64(x19)==0x7000ac2e20ull && LD32(x19+0x148ull)==8u && !(LD8(0x7000d06360ull)&1u)) {
+      uint32_t raw=LD32(0x70031cc1e8ull);float dt;memcpy(&dt,&raw,4);
+      if(__builtin_isfinite(dt)&&dt>=0.f&&dt<=.1f&&!catherine_timing_tick())goto L_70001894e8;
+    }
     { uint64_t ea = x19 + 0x530ull; uint64_t v = LD32(ea); x8 = (uint64_t)(v); }
     x9 = (uint32_t)((uint32_t)x8 - 0x2ull);
     { uint64_t ea = x19 + 0x518ull; uint64_t v = LD32(ea); x8 = (uint64_t)(v); }
@@ -34615,6 +34695,7 @@ void f_7000189880(Cpu *c) {
     x0 = (uint64_t)(0ull | x19);
     x8 = (uint32_t)((uint32_t)x8 & 0xfffffffdull);
     { uint64_t ea = x19 + 0x540ull; ST32(ea, 0u); }
+    catherine_scripted_boss_camera_reset(x19);
     { uint64_t ea = x19 + 0x600ull; ST32(ea, 0u); }
     { uint64_t ea = x19 + 0x14cull; ST32(ea, (uint32_t)x8); }
     x30 = 0x7000189908ull; c->x[0] = x0; c->x[1] = x1; c->x[8] = x8; c->x[9] = x9; c->x[19] = x19; c->x[30] = x30; f_70001983b0(c); x0 = c->x[0]; x1 = c->x[1]; x8 = c->x[8]; x9 = c->x[9]; x30 = c->x[30];
@@ -35688,6 +35769,7 @@ void f_700018a880(Cpu *c) {
     x0 = (uint64_t)(0ull | x19);
     x8 = (uint32_t)((uint32_t)x8 | 0x1000ull);
     { uint64_t ea = x19 + 0x610ull; ST32(ea, 0u); }
+    catherine_scripted_boss_camera_reset(x19);
     { uint64_t ea = x19 + 0x14cull; ST32(ea, (uint32_t)x8); }
     x30 = 0x700018a8f4ull; c->x[0] = x0; c->x[8] = x8; c->x[19] = x19; c->x[30] = x30; c->sp = sp_; f_70001983b0(c); x0 = c->x[0]; x8 = c->x[8]; x9 = c->x[9]; x30 = c->x[30];
     c->v[9] = 0x41200000ull;
@@ -37156,6 +37238,7 @@ void f_700018bd10(Cpu *c) {
     x0 = (uint64_t)(0ull | x19);
     x8 = (uint32_t)((uint32_t)x8 & 0xfffffffdull);
     { uint64_t ea = x19 + 0x508ull; ST32(ea, 0u); }
+    catherine_scripted_boss_camera_reset(x19);
     { uint64_t ea = x19 + 0x14cull; ST32(ea, (uint32_t)x8); }
     x30 = 0x700018bd64ull; c->x[0] = x0; c->x[1] = x1; c->x[8] = x8; c->x[19] = x19; c->x[30] = x30; f_70001983b0(c); x0 = c->x[0]; x1 = c->x[1]; x8 = c->x[8]; x30 = c->x[30];
     c->v[9] = 0x41200000ull;
@@ -37478,6 +37561,7 @@ void f_700018c190(Cpu *c) {
     x0 = (uint64_t)(0ull | x19);
     x8 = (uint32_t)((uint32_t)x8 & 0xfffffffdull);
     { uint64_t ea = x19 + 0x510ull; ST32(ea, 0u); }
+    catherine_scripted_boss_camera_reset(x19);
     { uint64_t ea = x19 + 0x14cull; ST32(ea, (uint32_t)x8); }
     x30 = 0x700018c214ull; c->x[0] = x0; c->x[8] = x8; c->x[9] = x9; c->x[19] = x19; c->x[30] = x30; f_70001983b0(c); x0 = c->x[0]; x8 = c->x[8]; x9 = c->x[9]; x30 = c->x[30];
     c->v[9] = 0x41200000ull;
@@ -38578,6 +38662,7 @@ void f_700018d1d0(Cpu *c) {
     x0 = (uint64_t)(0ull | x19);
     x8 = (uint32_t)((uint32_t)x8 & 0xfffffffdull);
     { uint64_t ea = x19 + 0x5e0ull; ST32(ea, 0u); }
+    catherine_scripted_boss_camera_reset(x19);
     { uint64_t ea = x19 + 0x14cull; ST32(ea, (uint32_t)x8); }
     x30 = 0x700018d228ull; c->x[0] = x0; c->x[8] = x8; c->x[19] = x19; c->x[30] = x30; f_70001983b0(c); x0 = c->x[0]; x8 = c->x[8]; x9 = c->x[9]; x30 = c->x[30];
     c->v[9] = 0x41200000ull;
@@ -45173,6 +45258,7 @@ void f_7000192dd0(Cpu *c) {
     x8 = (uint32_t)((uint32_t)x8 & 0xfffffffdull);
     { uint64_t ea = x19 + 0x14cull; ST32(ea, (uint32_t)x8); }
     { uint64_t ea = x19 + 0x6b0ull; ST32(ea, 0u); }
+    catherine_scripted_boss_camera_reset(x19);
     x8 = (uint64_t)(0x7000cca000ull);
     { uint64_t ea = x8 + 0xc90ull; uint64_t v = LD64(ea); x8 = (uint64_t)(v); }
     { uint64_t ea = x8 + 0x0ull; uint64_t v = LD64(ea); x8 = (uint64_t)(v); }
@@ -45274,6 +45360,7 @@ L_7000192f80:;
     { uint64_t ea = c->x[20] + 0x1ull; uint64_t v = LD8(ea); x8 = (uint64_t)(v); }
     if (((x8 >> 2) & 1) == 0) { goto L_7000193560; }
 L_7000192f8c:;
+    if(catherine_scripted_boss_camera_hold_completion(c,x19))goto L_7000193560;
     x8 = (uint32_t)(0u | 0x2ull);
     { uint64_t ea = x19 + 0x6b0ull; ST32(ea, (uint32_t)x8); }
 L_7000192f94:;

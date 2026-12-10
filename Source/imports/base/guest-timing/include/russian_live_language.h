@@ -21,10 +21,10 @@ struct Main {
 };
 inline Main& original(){static Main value;return value;}
 inline std::atomic<uintptr_t>& original_address(){static std::atomic<uintptr_t> value{0};return value;}
-// These raw phone captions are edited in place (and the send question moves
-// eight bytes). They have no changed absolute pointer for the pointer index to
-// restore. Font handles may also retain a private copy of their UTF-16 text.
-inline uint64_t phone_raw_text(uint64_t raw,unsigned language){
+// Phone, escort and puzzle HUD captions are edited in place (the send question moves
+// eight bytes), so the changed-pointer index cannot restore them. Font handles
+// may retain private UTF-16 copies across English/Russian language changes.
+inline uint64_t embedded_raw_text(uint64_t raw,unsigned language){
     if(!raw || (language!=0 && language!=8) || !available())return 0;
     if(language==8 && !original_address().load())return 0;
     const auto& main=original();if(!main.data)return 0;
@@ -33,7 +33,11 @@ inline uint64_t phone_raw_text(uint64_t raw,unsigned language){
         {0x79db60,0x79db68},
         {0xacc46a,0xacc46a},{0xacc48a,0xacc48a},
         {0xad8cf0,0xad8cf0},{0xad8d10,0xad8d10},
-        {0xae0f68,0xae0f68},{0xae0fe8,0xae0fe8}
+        {0xae0f68,0xae0f68},{0xae0fe8,0xae0fe8},
+        {0xac604c,0xac604c},{0xac608c,0xac608c}, // Rin: follow/wait
+        {0xac644c,0xac644c},{0xac648c,0xac648c}, // Katherine: follow/wait
+        {0x791e18,0x791e18},{0x794a6e,0x794a6e}, // Autoplay labels
+        {0x79606c,0x79606c},{0x796bb4,0x796bb4}
     };
     const auto source=uint64_t(uintptr_t(main.data));
     auto equal=[](uint64_t a,uint64_t b){

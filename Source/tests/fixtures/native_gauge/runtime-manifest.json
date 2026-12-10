@@ -1,0 +1,102 @@
+{
+  "source_snapshot_count": 2098,
+  "source_mutated": false,
+  "functions": [
+    {
+      "name": "700006ea10",
+      "physical_path": "C:\\catherine\\recomp-beta\\Source\\imports\\timing-audit\\frame-advance-audit-2026-11-20\\mf14-guest-root-units-1795326299055484900\\main2-dialogstandard\\candidate\\main2-dialogstandard.c",
+      "original_sha256": "5deb327f8c8ce9e9e9f8cf023802de7ce09d74cfd1d3e8c6502868e4c96c51eb",
+      "candidate_sha256": "301670f2a34def031a1562359ecfe1e065abb58eb17bd316fee1feb13f652a50",
+      "inverse_byte_exact_after_newline_decode": true,
+      "guest_calls_exact": 7,
+      "added_operations": [
+        "catherine_native_gauge_reset()"
+      ]
+    },
+    {
+      "name": "700006ecd0",
+      "physical_path": "C:\\catherine\\recomp-beta\\Source\\imports\\timing-audit\\frame-advance-audit-2026-11-20\\mf14-guest-root-units-1795326299055484900\\main2-dialogstandard\\candidate\\main2-dialogstandard.c",
+      "original_sha256": "f6b4c965563c2a28c15c114519e6456cb896a496bff4433558e779b84283aa5f",
+      "candidate_sha256": "d91cee80556b00a8810e149502632174b08e82fe374a1e2e512240847372e27e",
+      "inverse_byte_exact_after_newline_decode": true,
+      "guest_calls_exact": 120,
+      "added_operations": [
+        "catherine_native_gauge_begin(c,c->x[0])",
+        "catherine_native_gauge_curve(c,x19)",
+        "catherine_native_gauge_needle_begin(c,x19,(uint32_t)x8)",
+        "catherine_native_gauge_capture_normal(c,x19,VS32(0))",
+        "catherine_native_gauge_capture_impulse(c,x19,VS32(1))",
+        "catherine_native_gauge_needle_commit(c,x19)",
+        "catherine_native_gauge_curve(c,x19)"
+      ]
+    },
+    {
+      "name": "700006fe50",
+      "physical_path": "C:\\catherine\\recomp-beta\\Source\\imports\\timing-audit\\frame-advance-audit-2026-11-20\\mf14-guest-root-units-1795326299055484900\\main2-dialogstandard\\candidate\\main2-dialogstandard.c",
+      "original_sha256": "ec6e5c7bc790d8509c50b080d6fc1f24690346af93d90ed0eb714720283a1816",
+      "candidate_sha256": "21397478d8121ca7894ebae818ca774a05b13937c5ca4d6d3bc8d02c4779a4d8",
+      "inverse_byte_exact_after_newline_decode": true,
+      "guest_calls_exact": 53,
+      "added_operations": [
+        "catherine_native_gauge_prepare(c,x19,0)",
+        "catherine_native_gauge_prepare(c,x19,1)",
+        "catherine_native_gauge_D_prepare(c,x19,sp_+0x150ull)"
+      ]
+    },
+    {
+      "name": "70000884f0",
+      "physical_path": "C:\\catherine\\recomp-beta\\Source\\imports\\timing-audit\\frame-advance-audit-2026-11-20\\mf14-guest-root-units-1795326299055484900\\main3-walknative60\\candidate\\main3-walknative60.c",
+      "original_sha256": "48f8e7608e8a8d7ad358a7c6dbf7f793fe5c8cf20d211dc106c658183f7737f8",
+      "candidate_sha256": "2deb26219467413fa8445e680030850e8696114649e4a02198eaf2a1ed2bc82c",
+      "inverse_byte_exact_after_newline_decode": true,
+      "guest_calls_exact": 4,
+      "added_operations": [
+        "catherine_native_gauge_clip(c)"
+      ]
+    },
+    {
+      "name": "70002e8ad0",
+      "physical_path": "C:\\catherine\\recomp-beta\\Source\\imports\\timing-audit\\frame-advance-audit-2026-11-20\\c20-guest-root-units-1795328664114866100\\main_0022_hook90\\candidate\\main_0022_hook90.c",
+      "original_sha256": "f491ba27d7529a2f9b7165f5adc4eaa22c0bb5b12105a32abb9c12c497269158",
+      "candidate_sha256": "c206872fb787658d135754de5067529ad61edcfcb7d222333516fdc2205f0fca",
+      "inverse_byte_exact_after_newline_decode": true,
+      "guest_calls_exact": 0,
+      "added_operations": [
+        "catherine_native_gauge_bits(c,x0,c->v[0]))"
+      ]
+    },
+    {
+      "name": "70002e8af0",
+      "physical_path": "C:\\catherine\\recomp-beta\\Source\\imports\\timing-audit\\frame-advance-audit-2026-11-20\\c20-guest-root-units-1795328664114866100\\main_0022_hook90\\candidate\\main_0022_hook90.c",
+      "original_sha256": "52566fd2bcdfd4483d9448b46e5625d766a6d89954107d1a909295d92a2b3b23",
+      "candidate_sha256": "fe3e697431a878d422d0beb53a619e2609101e5ebb97e02f3257a0b66bc5f169",
+      "inverse_byte_exact_after_newline_decode": true,
+      "guest_calls_exact": 0,
+      "added_operations": [
+        "catherine_native_gauge_rotation_bits(c,x0,c->v[0]))"
+      ]
+    }
+  ],
+  "headers": {
+    "native_gauge_curve.h": "5b2b57f253487ca1ab22910d906bb59d0966de949101aba855c9a24f126fdd91",
+    "gauge_composed_math.h": "0d10b9f6aab43c5b0296adf0dc98dd9ba310318f4633209223f1efc8abde7267",
+    "gauge_needle_policy.h": "0402fae811fea12b695d5f707a71fe12a804cddf32bd453b83cedc0a8db7d79d",
+    "gauge_clip_policy.h": "4609566ff78f6422f090f2e7a0365dfb020a03e0ececb37f995b68cc197f6d62",
+    "gauge_activeclip_math.h": "9cc2ed8a8fdfeabba6b57380986d6652e0825d50c90edb56c8b586e180359857"
+  },
+  "include_contract": {
+    "declarations": [
+      "actual unit2",
+      "actual unit3",
+      "actual SDK unit22"
+    ],
+    "one_C_implementation": "actual unit2 with CATHERINE_NATIVE_GAUGE_IMPLEMENTATION",
+    "dependencies": "all five headers; actual selected sin/cos and existing2F3A50 functions retained"
+  },
+  "limits": [
+    "controlled SDK outputs, not completed GPU frames",
+    "bounded camera/application/model services documented by fixtures",
+    "normal phase5 only; flag10/mode6 retain Source authored clip handling; D1 derives only exact current counter/F0",
+    "no legacy mode or foreign-thread native admission"
+  ]
+}

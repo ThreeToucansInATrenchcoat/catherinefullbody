@@ -1,3 +1,4 @@
+#include "C:/catherine/recomp/Source/native-motion/native_gauge_curve.h"
 #include "c03_exports.h"
 #include "facing_hooks.h"
 #include "c02_movement_bridge.h"
@@ -12,6 +13,8 @@
 #include "simd.h"
 #include "app_elapsed.h"
 #include "timing_clock.h"
+#include "C:/catherine/recomp/Source/native-motion/native_boss_feedback_split.h"
+#include "C:/catherine/recomp/Source/native-motion/qa_native_boss_feedback.h"
 #include "C:/catherine/recomp/Source/native-motion/native_distortion_uv.h"
 #include "C:/catherine/recomp/Source/native-motion/native_undo_filter.h"
 #define CATHERINE_TASK_FILTER_QA_IMPLEMENTATION 1
@@ -2453,7 +2456,7 @@ L_7000088638:;
     { uint64_t ea = sp_ + 32; uint64_t a = LD64(ea), b = LD64(ea + 8); c->x[20] = (uint64_t)(a); c->x[19] = (uint64_t)(b); }
     { uint64_t ea = sp_ + 16; uint64_t a = LD64(ea), b = LD64(ea + 8); c->x[22] = (uint64_t)(a); x21 = (uint64_t)(b); }
     { uint64_t ea = sp_; c->v[8] = LD64(ea); sp_ = sp_ + 64; }
-    c->x[0] = x0; c->x[8] = x8; c->x[9] = x9; c->x[10] = x10; c->x[21] = x21; c->sp = sp_; return;
+    c->x[0] = x0; c->x[8] = x8; c->x[9] = x9; c->x[10] = x10; c->x[21] = x21; c->sp = sp_; catherine_native_gauge_clip(c); return;
     c->x[0] = x0; c->x[8] = x8; c->x[9] = x9; c->x[10] = x10; c->x[21] = x21; c->sp = sp_; rt_udf(c, 0x700008864cull);
 }
 
@@ -7213,9 +7216,10 @@ L_700008c2d4:;
     { uint64_t ea = sp_ + 12; ST64(ea, x8); }
     x8 = (uint32_t)(0xffffffffull);
     x0 = (uint64_t)(sp_ + 0x0ull);
-    { uint64_t ea = sp_ + 0x8ull; ST32(ea, catherine_native_task_filter_shader_bits_qa(c,x19,VS32(0))); }
+    { uint64_t ea = sp_ + 0x8ull; ST32(ea, qa_boss_feedback_shader_operand(c,x19,catherine_native_task_filter_shader_bits_qa(c,x19,VS32(0)))); }
     { uint64_t ea = sp_ + 0x18ull; ST8(ea, 0u); }
     { uint64_t ea = sp_ + 0x14ull; ST32(ea, (uint32_t)x8); }
+    qa_boss_feedback_packet(c,x19,sp_);
     x30 = 0x700008c308ull; c->x[0] = x0; c->x[8] = x8; c->x[19] = x19; c->x[30] = x30; c->sp = sp_; f_70002d3170(c); x0 = c->x[0]; x8 = c->x[8]; x30 = c->x[30];
     goto L_700008c374;
 L_700008c30c:;

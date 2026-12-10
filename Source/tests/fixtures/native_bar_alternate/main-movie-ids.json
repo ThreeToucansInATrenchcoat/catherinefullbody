@@ -1,0 +1,674 @@
+[
+  {
+    "id": 1,
+    "sites": [
+      {
+        "archive": "Base.cpk",
+        "script": "gameSequence/E_gameSequence.pac#story_01.bf",
+        "procedure": "story_day_01",
+        "pc": 23,
+        "comm": "CALL_MOVIE"
+      }
+    ]
+  },
+  {
+    "id": 2,
+    "sites": [
+      {
+        "archive": "Base.cpk",
+        "script": "gameSequence/E_gameSequence.pac#story_01.bf",
+        "procedure": "story_day_01",
+        "pc": 28,
+        "comm": "CALL_MOVIE"
+      }
+    ]
+  },
+  {
+    "id": 3,
+    "sites": [
+      {
+        "archive": "Base.cpk",
+        "script": "gameSequence/E_gameSequence.pac#story_01.bf",
+        "procedure": "story_day_01",
+        "pc": 39,
+        "comm": "CALL_MOVIE"
+      }
+    ]
+  },
+  {
+    "id": 4,
+    "sites": [
+      {
+        "archive": "Base.cpk",
+        "script": "gameSequence/E_gameSequence.pac#story_02.bf",
+        "procedure": "story_day_02",
+        "pc": 85,
+        "comm": "CALL_MOVIE"
+      }
+    ]
+  },
+  {
+    "id": 5,
+    "sites": [
+      {
+        "archive": "Base.cpk",
+        "script": "gameSequence/E_gameSequence.pac#story_02.bf",
+        "procedure": "story_day_02",
+        "pc": 87,
+        "comm": "CALL_MOVIE"
+      }
+    ]
+  },
+  {
+    "id": 6,
+    "sites": [
+      {
+        "archive": "Base.cpk",
+        "script": "gameSequence/E_gameSequence.pac#story_02.bf",
+        "procedure": "story_day_02",
+        "pc": 98,
+        "comm": "CALL_MOVIE"
+      }
+    ]
+  },
+  {
+    "id": 8,
+    "sites": [
+      {
+        "archive": "Base.cpk",
+        "script": "gameSequence/E_gameSequence.pac#story_04.bf",
+        "procedure": "story_day_04",
+        "pc": 70,
+        "comm": "CALL_MOVIE"
+      }
+    ]
+  },
+  {
+    "id": 10,
+    "sites": [
+      {
+        "archive": "Base.cpk",
+        "script": "gameSequence/E_gameSequence.pac#story_06.bf",
+        "procedure": "story_day_06",
+        "pc": 152,
+        "comm": "CALL_MOVIE"
+      }
+    ]
+  },
+  {
+    "id": 12,
+    "sites": [
+      {
+        "archive": "Base.cpk",
+        "script": "gameSequence/E_gameSequence.pac#story_08.bf",
+        "procedure": "story_day_08",
+        "pc": 36,
+        "comm": "CALL_MOVIE"
+      }
+    ]
+  },
+  {
+    "id": 14,
+    "sites": [
+      {
+        "archive": "Base.cpk",
+        "script": "gameSequence/E_gameSequence.pac#story_08.bf",
+        "procedure": "story_day_08",
+        "pc": 76,
+        "comm": "CALL_MOVIE"
+      }
+    ]
+  },
+  {
+    "id": 15,
+    "sites": [
+      {
+        "archive": "Base.cpk",
+        "script": "gameSequence/E_gameSequence.pac#story_09.bf",
+        "procedure": "story_day_09",
+        "pc": 712,
+        "comm": "CALL_MOVIE"
+      }
+    ]
+  },
+  {
+    "id": 16,
+    "sites": [
+      {
+        "archive": "Base.cpk",
+        "script": "gameSequence/E_gameSequence.pac#story_09.bf",
+        "procedure": "story_day_09",
+        "pc": 561,
+        "comm": "CALL_MOVIE"
+      }
+    ]
+  },
+  {
+    "id": 17,
+    "sites": [
+      {
+        "archive": "Base.cpk",
+        "script": "gameSequence/E_gameSequence.pac#story_09.bf",
+        "procedure": "story_day_09",
+        "pc": 385,
+        "comm": "CALL_MOVIE"
+      }
+    ]
+  },
+  {
+    "id": 18,
+    "sites": [
+      {
+        "archive": "Base.cpk",
+        "script": "gameSequence/E_gameSequence.pac#story_09.bf",
+        "procedure": "story_day_09",
+        "pc": 421,
+        "comm": "CALL_MOVIE"
+      }
+    ]
+  },
+  {
+    "id": 19,
+    "sites": [
+      {
+        "archive": "Base.cpk",
+        "script": "gameSequence/E_gameSequence.pac#story_09.bf",
+        "procedure": "story_day_09",
+        "pc": 569,
+        "comm": "CALL_MOVIE"
+      }
+    ]
+  },
+  {
+    "id": 20,
+    "sites": [
+      {
+        "archive": "Base.cpk",
+        "script": "gameSequence/E_gameSequence.pac#story_09.bf",
+        "procedure": "story_day_09",
+        "pc": 649,
+        "comm": "CALL_MOVIE"
+      }
+    ]
+  },
+  {
+    "id": 21,
+    "sites": [
+      {
+        "archive": "Base.cpk",
+        "script": "gameSequence/E_gameSequence.pac#story_00.bf",
+        "procedure": "story_day_00",
+        "pc": 6,
+        "comm": "CALL_MOVIE"
+      }
+    ]
+  },
+  {
+    "id": 22,
+    "sites": [
+      {
+        "archive": "Base.cpk",
+        "script": "gameSequence/E_gameSequence.pac#story_09.bf",
+        "procedure": "story_day_09",
+        "pc": 431,
+        "comm": "CALL_MOVIE"
+      }
+    ]
+  },
+  {
+    "id": 37,
+    "sites": [
+      {
+        "archive": "Base.cpk",
+        "script": "gameSequence/E_gameSequence.pac#story_00.bf",
+        "procedure": "story_day_00",
+        "pc": 22,
+        "comm": "CALL_MOVIE"
+      }
+    ]
+  },
+  {
+    "id": 108,
+    "sites": [
+      {
+        "archive": "Base.cpk",
+        "script": "gameSequence/E_gameSequence.pac#story_04.bf",
+        "procedure": "story_day_04",
+        "pc": 73,
+        "comm": "CALL_MOVIE"
+      }
+    ]
+  },
+  {
+    "id": 110,
+    "sites": [
+      {
+        "archive": "Base.cpk",
+        "script": "gameSequence/E_gameSequence.pac#story_06.bf",
+        "procedure": "story_day_06",
+        "pc": 155,
+        "comm": "CALL_MOVIE"
+      }
+    ]
+  },
+  {
+    "id": 112,
+    "sites": [
+      {
+        "archive": "Base.cpk",
+        "script": "gameSequence/E_gameSequence.pac#story_08.bf",
+        "procedure": "story_day_08",
+        "pc": 39,
+        "comm": "CALL_MOVIE"
+      }
+    ]
+  },
+  {
+    "id": 401,
+    "sites": [
+      {
+        "archive": "Base.cpk",
+        "script": "gameSequence/E_gameSequence.pac#story_00.bf",
+        "procedure": "story_day_00",
+        "pc": 16,
+        "comm": "CALL_MOVIE"
+      }
+    ]
+  },
+  {
+    "id": 402,
+    "sites": [
+      {
+        "archive": "Base.cpk",
+        "script": "gameSequence/E_gameSequence.pac#story_02.bf",
+        "procedure": "story_day_02",
+        "pc": 74,
+        "comm": "CALL_MOVIE"
+      }
+    ]
+  },
+  {
+    "id": 403,
+    "sites": [
+      {
+        "archive": "Base.cpk",
+        "script": "gameSequence/E_gameSequence.pac#story_02.bf",
+        "procedure": "story_day_02",
+        "pc": 115,
+        "comm": "CALL_MOVIE"
+      }
+    ]
+  },
+  {
+    "id": 405,
+    "sites": [
+      {
+        "archive": "Base.cpk",
+        "script": "gameSequence/E_gameSequence.pac#story_03.bf",
+        "procedure": "story_day_03",
+        "pc": 74,
+        "comm": "CALL_MOVIE"
+      }
+    ]
+  },
+  {
+    "id": 407,
+    "sites": [
+      {
+        "archive": "Base.cpk",
+        "script": "gameSequence/E_gameSequence.pac#story_04.bf",
+        "procedure": "story_day_04",
+        "pc": 53,
+        "comm": "CALL_MOVIE"
+      }
+    ]
+  },
+  {
+    "id": 409,
+    "sites": [
+      {
+        "archive": "Base.cpk",
+        "script": "gameSequence/E_gameSequence.pac#story_05.bf",
+        "procedure": "story_day_05",
+        "pc": 103,
+        "comm": "CALL_MOVIE"
+      }
+    ]
+  },
+  {
+    "id": 410,
+    "sites": [
+      {
+        "archive": "Base.cpk",
+        "script": "gameSequence/E_gameSequence.pac#story_06.bf",
+        "procedure": "story_day_06",
+        "pc": 138,
+        "comm": "CALL_MOVIE"
+      }
+    ]
+  },
+  {
+    "id": 411,
+    "sites": [
+      {
+        "archive": "Base.cpk",
+        "script": "gameSequence/E_gameSequence.pac#story_06.bf",
+        "procedure": "story_day_06",
+        "pc": 176,
+        "comm": "CALL_MOVIE"
+      }
+    ]
+  },
+  {
+    "id": 413,
+    "sites": [
+      {
+        "archive": "Base.cpk",
+        "script": "gameSequence/E_gameSequence.pac#story_09.bf",
+        "procedure": "story_day_09",
+        "pc": 285,
+        "comm": "CALL_MOVIE"
+      }
+    ]
+  },
+  {
+    "id": 414,
+    "sites": [
+      {
+        "archive": "Base.cpk",
+        "script": "gameSequence/E_gameSequence.pac#story_09.bf",
+        "procedure": "story_day_09",
+        "pc": 293,
+        "comm": "CALL_MOVIE"
+      }
+    ]
+  },
+  {
+    "id": 415,
+    "sites": [
+      {
+        "archive": "Base.cpk",
+        "script": "gameSequence/E_gameSequence.pac#story_09.bf",
+        "procedure": "story_day_09",
+        "pc": 496,
+        "comm": "CALL_MOVIE"
+      }
+    ]
+  },
+  {
+    "id": 416,
+    "sites": [
+      {
+        "archive": "Base.cpk",
+        "script": "gameSequence/E_gameSequence.pac#story_09.bf",
+        "procedure": "story_day_09",
+        "pc": 504,
+        "comm": "CALL_MOVIE"
+      }
+    ]
+  },
+  {
+    "id": 417,
+    "sites": [
+      {
+        "archive": "Base.cpk",
+        "script": "gameSequence/E_gameSequence.pac#story_08.bf",
+        "procedure": "story_day_08",
+        "pc": 108,
+        "comm": "CALL_MOVIE"
+      }
+    ]
+  },
+  {
+    "id": 419,
+    "sites": [
+      {
+        "archive": "Base.cpk",
+        "script": "gameSequence/E_gameSequence.pac#story_09.bf",
+        "procedure": "story_day_09",
+        "pc": 828,
+        "comm": "CALL_MOVIE"
+      }
+    ]
+  },
+  {
+    "id": 420,
+    "sites": [
+      {
+        "archive": "Base.cpk",
+        "script": "gameSequence/E_gameSequence.pac#story_09.bf",
+        "procedure": "story_day_09",
+        "pc": 893,
+        "comm": "CALL_MOVIE"
+      }
+    ]
+  },
+  {
+    "id": 423,
+    "sites": [
+      {
+        "archive": "Base.cpk",
+        "script": "gameSequence/E_gameSequence.pac#story_10.bf",
+        "procedure": "story_day_10",
+        "pc": 125,
+        "comm": "CALL_MOVIE"
+      }
+    ]
+  },
+  {
+    "id": 429,
+    "sites": [
+      {
+        "archive": "Base.cpk",
+        "script": "gameSequence/E_gameSequence.pac#story_09.bf",
+        "procedure": "story_day_09",
+        "pc": 295,
+        "comm": "CALL_MOVIE"
+      },
+      {
+        "archive": "Base.cpk",
+        "script": "gameSequence/E_gameSequence.pac#story_09.bf",
+        "procedure": "story_day_09",
+        "pc": 332,
+        "comm": "CALL_MOVIE"
+      },
+      {
+        "archive": "Base.cpk",
+        "script": "gameSequence/E_gameSequence.pac#story_09.bf",
+        "procedure": "story_day_09",
+        "pc": 387,
+        "comm": "CALL_MOVIE"
+      },
+      {
+        "archive": "Base.cpk",
+        "script": "gameSequence/E_gameSequence.pac#story_09.bf",
+        "procedure": "story_day_09",
+        "pc": 423,
+        "comm": "CALL_MOVIE"
+      },
+      {
+        "archive": "Base.cpk",
+        "script": "gameSequence/E_gameSequence.pac#story_09.bf",
+        "procedure": "story_day_09",
+        "pc": 506,
+        "comm": "CALL_MOVIE"
+      },
+      {
+        "archive": "Base.cpk",
+        "script": "gameSequence/E_gameSequence.pac#story_09.bf",
+        "procedure": "story_day_09",
+        "pc": 543,
+        "comm": "CALL_MOVIE"
+      },
+      {
+        "archive": "Base.cpk",
+        "script": "gameSequence/E_gameSequence.pac#story_09.bf",
+        "procedure": "story_day_09",
+        "pc": 607,
+        "comm": "CALL_MOVIE"
+      },
+      {
+        "archive": "Base.cpk",
+        "script": "gameSequence/E_gameSequence.pac#story_09.bf",
+        "procedure": "story_day_09",
+        "pc": 638,
+        "comm": "CALL_MOVIE"
+      },
+      {
+        "archive": "Base.cpk",
+        "script": "gameSequence/E_gameSequence.pac#story_09.bf",
+        "procedure": "story_day_09",
+        "pc": 703,
+        "comm": "CALL_MOVIE"
+      },
+      {
+        "archive": "Base.cpk",
+        "script": "gameSequence/E_gameSequence.pac#story_09.bf",
+        "procedure": "story_day_09",
+        "pc": 739,
+        "comm": "CALL_MOVIE"
+      },
+      {
+        "archive": "Base.cpk",
+        "script": "gameSequence/E_gameSequence.pac#story_09.bf",
+        "procedure": "story_day_09",
+        "pc": 833,
+        "comm": "CALL_MOVIE"
+      },
+      {
+        "archive": "Base.cpk",
+        "script": "gameSequence/E_gameSequence.pac#story_10.bf",
+        "procedure": "story_day_10",
+        "pc": 127,
+        "comm": "CALL_MOVIE"
+      },
+      {
+        "archive": "Base.cpk",
+        "script": "gameSequence/E_gameSequence.pac#story_10.bf",
+        "procedure": "story_day_10",
+        "pc": 158,
+        "comm": "CALL_MOVIE"
+      }
+    ]
+  },
+  {
+    "id": 430,
+    "sites": [
+      {
+        "archive": "Base.cpk",
+        "script": "gameSequence/E_gameSequence.pac#story_09.bf",
+        "procedure": "story_day_09",
+        "pc": 427,
+        "comm": "CALL_MOVIE"
+      }
+    ]
+  },
+  {
+    "id": 431,
+    "sites": [
+      {
+        "archive": "Base.cpk",
+        "script": "gameSequence/E_gameSequence.pac#story_09.bf",
+        "procedure": "story_day_09",
+        "pc": 391,
+        "comm": "CALL_MOVIE"
+      }
+    ]
+  },
+  {
+    "id": 432,
+    "sites": [
+      {
+        "archive": "Base.cpk",
+        "script": "gameSequence/E_gameSequence.pac#story_09.bf",
+        "procedure": "story_day_09",
+        "pc": 299,
+        "comm": "CALL_MOVIE"
+      }
+    ]
+  },
+  {
+    "id": 433,
+    "sites": [
+      {
+        "archive": "Base.cpk",
+        "script": "gameSequence/E_gameSequence.pac#story_09.bf",
+        "procedure": "story_day_09",
+        "pc": 642,
+        "comm": "CALL_MOVIE"
+      }
+    ]
+  },
+  {
+    "id": 434,
+    "sites": [
+      {
+        "archive": "Base.cpk",
+        "script": "gameSequence/E_gameSequence.pac#story_09.bf",
+        "procedure": "story_day_09",
+        "pc": 611,
+        "comm": "CALL_MOVIE"
+      }
+    ]
+  },
+  {
+    "id": 435,
+    "sites": [
+      {
+        "archive": "Base.cpk",
+        "script": "gameSequence/E_gameSequence.pac#story_09.bf",
+        "procedure": "story_day_09",
+        "pc": 510,
+        "comm": "CALL_MOVIE"
+      }
+    ]
+  },
+  {
+    "id": 436,
+    "sites": [
+      {
+        "archive": "Base.cpk",
+        "script": "gameSequence/E_gameSequence.pac#story_09.bf",
+        "procedure": "story_day_09",
+        "pc": 707,
+        "comm": "CALL_MOVIE"
+      }
+    ]
+  },
+  {
+    "id": 437,
+    "sites": [
+      {
+        "archive": "Base.cpk",
+        "script": "gameSequence/E_gameSequence.pac#story_09.bf",
+        "procedure": "story_day_09",
+        "pc": 743,
+        "comm": "CALL_MOVIE"
+      }
+    ]
+  },
+  {
+    "id": 438,
+    "sites": [
+      {
+        "archive": "Base.cpk",
+        "script": "gameSequence/E_gameSequence.pac#story_10.bf",
+        "procedure": "story_day_10",
+        "pc": 131,
+        "comm": "CALL_MOVIE"
+      }
+    ]
+  },
+  {
+    "id": 439,
+    "sites": [
+      {
+        "archive": "Base.cpk",
+        "script": "gameSequence/E_gameSequence.pac#story_09.bf",
+        "procedure": "story_day_09",
+        "pc": 837,
+        "comm": "CALL_MOVIE"
+      }
+    ]
+  }
+]

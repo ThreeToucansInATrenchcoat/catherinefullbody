@@ -1,3 +1,4 @@
+from native_bar_alternate_test_support import compile_bridge,legacy_path,copy_bridge
 from native_bar_test_support import native_bar_expected,native_bar_input
 from bar_test_support import materialize_bar,finalize_expected,copy_bar_header
 from native_icon_test_support import materialize_native_icon,alpha_reference_bridge
@@ -98,7 +99,7 @@ def run(command,d,log,env=None):
 p=run([cc,*flags,'-std=c11','-Dcatherine_high_refresh_active=harness_high','-Dcatherine_native_walk_sample=harness_native','-c',str(OUT/'publisher.c'),'-o',str(OUT/'publisher.obj')],OUT,'publisher.log');assert p.returncode==0,p.stdout
 def compile_case(name,text):
  d=OUT/name;d.mkdir(exist_ok=True);copy_bar_header(d)
- for name,content in [('native_load_icon.h',ICON_HEADER.read_text()),('fixture.cpp',code),('storage.c',storage.read_text()),('native_stage_alpha.h',text),('qa_stage_alpha.h',qa.read_text()),('qa_native_stage_alpha.h',decision_qa.read_text()),('decision.c',decision_storage.read_text())]:(d/name).write_text(content)
+ for name,content in [('native_load_icon.h',ICON_HEADER.read_text()),('fixture.cpp',compile_bridge(code)),('storage.c',storage.read_text()),('native_stage_alpha.h',text),('qa_stage_alpha.h',qa.read_text()),('qa_native_stage_alpha.h',decision_qa.read_text()),('decision.c',decision_storage.read_text())]:(d/name).write_text(content)
  p=run([cc,*flags,'-I'+str(d),'-std=c11','-c',str(d/'storage.c'),'-o',str(d/'storage.obj')],d,'storage.log');assert p.returncode==0,p.stdout
  p=run([cc,*flags,'-I'+str(d),'-std=c11','-c',str(d/'decision.c'),'-o',str(d/'decision.obj')],d,'decision.log');assert p.returncode==0,p.stdout
  p=run([cxx,*flags,'-I'+str(d),'-DEXPECT_ZERO_VALID=1','-std=c++20',str(d/'fixture.cpp'),str(d/'storage.obj'),str(d/'decision.obj'),str(OUT/'publisher.obj'),'-o',str(d/'fixture.exe')],d,'compile.log');assert p.returncode==0,p.stdout

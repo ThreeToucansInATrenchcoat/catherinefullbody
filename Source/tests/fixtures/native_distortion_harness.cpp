@@ -68,6 +68,8 @@ CatherineUndoFilterDerived catherine_native_undo_filter_state = {};
 #include "native_task_filter_qa.h"
 #undef CATHERINE_TASK_FILTER_QA_IMPLEMENTATION
 CatherineTaskFilterDerived catherine_native_task_filter_state = {};
+#include "native_boss_feedback_split.h"
+#include "qa_native_boss_feedback.h"
 /* ACTUAL_CALLBACKS */
 struct State{std::array<unsigned char,36> globals;unsigned rng,rngstate,kind;std::array<unsigned char,48> output;};
 static unsigned qa_draws=0;

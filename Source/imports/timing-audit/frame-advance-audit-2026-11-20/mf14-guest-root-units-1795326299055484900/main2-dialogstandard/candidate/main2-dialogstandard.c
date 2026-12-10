@@ -11,6 +11,7 @@ extern void catherine_qa_native_model_resource(uint64_t,uint64_t,unsigned);
 #include "simd.h"
 #include "app_elapsed.h"
 #include "timing_clock.h"
+#include "C:/catherine/recomp/Source/native-motion/native_shake_admission.h"
 #include "C:/catherine/recomp/Source/native-motion/qa_confessional.h"
 #include "C:/catherine/recomp/Source/native-motion/native_confessional_model_a.h"
 #include "C:/catherine/recomp/Source/native-motion/qa_confessional_post.h"
@@ -44,6 +45,12 @@ extern uint64_t catherine_tutorial_message(uint64_t source);
 #define CATHERINE_NATIVE_BAR_MODE0_IMPLEMENTATION 1
 #include "C:/catherine/recomp/Source/native-motion/native_bar_mode0.h"
 #undef CATHERINE_NATIVE_BAR_MODE0_IMPLEMENTATION
+#define CATHERINE_NATIVE_BAR_ALT_IMPLEMENTATION 1
+#include "C:/catherine/recomp/Source/native-motion/native_bar_alt.h"
+#undef CATHERINE_NATIVE_BAR_ALT_IMPLEMENTATION
+#define CATHERINE_NATIVE_GAUGE_IMPLEMENTATION 1
+#include "C:/catherine/recomp/Source/native-motion/native_gauge_curve.h"
+#undef CATHERINE_NATIVE_GAUGE_IMPLEMENTATION
 #define CATHERINE_NATIVE_LOAD_ICON_QA_IMPLEMENTATION 1
 #include "C:/catherine/recomp/Source/native-motion/qa_native_load_icon.h"
 #undef CATHERINE_NATIVE_LOAD_ICON_QA_IMPLEMENTATION
@@ -22305,12 +22312,15 @@ L_700006c658:;
 
 void f_700006c670(Cpu *c) {
     FN_ENTER(0x700006c670ull);
+    catherine_native_bar_alt_begin(c,c->x[0]);
     catherine_qa_bar_begin(c,c->x[0]); /* BAR_QA */
     catherine_native_bar_begin(c,c->x[0]); /* NATIVE_BAR */
     const uint64_t lounge_slot = LD64(0x7000cca2c8ull);
     // The bar's tutorial and dialogue backdrops have authored integer opacity steps.
-    const unsigned backdrop_tick = !lounge_slot || !LD64(lounge_slot) ||
+    const unsigned alt_no_lounge = !lounge_slot || !LD64(lounge_slot);
+    const unsigned alt_fallback_step = alt_no_lounge ||
                                    (LD8(0x7000d06360ull) & 1u) || catherine_timing_tick();
+    const unsigned backdrop_tick=catherine_native_bar_alt_step(alt_fallback_step);
     Flags F = {0};
     uint64_t x0 = c->x[0], x8 = c->x[8], x9 = c->x[9], x10 = c->x[10], x30 = c->x[30], sp_ = c->sp;
     sp_ = (uint64_t)(sp_ - 0x20ull);
@@ -22329,7 +22339,7 @@ void f_700006c670(Cpu *c) {
     sp_ = (uint64_t)(sp_ + 0x20ull);
     catherine_qa_bar_end(c); /* BAR_QA */
     catherine_native_bar_end(); /* NATIVE_BAR */
-    c->x[0] = x0; c->x[30] = x30; c->sp = sp_; return;
+    c->x[0] = x0; c->x[30] = x30; c->sp = sp_; catherine_native_bar_alt_end(); return;
 L_700006c6ac:;
     x8 = (uint64_t)(0x7000d00000ull);
     x8 = (uint64_t)(x8 + 0xb85ull);
@@ -22341,6 +22351,7 @@ L_700006c6ac:;
     x9 = (uint64_t)(0x7000d00000ull);
     x9 = (uint64_t)(x9 + 0xb88ull);
     { uint64_t ea = x9 + 0x14ull; ST32(ea, (uint32_t)x8); }
+    catherine_native_bar_alt_scalar((uint32_t)x8,backdrop_tick,alt_no_lounge);
     { uint64_t ea = x9 + 0x0ull; uint64_t v = LD8(ea); x9 = (uint64_t)(v); }
     if ((uint32_t)x9 != 0) { goto L_700006c7a0; }
     goto L_700006c738;
@@ -22355,6 +22366,7 @@ L_700006c6e0:;
     x9 = (uint64_t)(0x7000d00000ull);
     x9 = (uint64_t)(x9 + 0xb88ull);
     { uint64_t ea = x9 + 0x14ull; ST32(ea, (uint32_t)x8); }
+    catherine_native_bar_alt_scalar((uint32_t)x8,backdrop_tick,alt_no_lounge);
     { uint64_t ea = x9 + 0x0ull; uint64_t v = LD8(ea); x9 = (uint64_t)(v); }
     if ((uint32_t)x9 != 0) { goto L_700006c7a0; }
     goto L_700006c7b0;
@@ -22367,6 +22379,7 @@ L_700006c714:;
     x8 = (uint32_t)((fc_sub32(&F, CC_LT)) ? (uint32_t)x8 : (uint32_t)((uint32_t)x9));
     { uint64_t ea = x10 + 0x0ull; uint64_t v = LD8(ea); x9 = (uint64_t)(v); }
     { uint64_t ea = x10 + 0x14ull; ST32(ea, (uint32_t)x8); }
+    catherine_native_bar_alt_scalar((uint32_t)x8,backdrop_tick,alt_no_lounge);
     if ((uint32_t)x9 != 0) { goto L_700006c7a0; }
 L_700006c738:;
     x0 = (uint32_t)((uint32_t)x8 | 0xffffff00ull);
@@ -22395,12 +22408,13 @@ L_700006c77c:;
     x8 = (uint32_t)((fc_sub32(&F, CC_LT)) ? (uint32_t)x8 : (uint32_t)((uint32_t)x9));
     { uint64_t ea = x10 + 0x0ull; uint64_t v = LD8(ea); x9 = (uint64_t)(v); }
     { uint64_t ea = x10 + 0x14ull; ST32(ea, (uint32_t)x8); }
+    catherine_native_bar_alt_scalar((uint32_t)x8,backdrop_tick,alt_no_lounge);
     if ((uint32_t)x9 == 0) { goto L_700006c7b0; }
 L_700006c7a0:;
     { uint64_t ea = sp_ + 16; uint64_t a = LD64(ea), b = LD64(ea + 8); c->x[29] = (uint64_t)(a); x30 = (uint64_t)(b); }
     x0 = (uint64_t)(0ull | 0ull);
     sp_ = (uint64_t)(sp_ + 0x20ull);
-    c->x[0] = x0; c->x[8] = x8; c->x[9] = x9; c->x[10] = x10; c->x[30] = x30; c->sp = sp_; return;
+    c->x[0] = x0; c->x[8] = x8; c->x[9] = x9; c->x[10] = x10; c->x[30] = x30; c->sp = sp_; catherine_native_bar_alt_end(); return;
 L_700006c7b0:;
     x0 = (uint32_t)((uint32_t)x8 | 0xffffff00ull);
     x8 = (uint64_t)(0x7000d00000ull);
@@ -22426,11 +22440,12 @@ L_700006c7f0:;
     { uint64_t ea = sp_ + 16; uint64_t a = LD64(ea), b = LD64(ea + 8); c->x[29] = (uint64_t)(a); x30 = (uint64_t)(b); }
     x0 = (uint64_t)(0ull | 0ull);
     sp_ = (uint64_t)(sp_ + 0x20ull);
-    c->x[0] = x0; c->x[30] = x30; c->sp = sp_; return;
+    c->x[0] = x0; c->x[30] = x30; c->sp = sp_; catherine_native_bar_alt_end(); return;
 }
 
 void f_700006c810(Cpu *c) {
     FN_ENTER(0x700006c810ull);
+    catherine_native_bar_alt_retire();
     catherine_qa_bar_retire(); /* BAR_QA */
     catherine_native_bar_retire(); /* NATIVE_BAR */
     uint64_t x0 = c->x[0], x19 = c->x[19], x29 = c->x[29], x30 = c->x[30], sp_ = c->sp;
@@ -24887,6 +24902,7 @@ void f_700006e990(Cpu *c) {
 
 void f_700006ea10(Cpu *c) {
     FN_ENTER(0x700006ea10ull);
+    catherine_native_gauge_reset();
     uint64_t x0 = c->x[0], x8 = c->x[8], x9 = c->x[9], x19 = c->x[19], x30 = c->x[30], sp_ = c->sp;
     sp_ = (uint64_t)(sp_ - 0x30ull);
     { uint64_t ea = sp_ + 16; ST64(ea, c->x[20]); ST64(ea + 8, x19); }
@@ -25090,6 +25106,7 @@ void f_700006eca0(Cpu *c) {
 
 void f_700006ecd0(Cpu *c) {
     FN_ENTER(0x700006ecd0ull);
+    catherine_native_gauge_begin(c,c->x[0]);
     // Keep the authored gauge animation, bounce and completion events on the same clock.
     const unsigned gauge_tick = !catherine_high_refresh_active() ||
         (LD8(0x7000d06360ull) & 1u) || catherine_timing_tick();
@@ -25432,6 +25449,7 @@ L_700006f19c:;
     { uint64_t ea = x0 + x8; c->v[0] = LD32(ea); }
     F.nz = cmp_s(c, VSF32(0), 0);
     if (fc_nz(&F, CC_EQ)) { goto L_700006fde4; }
+    catherine_native_gauge_curve(c,x19);
     { uint64_t ea = x19 + 60; u128 a = LD32(ea), b = LD32(ea + 4); c->v[0] = a; c->v[1] = b; }
     x8 = (uint64_t)(0x7000719000ull);
     FP_SETS(1, fromint_s(c, VS32(1), 32, 0, 0));
@@ -25731,6 +25749,7 @@ L_700006f600:;
     { uint64_t ea = x19 + 0x24ull; c->v[1] = LD32(ea); }
     c->v[2] = 0x3f400000ull;
 L_700006f608:;
+    catherine_native_gauge_needle_begin(c,x19,(uint32_t)x8);
     fp_op_s(c, FOP_MUL, 1, 1, 2);
     x8 = (uint64_t)(0x700071a000ull);
     { uint64_t ea = x8 + 0x64ull; c->v[8] = LD32(ea); }
@@ -25919,6 +25938,7 @@ L_700006f8dc:;
     fp_op_s(c, FOP_ADD, 0, 0, 1);
     { uint64_t ea = x19 + 0x14ull; ST32(ea, VS32(0)); }
 L_700006f8f0:;
+    catherine_native_gauge_capture_normal(c,x19,VS32(0));
     { uint64_t ea = x19 + 0x30ull; uint64_t v = (uint64_t)(int64_t)(int32_t)LD32(ea); x9 = (uint64_t)(v); }
     if ((uint32_t)x9 == 0) { goto L_700006f934; }
     { uint64_t ea = x19 + 0x48ull; uint64_t v = LD32(ea); c->x[10] = (uint64_t)(v); }
@@ -25930,6 +25950,7 @@ L_700006f8f0:;
     c->x[11] = (uint64_t)(0x70007a1000ull);
     c->x[11] = (uint64_t)(c->x[11] + 0x170ull);
     { uint64_t ea = c->x[11] + (c->x[10] << 2); c->v[1] = LD32(ea); }
+    catherine_native_gauge_capture_impulse(c,x19,VS32(1));
     fp_op_s(c, FOP_ADD, 0, 0, 1);
     x9 = (uint32_t)(fsub32(&F, (uint32_t)x9, 0x1ull));
     { uint64_t ea = x19 + 0x30ull; ST32(ea, (uint32_t)x9); }
@@ -25985,6 +26006,7 @@ L_700006f9c8:;
 L_700006f9d8:;
     { uint64_t ea = x19 + 0xf0ull; ST32(ea, (uint32_t)x9); }
 L_700006f9dc:;
+    catherine_native_gauge_needle_commit(c,x19);
     { uint64_t ea = x19 + 0x50ull; uint64_t v = LD32(ea); x9 = (uint64_t)(v); }
     (void)(fsub32(&F, (uint32_t)x8, (uint32_t)((uint32_t)x9)));
     if (fc_sub32(&F, CC_NE)) { goto L_700006fa30; }
@@ -26128,6 +26150,7 @@ L_700006fb10:;
     x1 = (uint64_t)(0ull | c->x[23]);
     goto L_700006fdcc;
 L_700006fbd4:;
+    catherine_native_gauge_curve(c,x19);
     { uint64_t ea = x19 + 0xdull; uint64_t v = LD8(ea); x8 = (uint64_t)(v); }
     if ((uint32_t)x8 == 0) { goto L_700006fbe8; }
     x8 = (uint64_t)(0x700071a000ull);
@@ -26360,6 +26383,7 @@ L_700006feb0:;
     c->x[2] = (uint64_t)(c->x[29] - 0x50ull);
     x0 = (uint64_t)(0ull | c->x[20]);
     x30 = 0x700006ff1cull; c->x[0] = x0; c->x[1] = x1; c->x[8] = x8; c->x[30] = x30; f_7000080060(c); x0 = c->x[0]; x1 = c->x[1]; x8 = c->x[8]; x30 = c->x[30];
+    catherine_native_gauge_prepare(c,x19,0);
     { uint64_t ea = x19 + 0x80ull; c->v[0] = LD128(ea); }
     c->v[1] = VS32(0) ^ 0x80000000u;
     c->v[2] = 0u;
@@ -26505,6 +26529,7 @@ L_7000070120:;
     c->x[2] = (uint64_t)(c->x[29] - 0x50ull);
     x0 = (uint64_t)(0ull | c->x[20]);
     x30 = 0x7000070150ull; c->x[0] = x0; c->x[1] = x1; c->x[8] = x8; c->x[30] = x30; f_7000080060(c); x0 = c->x[0]; x1 = c->x[1]; x8 = c->x[8]; x30 = c->x[30];
+    catherine_native_gauge_prepare(c,x19,1);
     { uint64_t ea = x19 + 0xc0ull; c->v[0] = LD128(ea); }
     c->v[1] = VS32(0) ^ 0x80000000u;
     c->v[2] = 0u;
@@ -26618,6 +26643,7 @@ L_7000070120:;
     { uint64_t ea = x19 + 0xf0ull; c->v[0] = LD32(ea); }
     { uint64_t ea = x19 + 0xdull; uint64_t v = LD8(ea); x8 = (uint64_t)(v); }
     c->v[3] = VS32(0) ^ 0x80000000u;
+    catherine_native_gauge_D_prepare(c,x19,sp_+0x150ull);
     if ((uint32_t)x8 == 0) { goto L_70000704cc; }
     { uint64_t ea = x19 + 0x3cull; c->v[0] = LD32(ea); }
     FP_SETS(9, fromint_s(c, VS32(0), 32, 0, 0));
@@ -39818,6 +39844,7 @@ void f_700007b390(Cpu *c) {
 
 void f_700007b490(Cpu *c) {
     FN_ENTER(0x700007b490ull);
+    catherine_native_bar_alt_creator(c->x[30]);
     uint64_t x3 = c->x[3], x4 = c->x[4], x8 = c->x[8], sp_ = c->sp;
     { uint64_t ea = sp_ + 0x0ull; c->v[16] = LD32(ea); }
     x8 = (uint32_t)(0u | (uint32_t)~(uint32_t)x4);
@@ -39831,6 +39858,7 @@ void f_700007b490(Cpu *c) {
 
 void f_700007b4b0(Cpu *c) {
     FN_ENTER(0x700007b4b0ull);
+    const uint64_t alt_caller=c->x[30];const uint32_t alt_word=(uint32_t)c->x[0];
     const uint64_t qa_load_icon_caller=c->x[30];
     const uint64_t native_load_icon_caller=c->x[30];
     uint64_t x0 = c->x[0], x8 = c->x[8], x19 = c->x[19], x20 = c->x[20], x30 = c->x[30], sp_ = c->sp;
@@ -39937,6 +39965,7 @@ L_700007b56c:;
     x30 = 0x700007b63cull; c->x[0] = x0; c->x[30] = x30; f_7000084350(c); x0 = c->x[0]; x8 = c->x[8]; x30 = c->x[30];
     catherine_qa_load_icon_tag(c->x[20],c->x[21],qa_load_icon_caller);
     catherine_native_load_icon_tag(c->x[20],c->x[21],native_load_icon_caller);
+    {const uint32_t w[4]={alt_word,alt_word,alt_word,alt_word};catherine_native_bar_alt_tag(c->x[20],c->x[21],alt_caller,w);}
     { uint64_t ea = sp_ + 80; u128 a = LD64(ea), b = LD64(ea + 8); c->v[9] = a; c->v[8] = b; }
     { uint64_t ea = sp_ + 0x60ull; uint64_t v = LD64(ea); c->x[21] = (uint64_t)(v); }
     { uint64_t ea = sp_ + 64; u128 a = LD64(ea), b = LD64(ea + 8); c->v[11] = a; c->v[10] = b; }
@@ -42196,6 +42225,7 @@ void f_700007d560(Cpu *c) {
 
 void f_700007d620(Cpu *c) {
     FN_ENTER(0x700007d620ull);
+    native_shake_lifetime_forget(c->x[0]);
     uint64_t x8 = c->x[8], x9 = c->x[9], x19 = c->x[19], x29 = c->x[29], x30 = c->x[30], sp_ = c->sp;
     { uint64_t ea = sp_ - 32; ST64(ea, x19); sp_ = ea; }
     { uint64_t ea = sp_ + 16; ST64(ea, x29); ST64(ea + 8, x30); }
@@ -42293,6 +42323,7 @@ void f_700007d620(Cpu *c) {
 
 void f_700007d790(Cpu *c) {
     FN_ENTER(0x700007d790ull);
+    native_shake_lifetime_forget(c->x[0]);
     uint64_t x0 = c->x[0], x8 = c->x[8];
     x8 = (uint64_t)(0x7000cc9000ull);
     { uint64_t ea = x8 + 0xd48ull; uint64_t v = LD64(ea); x8 = (uint64_t)(v); }
@@ -42306,6 +42337,7 @@ void f_700007d790(Cpu *c) {
 
 void f_700007d7b0(Cpu *c) {
     FN_ENTER(0x700007d7b0ull);
+    native_shake_lifetime_forget(c->x[0]);
     uint64_t x0 = c->x[0], x8 = c->x[8], x19 = c->x[19], x29 = c->x[29], x30 = c->x[30], sp_ = c->sp;
     { uint64_t ea = sp_ - 32; ST64(ea, x19); sp_ = ea; }
     { uint64_t ea = sp_ + 16; ST64(ea, x29); ST64(ea + 8, x30); }
@@ -42327,6 +42359,7 @@ void f_700007d7b0(Cpu *c) {
 
 void f_700007d7f0(Cpu *c) {
     FN_ENTER(0x700007d7f0ull);
+    native_shake_lifetime_forget(c->x[0]);
     uint64_t x0 = c->x[0], x19 = c->x[19], x29 = c->x[29], x30 = c->x[30], sp_ = c->sp;
     { uint64_t ea = sp_ - 32; ST64(ea, x19); sp_ = ea; }
     { uint64_t ea = sp_ + 16; ST64(ea, x29); ST64(ea + 8, x30); }
@@ -42348,6 +42381,7 @@ void f_700007d7f0(Cpu *c) {
 
 void f_700007d830(Cpu *c) {
     FN_ENTER(0x700007d830ull);
+    native_shake_lifetime_forget(c->x[0]);
     uint64_t x0 = c->x[0];
     { uint64_t ea = x0 + 0x634ull; ST8(ea, 0u); }
     { uint64_t ea = x0 + 0x650ull; ST64(ea, 0ull); }
@@ -42462,6 +42496,26 @@ void f_700007d980(Cpu *c) {
 
 void f_700007d9a0(Cpu *c) {
     FN_ENTER(0x700007d9a0ull);
+    extern int catherine_native_camera_active(void);
+    const uint64_t native_shake_owner=c->x[0];
+    const unsigned native_shake_scope=c->x[30]==0x70001971ccull &&
+        catherine_native_camera_active() && catherine_high_refresh_active() &&
+        !(LD8(0x7000d06360ull)&1u) && !(c->fpcr&((3ull<<22)|(1ull<<24)|(1ull<<25)));
+    NativeShakeOwner *native_shake_context=0;
+    uint32_t native_shake_before[2]={0,0},native_shake_elapsed=0;
+    float native_shake_xy[2]={0,0};unsigned native_shake_valid=0;
+    if(native_shake_scope && LD64(native_shake_owner)==LD64(0x7000cc9d48ull)+16u &&
+       LD8(native_shake_owner+0x634) && (c->x[2]&1u) &&
+       (c->x[3] || !(LD32(native_shake_owner+0x3b8)&1u))){
+        uint32_t event[5]={LD32(native_shake_owner+0x638),LD32(native_shake_owner+0x640),LD16(native_shake_owner+0x644),LD32(native_shake_owner+0x648),LD32(native_shake_owner+0x64c)};
+        float start,duration,attack,decay;memcpy(&start,event,4);memcpy(&duration,event+1,4);memcpy(&attack,event+3,4);memcpy(&decay,event+4,4);
+        if(isfinite(start)&&isfinite(duration)&&duration>0.f&&isfinite(attack)&&attack>=0.f&&isfinite(decay)&&decay>=0.f){
+            const uint32_t delta=LD32(0x70031cc1e8ull);
+            native_shake_context=native_shake_begin(native_shake_owner,LD64(native_shake_owner+0x118),event,catherine_announcement_frame_clock(),delta,1);
+        }else native_shake_forget(native_shake_owner);
+        if(native_shake_context){native_shake_before[0]=LD32(native_shake_owner+0x650);native_shake_before[1]=LD32(native_shake_owner+0x654);}
+    }else native_shake_forget(native_shake_owner);
+
     const unsigned shake_tick = !catherine_high_refresh_active() ||
         (LD8(0x7000d06360ull) & 1u) || catherine_timing_tick();
     Flags F = {0};
@@ -42498,6 +42552,7 @@ L_700007d9fc:;
     if (((x20 >> 0) & 1) == 0) { goto L_700007dc94; }
     { uint64_t ea = x19 + 0x63cull; c->v[0] = LD32(ea); }
     fp_op_s(c, FOP_SUB, 10, 8, 0);
+    native_shake_elapsed=VS32(10);
     x30 = 0x700007da1cull; c->x[8] = x8; c->x[30] = x30; f_700009c1a0(c); x0 = c->x[0]; x8 = c->x[8]; x30 = c->x[30];
     F.nz = cmp_s(c, VSF32(10), 0);
     if (fc_nz(&F, CC_LE)) { goto L_700007dc90; }
@@ -42637,6 +42692,15 @@ L_700007dbf0:;
     c->v[0] = fc_nz(&F, CC_GT) ? VS32(11) : VS32(0);
     { uint64_t ea = x19 + 0x654ull; ST32(ea, VS32(0)); }
 L_700007dc14:;
+    if(native_shake_context){
+        if(!LD8(x19+0x634))native_shake_forget(x19);
+        else{
+            const uint32_t after[2]={LD32(x19+0x650),LD32(x19+0x654)};
+            native_shake_valid=native_shake_publish(native_shake_context,native_shake_before,after,native_shake_elapsed,shake_tick,native_shake_xy);
+            if(native_shake_valid)c->v[10]=0x3f800000u;
+        }
+    }
+
     x8 = (uint64_t)(0x7000cc9000ull);
     { uint64_t ea = x8 + 0x90ull; uint64_t v = LD64(ea); x8 = (uint64_t)(v); }
     fp_op_s(c, FOP_MUL, 0, 10, 9);
@@ -42652,13 +42716,13 @@ L_700007dc14:;
     { uint64_t ea = sp_ + 0x50ull; c->v[2] = LD32(ea); }
     x8 = (uint64_t)(x8 + 0x10ull);
     { uint64_t ea = sp_ + 0x10ull; ST64(ea, x8); }
-    { uint64_t ea = x19 + 0x650ull; c->v[1] = LD32(ea); }
+    { uint64_t ea = x19 + 0x650ull; float flow=native_shake_xy[0];uint32_t raw;memcpy(&raw,&flow,4);c->v[1] = native_shake_valid?raw:LD32(ea); }
     fp_op_s(c, FOP_MUL, 0, 0, 1);
     { uint64_t ea = sp_ + 0x20ull; ST32(ea, VS32(0)); }
     { uint64_t ea = sp_ + 0x60ull; c->v[3] = LD32(ea); }
     fp_op_s(c, FOP_MUL, 5, 2, 1);
     fp_op_s(c, FOP_MUL, 1, 3, 1);
-    { uint64_t ea = x19 + 0x654ull; c->v[0] = LD32(ea); }
+    { uint64_t ea = x19 + 0x654ull; float flow=native_shake_xy[1];uint32_t raw;memcpy(&raw,&flow,4);c->v[0] = native_shake_valid?raw:LD32(ea); }
     fp_op_s(c, FOP_ADD, 0, 5, 0);
     { uint64_t ea = sp_ + 36; ST32(ea, VS32(0)); ST32(ea + 4, VS32(1)); }
     { uint64_t ea = sp_ + 0x20ull; c->v[0] = LD128(ea); }
@@ -42670,6 +42734,18 @@ L_700007dc14:;
     x30 = 0x700007dc90ull; c->x[0] = x0; c->x[8] = x8; c->x[30] = x30; f_700008ace0(c); x0 = c->x[0]; x8 = c->x[8]; x30 = c->x[30];
 L_700007dc90:;
     { uint64_t ea = x19 + 0x63cull; ST32(ea, VS32(8)); }
+    if(native_shake_valid && native_shake_context && qa_native_shake_done_enabled()){
+        QaNativeShakeDone row={0};
+        row.frame=catherine_announcement_frame_clock();row.owner=x19;
+        row.sdk=LD64(x19+0x118);row.input_time=LD32(x19+0x63c);
+        row.active=LD8(x19+0x634);
+        for(unsigned i=0;i<2;++i){row.authored[i]=LD32(x19+0x650+i*4);row.native_current[i]=native_shake_context->motion.current[i];}
+        for(unsigned i=0;i<3;++i){row.cache[i]=LD32(x19+0x130+i*4);row.sdk_offset[i]=LD32(row.sdk+0xa0+i*4);}
+        memcpy(row.event,native_shake_context->event,sizeof row.event);
+        row.queued=native_shake_context->motion.count;row.generation=native_shake_context->generation;
+        qa_native_shake_done_publish(row);
+    }
+
 L_700007dc94:;
     { uint64_t ea = sp_ + 160; u128 a = LD64(ea), b = LD64(ea + 8); c->v[9] = a; c->v[8] = b; }
     { uint64_t ea = sp_ + 144; u128 a = LD64(ea), b = LD64(ea + 8); c->v[11] = a; c->v[10] = b; }
@@ -43195,6 +43271,7 @@ L_700007e418:;
 
 void f_700007e450(Cpu *c) {
     FN_ENTER(0x700007e450ull);
+    native_shake_lifetime_forget(c->x[0]);
     uint64_t x0 = c->x[0], x8 = c->x[8], x19 = c->x[19], x29 = c->x[29], x30 = c->x[30], sp_ = c->sp;
     { uint64_t ea = sp_ - 32; ST64(ea, x19); sp_ = ea; }
     { uint64_t ea = sp_ + 16; ST64(ea, x29); ST64(ea + 8, x30); }
@@ -50258,6 +50335,7 @@ L_700008400c:;
     catherine_native_stage_alpha_alloc(x19,x20);
     catherine_qa_bar_alloc(x19,x20); /* BAR_QA */
     catherine_native_bar_alloc(x19,x20); /* NATIVE_BAR */
+    catherine_native_bar_alt_alloc(x19,x20);
     x0 = (uint64_t)(0ull | x20);
     { uint64_t ea = sp_ + 32; uint64_t a = LD64(ea), b = LD64(ea + 8); c->x[29] = (uint64_t)(a); c->x[30] = (uint64_t)(b); }
     { uint64_t ea = sp_ + 16; uint64_t a = LD64(ea), b = LD64(ea + 8); x20 = (uint64_t)(a); x19 = (uint64_t)(b); }
@@ -50724,7 +50802,7 @@ L_7000084584:;
     x10 = (uint32_t)((uint32_t)x10 | (uint32_t)x13);
     { uint64_t ea = x3 + 0x0ull; uint64_t v = (uint64_t)(int64_t)(int32_t)LD32(ea); x13 = (uint64_t)(v); }
     x13 = (uint64_t)(x1 + x13 * x9);
-    { uint64_t ea = x13 + 0xcull; ST32(ea, catherine_native_load_icon_bits_qa(c,c->x[0],c->x[2],(uint32_t)c->x[8]-1,x12,VS32(4),native_icon_opacity,(uint32_t)x10,0)); }
+    { uint64_t ea = x13 + 0xcull; ST32(ea, catherine_native_bar_alt_bits(c,c->x[0],c->x[2],(uint32_t)c->x[8]-1,x12,VS32(4),native_icon_opacity,catherine_native_load_icon_bits_qa(c,c->x[0],c->x[2],(uint32_t)c->x[8]-1,x12,VS32(4),native_icon_opacity,(uint32_t)x10,0))); }
     { uint64_t ea = x3 + 0x0ull; uint64_t v = (uint64_t)(int64_t)(int32_t)LD32(ea); x13 = (uint64_t)(v); }
     x13 = (uint64_t)(x1 + x13 * x9);
     { uint64_t ea = x12 + 0x40ull; uint64_t v = LD32(ea); x10 = (uint64_t)(v); }

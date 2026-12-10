@@ -1,0 +1,10 @@
+{
+  "void catherine_qa_native_boss_event(": "55d5cbf9611f7c2d500f62bbb18d854f0ef95396e730e5e64bc16abc34c7fc37",
+  "void catherine_native_class9_observe(": "ff3cb6e7109d6b9484672106d15a827ac453d7b2812e818d57fed4492543e21a",
+  "void catherine_native_actor_observe(": "b19d525e3b30eb210f07aa8d441e27c87d46b9003a249cb94653aef58ba5e58b",
+  "void catherine_native_environment_reset(": "71bbebfbd03dd663aaf8612a1446d6607ac7998d4996f0355b2f81d8c3df31ef",
+  "uint32_t catherine_native_environment_rgb(": "bb255f86f58b5dc67e7868ff21daf6582f962c5c711616d728a1b93e51457182",
+  "uint32_t catherine_native_environment_brightness(": "55a1937d109dba76be633cea7b443f48325b19d50242e4cba1caa9b4b641b898",
+  "int catherine_native_effects_active(": "cb137444b84f0ba58ffa3cbac3c3481d54fb9b394b2d7fc9266c7d521cce8dce",
+  "int catherine_native_environment_active(": "8ff2f7923165cfda2994e0db04102a37e8f89972c2e1b9866de187b07eb87215"
+}

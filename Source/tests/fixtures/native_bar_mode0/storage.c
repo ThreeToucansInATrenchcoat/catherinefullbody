@@ -43,3 +43,5 @@ int harness_icon_disabled(void){return 0;}
 #define catherine_announcement_frame_clock harness_bar_clock
 #define CATHERINE_NATIVE_BAR_MODE0_IMPLEMENTATION 1
 #include "native_bar_mode0.h"
+
+#include "native_bar_alt_disabled.c"

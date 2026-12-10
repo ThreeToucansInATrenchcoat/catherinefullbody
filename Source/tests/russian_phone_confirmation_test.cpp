@@ -28,11 +28,11 @@ int main(int argc,char** argv){
     assert(argc==3);western=read(argv[1]);auto patched=read(argv[2]);assert(western.size()==63758336 && patched.size()==western.size());
     constexpr uint64_t guest=0x7000000000ull;
     auto* memory=VirtualAlloc((void*)(uintptr_t)guest,patched.size(),MEM_RESERVE|MEM_COMMIT,PAGE_READWRITE);assert(memory==(void*)(uintptr_t)guest);memcpy(memory,patched.data(),patched.size());
-    const unsigned rows[][2]={{0x79db60,0x79db68},{0xacc46a,0xacc46a},{0xacc48a,0xacc48a},{0xad8cf0,0xad8cf0},{0xad8d10,0xad8d10},{0xae0f68,0xae0f68},{0xae0fe8,0xae0fe8}};
+    const unsigned rows[][2]={{0x79db60,0x79db68},{0xacc46a,0xacc46a},{0xacc48a,0xacc48a},{0xad8cf0,0xad8cf0},{0xad8d10,0xad8d10},{0xae0f68,0xae0f68},{0xae0fe8,0xae0fe8},{0xac604c,0xac604c},{0xac608c,0xac608c},{0xac644c,0xac644c},{0xac648c,0xac648c},{0x791e18,0x791e18},{0x794a6e,0x794a6e},{0x79606c,0x79606c},{0x796bb4,0x796bb4}};
     unsigned checks=0;
     for(const auto& row:rows){
         const auto expected=text((uintptr_t)western.data()+row[0]);
-        assert(expected==u"Yes" || expected==u"No" || expected==u"Send this message?");
+        assert(expected==u"Yes" || expected==u"No" || expected==u"Send this message?" || expected==u"Rin, c\u2019mon!" || expected==u"Rin, wait!" || expected==u"Katherine, c'mon!" || expected==u"Katherine, wait!" || expected==u"Autoplay..." || expected==u"Autoplay" || expected==u"Autoplaying..." || expected==u"Autoplay ...");
         language=0;
         auto english=catherine_language_raw_text(guest+row[1]);assert(english && text(english)==expected);++checks;
         // The private raw builder copies captions when retaining font variants.
@@ -42,12 +42,12 @@ int main(int argc,char** argv){
         auto translated=catherine_language_raw_text((uintptr_t)copied_english.c_str());assert(translated);
         assert(text(translated)==copied_russian);++checks;
         assert(text(catherine_language_raw_text(guest+row[1]))==copied_russian);++checks;
-        for(language=1;language<8;++language){assert(!catherine::russian_language::phone_raw_text(guest+row[1],language));++checks;}
+        for(language=1;language<8;++language){assert(!catherine::russian_language::embedded_raw_text(guest+row[1],language));++checks;}
     }
     language=0;
     assert(!catherine_language_raw_text((uintptr_t)u"Unrelated phone text"));
     russian_pack=false;assert(!catherine_language_raw_text((uintptr_t)u"Yes"));
     assert(!catherine_language_raw_text(0));
     assert(VirtualFree(memory,0,MEM_RELEASE));
-    printf("PASS: %u real-payload phone confirmation/cached-caption checks; English and Russian round trips, other languages unchanged.\n",checks);
+    printf("PASS: %u real-payload phone/escort/Autoplay cached-caption checks; English and Russian round trips, other languages unchanged.\n",checks);
 }

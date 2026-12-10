@@ -1,3 +1,4 @@
+from native_bar_alternate_test_support import compile_bridge,legacy_path,copy_bridge
 from native_bar_test_support import native_bar_expected,native_bar_input
 from bar_test_support import materialize_bar,finalize_expected,copy_bar_header
 from native_icon_test_support import materialize_native_icon,alpha_reference_bridge
@@ -135,7 +136,7 @@ def run(cmd,D,log,environment=None,success=True):
  assert (p.returncode==0)==success,(log,p.returncode,p.stdout[-3000:]);return p
 run([cc,*flags,'-std=c11','-Dcatherine_high_refresh_active=harness_high','-Dcatherine_native_walk_sample=harness_native','-c',str(OUT/'publisher.c'),'-o',str(OUT/'publisher.obj')],OUT,'publisher.log')
 def compile_case(name,text):
- D=OUT/name;D.mkdir(exist_ok=True);copy_bar_header(D);(D/'native_load_icon.h').write_bytes(ICON_HEADER.read_bytes());(D/'qa_native_stage_alpha.h').write_bytes(native_qa_bytes);(D/'native_stage_alpha.h').write_bytes(native_bytes);(D/'qa_stage_alpha.h').write_text(text,encoding='utf-8');(D/'storage.c').write_bytes(storage.read_bytes());(D/'fixture.cpp').write_text(code,encoding='utf-8')
+ D=OUT/name;D.mkdir(exist_ok=True);copy_bar_header(D);(D/'native_load_icon.h').write_bytes(ICON_HEADER.read_bytes());(D/'qa_native_stage_alpha.h').write_bytes(native_qa_bytes);(D/'native_stage_alpha.h').write_bytes(native_bytes);(D/'qa_stage_alpha.h').write_text(text,encoding='utf-8');(D/'storage.c').write_bytes(storage.read_bytes());(D/'fixture.cpp').write_text(compile_bridge(code),encoding='utf-8')
  run([cc,*flags,'-I'+str(D),'-std=c11','-c',str(D/'storage.c'),'-o',str(D/'storage.obj')],D,'storage.log')
  run([cxx,*flags,'-I'+str(D),'-std=c++20',str(D/'fixture.cpp'),str(D/'storage.obj'),str(OUT/'publisher.obj'),'-o',str(D/'fixture.exe')],D,'compile.log');return D
 D=compile_case('positive',header_text);results=[]

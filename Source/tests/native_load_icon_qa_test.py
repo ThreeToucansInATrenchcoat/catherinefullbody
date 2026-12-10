@@ -1,3 +1,4 @@
+from native_bar_alternate_test_support import compile_bridge,legacy_path,copy_bridge
 from native_bar_test_support import native_bar_expected,native_bar_input
 from bar_test_support import materialize_bar,copy_bar_header
 from native_icon_test_support import materialize_native_icon,alpha_reference_bridge
@@ -115,7 +116,7 @@ if(const char*target=getenv("LOAD_ICON_TINY")){setup(2,3);memset(tiny_world,0,8)
 code+='\n'+tail
 storage=(F/'native_stage_alpha_qa_storage.c').read_text()+'\n#define CATHERINE_LOAD_ICON_QA_IMPLEMENTATION 1\n#include "qa_load_icon.candidate.h"\n'
 for name in['native_stage_alpha.h','qa_native_stage_alpha.h','qa_stage_alpha.h']:(D/name).write_bytes((R/'Source/native-motion'/name).read_bytes())
-(D/'native_load_icon.h').write_bytes(ICON_HEADER.read_bytes());(D/'qa_native_load_icon.h').write_bytes(DECISION_QA_HEADER.read_bytes());(D/'decision.c').write_bytes((F/'native_load_icon_qa_disabled.c').read_bytes());(D/'qa_load_icon.candidate.h').write_bytes((P/'qa_load_icon.candidate.h').read_bytes());(D/'fixture.cpp').write_text(code);(D/'storage.c').write_text(storage)
+(D/'native_load_icon.h').write_bytes(ICON_HEADER.read_bytes());(D/'qa_native_load_icon.h').write_bytes(DECISION_QA_HEADER.read_bytes());(D/'decision.c').write_bytes((F/'native_load_icon_qa_disabled.c').read_bytes());(D/'qa_load_icon.candidate.h').write_bytes((P/'qa_load_icon.candidate.h').read_bytes());(D/'fixture.cpp').write_text(compile_bridge(code));(D/'storage.c').write_text(storage)
 cc=M['compiler']if os.name=='nt'else os.environ.get('CC','clang');cxx=cc if os.name=='nt'else os.environ.get('CXX','clang++');flags=['-O2','-ffp-contract=off','-march=x86-64-v3','-D_CRT_SECURE_NO_WARNINGS','-I'+str(R/'Source/imports/base/dev-start/runtime-nofn'),'-I'+str(R/'Source/imports/base/guest-timing/include'),'-I'+str(D)]
 def run(cmd,log,env=None):
  p=subprocess.run(cmd,cwd=D,env=env,text=True,stdout=subprocess.PIPE,stderr=subprocess.STDOUT);(D/log).write_text(p.stdout);assert p.returncode==0,(log,p.stdout[-3500:]);return p

@@ -9,6 +9,7 @@ def check(R,D):
   out=D/'mutants'/name;out.mkdir(parents=True,exist_ok=True)
   for p in F.glob('*.h'):shutil.copyfile(p,out/p.name)
   shutil.copyfile(F/'native_bar_mode0_disabled.c',out/'native_bar_mode0_disabled.c')
+  shutil.copyfile(F/'native_bar_alt_disabled.c',out/'native_bar_alt_disabled.c')
   (out/'qa_bar_msgwindow.h').write_text(h);(out/'fixture.cpp').write_text(cpp);shutil.copyfile(F/'storage.c',out/'storage.c')
   def command(cmd,log):
    p=subprocess.run(cmd,cwd=out,capture_output=True,text=True);(out/log).write_text(p.stdout+p.stderr);assert p.returncode==0,(name,log,p.stderr[-2000:])

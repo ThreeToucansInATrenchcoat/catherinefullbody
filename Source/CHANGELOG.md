@@ -2,25 +2,19 @@
 
 ## Beta v1.3 - Smoother gameplay
 
-Current Beta source update:
+This experimental Beta focuses on smoother gameplay above 30 FPS. It is still very much a beta, so your mileage may vary. Use a separate folder from your stable installation.
 
-- Native stage fades and Undo-related visual filters, with authored gameplay state preserved.
-- Native loading-icon, goal-screen and question-screen ornament animation, plus smoother bar-message fades.
-- Native confessional colour/opacity evaluation; controlled checks and the live 30 FPS baseline pass, with 60 FPS verification still in progress.
-- Improved boss-camera directional response and return to neutral.
-- Added regression fixtures and optional diagnostics for timing, object lifetimes and final vertex output.
+- Expanded native, frame-rate-driven movement and animation for Vincent, blocks, falling blocks, pickups, sheep and other campaign characters.
+- Expanded native campaign boss animation, effects, camera shake, directional response and scripted-camera coverage.
+- Smoother puzzle, field and story cameras, including the bar stand-up transition.
+- Native stage fades, Undo-related filters, loading icons, goal/question ornaments, confessional colours and bar-message fades.
+- Native morality-gauge entrance, needle motion and exit, while retaining authored gameplay and event timing.
+- Fixed the movie-to-menu fade losing its native state during the brief scene teardown; logical fade steps retain their authored 30 Hz timing.
+- Fixed missing native-header build dependencies so incremental builds include header-only updates.
+- Includes the setup-folder discovery, readable setup errors, Open Full Log, quiet cancellation and English-language routing fixes for Russian asset packages.
+- Added portable regression coverage for timing, object lifetimes, camera paths, native gauge output and fade handoffs.
 
-This remains an experimental snapshot. Main-campaign coverage, remaining boss/effect checks and performance work are ongoing; this is not a claim that every animation has been verified.
-
-An experimental build focused on smoother gameplay, especially above 30 FPS. This is still very much a beta, so your mileage may vary.
-
-- Continued work on native, frame-rate-driven movement and animation for Vincent, blocks, pickups, sheep, other characters and campaign bosses.
-- Smoother puzzle cameras, with ongoing native camera and motion work in field and story scenes.
-- Smoother phone photo slides, Load menu animations and animated boss distortion effects.
-- Preserved authored gameplay and random-event timing while improving visual updates between logical ticks.
-- Includes the latest setup-folder discovery, clearer setup errors, quiet setup cancellation and Russian phone confirmation fixes.
-
-Testing currently focuses on the main campaign. Visual glitches, timing issues and performance differences may remain; optional modes still need further testing. Use a separate folder from your stable installation.
+This pass focuses on the main campaign. Optional modes (Babel, Colosseum and Rapunzel) remain deferred, as does optimisation. Bounded checks do not guarantee every resource or attack combination; visual, timing and performance differences may remain. The previously reported return-to-title/repeated-Start character disappearance is still a known issue.
 
 ## Unreleased
 

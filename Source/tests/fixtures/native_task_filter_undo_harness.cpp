@@ -518,6 +518,8 @@ L_700008c374:;
     c->x[0] = x0; c->x[8] = x8; c->x[19] = x19; c->x[21] = x21; c->x[30] = x30; c->sp = sp_; rt_udf(c, 0x700008c39cull);
 }
 
+#include "native_boss_feedback_split.h"
+#include "qa_native_boss_feedback.h"
 /* CURRENT_UNDO_DRAW */
 
 

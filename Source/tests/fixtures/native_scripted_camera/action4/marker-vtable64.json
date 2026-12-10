@@ -1,0 +1,61 @@
+{
+  "main_image_sha256": "337aae9988e246b25dc9a63fa588f65e483d58039abd65c8b80d234793202b50",
+  "GOT_address": "0x7000cc9588",
+  "GOT_bytes": "281b930070000000",
+  "vptr": "0x7000931b38",
+  "vtable64": "20e6030070000000402600007000000030e603007000000070e303007000000060e303007000000040e603007000000080e403007000000050e6030070000000",
+  "vtable64_sha256": "57cbbb1f55a6e14d4e1066e20596040ba76725794205f77f86ba7ff65c47dfd8",
+  "entries": [
+    {
+      "slot": 0,
+      "function": "0x700003e620"
+    },
+    {
+      "slot": 8,
+      "function": "0x7000002640"
+    },
+    {
+      "slot": 16,
+      "function": "0x700003e630"
+    },
+    {
+      "slot": 24,
+      "function": "0x700003e370"
+    },
+    {
+      "slot": 32,
+      "function": "0x700003e360"
+    },
+    {
+      "slot": 40,
+      "function": "0x700003e640"
+    },
+    {
+      "slot": 48,
+      "function": "0x700003e480"
+    },
+    {
+      "slot": 56,
+      "function": "0x700003e650"
+    }
+  ],
+  "constructor": "194c80 Source4c8/4d8/4e8/4f8 zero;VT at4b0..4f0",
+  "methods": {
+    "03e370": {
+      "Source": "Source/imports/timing-audit/frame-advance-audit-2026-11-20/event-movie-fade-boundary-1795293775599735300/candidate/main1-gesture-stage-skip.c",
+      "body_sha256": "4ac13bfc30f616d21490fb5d5aedb184c6ed11f3d8ac7110ee52c3a02e21724c"
+    },
+    "03e480": {
+      "Source": "Source/imports/timing-audit/frame-advance-audit-2026-11-20/event-movie-fade-boundary-1795293775599735300/candidate/main1-gesture-stage-skip.c",
+      "body_sha256": "051433f2ba2c47481a936e9e7be1c85a3c2ad36a92e60e0368cda31ef465db23"
+    },
+    "03e650": {
+      "Source": "Source/imports/timing-audit/frame-advance-audit-2026-11-20/event-movie-fade-boundary-1795293775599735300/candidate/main1-gesture-stage-skip.c",
+      "body_sha256": "ce2086f3b63523ff51d6ba9aab83604399712f5d1c829bb2fa55a862c8d662cb"
+    },
+    "194c80": {
+      "Source": "Source/imports/timing-audit/frame-advance-audit-2026-11-20/class9-environment-feedback-1795300671307149800/candidate/main11-boss-camera-presentation.c",
+      "body_sha256": "35c030bd39aff7fd78b412e1d8b4609755e7b239e1e75f0a339dd98cf65d6c39"
+    }
+  }
+}

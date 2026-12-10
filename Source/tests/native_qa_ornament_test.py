@@ -1,3 +1,4 @@
+from native_bar_alternate_test_support import compile_bridge,legacy_path,copy_bridge
 from native_bar_test_support import native_bar_expected,native_bar_input
 from bar_test_support import materialize_bar,copy_bar_header
 """Asset-free actual Q&A ornament callbacks, source-created vertices and completed QA.
@@ -91,7 +92,7 @@ source=materialize('lifecycle_c');(OUT/'lifecycle.c').write_text(source);run([cc
 common=[cxx,'-std=c++20','-O2','-ffp-contract=off','-march=x86-64-v3','-fno-strict-aliasing',*includes,OUT/'native-icon-disabled.obj',OUT/'bar-disabled.obj']
 code={};exes={}
 for family in['map','widget','lifecycle']:
- text=materialize(family);code[family]=text;p=OUT/(family+'.cpp');p.write_text(text);exe=OUT/(family+('.exe'if os.name=='nt'else''));exes[family]=exe;run(common+[p,OUT/'publisher.obj',*([OUT/'lifecycle.obj']if family=='lifecycle'else[]),'-o',exe],family+'-compile');run([exe],family+'-default')
+ text=compile_bridge(materialize(family));code[family]=text;p=OUT/(family+'.cpp');p.write_text(text);exe=OUT/(family+('.exe'if os.name=='nt'else''));exes[family]=exe;run(common+[p,OUT/'publisher.obj',*([OUT/'lifecycle.obj']if family=='lifecycle'else[]),'-o',exe],family+'-compile');run([exe],family+'-default')
 for family in['map','widget']:
  for fps in[30,60,120,240,1000,0]:run([exes[family],'.2','.1','.8','0','0',fps],family+'-'+str(fps))
  for fpcr,mode in[(0x1000000,0),(0x2000000,0),(0x400000,0),(0,1),(0,2),(0,3)]:run([exes[family],'.2','.1','.8',fpcr,mode,120],family+'-flags-'+str(fpcr)+'-'+str(mode))

@@ -1,0 +1,97 @@
+{
+  "image_sha256": "337aae9988e246b25dc9a63fa588f65e483d58039abd65c8b80d234793202b50",
+  "windows": [
+    {
+      "address": "0x70007cacd0",
+      "bytes": "007d9aff287d9aff447d9aff9c7d9aff"
+    },
+    {
+      "address": "0x70007cacd4",
+      "bytes": "287d9aff447d9aff9c7d9aff0c7d9aff"
+    },
+    {
+      "address": "0x70007cacd8",
+      "bytes": "447d9aff9c7d9aff0c7d9affc07d9aff"
+    },
+    {
+      "address": "0x70007cacdc",
+      "bytes": "9c7d9aff0c7d9affc07d9affdc7d9aff"
+    },
+    {
+      "address": "0x70007cace0",
+      "bytes": "0c7d9affc07d9affdc7d9affb47e9aff"
+    },
+    {
+      "address": "0x70007cace4",
+      "bytes": "c07d9affdc7d9affb47e9affcc7e9aff"
+    },
+    {
+      "address": "0x70007cace8",
+      "bytes": "dc7d9affb47e9affcc7e9aff007f9aff"
+    },
+    {
+      "address": "0x70007cadb8",
+      "bytes": "98ac9affa4ac9aff68ad9afff8ac9aff"
+    },
+    {
+      "address": "0x70007cadbc",
+      "bytes": "a4ac9aff68ad9afff8ac9aff54ad9aff"
+    },
+    {
+      "address": "0x70007cadc0",
+      "bytes": "68ad9afff8ac9aff54ad9aff78ad9aff"
+    },
+    {
+      "address": "0x70007cadc4",
+      "bytes": "f8ac9aff54ad9aff78ad9affc0ac9aff"
+    },
+    {
+      "address": "0x70007cadc8",
+      "bytes": "54ad9aff78ad9affc0ac9affdcac9aff"
+    },
+    {
+      "address": "0x70007cadcc",
+      "bytes": "78ad9affc0ac9affdcac9aff4cae9aff"
+    },
+    {
+      "address": "0x70007cadd0",
+      "bytes": "c0ac9affdcac9aff4cae9aff64ae9aff"
+    },
+    {
+      "address": "0x70007cadd4",
+      "bytes": "dcac9aff4cae9aff64ae9aff98ae9aff"
+    },
+    {
+      "address": "0x70007caffc",
+      "bytes": "646d9bff8c6d9bffa86d9bff006e9bff"
+    },
+    {
+      "address": "0x70007cb000",
+      "bytes": "8c6d9bffa86d9bff006e9bff706d9bff"
+    },
+    {
+      "address": "0x70007cb004",
+      "bytes": "a86d9bff006e9bff706d9bff246e9bff"
+    },
+    {
+      "address": "0x70007cb008",
+      "bytes": "006e9bff706d9bff246e9bff406e9bff"
+    },
+    {
+      "address": "0x70007cb00c",
+      "bytes": "706d9bff246e9bff406e9bff5c6e9bff"
+    },
+    {
+      "address": "0x70007cb010",
+      "bytes": "246e9bff406e9bff5c6e9bff086f9bff"
+    },
+    {
+      "address": "0x70007cb014",
+      "bytes": "406e9bff5c6e9bff086f9bff206f9bff"
+    },
+    {
+      "address": "0x70007cb018",
+      "bytes": "5c6e9bff086f9bff206f9bff546f9bff"
+    }
+  ]
+}

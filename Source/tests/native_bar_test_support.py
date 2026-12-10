@@ -1,3 +1,4 @@
+from native_bar_alternate_test_support import legacy_path,copy_bridge
 """Exact additive native-bar runtime bridges; no runtime API stripping/stubs."""
 from pathlib import Path
 import hashlib,json,os,re
@@ -24,6 +25,7 @@ def native_bar_input(path):
     alt=os.environ.get('NATIVE_BAR_TEST_UNIT6')
     if alt and hashlib.sha256(path.read_bytes()).hexdigest()==M['unit6_original_sha256']:
         path=Path(alt);assert hashlib.sha256(path.read_bytes()).hexdigest()==M['unit6_candidate_sha256']
+    path=legacy_path(path)
     text=path.read_text()
     if all('void f_7000'+n+'(Cpu *c) {'in text for n in M['current']):
         for n,want in M['current'].items():
@@ -33,5 +35,6 @@ def native_bar_input(path):
 
 def copy_native_bar_header(folder):
     root=Path(os.environ.get('BAR_TEST_ROOT',Path(__file__).resolve().parents[2]));header=Path(os.environ.get('NATIVE_BAR_PREVIEW_HEADER',root/'Source/native-motion/native_bar_mode0.h'))
+    copy_bridge(folder,root)
     (folder/'native_bar_mode0.h').write_bytes(header.read_bytes())
     (folder/'native_bar_mode0_disabled.c').write_bytes((F/'native_bar_mode0_disabled.c').read_bytes())

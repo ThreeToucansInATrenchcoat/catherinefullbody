@@ -90,5 +90,35 @@ class RelocationTests(unittest.TestCase):
                            'external-contents': header.as_posix()}, aliases)
 
 
+    def test_native_headers_invalidate_incremental_objects(self):
+        # Source replacements use recorded VFS paths; their quoted native headers
+        # must also be tracked by the incremental object signature.
+        import re
+        canonical = 'C:/catherine/recomp/'
+        native = (ROOT / 'Source/native-motion').resolve()
+        def local(value):
+            return ROOT / str(value).replace('\\', '/').removeprefix(canonical)
+        def headers(path, seen):
+            if path in seen or not path.is_file():
+                return set()
+            seen.add(path)
+            found = set()
+            for name in re.findall(r'^\s*#\s*include\s*"([^"]+)"', path.read_text(errors='replace'), re.M):
+                included = (local(name) if name.replace('\\', '/').startswith(canonical) else path.parent / name).resolve()
+                if included.is_file() and included.is_relative_to(native):
+                    found.add(included)
+                    found.update(headers(included, seen))
+            return found
+        manifest = json.loads((ROOT / 'Source/build-manifest.json').read_text())
+        for unit in manifest['units']:
+            tracked = {local(value).resolve() for value in unit['dependencies']}
+            required = set()
+            for path in tracked:
+                if path.suffix.lower() in {'.c', '.cpp', '.cc', '.h'}:
+                    required.update(headers(path, set()))
+            self.assertFalse(required - tracked,
+                             f"Unit {unit['id']} has untracked native headers: {required - tracked}")
+
+
 if __name__ == '__main__':
     unittest.main()
