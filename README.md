@@ -155,8 +155,8 @@ layout and verification commands.
 
 ## Planned Updates in Order of Importance
 
+- Implement multiplayer and restore the voting system 
 - More configuration options like FSR and DLSS.
-- Restore the voting system. Other online features are outside my plans, but forks and pull requests are welcome.
 - A custom level editor.
 
 ## AI
