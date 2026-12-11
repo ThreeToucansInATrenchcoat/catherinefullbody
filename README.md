@@ -87,7 +87,7 @@ Normal desktop launches check the GitHub repository's latest stable release. If 
 
 ## Installation
 
-1. Otherwise, launch `Catherine.exe` on Windows and choose **XCI / NSPs** or **Decrypted Files**. For containers, select your decryption key file, then the base game, and optionally the Western 1.01 update NSP. 
+1. Launch `Catherine.exe` on Windows and choose **XCI / NSPs** or **Decrypted Files**. For containers, select your decryption key file, then the base game, and optionally the Western 1.01 update NSP. 
 
 2. Setup builds `assets.pak`, then generates the Vulkan shaders.
 
