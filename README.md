@@ -4,7 +4,7 @@ The main branch contains the **2.0 source**, with native gameplay movement, anim
 
 Windows and Linux packages are built by [GitHub Actions](https://github.com/ThreeToucansInATrenchcoat/catherinefullbody/actions/workflows/release.yml). Version 2.0 is available for Windows and Linux from the [latest published release](https://github.com/ThreeToucansInATrenchcoat/catherinefullbody/releases/latest). See the [2.0 changelog](.github/2.0-notes.md).
 
-Based on the Switch version of the game, there was a shadps4 wrapper of this game available but that version is still locked to 30fps and is more of a no-frill type of recomp. I'm still going to thank and appreciate its existence though, because this was what got me interested in the game again.
+Based on the Switch version of the game.
 
 ## Features
 
