@@ -87,11 +87,9 @@ Normal desktop launches check the GitHub repository's latest stable release. If 
 
 ## Installation
 
-1. If `assets.pak` already exists, the installer is skipped. The game identifies its region, generates missing shaders if needed, and launches.
+1. Otherwise, launch `Catherine.exe` on Windows and choose **XCI / NSPs** or **Decrypted Files**. For containers, select your decryption key file, then the base game, and optionally the Western 1.01 update NSP. 
 
-2. Otherwise, launch `Catherine.exe` on Windows and choose **XCI / NSPs** or **Decrypted Files**. For containers, select your decryption key file, then the base game, and optionally the Western 1.01 update NSP. 
-
-3. Setup builds `assets.pak`, then generates the Vulkan shaders.
+2. Setup builds `assets.pak`, then generates the Vulkan shaders.
 
 Linux setup also needs SPIRV-Tools and either KDialog or Zenity. See the [Windows setup guide](Source/resources/INSTALL-ASSETS.txt) for more details.
 
