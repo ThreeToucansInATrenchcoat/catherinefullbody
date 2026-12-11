@@ -3,6 +3,7 @@ from pathlib import Path
 import argparse, collections, hashlib, json, struct
 import capstone
 from asset_decoder_isa import guarded_asset_kernel
+from skin_kernel_isa import guarded_skin_kernel
 from capstone.x86_const import X86_GRP_AVX2,X86_GRP_AVX512,X86_GRP_F16C,X86_GRP_FMA,X86_GRP_FMA4,X86_GRP_XOP
 
 p=argparse.ArgumentParser();p.add_argument('exe',type=Path);p.add_argument('--report',type=Path,required=True);p.add_argument("--allow-dispatched-assets",action="store_true");a=p.parse_args()
@@ -43,9 +44,10 @@ for (address,size),(name,offset) in functions.items():
     if not counts:continue
     avx2=name.startswith('cpu_avx2_') and not too_new and not any(k.startswith(('vfm','vfnm')) for k in counts)
     stems=('run_cpu_morph','skin_dot','run_cpu_skin')
-    fma=not non_fma and '6replay' in name and any(stem in name for stem in stems)
+    fma=not too_new and not non_fma and '6replay' in name and any(stem in name for stem in stems)
     asset=a.allow_dispatched_assets and guarded_asset_kernel(name,counts)
-    accepted=avx2 or fma or asset
+    skin=guarded_skin_kernel(name,counts,too_new=too_new)
+    accepted=avx2 or fma or asset or skin
     found[name]=dict(instructions=dict(counts),guarded=accepted)
     if not accepted:forbidden.append(name)
 report=dict(passed=not forbidden,cpu_baseline='x86-64-v2 + AVX',exe=str(a.exe),exe_sha256=hashlib.sha256(data).hexdigest(),

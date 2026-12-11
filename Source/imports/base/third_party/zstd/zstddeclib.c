@@ -652,7 +652,7 @@ int g_debuglevel = DEBUGLEVEL;
 
 /* Target attribute for BMI2 dynamic dispatch.
  * Enable lzcnt, bmi, and bmi2.
- * We test for bmi1 & bmi2. lzcnt is included in bmi1.
+ * Dynamic GNU targets check all three independent CPU features below.
  */
 #define BMI2_TARGET_ATTRIBUTE TARGET_ATTRIBUTE("lzcnt,bmi,bmi2")
 
@@ -14968,10 +14968,25 @@ size_t ZSTD_decodeSeqHeaders(ZSTD_DCtx* dctx, int* nbSeqPtr,
 /**
  * @returns true iff the CPU supports dynamic BMI2 dispatch.
  */
+#if defined(__GNUC__) && (defined(__i386__) || defined(__x86_64__))
+#include <cpuid.h>
+#endif
 MEM_STATIC int ZSTD_cpuSupportsBmi2(void)
 {
     ZSTD_cpuid_t cpuid = ZSTD_cpuid();
+#if defined(__GNUC__) && (defined(__i386__) || defined(__x86_64__))
+    /* Catherine: the GNU target attribute also enables LZCNT. It has its
+     * own CPUID bit, independent of BMI1/BMI2; retain the baseline otherwise.
+     * __get_cpuid checks that the extended leaf is available before reading it.
+     */
+    unsigned int eax, ebx, ecx, edx;
+    return ZSTD_cpuid_bmi1(cpuid) && ZSTD_cpuid_bmi2(cpuid)
+        && __get_cpuid(0x80000001U, &eax, &ebx, &ecx, &edx)
+        && (ecx & (1U << 5)) != 0;
+#else
+    /* The MSVC-compatible build has no GNU LZCNT target attribute. */
     return ZSTD_cpuid_bmi1(cpuid) && ZSTD_cpuid_bmi2(cpuid);
+#endif
 }
 
 #endif   /* ZSTD_CCOMMON_H_MODULE */
