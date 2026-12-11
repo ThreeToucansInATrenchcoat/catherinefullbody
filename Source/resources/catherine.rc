@@ -1,3 +1,5 @@
 101 ICON "C:/catherine/recomp/Source/resources/catherine.ico"
-102 RCDATA "C:/catherine/recomp/Build/asset-setup/publish/CatherineAssetSetup.exe"
 CATHERINE_DEV_CHECKPOINTS RCDATA "C:/catherine/recomp/Source/resources/dev-checkpoints.pak"
+201 RCDATA "C:/catherine/recomp/Source/resources/setup-paper.png"
+202 RCDATA "C:/catherine/recomp/Source/resources/setup-brush.png"
+203 RCDATA "C:/catherine/recomp/Source/resources/catherine-full-body-logo.png"

@@ -12,12 +12,29 @@ candidate's SHA-256, and reads matching files from their existing locations
 without moving, copying, renaming or deleting them. Source folders are remembered
 in assets-sources.json so an interrupted setup can scan them again.
 
-With AltBuildMode=true, setup instead moves validated inputs into assets/ and
-prepares that folder for direct loading. An existing valid assets.pak is
-converted to that folder and deleted only after verification. The INI options
-below describe switching between the two storage modes.
+New installations always build assets.pak. An existing package takes precedence
+over the legacy AltBuildMode setting. A previously prepared assets/ folder can
+still be read in legacy folder mode when no package is present.
 
-If files are still missing, click Open Folder in the centered Catherine Full
+On Windows, setup first asks whether you have XCI/NSPs or Decrypted Files.
+For XCI/NSPs, browse to your decryption key file first. If needed, put your title.keys
+beside it. Setup reads those files locally; keys are never copied into the game,
+the package, or a release. Next select your base-game NSP or XCI. Western copies
+may also use the matching optional 1.01 update NSP; Japanese and Chinese/Korean copies
+leave that input disabled. Click Install once the selected files are ready.
+Setup streams decrypted data directly into assets.pak and applies the optional
+update as it reads. It does not unpack a second copy of the game first.
+Allow roughly 15 GB free for assets.pak in addition to your originals.
+Windows setup, container reading and shader translation run inside the game
+process. Setup does not extract or launch helper executables or create a setup
+cache. Temporary generated shaders are removed after packaging or cancellation.
+
+Extracted-folder installs use filenames and sizes for the quick selection step.
+Each file is checked as it is streamed into the package. Setup stops on the first
+file error and discards the incomplete output. assets.pak is published only after
+all inputs and generated shaders are ready.
+
+For Decrypted Files, click Open Folder in the centered Catherine Full
 Body Setup window and select your extracted game files. For the Western release, prepare the game and
 update files together. The Japanese and Chinese/Korean base releases do not need an update. The button changes to Cancel while setup is working,
 and returns to Open Folder if another folder is needed. The progress bar is
@@ -33,12 +50,12 @@ Click Back to select another folder, or Open Full Log to open the complete text
 report in your default .txt application. The report is assets-setup-report.txt
 beside the executable. No files from different discovered sets are combined.
 
-Setup does not accept encrypted game containers and
-does not perform decryption. assets-missing.txt lists the outstanding paths.
+assets-missing.txt lists outstanding extracted-file paths.
 When only update inputs remain, setup asks for the extracted update files.
 
 The Western manifest requires 3,826 original files: four base ExeFS NSOs and 3,822
-RomFS files. The Japanese base manifest requires 3,614 files; Chinese/Korean requires 3,556. The RomFS set includes the updated data/Base.cpk and
+RomFS files. The Japanese base manifest requires 3,613 files; Chinese/Korean requires 3,554. Diagnostic text logs and extraction metadata are not required.
+Western setup accepts either original or updated data/Base.cpk and
 data/movie2/mov429.usm. The updated main executable, NPDM and extraction
 metadata are not port inputs. Exact sizes and hashes are in the manifest.
 
@@ -63,13 +80,12 @@ Game-assembled shader variants are translated when first encountered and
 cached under LocalAppData/Catherine/AssetTools/. Original shader bytes are
 read from the running game's supplied data, never downloaded or bundled.
 
-The first launch checks the complete package SHA-256. Later launches reuse
-that successful check while the package's file identity, size, modification
-and change timestamps, and required-files manifest remain unchanged. Changed
-packages receive a full check again. assets-verification.json stores this cache;
-deleting it requests another full verification. A mismatch warns
-that assets.pak may be corrupt and attempts to launch anyway. The game still
-checks its archive directory and individual data CRCs before using them.
+If assets.pak exists, setup is skipped. Region detection checks a few distinctive
+game filenames in its RomFS index. The game checks for the generated shaders and
+builds them if needed, then launches. Original package fingerprints are not
+required: intact modified packages can be used. The archive reader checks its
+directory and individual data CRCs before using them. An explicit --scan-only
+check tests for corruption rather than comparing original game fingerprints.
 Unusable or truncated archives cannot safely run. See assets-setup.log and
 assets-errors.log beside the executable for diagnostic details.
 
@@ -115,15 +131,12 @@ swapchain images respectively, subject to the display driver's limits.
 Close the game before changing either option and restart to apply it.
 The Fps limit remains independent; Fps=0 lets VSync govern presentation rate.
 AltBuildMode accepts true or false (default false). Restart after changing it.
-- true: load extracted files directly from assets/. If assets.pak is present,
-  setup extracts and verifies its contents, then deletes the PAK. The original
-  RomFS paths are retained, along with prepared modules, shaders, and metadata.
-  On first setup without a PAK, selected files are validated and moved into
-  assets/; unrelated or invalid files in the selected folders are left alone.
+- true: load a previously prepared assets/ folder when no assets.pak is present.
+  An existing assets.pak is always preferred and is never unpacked or deleted
+  automatically. New setup builds a PAK regardless of this legacy setting.
 - false: use assets.pak. If the PAK is absent and a prepared assets/ folder is
   present, setup verifies the folder and rebuilds the PAK, retaining the folder.
-Conversion needs enough free disk space for the new representation while the
-existing one is retained for verification. Keep the .catherine-layout.bin and
+Keep the .catherine-layout.bin and
 .catherine-folder.json files in assets/: they describe and verify its contents.
 An explicit --assets-pak launch uses that package without converting or deleting it.
 Fullscreen accepts 0 or 1. WindowHeight accepts 0 (automatic), 720, 1080,
@@ -272,30 +285,12 @@ profiles and does not modify assets.pak or the regional asset packages.
 
 Unofficial Russian translation
 
-Keep the Western extraction unchanged. Extract the Russian translation into
-a folder named patch inside that extraction:
+Windows and Linux release packages include Russian.pak beside the executable.
+Choose Russian under Text Language and save settings. Your original language
+choices remain available. Japanese and Chinese/Korean data require restarting
+when switching to or from Russian. Western language changes apply live.
 
-  extracted path/
-    exefs/
-    romfs/
-    patch/
-
-Select the extracted path in setup as usual. Setup searches patch recursively,
-so the translation download may retain its contents/ and exefs_patches/ folders.
-Only a complete verified set of Base.cpk, Keyfree.cpk, Model.cpk, Puzzle.cpk
-and the matching 93A79C77 IPS selects the Russian variant. Without all five
-matching patch files, setup prepares the normal Western package.
-
-The original files in exefs and romfs are never overwritten in packed mode.
-Setup retains the Western archive entries and adds Russian resources under
-separate names. It applies the IPS to prepared module data in memory, retains
-the original embedded English text, and writes the combined Russian PAK. No patched original
-executable is required. Keep the IPS with your translation inputs; it is not
-shipped in Catherine.exe. The Russian PAK is identified by verified content,
-even if renamed to assets.pak. Use --assets-pak PATH to load a specific PAK,
-or --profile russian for a separate Russian save/settings directory. Russian is an additional Text Language choice; English, French, German,
-Italian and Spanish remain available. If TextLanguage is unset, this package
-defaults to ru. An explicitly saved language is preserved. Added Config
-labels and help text are translated to Russian; physical key names stay
-English, while option words follow the translation's native Config style.
-Both English and Japanese voice languages remain available.
+Setup no longer searches for or automatically assembles Russian patch inputs.
+Existing Russian asset packages remain usable with --assets-pak PATH or
+--profile russian. Russian remains a Text Language choice in those packages,
+with English, French, German, Italian and Spanish also available.

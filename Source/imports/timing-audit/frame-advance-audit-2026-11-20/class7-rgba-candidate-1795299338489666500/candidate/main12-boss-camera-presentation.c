@@ -5,6 +5,7 @@
 #include "C:/catherine/recomp/Source/native-motion/qa_sdk10604.h"
 extern int catherine_native_block_active(void);
 extern void catherine_native_block_substep(Cpu*);
+extern void catherine_native_block_group_finish(Cpu*);
 extern void catherine_pickup_qa(Cpu*);
 static void catherine_falling_qa(Cpu*);
 static void catherine_overlap_qa(void);
@@ -41899,6 +41900,7 @@ L_70001b7848:;
     { uint64_t ea = c->x[22] + 0x38ull; uint64_t v = LD64(ea); c->x[22] = (uint64_t)(v); }
     if (c->x[22] != 0) { goto L_70001b7848; }
 L_70001b786c:;
+    catherine_native_block_group_finish(c);
     { uint64_t ea = c->x[25] + 0x0ull; uint64_t v = LD64(ea); x8 = (uint64_t)(v); }
     { uint64_t ea = x8 + 0x668ull; uint64_t v = LD64(ea); x0 = (uint64_t)(v); }
     { uint64_t ea = x0 + 0x48ull; uint64_t v = LD8(ea); x8 = (uint64_t)(v); }

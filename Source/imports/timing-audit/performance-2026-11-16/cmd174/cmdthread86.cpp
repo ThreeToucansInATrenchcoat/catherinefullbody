@@ -166,7 +166,9 @@ void push(const A& a, F) {
     std::memcpy(g_ring + off, &h, sizeof h);
     std::memcpy(g_ring + off + sizeof h, &a, sizeof a);
     g_local_write = at + size;
-    g_deferred.fetch_add(1, std::memory_order_relaxed);
+    // SPSC producer is the only writer; telemetry readers still use atomic loads.
+    // A locked read-modify-write is unnecessary for this per-command counter.
+    g_deferred.store(g_deferred.load(std::memory_order_relaxed)+1,std::memory_order_relaxed);
     // Published in groups: a store per record kept the index's cache line bouncing between the two threads.
     // drain() (every submit, and any call that needs the recorded commands) publishes the rest.
     if (++g_unpublished >= 32) publish();
@@ -986,8 +988,18 @@ void VKAPI_CALL thunk_vkCmdBindVertexBuffers3KHR(VkCommandBuffer commandBuffer, 
     return real_vkCmdBindVertexBuffers3KHR(commandBuffer, firstBinding, bindingCount, pBindingInfos);
 }
 
+// Local Beta trial: these Vulkan 1.0 payloads contain only scalar values and
+// fixed arrays. Copy caller storage before returning; larger inputs retain the
+// original drain-and-call route. No Vk*Info2/pNext structures are deferred here.
+bool copied_image_commands(){static const bool on=[] {const char*p=std::getenv("CATHERINE_PARALLEL86_IMAGE_COMMANDS");return p&&p[0]=='1'&&!p[1];}();return on;}
 void VKAPI_CALL thunk_vkCmdBlitImage(VkCommandBuffer commandBuffer, VkImage srcImage, VkImageLayout srcImageLayout, VkImage dstImage, VkImageLayout dstImageLayout, uint32_t regionCount, const VkImageBlit* pRegions, VkFilter filter) {
     if (!t_replay) return real_vkCmdBlitImage(commandBuffer, srcImage, srcImageLayout, dstImage, dstImageLayout, regionCount, pRegions, filter);
+    if(copied_image_commands()&&regionCount&&regionCount<=8&&pRegions){
+        struct A{VkCommandBuffer cb;VkImage src,dst;VkImageLayout sl,dl;uint32_t count;VkFilter filter;VkImageBlit regions[8];};
+        A a{};a.cb=commandBuffer;a.src=srcImage;a.dst=dstImage;a.sl=srcImageLayout;a.dl=dstImageLayout;a.count=regionCount;a.filter=filter;
+        std::memcpy(a.regions,pRegions,size_t(regionCount)*sizeof(*pRegions));
+        push(a,[](const A&a){real_vkCmdBlitImage(a.cb,a.src,a.sl,a.dst,a.dl,a.count,a.regions,a.filter);});return;
+    }
     auto drain_call = [&]() -> void { g_fallbacks.fetch_add(1, std::memory_order_relaxed); g_fn_drains[42]++; drain(); return real_vkCmdBlitImage(commandBuffer, srcImage, srcImageLayout, dstImage, dstImageLayout, regionCount, pRegions, filter); };
     (void)drain_call;
     if (g_read.load(std::memory_order_relaxed) != g_local_write) g_fn_drains[42]++;
@@ -1078,6 +1090,12 @@ void VKAPI_CALL thunk_vkCmdClearAttachments(VkCommandBuffer commandBuffer, uint3
 
 void VKAPI_CALL thunk_vkCmdClearColorImage(VkCommandBuffer commandBuffer, VkImage image, VkImageLayout imageLayout, const VkClearColorValue* pColor, uint32_t rangeCount, const VkImageSubresourceRange* pRanges) {
     if (!t_replay) return real_vkCmdClearColorImage(commandBuffer, image, imageLayout, pColor, rangeCount, pRanges);
+    if(copied_image_commands()&&rangeCount&&rangeCount<=8&&pColor&&pRanges){
+        struct A{VkCommandBuffer cb;VkImage image;VkImageLayout layout;VkClearColorValue color;uint32_t count;VkImageSubresourceRange ranges[8];};
+        A a{};a.cb=commandBuffer;a.image=image;a.layout=imageLayout;a.count=rangeCount;
+        std::memcpy(&a.color,pColor,sizeof(a.color));std::memcpy(a.ranges,pRanges,size_t(rangeCount)*sizeof(*pRanges));
+        push(a,[](const A&a){real_vkCmdClearColorImage(a.cb,a.image,a.layout,&a.color,a.count,a.ranges);});return;
+    }
     auto drain_call = [&]() -> void { g_fallbacks.fetch_add(1, std::memory_order_relaxed); g_fn_drains[52]++; drain(); return real_vkCmdClearColorImage(commandBuffer, image, imageLayout, pColor, rangeCount, pRanges); };
     (void)drain_call;
     if (g_read.load(std::memory_order_relaxed) != g_local_write) g_fn_drains[52]++;
@@ -1087,6 +1105,12 @@ void VKAPI_CALL thunk_vkCmdClearColorImage(VkCommandBuffer commandBuffer, VkImag
 
 void VKAPI_CALL thunk_vkCmdClearDepthStencilImage(VkCommandBuffer commandBuffer, VkImage image, VkImageLayout imageLayout, const VkClearDepthStencilValue* pDepthStencil, uint32_t rangeCount, const VkImageSubresourceRange* pRanges) {
     if (!t_replay) return real_vkCmdClearDepthStencilImage(commandBuffer, image, imageLayout, pDepthStencil, rangeCount, pRanges);
+    if(copied_image_commands()&&rangeCount&&rangeCount<=8&&pDepthStencil&&pRanges){
+        struct A{VkCommandBuffer cb;VkImage image;VkImageLayout layout;VkClearDepthStencilValue value;uint32_t count;VkImageSubresourceRange ranges[8];};
+        A a{};a.cb=commandBuffer;a.image=image;a.layout=imageLayout;a.count=rangeCount;
+        std::memcpy(&a.value,pDepthStencil,sizeof(a.value));std::memcpy(a.ranges,pRanges,size_t(rangeCount)*sizeof(*pRanges));
+        push(a,[](const A&a){real_vkCmdClearDepthStencilImage(a.cb,a.image,a.layout,&a.value,a.count,a.ranges);});return;
+    }
     auto drain_call = [&]() -> void { g_fallbacks.fetch_add(1, std::memory_order_relaxed); g_fn_drains[53]++; drain(); return real_vkCmdClearDepthStencilImage(commandBuffer, image, imageLayout, pDepthStencil, rangeCount, pRanges); };
     (void)drain_call;
     if (g_read.load(std::memory_order_relaxed) != g_local_write) g_fn_drains[53]++;

@@ -8,7 +8,8 @@ static class EntryPoint
     static int Main(string[] args)
     {
         var root = Path.GetFullPath(Path.Combine(AppContext.BaseDirectory, ".."));
-        string? requestedPack = null;
+        string? requestedPack = null, updateVersion=null;
+        string? containerGame=null,containerUpdate=null,keys=null;
         var sources = new List<string>();
         bool headless = false, scanOnly = false, nativeProgress = false, launcher = false, packed = false;
         LinuxSetupDialogs? dialogs = null;
@@ -28,12 +29,19 @@ static class EntryPoint
             for (int i = 0; i < args.Length; i++)
                 switch (args[i])
                 {
+                    case "--update-version" when i+1<args.Length: updateVersion=args[++i];break;
                     case "--root" when i + 1 < args.Length:
                         root = Path.GetFullPath(args[++i]); break;
                     case "--pack" when i + 1 < args.Length:
                         requestedPack = Path.GetFullPath(args[++i]); break;
                     case "--scan" when i + 1 < args.Length:
                         sources.Add(Path.GetFullPath(args[++i])); break;
+                    case "--container-game" when i + 1 < args.Length:
+                        containerGame=Path.GetFullPath(args[++i]);break;
+                    case "--container-update" when i + 1 < args.Length:
+                        containerUpdate=Path.GetFullPath(args[++i]);break;
+                    case "--keys" when i + 1 < args.Length:
+                        keys=Path.GetFullPath(args[++i]);break;
                     case "--launcher-progress":
                         launcher = true; break;
                     case "--packed":
@@ -50,12 +58,21 @@ static class EntryPoint
 
             var pack = requestedPack ?? Path.Combine(root, "assets.pak");
             dialogs = new LinuxSetupDialogs(root, headless, nativeProgress, cancellation);
+            if(updateVersion!=null&&!headless){
+                using var updater=new GameUpdater(root,Path.Combine(root,"catherine"),dialogs.Report,cancellation.Token);
+                bool available=false;
+                try{available=updater.Check(updateVersion);}catch(Exception e)when(e is not OperationCanceledException){Console.Error.WriteLine("Update check skipped: "+e.Message);}
+                if(available&&dialogs.ConfirmUpdate(updater.Version)){
+                    try{updater.DownloadAndApply(false);return 4;}
+                    catch(Exception e)when(e is not OperationCanceledException){dialogs.Error("The update could not be installed. Your existing game is retained.\n"+e.Message);}
+                }
+            }
             InstallResource(Path.Combine(root, "assets-required.json"), "Catherine.AssetSetup.Manifest");
             InstallResource(Path.Combine(root, "assets-required-jpn.json"), "Catherine.AssetSetup.JapaneseManifest");
             InstallResource(Path.Combine(root, "assets-required-asian.json"), "Catherine.AssetSetup.AsianManifest");
             InstallResource(Path.Combine(root, "assets-required-russian.json"), "Catherine.AssetSetup.RussianManifest");
             InstallResource(Path.Combine(root, "assets-profiles.json"), "Catherine.AssetSetup.Profiles");
-            AssetManifest? detected = AssetProfiles.DetectSources(root,sources,cancellation.Token);
+            AssetManifest? detected = File.Exists(pack)?AssetManifest.Load(AssetProfiles.ManifestPath(root,pack)):containerGame==null?AssetProfiles.DetectSources(root,sources,cancellation.Token):null;
             if(detected?.Locale=="ru"&&pack==Path.Combine(root,"assets.pak"))pack=Path.Combine(root,"assets-russian.pak");
             if (detected is not null && File.Exists(pack))
             {
@@ -81,7 +98,7 @@ static class EntryPoint
                 if (progress.Stage == lastStage && now - lastUpdate < 500 && progress.Fraction < 1) return;
                 lastStage = progress.Stage;
                 lastUpdate = now;
-                if (launcher) LauncherProgress.Report(progress);
+                if (launcher) LauncherProgress.Report(containerGame!=null?LauncherProgress.ContainerState(progress):progress);
                 else dialogs.Report(progress);
             }
             void Log(string text)
@@ -91,7 +108,16 @@ static class EntryPoint
                 dialogs.Notice(text);
             }
 
-            new Installer(root, pack, headless, Report, dialogs.Select, Log, cancellation.Token, packed, detected?.SourceComplete==true||detected?.Locale=="ru"?detected:null).Run(sources, scanOnly);
+            if(File.Exists(pack)&&!scanOnly)
+                new Installer(root,pack,true,Report,_=>null,Log,cancellation.Token,true,detected).EnsureShaders();
+            else if(containerGame!=null)
+            {
+                using var container=new ContainerSource(root,keys??"");
+                container.ScanGame(containerGame,cancellation.Token);
+                if(!string.IsNullOrEmpty(containerUpdate))container.ScanUpdate(containerUpdate,cancellation.Token);
+                new Installer(root,pack,true,Report,_=>null,Log,cancellation.Token,true,container.Profile).RunContainer(container);
+            }
+            else new Installer(root, pack, headless, Report, dialogs.Select, Log, cancellation.Token, packed, detected?.SourceComplete==true||detected?.Locale=="ru"?detected:null).Run(sources, scanOnly);
             if (launcher) Console.WriteLine("progress 1 Assets ready");
             return 0;
         }
@@ -246,6 +272,15 @@ sealed class LinuxSetupDialogs
         Send((int)(progress.Fraction * 100), progress.Stage, progress.Detail);
     }
 
+    public bool ConfirmUpdate(string version){
+        string prompt=$"There is an update available ({version}) do you want to update?";
+        if(nativeProgress){
+            Console.Out.WriteLine($"U\t0\t{Clean(prompt)}\t");Console.Out.Flush();
+            return Console.In.ReadLineAsync(cancellation.Token).AsTask().WaitAsync(cancellation.Token).GetAwaiter().GetResult()=="yes";
+        }
+        if(kde)return Run("kdialog","--icon",icon,"--title","Catherine update","--yesno",prompt).Status==0;
+        return picker!=null&&Run(picker,"--question","--title=Catherine update","--text="+prompt).Status==0;
+    }
     public bool Error(string message)
     {
         if (kde)

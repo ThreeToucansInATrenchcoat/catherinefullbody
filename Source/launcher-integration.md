@@ -1,111 +1,63 @@
 # Launcher integration
 
-RecompLauncher and Quiver integration is included in Alpha 2.4 for Windows and
-Linux. Catalog submission and listing approval are separate steps.
+The shipped `recomplauncher.json` supplies the shared RecompLauncher and Quiver
+setup/settings profile. The catalog fragment under `Source/launcher/` is a local
+submission template; editing it does not update Quiver's live catalog.
 
-## Shared runtime support
+## Automated installation
 
-- `recomplauncher.json` lives at the repository root and is copied beside the executable
-  by both native build scripts and the Windows/Linux release packager.
-- `--prepare` runs the existing asset installer without starting the game or opening
-  setup dialogs. It prints `progress <0..1> <message>` lines and preserves error codes.
-- `--game=FOLDER` and optional `--update=FOLDER` supply extracted Switch files. Separate
-  flag/value arguments work too. A normal launch can use these paths for first-run
-  setup and then continue into the game; `--prepare` exits after setup.
-- `RECOMPLAUNCHER_DATA` names an existing directory for game-generated data: assets,
-  saves, settings and logs. Both launchers use `<install>/recompdata`. Disposable
-  pipeline, shader and installer caches stay below `cache/`. Supplied artwork and
-  video libraries continue to load beside the executable.
-- Without that environment variable, the existing standalone locations and setup UI
-  remain in use. Existing saves are not automatically moved or overwritten.
-- The installer still validates content against `assets-required.json`; selecting a
-  folder is not proof that it contains a supported game/update.
+Automated setup accepts files, rather than extracted folders:
 
-## Recomp Launcher
+- Base game: NSP or XCI, required for a fresh installation.
+- Keys: the user's decryption key file. An optional title.keys is read alongside it.
+- Update: an optional Western 1.01 NSP. Japanese and Chinese/Korean installations
+  completely ignore an update path without opening it.
 
-The profile declares the extracted game folder and an optional separate update,
-headless preparation, eleven existing INI settings, and the exact save/settings
-files for backup. It does not invent dump hashes or claim Verified Copies support.
+Both launchers invoke the same game executable with these paths:
 
-After the combined release is built, enable Developer tools in Recomp Launcher,
-choose Add a build, select the release folder, and test setup, settings and Play.
-Try a fresh data folder and repeat with an existing prepared package. Test without
-launcher environment variables as well.
+```text
+Catherine.exe --prepare --game=GAME.nsp --keys=KEYS_FILE [--update=UPDATE.nsp]
+```
 
-Submission: https://recomplauncher.com/submit?platform=pc
-Developer account: https://recomplauncher.com/developers?signup=1
-Specification: https://github.com/elripalda/RecompLauncher/blob/main/docs/DEVELOPERS.md
+Linux uses `catherine` with the same arguments. Separate flag/value arguments also
+work. An empty optional update argument is harmless. The converter reads the
+containers directly, applies an update while reading, and streams assets.pak;
+it never unpacks a full second copy of the game first. The installer and reader
+are embedded in the executable. Keys are not copied into the package or release.
 
-## Quiver Launcher
+`--prepare` exits after preparation and reports `progress <0..1> <message>` lines.
+A normal launch with supplied paths prepares a missing package behind the scenes
+and then starts the game. A normal standalone Windows launch without a package
+opens the file-selection wizard, including the Decrypted Files option. Linux's
+standalone folder picker remains available.
 
-Quiver currently reads `recomplauncher.json` for the program, launch arguments,
-environment, exit-code messages and INI settings. It supplies `RECOMPLAUNCHER_DATA`
-with the same `recompdata` layout. It does **not** run the profile's `prepare` step or
-use its `inputs` and `saves` declarations directly: those are catalog-owned in Quiver.
-Do not add `--prepare` to normal launch arguments; that would exit before playing.
+## Existing packages and game data
 
-`launcher/quiver-catalog-settings.json` is a prepared **catalog InstallSettings
-fragment for submission**, not a second manifest loaded from the release. Give it
-to the Quiver maintainers with the repository URL. It supplies:
+With assets.pak present, installation is skipped. The program identifies its region
+from distinctive filenames in the RomFS index, generates missing shaders if needed,
+and launches. Original NSP/XCI, update and keys files are not needed afterward.
+The archive reader validates its directory and checks CRCs as content is read;
+launch does not compare the package against known original-file fingerprints.
 
-- Preferred Windows/Linux executables.
-- A required extracted game folder passed as `--game=...` and optional separate
-  update folder passed as `--update=...`.
-- Backups of `app/recompdata/save.dat` and `app/recompdata/catherine-settings.ini`.
-  Cross-platform save compatibility is deliberately not asserted without testing.
+`RECOMPLAUNCHER_DATA` selects the portable data directory for packages, saves,
+settings, logs and caches. Both launchers use the game's recompdata directory.
+Supplied runtime libraries and artwork remain beside the executable. Preparation
+never changes the user's original game files, keys, saves or settings.
 
-Quiver starts Catherine normally with the selected paths. Catherine's existing
-setup window creates assets on the first run, then starts the game. Subsequent
-launches reuse them. Users adding the repository manually can still use Catherine's
-own file picker; catalog-assisted selection and backup defaults need the listing.
+## Profiles and external launcher testing
 
-Submission: https://quiverlauncher.com/submit
-Repository: https://github.com/ThreeToucansInATrenchcoat/catherinefullbody
+The game input accepts NSP/XCI files and requires the keys input. The update input
+has `optional: true`; it is never required. No unverified dump hashes are advertised.
+The Quiver catalog template uses corresponding file inputs and `portInput` names.
+Current Quiver versions can run the shared profile's prepare step before Play.
 
-Checked against Quiver source commit `01f0b8822b45c23e5a26d6311afc198d6b0525c6`:
+The shared profile is validated against the official RecompLauncher JSON schema.
+Local checks cover native argument forwarding, optional updates, missing original
+sources after installation, direct conversion, region probes, shader generation,
+quiet cancellation, and the existing-pak path. The Linux C# installer also builds.
+Testing the external launchers' actual UI and publishing catalog changes are
+separate steps; neither is implied by these local checks.
 
-- `apps/launcher/src-tauri/src/port_setup.rs` (manifest loading/environment).
-- `apps/launcher/src-tauri/src/port_config.rs` (INI paths, choices and defaults).
-- `packages/api/src/index.ts` (`InstallSettings`, `SetupFile`, `SaveSettings`).
-
-## Checks completed without a game rebuild
-
-- Profile validated against the current official Recomp Launcher JSON schema.
-- All changed native compilation units passed Windows and Linux syntax checks.
-- Windows/Linux asset-installer C# compiled as validation assemblies, without
-  publishing embedded installers or game executables.
-- Windows startup harness executed the actual startup source with a stubbed game
-  and installer. Covered preparation, error propagation, spaces/Unicode, separate
-  update paths, invalid arguments and unchanged ordinary launches.
-- The Windows setup-process fixture checked stdout/stderr and exit-code forwarding,
-  and proved cancelling the parent also stops its embedded setup process.
-- Linux startup harness executed the actual startup source with a dummy embedded
-  setup tool, checking argument and progress forwarding and ordinary startup.
-- Existing settings tests passed, with an additional test proving launcher settings
-  stay in the supplied Unicode/spaced data directory and leave the standalone INI alone.
-
-The Windows game has also been built and launched locally, and the actual embedded
-installer's `--prepare` command successfully reused prepared game assets. Windows
-and Linux release builds and package checks run in CI. Testing through each external
-launcher's actual UI and fresh asset preparation remain separate integration checks.
-
-## Developer mode resources
-
-Both packages include `dev-checkpoints.pak`, the cutscene catalog, developer launch
-shortcuts and `DEV-MODE.txt`. The checkpoint archive is validated against every
-referenced catalog entry when packaging. It remains beside the executable even
-when the launcher supplies a separate data directory. Developer mode remains off
-by default (`devmenu=false`); enable it in the active data folder's INI to use F8
-or the startup shortcut.
-
-## Optional follow-ups
-
-- NSP/XCI/NUP import with user-supplied keys is not added; inputs accurately advertise
-  extracted folders only. Adding container/decryption support is a larger change.
-- Linux still uses the existing tarball and system library requirements. A portable
-  AppImage/older-runtime build and Flatpak dependency testing are separate work.
-- No achievements integration, automatic TV/Big Picture fullscreen override or
-  claimed cross-platform save compatibility is added. Existing controller support
-  and fullscreen/controller-prompt settings remain available.
-- Catalog approval and developer verification are separate from source integration.
-  Do not mark the port listed or add an availability badge until it is accepted.
+References:
+- https://github.com/elripalda/RecompLauncher/blob/main/docs/SETUP-INPUTS.md
+- https://github.com/QuiverLauncher/quiver-launcher

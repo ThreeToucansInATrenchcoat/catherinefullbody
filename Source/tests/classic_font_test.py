@@ -11,6 +11,9 @@ static uint64_t region;
 extern "C" uint64_t asset_pak_romfs_size(void){return region;}
 extern "C" uint64_t asset_pak_peek_romfs_size(void){return region;}
 extern "C" int asset_pak_peek_contains(const char*){return region==1;}
+extern "C" int asset_pak_peek_profile(void){return region==12277427360ull?1:region==12973168572ull?2:0;}
+extern "C" int asset_pak_russian_available(void){return 0;}
+extern "C" const void* asset_pak_russian_font(void){return nullptr;}
 int main(int argc,char**argv){
  assert(argc==5);region=std::stoull(argv[1]);bool expected=std::stoi(argv[2]),loaded=std::stoi(argv[3]),after=std::stoi(argv[4]);
  assert(catherine::host_settings().classic_font==expected);

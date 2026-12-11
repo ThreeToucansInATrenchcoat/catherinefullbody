@@ -45,12 +45,12 @@ with concurrent.futures.ThreadPoolExecutor(max_workers=a.jobs)as pool:
 (L/'last-build.json').write_text(json.dumps(rows,indent=2));assert all(x['status']!='FAIL'for x in rows),f'Compile failed; see {L}'
 STAMP.write_text(json.dumps({str(u['id']):signature(u)for u in M['units']},indent=2))if not a.check_dependencies else None
 if a.check_dependencies:print('All source dependencies resolve.');raise SystemExit(0)
-# Publish the embedded, self-contained installer and shader conversion tools.
+# Statically link setup and shader conversion into the game process.
 local_dotnet=B/'toolchains/dotnet10/dotnet.exe'
 shared_dotnet=Path('C:/catherine/recomp/Build/toolchains/dotnet10/dotnet.exe')
 dotnet=str(local_dotnet) if local_dotnet.is_file() else str(shared_dotnet) if shared_dotnet.is_file() else 'dotnet'
-q=subprocess.run([dotnet,'publish',str(S/'asset_setup/AssetSetup.csproj'),'-c','Release','-o',str(B/'asset-setup/publish'),'--nologo','-v','quiet'],cwd=R,capture_output=True,text=True,**CREATE_NO_WINDOW)
-(L/'asset-setup-build.log').write_text(q.stdout+q.stderr);assert not q.returncode,f'Asset setup build failed; see {L}/asset-setup-build.log'
+from Source.tools.build_native_setup import build as build_native_setup
+native_setup_link=build_native_setup(R,dotnet,M['units'][0]['command'][0],a.jobs)
 required_manifest=S/'resources/assets-required.json'
 if not (B/'assets-required.json').exists() or (B/'assets-required.json').read_bytes()!=required_manifest.read_bytes():
  (B/'assets-required.json').write_bytes(required_manifest.read_bytes())
@@ -65,10 +65,10 @@ for resource_name in ('SMAA-LICENSE.txt','LIBDEFLATE-LICENSE.txt','assets-requir
 # intact), and keep catherine1/2 maps and PDBs separate from the primary ones.
 primary=a.output.lower()=='catherine.exe';stem=Path(a.output).stem
 rsp=B/'Catherine.rsp'
-if not primary or automatic or compatible:
+if not primary or automatic or compatible or native_setup_link:
  text=relocate_text(rsp.read_text(),R)
  if not primary:text=text.replace('Build/Catherine.map','Build/'+stem+'.map').replace('Build/Catherine.pdb','Build/'+stem+'.pdb')
- text=cpu_link_response(text,profile_objects,excluded_objects,a.cpu)
+ text=cpu_link_response(text,profile_objects,excluded_objects,a.cpu)+native_setup_link
  rsp=B/(stem+('-automatic' if automatic else '')+'.rsp');rsp.write_text(text)
 aside={n:B/(n+'.prelink') for n in [('Catherine' if primary else stem)+'.map',('Catherine' if primary else stem)+'.pdb',a.output]}
 linked=False
@@ -101,10 +101,11 @@ if M.get('native_release'):
  print('Embedded crash function index:',symbols['symbols'],'functions',flush=True)
  report=dict(M['native_release'],exe_sha256=hashlib.sha256((B/a.output).read_bytes()).hexdigest(),compiled_units=len(M['units']),default_native_source=True)
  version=release_version
- report.update(version=version,gpu_skinning=False,extra_recording_thread=False)
+ report.update(version=version,gpu_skinning=False,extra_recording_thread=True)
+ report["description"]=report.get("description","").replace("inline Vulkan recording","ordered Vulkan recorder worker")
  if automatic:report.update(cpu_baseline='x86-64-v2 + AVX',requires_avx=True,requires_avx2=False,requires_fma=False,automatic_avx2=True,avx2_kernels=5,cpu_tuning='generic')
  if compatible:report.update(cpu_baseline='x86-64-v2 + AVX',requires_avx=True,requires_avx2=False,requires_fma=False,cpu_tuning=a.tune)
  (B/(Path(a.output).stem+'.build.json')).write_text(json.dumps(report,indent=2))
  if primary:
   (B/'native-verification.json').write_text(json.dumps(report,indent=2))
-  (B/'BUILD-INFO.txt').write_text('Catherine Full Body - default native source build\nVersion '+report['version']+'\nSHA256 '+report['exe_sha256']+'\nO3 + ThinLTO + selected PGO profile.\nCPU: '+('AVX base with automatic AVX2 kernels' if automatic else 'AVX-only' if compatible else 'AVX2 standard target')+'.\nCPU skinning only; Extra Vulkan recording worker disabled by default.\nAutomatic/manual shadow quality and the high-refresh sheep-push fix included.\n')
+  (B/'BUILD-INFO.txt').write_text('Catherine Full Body - default native source build\nVersion '+report['version']+'\nSHA256 '+report['exe_sha256']+'\nO3 + ThinLTO + selected PGO profile.\nCPU: '+('AVX base with automatic AVX2 kernels' if automatic else 'AVX-only' if compatible else 'AVX2 standard target')+'.\nCPU skinning only; ordered Vulkan recording worker enabled by default in this local Beta candidate.\nAutomatic/manual shadow quality and the high-refresh sheep-push fix included.\n')

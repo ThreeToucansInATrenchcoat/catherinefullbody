@@ -1,4 +1,3 @@
-#include "asset_pack_priority.h"
 #include <dirent.h>
 #include "asset_pak.h"
 #include "asset_setup_window_linux.h"
@@ -23,8 +22,9 @@ int catherine_linux_run(int (*guest)(void));
 
 extern const unsigned char catherine_asset_setup_start[], catherine_asset_setup_end[];
 
+extern const char* catherine_app_version(void);
 static int prepare_only;
-static char *game_source, *update_source, *requested_pack;
+static char *game_source, *update_source, *keys_source, *requested_pack;
 
 static int asset_setup_error(const char *message) {
     fprintf(stderr, "%s\n", message);
@@ -121,12 +121,15 @@ static int run_asset_tool(const char *root, char **args, char **progress_arg) {
 
 static int run_asset_setup(const char *root, char **argv) {
     const char *hidden = getenv("NX_HEADLESS");
-    int headless = prepare_only || (hidden && !strcmp(hidden, "1"));
-    char *args[24] = {NULL, "--root", (char *)root};
+    int headless = prepare_only || game_source || (hidden && !strcmp(hidden, "1"));
+    char *args[28] = {NULL, "--root", (char *)root};
     int count = 3;
+    if(!headless&&!getenv("CATHERINE_UPDATE_RESTARTED")&&!getenv("CATHERINE_SKIP_UPDATE_CHECK")){args[count++]="--update-version";args[count++]=(char*)catherine_app_version();}
+    unsetenv("CATHERINE_UPDATE_RESTARTED");
     if(requested_pack){args[count++]="--pack";args[count++]=requested_pack;}
-    if (game_source) { args[count++] = "--scan"; args[count++] = game_source; }
-    if (update_source) { args[count++] = "--scan"; args[count++] = update_source; }
+    if (game_source) { args[count++] = "--container-game"; args[count++] = game_source; }
+    if (update_source) { args[count++] = "--container-update"; args[count++] = update_source; }
+    if (keys_source) { args[count++] = "--keys"; args[count++] = keys_source; }
     if (prepare_only) { args[count++] = "--packed"; args[count++] = "--launcher-progress"; }
     char **progress_arg = &args[count];
     if (headless) args[count++] = "--headless";
@@ -138,6 +141,11 @@ static int run_asset_setup(const char *root, char **argv) {
         return asset_setup_error("The asset installer stopped unexpectedly. See assets-errors.log.");
     if (status == 3)
         return asset_setup_error("Asset setup failed. Install KDialog or Zenity for desktop prompts and see assets-errors.log.");
+    if(status==4){
+        char updated[4096];if(snprintf(updated,sizeof updated,"%s/catherine",root)>=(int)sizeof updated)return asset_setup_error("The updated executable path is too long.");
+        setenv("CATHERINE_UPDATE_RESTARTED","1",1);execv(updated,argv);
+        return asset_setup_error("The update was installed. Restart Catherine to play.");
+    }
     if (status != 0) return status;
     if (!setenv("CATHERINE_ASSET_SETUP_RESTART", "1", 1))
         execv("/proc/self/exe", argv);
@@ -145,13 +153,6 @@ static int run_asset_setup(const char *root, char **argv) {
 }
 
 static char* find_auto_asset_pack(const char* root) {
-    {char path[4096];struct stat info;if(snprintf(path,sizeof path,"%s/assets-russian.pak",root)<(int)sizeof path&&!stat(path,&info)&&S_ISREG(info.st_mode))return strdup(path);}
-    for(unsigned priority=0;priority<3;++priority){DIR* directory=opendir(root);if(!directory)return NULL;struct dirent* entry;
-        while((entry=readdir(directory))!=NULL){const size_t length=strlen(entry->d_name);if(length<4||strcmp(entry->d_name+length-4,".pak"))continue;
-            char path[4096];struct stat info;if(snprintf(path,sizeof path,"%s/%s",root,entry->d_name)>=(int)sizeof path||stat(path,&info)||!S_ISREG(info.st_mode))continue;
-            if(catherine_asset_pack_rank((uint64_t)info.st_size)==priority){closedir(directory);return strdup(path);}
-        }closedir(directory);
-    }
     const char* names[]={"assets.pak","assets-jpn.pak","assets-asian.pak","assets-russian.pak"};
     for(unsigned i=0;i<4;++i){char path[4096];struct stat info;if(snprintf(path,sizeof path,"%s/%s",root,names[i])<(int)sizeof path&&!stat(path,&info)&&S_ISREG(info.st_mode))return strdup(path);}
     return NULL;
@@ -173,7 +174,7 @@ int main(int argc, char **argv) {
     if((!requested_data||!*requested_data)&&!profile_selected){char current[4096];if(getcwd(current,sizeof current)){char* found=find_auto_asset_pack(current);if(found){free(found);if(setenv("RECOMPLAUNCHER_DATA",current,1))return 2;requested_data=getenv("RECOMPLAUNCHER_DATA");}}}
     char primary_pack[4096];struct stat primary_info;long long primary_bytes=0;
     if(snprintf(primary_pack,sizeof primary_pack,"%s/assets.pak",requested_data&&*requested_data?requested_data:executable)<(int)sizeof primary_pack&&!stat(primary_pack,&primary_info))primary_bytes=primary_info.st_size;
-    int primary_profile=primary_bytes==12351598665ll?1:primary_bytes==13058654924ll?2:0;
+    int primary_profile=profile_selected&&primary_bytes?asset_pak_probe_profile(NULL,primary_pack):0;
     int requested_profile=japanese_profile?1:asian_profile?2:russian_profile?3:0;
     int separate_profile=profile_selected&&requested_profile!=primary_profile;
     if(separate_profile){
@@ -210,15 +211,18 @@ int main(int argc, char **argv) {
         const char *value = NULL;
         if (!strncmp(argv[i], "--game=", 7)) { destination = &game_source; value = argv[i] + 7; }
         else if (!strncmp(argv[i], "--update=", 9)) { destination = &update_source; value = argv[i] + 9; }
-        else if (!strcmp(argv[i], "--game") || !strcmp(argv[i], "--update")) {
-            destination = !strcmp(argv[i], "--game") ? &game_source : &update_source;
+        else if (!strncmp(argv[i], "--keys=", 7)) { destination = &keys_source; value = argv[i] + 7; }
+        else if (!strcmp(argv[i], "--game") || !strcmp(argv[i], "--update") || !strcmp(argv[i], "--keys")) {
+            destination = !strcmp(argv[i], "--game") ? &game_source : !strcmp(argv[i], "--update") ? &update_source : &keys_source;
             if (++i < argc) value = argv[i];
         }
         if (destination) {
-            struct stat info;
-            if (*destination || !value || !*value || !(*destination = realpath(value, NULL)) ||
-                stat(*destination, &info) || !S_ISDIR(info.st_mode))
-                return asset_setup_error("The supplied game or update folder does not exist or cannot be read.");
+            if(destination==&update_source && value && !*value)continue;
+            if (*destination || !value || !*value)
+                return asset_setup_error("Use --game=FILE.nsp (or .xci), --keys=KEYS_FILE and optionally --update=FILE.nsp.");
+            *destination=realpath(value,NULL);
+            if(!*destination){if(*value=='/')*destination=strdup(value);else{char cwd[4096];if(!getcwd(cwd,sizeof cwd))return 2;size_t length=strlen(cwd)+strlen(value)+2;*destination=malloc(length);if(*destination)snprintf(*destination,length,"%s/%s",cwd,value);}}
+            if(!*destination)return asset_setup_error("Could not resolve the supplied installation file path.");
             continue;
         }
         if (!strcmp(argv[i], "--assets-pak") && !pack && i + 1 < argc) {
@@ -237,7 +241,7 @@ int main(int argc, char **argv) {
             }
             target = number;
         } else {
-            fputs("Usage: catherine [--prepare] [--game=FOLDER] [--update=FOLDER] [--assets-pak PATH] [--dev-menu | --dev-level ID]\n", stderr);
+            fputs("Usage: catherine [--prepare] [--game=FILE.nsp] [--keys=KEYS_FILE] [--update=FILE.nsp] [--assets-pak PATH] [--dev-menu | --dev-level ID]\n", stderr);
             return 2;
         }
     }
@@ -252,13 +256,9 @@ int main(int argc, char **argv) {
 
     int restarted = getenv("CATHERINE_ASSET_SETUP_RESTART") != NULL;
     unsetenv("CATHERINE_ASSET_SETUP_RESTART");
-    char recovery[4096];
-    int recovery_length = snprintf(recovery, sizeof recovery, "%s/assets.pak.shader-update", executable);
-    if (!pack && !restarted && recovery_length < (int)sizeof recovery && !access(recovery, F_OK))
-        return run_asset_setup(executable, argv);
-
-    if (!pack && !restarted && catherine_alt_build_mode()) return run_asset_setup(executable, argv);
-
+    // Region identification and missing-shader preparation happen before the
+    // global reader opens the archive, including for explicitly supplied packs.
+    if(!restarted)return run_asset_setup(executable,argv);
     int packed = pack ? asset_pak_initialize_from_native_path(pack) : asset_pak_initialize();
     int has_shaders = packed == 1 && asset_pak_contains("spirv/results.tsv");
     int supplied = pack != NULL;
@@ -269,7 +269,6 @@ int main(int argc, char **argv) {
         return asset_setup_error(message);
     }
     if (!has_shaders) {
-        if (!supplied && !restarted) return run_asset_setup(executable, argv);
         return asset_setup_error("Catherine requires an assets.pak containing the Vulkan shaders.");
     }
     if (chdir(executable)) { perror("Could not enter the executable directory"); return 2; }

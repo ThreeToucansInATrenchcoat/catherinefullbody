@@ -380,6 +380,21 @@ bool init() {
         g_device = VK_NULL_HANDLE;
         return false;
     }
+    // Resolve device commands once through the active device, retaining loader
+    // fallbacks for instance commands and commands this device does not expose.
+    // These entry points still include enabled Vulkan layers.
+    {
+        static const bool direct=[] {const char*p=std::getenv("CATHERINE_VK_DEVICE_ENTRY");return !p||std::strcmp(p,"0");}();
+        auto gdpa=reinterpret_cast<PFN_vkGetDeviceProcAddr>(gipa(g_instance,"vkGetDeviceProcAddr"));
+        if(direct&&gdpa){
+            for(size_t k=0;k<g_entry_count;++k)
+                if(auto p=gipa(g_instance,g_entries[k].name))*g_entries[k].pfn=p;
+            size_t replaced=0;
+            for(size_t k=0;k<g_entry_count;++k)
+                if(auto p=gdpa(g_device,g_entries[k].name)){*g_entries[k].pfn=p;++replaced;}
+            log("nvn/vk: %zu device commands use device entry points",replaced);
+        }
+    }
 #ifdef _WIN32
     if(g_exclusive.enabled){
         auto gdpa=reinterpret_cast<PFN_vkGetDeviceProcAddr>(gipa(g_instance,"vkGetDeviceProcAddr"));

@@ -6,6 +6,9 @@ extern unsigned catherine_native_block_advance(unsigned long long,unsigned,unsig
 extern unsigned catherine_native_block_phase(unsigned long long,unsigned);
 extern unsigned catherine_native_block_step(unsigned long long,unsigned);
 extern unsigned catherine_native_block_list(unsigned long long*,unsigned);
+extern unsigned catherine_native_block_group_list(unsigned long long*,unsigned);
+extern unsigned catherine_native_block_group_position(unsigned long long,unsigned*);
+void f_70001bf330(Cpu*);
 
 #include "summon_actor_clock.h"
 #include "simd.h"
@@ -36509,6 +36512,26 @@ void catherine_pickup_qa(Cpu*c){
  qa_pickup_done=request;
 }
 
+// Flush only verified Rapunzel linked-piece followers after the ordered block
+// pass. The native setter publishes the anchor's current transform plus the
+// authored cell offset; logical cells, counters and collision commits stay native.
+void catherine_native_block_group_finish(Cpu*c){
+ uint64_t followers[4096];const unsigned n=catherine_native_block_group_list(followers,4096);
+ if(!n)return;
+ const Cpu saved=*c;const uint64_t scratch=saved.sp-0x40ull;
+ for(unsigned i=0;i<n;++i){unsigned xyz[3];
+  if(!catherine_native_block_group_position(followers[i],xyz))continue;
+  *c=saved;c->sp=scratch;
+  ST64(scratch,LD64(0x7000cc9080ull)+0x10ull);ST64(scratch+8,0);
+  for(unsigned j=0;j<3;++j)ST32(scratch+0x10+4*j,xyz[j]);ST32(scratch+0x1c,0);
+  c->x[0]=followers[i];c->x[1]=scratch;c->x[2]=1;c->x[30]=0x7000160a1cull;
+  f_70001bf330(c);
+  const uint64_t item=LD64(followers[i]+0x180ull);
+  if(qa_pickup_follow&&item&&LD64(item+0x20ull)){*c=saved;c->sp=scratch;c->x[0]=item;catherine_native_pickup_follow(c);}
+ }
+ *c=saved;
+}
+
 void catherine_native_block_substep(Cpu* c){
  uint64_t blocks[4096];unsigned n=catherine_native_block_list(blocks,4096);
  Cpu saved=*c;
@@ -36525,5 +36548,5 @@ void catherine_native_block_substep(Cpu* c){
   }
   if(blocks[i]==qa_pickup_block&&item&&LD64(item+0x20))catherine_pickup_sample(blocks[i],item);
  }
- *c=saved;
+ *c=saved;catherine_native_block_group_finish(c);
 }

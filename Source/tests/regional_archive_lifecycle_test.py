@@ -23,6 +23,9 @@ static int language, opens, releases, file_checks;
 static const char* expected_file;
 int catherine_text_language_index(void){return language;}
 int catherine_russian_assets(void){return 0;}
+int asset_pak_russian_available(void){return 0;}
+int asset_pak_russian_inner_path(const char*){return 0;}
+int asset_pak_peek_profile(void){return 0;}
 #include "regional_asset_paths.h"
 static unsigned char manager[0x2000], globals[0x1000], cache[0xa0*1024], objects[8][0x200], stack[4096];
 static uintptr_t translate(uint64_t a){

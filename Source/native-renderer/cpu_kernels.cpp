@@ -165,6 +165,28 @@ extern "C" bool NAME(bytes)(const void *a, const void *b, size_t n) {
   hit(0);
   const auto *x = static_cast<const uint8_t *>(a);
   const auto *y = static_cast<const uint8_t *>(b);
+  static const bool unroll=[] {const char*p=std::getenv("CATHERINE_NATIVE_BYTES_UNROLL");return p&&p[0]=='1'&&!p[1];}();
+  if(unroll){
+#if CPU_VARIANT
+    while(n>=128){
+      const auto d0=_mm256_xor_si256(_mm256_loadu_si256(reinterpret_cast<const __m256i*>(x)),_mm256_loadu_si256(reinterpret_cast<const __m256i*>(y)));
+      const auto d1=_mm256_xor_si256(_mm256_loadu_si256(reinterpret_cast<const __m256i*>(x+32)),_mm256_loadu_si256(reinterpret_cast<const __m256i*>(y+32)));
+      const auto d2=_mm256_xor_si256(_mm256_loadu_si256(reinterpret_cast<const __m256i*>(x+64)),_mm256_loadu_si256(reinterpret_cast<const __m256i*>(y+64)));
+      const auto d3=_mm256_xor_si256(_mm256_loadu_si256(reinterpret_cast<const __m256i*>(x+96)),_mm256_loadu_si256(reinterpret_cast<const __m256i*>(y+96)));
+      const auto d=_mm256_or_si256(_mm256_or_si256(d0,d1),_mm256_or_si256(d2,d3));
+      if(!_mm256_testz_si256(d,d))return false;x+=128;y+=128;n-=128;
+    }
+#else
+    while(n>=64){
+      const auto d0=_mm_xor_si128(_mm_loadu_si128(reinterpret_cast<const __m128i*>(x)),_mm_loadu_si128(reinterpret_cast<const __m128i*>(y)));
+      const auto d1=_mm_xor_si128(_mm_loadu_si128(reinterpret_cast<const __m128i*>(x+16)),_mm_loadu_si128(reinterpret_cast<const __m128i*>(y+16)));
+      const auto d2=_mm_xor_si128(_mm_loadu_si128(reinterpret_cast<const __m128i*>(x+32)),_mm_loadu_si128(reinterpret_cast<const __m128i*>(y+32)));
+      const auto d3=_mm_xor_si128(_mm_loadu_si128(reinterpret_cast<const __m128i*>(x+48)),_mm_loadu_si128(reinterpret_cast<const __m128i*>(y+48)));
+      const auto d=_mm_or_si128(_mm_or_si128(d0,d1),_mm_or_si128(d2,d3));
+      if(!_mm_testz_si128(d,d))return false;x+=64;y+=64;n-=64;
+    }
+#endif
+  }
 #if CPU_VARIANT
   while (n >= 32) {
     auto p = _mm256_loadu_si256(reinterpret_cast<const __m256i *>(x));

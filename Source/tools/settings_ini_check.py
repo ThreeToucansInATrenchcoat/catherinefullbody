@@ -8,6 +8,9 @@ import shutil
 import subprocess
 
 ROOT = Path(__file__).resolve().parents[2]
+import sys
+sys.path.insert(0, str(ROOT))
+from Source.tools.build_workspace import configure_workspace
 BUILD = ROOT / "Build"
 OUT = BUILD / "ini-config-test"
 INI = OUT / "catherine-settings.ini"
@@ -23,7 +26,7 @@ def load():
 
 def main():
     OUT.mkdir(exist_ok=True)
-    unit = next(u for u in json.loads((ROOT / "Source/build-manifest.json").read_text())["units"]
+    unit = next(u for u in configure_workspace(ROOT, json.loads((ROOT / "Source/build-manifest.json").read_text()))["units"]
                 if u["source"].endswith("/catherine_refresh.cpp"))
     command = [argument for argument in unit["command"] if argument != "-DNDEBUG"]
     subprocess.run(command[:command.index("-c")] + [str(ROOT / "Source/tools/settings_ini_check.cpp"),

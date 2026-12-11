@@ -12,23 +12,42 @@
   "setupFiles": [
     {
       "id": "game",
-      "label": "Extracted Catherine: Full Body Switch game",
-      "prompt": "Select your extracted North American or European game (0100BF00112C0000). Include update 1.0.1, or select its extracted folder separately.",
+      "portInput": "game",
+      "label": "Catherine Full Body base game NSP or XCI",
+      "prompt": "Select a Western, Japanese, or Chinese/Korean base game. An update is optional for Western copies.",
       "required": true,
-      "kind": "folder",
+      "kind": "file",
       "flag": "--game=",
-      "contains": [
-        "romfs/data/Base.cpk"
+      "extensions": [
+        "nsp",
+        "xci"
+      ],
+      "accepted": []
+    },
+    {
+      "id": "keys",
+      "portInput": "keys",
+      "label": "Your decryption key file",
+      "prompt": "Select your own decryption key file; put title.keys beside it if needed.",
+      "required": true,
+      "kind": "file",
+      "flag": "--keys=",
+      "extensions": [
+        "keys"
       ],
       "accepted": []
     },
     {
       "id": "update",
-      "label": "Extracted update 1.0.1 (if separate)",
-      "prompt": "Skip this if update 1.0.1 is already merged into the game folder.",
+      "portInput": "update",
+      "label": "Optional Western 1.01 update NSP",
+      "prompt": "Leave empty to install the base game without an update.",
       "required": false,
-      "kind": "folder",
+      "kind": "file",
       "flag": "--update=",
+      "extensions": [
+        "nsp"
+      ],
       "accepted": []
     }
   ],

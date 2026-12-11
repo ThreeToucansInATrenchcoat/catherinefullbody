@@ -1870,6 +1870,16 @@
       "zh-TW": "General  一般",
       "ko": "General  일반",
       "ru": "Общие"
+    },
+    "Restart the game to switch to or from Russian.": {
+      "fr": "Redémarrez le jeu pour changer la langue russe.",
+      "de": "Für Russisch das Spiel nach dem Sprachwechsel neu starten.",
+      "it": "Riavvia il gioco per cambiare la lingua russa.",
+      "es": "Reinicia el juego para cambiar el idioma ruso.",
+      "ja": "ロシア語への切り替えと解除には、ゲームの再起動が必要です。",
+      "zh-TW": "切換俄文前後皆須重新啟動遊戲。",
+      "ko": "러시아어로 전환하거나 해제하려면 게임을 다시 시작하세요.",
+      "ru": "Для смены русского языка перезапустите игру."
     }
   }
 }

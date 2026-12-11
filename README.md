@@ -1,15 +1,15 @@
 # Catherine: Full Body PC Port
 
-**Beta v1.3 - smoother gameplay, still very much a beta.** This branch contains ongoing work on native movement, animation and camera updates at higher frame rates. Your mileage may vary: bugs, visual glitches, timing issues and performance differences may remain. Testing currently focuses on the main campaign!
+The main branch contains the **2.0 source**, with native gameplay movement, animation and cameras, expanded installation options, and bundled Russian language support.
 
-Use a separate folder from the stable installation. Beta packages are built by [GitHub Actions](https://github.com/ThreeToucansInATrenchcoat/catherinefullbody/actions/workflows/release.yml); the [stable release](https://github.com/ThreeToucansInATrenchcoat/catherinefullbody/releases/latest) remains available separately. See the [Beta changelog](.github/1.3-beta-notes.md).
+Windows and Linux packages are built by [GitHub Actions](https://github.com/ThreeToucansInATrenchcoat/catherinefullbody/actions/workflows/release.yml). Version 2.0 is being tested before publication; the [latest published release](https://github.com/ThreeToucansInATrenchcoat/catherinefullbody/releases/latest) remains available. See the [2.0 changelog](.github/2.0-notes.md).
 
 Based on the Switch version of the game, there was a shadps4 wrapper of this game available but that version is still locked to 30fps and is more of a no-frill type of recomp. I'm still going to thank and appreciate its existence though, because this was what got me interested in the game again.
 
 ## Features
 
 - Native Windows and Linux support.
-- 60 FPS by default, with an optional 40 FPS cap and an uncapped option. This Beta uses ongoing native movement and animation work for smoother gameplay above 30 FPS; some timing and visual issues may remain.
+- 60 FPS by default, with an optional 40 FPS cap and an uncapped option. Gameplay movement, animation and cameras update natively at the running frame rate while preserving normal game speed.
 - Full keyboard and mouse support.
 - Native 21:9 and 32:9 ultrawide support, with proportioned gameplay, HUD, menus, dialogue, tutorials and cutscenes. Rapunzel retains its centred cabinet layout.
 - Button prompts switch automatically between keyboard and mouse icons and the active controller’s icons.
@@ -49,9 +49,9 @@ Piano menu and gameplay captured at 3840×2160 with all the bells and whistles.
 
 </details>
 
-## A Word on Encryption and Supported game versions
+## Supported game versions and installation files
 
-Why are you not decrypting the files yourself you ask? Good question! Nintendo are pretty litigious about these kind of things, I don't want to give them any reason to take this project down. You can use an external tool to unpack your game files or use an emulator to copy the folder.
+Windows setup accepts a base-game NSP or XCI using keys supplied by you, or an already decrypted folder. Keys are read locally and are never included in the game package. RecompLauncher and Quiver use NSP/XCI paths for automated setup on Windows and Linux; Linux's standalone folder picker remains available.
 
 | Region | Game files | 
 |---|---|
@@ -59,7 +59,7 @@ Why are you not decrypting the files yourself you ask? Good question! Nintendo a
 | Western (North America / Europe) | 1.0 base game + optional 1.0.1 update | 
 | Japanese | 1.0 base game only | 
 | Chinese / Korean | 1.0 base game only | 
-| Western + Russian patch (FaceOff Team) | Requires base game, Supported Western game files + the FaceOff Team Switch Russian translation mod (unofficial) |
+| Russian translation (included) | The bundled `Russian.pak` adds Russian to any supported region. Existing merged Russian asset packages also remain supported. |
 
 Example layout for the game:
 
@@ -69,19 +69,29 @@ ExtractedGame/
 │   ├── ...
 └── romfs/
 |   └── ...
-└── Patch/ (In the case of the Russian version)
 ```
-The Western 1.0.1 update is **optional** if you choose to use it you must extract it together with the base game. It is now optional with the Russian patch mod as well, only the base game is required.
+The Western 1.0.1 update is **optional**. With container installation, select its NSP in the optional update field. With extracted files, extract the update together with the base game if you want to use it.
 
 Do **NOT** attempt to use the 1.01 update for the Japanese or Korean of the game, it is not compatible.
 
-When you launch the game select `ExtractedGame`.
+For decrypted-folder installation, select `ExtractedGame`. Files such as extraction reports, movie-viewer error logs, and `main.npdm` are not required.
+
+
+### Russian language
+
+Windows and Linux downloads include the runtime-ready `Russian.pak` beside the executable. Select Russian under Text Language and save settings to use it. It works with Western 1.0, Western 1.01, Japanese and Chinese/Korean assets. The original languages and `assets.pak` are retained, and bundling the pack does not change your selected language. On Japanese and Chinese/Korean installations, switching to or from Russian takes effect after restarting the game; a translated note appears in the language menu. Western language switches keep their live behavior.
+
+The source copy of `Russian.pak` uses Git LFS. Install Git LFS and run `git lfs pull` before packaging a source checkout. The pack is translation data, not a standalone game; users still supply their original game files.
+
+### Game updates
+
+Normal desktop launches check the GitHub repository's latest stable release. If a newer version is available, choose Yes to download, verify, apply and restart, or No to play the installed version. Prereleases are excluded. An unavailable network or failed check does not prevent play. Updates retain game packages, `Russian.pak`, settings and saves. Downloaded runtime files are staged and checked before replacement, with rollback and a recovery journal for interrupted updates. Launcher preparation and headless tests skip the prompt; development/Beta version labels are not automatically replaced by stable builds.
 
 ## Installation
 
-1. Please refer to the supported game versions above, You must decrypt and extract the game files in advance. 
+1. If `assets.pak` already exists, the installer is skipped. The game identifies its region, generates missing shaders if needed, and launches.
 
-2. Launch `Catherine.exe` on Windows or `./catherine` from the extracted Linux release folder, then select the extracted folder.
+2. Otherwise, launch `Catherine.exe` on Windows and choose **XCI / NSPs** or **Decrypted Files**. For containers, select your decryption key file, then the base game, and optionally the Western 1.01 update NSP. Put `title.keys` beside your decryption key file if your dump needs it. For decrypted files, select the folder containing `exefs` and `romfs`. On Linux, launch `./catherine` and select your extracted folder.
 
 3. Setup builds `assets.pak`, then generates the Vulkan shaders.
 
@@ -91,7 +101,7 @@ Linux setup also needs SPIRV-Tools and either KDialog or Zenity. See the [Window
 
 Release packaging includes `recomplauncher.json` for [Recomp Launcher](https://recomplauncher.com)
 and compatible [Quiver Launcher](https://quiverlauncher.com) versions. Recomp Launcher runs setup without a separate setup window. 
-Quiver reads the same launch/settings profile; its catalog supplies the game/update selections and save-backup locations, and Catherine's own setup window handles the first launch.
+Quiver reads the same launch/settings profile. Automated setup passes the base-game and keys paths, plus an optional Western update NSP, to the main executable. The converter streams directly into assets.pak and prepares shaders behind the scenes.
 
 ## Compile from source
 
@@ -117,7 +127,7 @@ The header clone is a one-time setup step. System Vulkan headers alone must be v
 
 ### Windows
 
-Install Git, Python 3, **.NET SDK 10.0.203** (pinned in `global.json`), and Visual Studio with the C++ desktop workload, LLVM/Clang tools and Windows SDK. The selected compiler profile was produced with LLVM 22.1.3; use that version for the matching local toolchain.
+Install Git, Python 3, CMake, **.NET SDK 10.0.203** (pinned in `global.json`), and Visual Studio with the C++ desktop workload, LLVM/Clang tools and Windows SDK. The selected compiler profile was produced with LLVM 22.1.3; use that version for the matching local toolchain. The Windows build statically links the setup backend and SPIRV-Tools into the game. Its first build fetches pinned SPIRV-Tools and SPIRV-Headers sources into `Build/`.
 
 The recorded Windows recipes require the repository at `C:\catherine\recomp` (or a directory junction there pointing to your checkout). In that checkout, open Developer PowerShell and run:
 
@@ -145,7 +155,6 @@ layout and verification commands.
 
 ## Planned Updates in Order of Importance
 
-- Removing Interpolation within Puzzles. This has already started, should feel great when its ready!
 - More configuration options like FSR and DLSS.
 - Restore the voting system. Other online features are outside my plans, but forks and pull requests are welcome.
 - A custom level editor.

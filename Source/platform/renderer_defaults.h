@@ -4,7 +4,8 @@ static const char *const catherine_renderer_defaults[][2] = {
         {"CATHERINE_Q1_NATIVE_SEMAPHORES", "1"},
         {"CATHERINE_FAST_NVN_DRIVER", "1"},
         {"CATHERINE_NATIVE_SMALL_BINDINGS", "1"},
-        {"CATHERINE_PARALLEL86", "0"},
+        {"CATHERINE_PARALLEL86", "1"}, // Ordered Vulkan recorder.
+        {"CATHERINE_PARALLEL86_IMAGE_COMMANDS", "1"}, // Own clear/blit payloads instead of draining.
         {"CATHERINE_NVN_ATTACHMENT_BARRIERS", "1"},
         {"CATHERINE_GUEST_PRECISE_SLEEP", "1"},
         {"CATHERINE_NVN_LIST_RESERVE", "1"},
@@ -41,12 +42,14 @@ static const char *const catherine_renderer_defaults[][2] = {
         {"CATHERINE_VULKAN_DESCRIPTOR_LAYOUTS", "1"},
         {"CATHERINE_VULKAN_DESCRIPTOR_SET2_REUSE", "0"},  // perf 2026-11-22: was 1 (see below)
         {"CATHERINE_SKIN_REPEAT_JOINTS", "0"},
+        {"CATHERINE_SKIN_AVX2_ADMISSION", "auto"}, // Stage9-6 only; respects automatic/forced AVX selection.
         {"CATHERINE_VULKAN_PREPARED_IMAGE", "1"},
         {"CATHERINE_INACTIVE_C3", "1"},
         {"CATHERINE_MATERIAL_PLAN_LOOKUP", "1"},
+        {"CATHERINE_RENDERED_MODEL_MEMO", "auto"}, // Reuse exact final model uploads in the bar; pose callbacks still run.
         {"CATHERINE_VULKAN_PIPELINE_STATE_BUCKETS", "1"},
         {"CATHERINE_VULKAN_NATIVE_PIPELINE_MEMO", "1"},
-        {"CATHERINE_MORPH_FINITE_SCAN", "1"},
+        {"CATHERINE_MORPH_FINITE_SCAN", "auto"}, // Bar SSE scan; preserve other scenes' prior scan choice.
         {"CATHERINE_NATIVE_VERTEX_RANGE", "1"},
         {"CATHERINE_VULKAN_SELECTIVE_DYNAMIC_UBO", "1"},
         {"NX_DYNAMIC_UBO", "0"},

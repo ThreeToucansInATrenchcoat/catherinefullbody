@@ -14,6 +14,9 @@ static int language,kind,with_awb,calls;
 static unsigned char slots[16*0x238],players[0x400];
 int catherine_text_language_index(void){return language;}
 int catherine_russian_assets(void){return 0;}
+int asset_pak_russian_available(void){return 0;}
+int asset_pak_russian_inner_path(const char*){return 0;}
+int asset_pak_peek_profile(void){return 0;}
 #include "regional_asset_paths.h"
 unsigned astra_defer_auto_voice_completion(void){return 0;}
 static void loaded(Cpu* c,int k){

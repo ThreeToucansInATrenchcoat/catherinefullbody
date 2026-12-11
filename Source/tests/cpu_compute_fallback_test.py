@@ -22,6 +22,8 @@ prefix=r'''
 #include <cassert>
 #include "native_skin_reference.h"
 #include <random>
+static void log(const char*,...){}
+[[noreturn]]static void fatal(const char*s){std::puts(s);std::abort();}
 #define catherine_cpu_compute_host_supported actual_host_supported
 #include "cpu_compute_policy.h"
 #undef catherine_cpu_compute_host_supported
@@ -51,6 +53,7 @@ static void arithmetic(){
   for(auto&v:palette)v=value()/64.f;for(auto&v:source)v=value();for(auto&v:prior)v=value();
   for(unsigned i=0;i<count;++i){float*p=source.data()+i*in;unsigned at=tangent?12:8;p[3]=1.f;
    for(unsigned b=0;b<4;++b){unsigned j=random()%joints;memcpy(p+at+4+b,&j,4);}
+   if(i%2==0){memcpy(p+at+6,p+at+5,4);memcpy(p+at+7,p+at+5,4);}
    if(iteration>=4){constexpr uint32_t edge[]={0,0x80000000,1,0x80000001,0x00800000,0x80800000,0x3f800000,0xbf000000};for(unsigned lane=0;lane<at+4;++lane)p[lane]=f(edge[(i+lane+iteration)%8]);p[3]=1.f;}
   }
   result=prior;expected=prior;
@@ -67,6 +70,9 @@ static void arithmetic(){
   SkinReject reason{};SkinJoints bad{};uint64_t canonical=0;
   bool ok=tangent?run_cpu_skin_fused_original<true>((const uint8_t*)source.data(),matrices,result.data(),prior.data(),count,false,reason,element,bad,canonical):run_cpu_skin_fused_original<false>((const uint8_t*)source.data(),matrices,result.data(),prior.data(),count,false,reason,element,bad,canonical);
   assert(ok&&canonical==0);assert(!memcmp(result.data(),expected.data(),result.size()*4));
+  result=prior;canonical=0;
+  ok=tangent?run_cpu_skin_fused_repeated<true>((const uint8_t*)source.data(),matrices,result.data(),prior.data(),count,false,reason,element,bad,canonical):run_cpu_skin_fused_repeated<false>((const uint8_t*)source.data(),matrices,result.data(),prior.data(),count,false,reason,element,bad,canonical);
+  assert(ok&&canonical==0);assert(!memcmp(result.data(),expected.data(),result.size()*4));
   // The emergency no-FMA kernel must match the existing admitted CPU output,
   // preserve payloads/tails and use the validated joint snapshot.
   std::vector<SkinJoints> snapshot(count);
@@ -78,6 +84,9 @@ static void arithmetic(){
   unsigned invalid=joints;memcpy(source.data()+(tangent?16:12),&invalid,4);canonical=0;
   ok=tangent?run_cpu_skin_fused_original<true>((const uint8_t*)source.data(),matrices,result.data(),prior.data(),count,false,reason,element,bad,canonical):run_cpu_skin_fused_original<false>((const uint8_t*)source.data(),matrices,result.data(),prior.data(),count,false,reason,element,bad,canonical);
   assert(!ok&&reason==SkinReject::JointIndex);unsigned valid=0;memcpy(source.data()+(tangent?16:12),&valid,4);source[0]=f(0xffc00000u);
+  // The reused-transform path must retain malformed-input rejection too.
+  ok=tangent?run_cpu_skin_fused_repeated<true>((const uint8_t*)source.data(),matrices,result.data(),prior.data(),count,false,reason,element,bad,canonical):run_cpu_skin_fused_repeated<false>((const uint8_t*)source.data(),matrices,result.data(),prior.data(),count,false,reason,element,bad,canonical);
+  assert(!ok&&reason==SkinReject::VertexValue);
   ok=tangent?run_cpu_skin_fused_original<true>((const uint8_t*)source.data(),matrices,result.data(),prior.data(),count,false,reason,element,bad,canonical):run_cpu_skin_fused_original<false>((const uint8_t*)source.data(),matrices,result.data(),prior.data(),count,false,reason,element,bad,canonical);
   assert(!ok&&reason==SkinReject::VertexValue);
   // Morph writes xyz only; all other lanes and the tail must be preserved.
@@ -109,6 +118,9 @@ static void canonical_cases(){
    std::vector<SkinMatrix> matrices;assert(transpose_skin_palette((const uint8_t*)palette.data(),1,matrices,element));
    result=prior;SkinJoints bad;canonical=0;
    bool ok=tangent?run_cpu_skin_fused_original<true>((const uint8_t*)source.data(),matrices,(float*)result.data(),(const float*)prior.data(),count,true,reason,element,bad,canonical):run_cpu_skin_fused_original<false>((const uint8_t*)source.data(),matrices,(float*)result.data(),(const float*)prior.data(),count,true,reason,element,bad,canonical);
+   assert(ok&&canonical==2&&result==expected);
+   result=prior;canonical=0;
+   ok=tangent?run_cpu_skin_fused_repeated<true>((const uint8_t*)source.data(),matrices,(float*)result.data(),(const float*)prior.data(),count,true,reason,element,bad,canonical):run_cpu_skin_fused_repeated<false>((const uint8_t*)source.data(),matrices,(float*)result.data(),(const float*)prior.data(),count,true,reason,element,bad,canonical);
    assert(ok&&canonical==2&&result==expected);
   }
   // Known sentinels do not authorize malformed vertices, palettes or indices.

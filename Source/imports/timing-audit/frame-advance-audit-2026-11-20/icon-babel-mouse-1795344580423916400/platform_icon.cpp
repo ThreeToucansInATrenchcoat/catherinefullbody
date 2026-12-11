@@ -731,9 +731,11 @@ extern "C" int catherine_config_setting(unsigned field, int change) {
     if (field == PC_APPLY_BUTTON) return !catherine_dev_gui_input_blocked() && g_apply_button.load(std::memory_order_relaxed);
     if (field == PC_RAW_PAD) return catherine_dev_gui_input_blocked()?0:g_raw_player_pad[g_binding_player.load()].load(std::memory_order_relaxed);
     if (field == PC_DUALSENSE) return prompt_input_layout()==InputLayout::PlayStation||prompt_input_layout()==InputLayout::PS4;
-    if (field == PC_TEXT_LANGUAGE) {auto config=catherine::host_settings();const bool asian=catherine_asian_text_language(),russian=catherine_russian_assets();
-        const int count=asian?2:russian?6:5,base=asian?6:0;const int selected=asian?(config.text_language==7?1:0):russian&&config.text_language==8?5:std::clamp(config.text_language,0,4);
-        if(change){const int next=change>=100?std::clamp(change-100,0,count-1):(selected+(change<0?count-1:1))%count;config.text_language=russian&&next==5?8:base+next;return catherine::store_host_settings(config);}return selected;}
+    if (field == PC_TEXT_LANGUAGE) {auto config=catherine::host_settings();
+        const int count=catherine_text_language_count();int selected=0;
+        for(int i=0;i<count;++i)if(catherine_text_language_at(i)==config.text_language)selected=i;
+        if(change){const int next=change>=100?std::clamp(change-100,0,count-1):(selected+(change<0?count-1:1))%count;config.text_language=catherine_text_language_at(next);return catherine::store_host_settings(config);}return selected;}
+
     if (field == PC_BUTTON_PROMPTS) {auto config=catherine::host_settings();if(change){config.button_prompts=change>=100?std::clamp(change-100,0,4):(config.button_prompts+(change<0?4:1))%5;return catherine::store_host_settings(config);}return config.button_prompts;}
     if (field == PC_INPUT_LAYOUT) return int(active_input_layout());
     if (field == PC_CAMERA_INPUT_LAYOUT) {

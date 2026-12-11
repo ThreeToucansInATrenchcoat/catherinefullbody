@@ -9526,9 +9526,8 @@ static const struct { const char *source,*target[2]; } catherine_asian_paths[] =
 {"vs/vs_cname12.dds",{"vs/vs_cname12.dds","vs/vs_cname12.dds"}},
 
 };
-static const char* catherine_asian_asset_path(const char* source) {
- if(!source)return source;
- const int language=catherine_text_language_index();if(language<6 || language>7)return source;
+static const char* catherine_asian_asset_path_for_language(const char* source,int language) {
+ if(!source)return source;if(language<6 || language>7)return source;
  char key[512];size_t n=0;
  for(;source[n] && n+1<sizeof key;++n)key[n]=source[n]>='A' && source[n]<='Z'?source[n]+32:source[n];
  if(source[n])return source;key[n]=0;
@@ -9545,6 +9544,7 @@ static const char* catherine_asian_asset_path(const char* source) {
  if(getenv("CATHERINE_TRACE_ASIAN_PATHS"))fprintf(stderr,"Asian path UNMAPPED %s\n",source);
  return source;
 }
+static const char* catherine_asian_asset_path(const char* source){return catherine_asian_asset_path_for_language(source,catherine_text_language_index());}
 static size_t catherine_asian_generated_path(char* path) {
  if(!path)return 0;const size_t original=strlen(path);
  const char* target=catherine_asian_asset_path(path);const size_t size=strlen(target);

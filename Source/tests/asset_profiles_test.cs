@@ -6,9 +6,15 @@ using Catherine.AssetSetup;
 var root=Path.GetFullPath(args[0]);Directory.CreateDirectory(root);
 void Check(bool value,string message){if(!value)throw new Exception(message);}
 string Hash(string path)=>Convert.ToHexString(SHA256.HashData(File.ReadAllBytes(path))).ToLowerInvariant();
-void Pack(string path,long romfs){using var zip=ZipFile.Open(path,ZipArchiveMode.Create);using var writer=new StreamWriter(zip.CreateEntry("catherine-pak.manifest").Open());writer.Write($"CATHERINE_PAK 1\nROMFS_SIZE {romfs}\n");}
+void Pack(string path,string locale){
+ var layout=AssetManifest.Load(Path.Combine("Source/resources",AssetProfiles.Manifest(locale)));var blocks=new Dictionary<long,byte[]>();
+ foreach(var segment in layout.RomfsMetadata){byte[] data=Convert.FromBase64String(segment.Data);long at=segment.Offset;int copied=0;while(copied<data.Length){long index=at/262144;if(!blocks.TryGetValue(index,out var block))blocks[index]=block=new byte[(int)Math.Min(262144,layout.RomfsSize-index*262144)];int within=(int)(at%262144),count=Math.Min(block.Length-within,data.Length-copied);data.AsSpan(copied,count).CopyTo(block.AsSpan(within));copied+=count;at+=count;}}
+ using var zip=ZipFile.Open(path,ZipArchiveMode.Create);foreach(var pair in blocks){using var stream=zip.CreateEntry($"romfs/blocks/{pair.Key:D6}.bin").Open();stream.Write(pair.Value);}
+ using(var stream=zip.CreateEntry("main.image").Open())stream.WriteByte(1);
+ using var writer=new StreamWriter(zip.CreateEntry("catherine-pak.manifest").Open());writer.Write($"CATHERINE_PAK 1\nROMFS_SIZE {layout.RomfsSize}\n");
+}
 string western=Path.Combine(root,"assets.pak"),japanese=Path.Combine(root,"assets-jpn.pak");
-Pack(western,14940507876);Pack(japanese,AssetProfiles.JapaneseRomfsSize);
+Pack(western,"western");Pack(japanese,"ja");
 AssetManifest Manifest(string path,string locale,string hash){var m=new AssetManifest{Version=1,Locale=locale,Files=new(){new(){Path="exefs/main",Size=1,Sha256=new string('0',64)}},PackageSha256=new(){hash}};File.WriteAllText(path,JsonSerializer.Serialize(m));return AssetManifest.Load(path);}
 var wm=Manifest(Path.Combine(root,"assets-required.json"),"western",Hash(western));
 var jm=Manifest(Path.Combine(root,"assets-required-jpn.json"),"ja",Hash(japanese));

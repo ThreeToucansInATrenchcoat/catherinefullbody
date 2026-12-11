@@ -12,6 +12,9 @@ extern "C" int catherine_skip_startup_logos(void);
 extern "C" uint64_t asset_pak_romfs_size(void){return 0;}
 extern "C" uint64_t asset_pak_peek_romfs_size(void){return 0;}
 extern "C" int asset_pak_peek_contains(const char*){return 0;}
+extern "C" int asset_pak_peek_profile(void){return 0;}
+extern "C" int asset_pak_russian_available(void){return 0;}
+extern "C" const void* asset_pak_russian_font(void){return nullptr;}
 int main(int argc,char**argv){
  assert(argc==3);const bool expected=atoi(argv[1]);
  assert(catherine::host_settings().skip_startup_logos==expected);

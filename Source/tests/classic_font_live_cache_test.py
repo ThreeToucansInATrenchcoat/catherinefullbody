@@ -26,6 +26,8 @@ static uint64_t test_font_read(uint64_t address){
  return *(const uint64_t*)(uintptr_t)address;
 }
 const void* catherine_classic_font_data(void){return enabled?(void*)1:0;}
+unsigned catherine_font_face_variant(void){return enabled;}
+int asset_pak_russian_available(void){return 0;}
 int catherine_text_language_index(void){return language;}
 uint64_t catherine_language_raw_text(uint64_t raw){return 0;}
 void f_70000642c0(Cpu* c){

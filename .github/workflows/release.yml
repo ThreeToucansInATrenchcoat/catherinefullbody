@@ -33,6 +33,8 @@ jobs:
     timeout-minutes: 90
     steps:
       - uses: actions/checkout@v4
+        with:
+          lfs: true
       - uses: actions/setup-python@v5
         with:
           python-version: '3.12'
@@ -71,6 +73,8 @@ jobs:
         run: python Source/tests/dev_checkpoint_package_check.py
       - name: Check workspace path relocation
         run: python Source/tests/build_workspace_test.py
+      - name: Check bundled Russian package layout
+        run: python Source/tests/bundled_russian_package_test.py
       - name: Build
         env:
           CATHERINE_REQUIRE_BUNDLED_FFMPEG: "1"

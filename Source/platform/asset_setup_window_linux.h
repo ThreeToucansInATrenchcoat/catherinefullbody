@@ -11,6 +11,7 @@
 // Match the Windows setup's client size, spacing, logo and single action.
 enum { SETUP_WIDTH = 620, SETUP_HEIGHT = 325 };
 static const SDL_Rect setup_action_button = {460, 257, 128, 36};
+static const SDL_Rect setup_no_button = {310, 257, 128, 36};
 static const char setup_game_prompt[] = "Select your extracted game files. The game version is detected automatically.";
 typedef struct {
     char stage[560], detail[1024];
@@ -89,11 +90,15 @@ static void catherine_draw_setup(SDL_Window *window, cairo_surface_t *logo,
     else cairo_set_source_rgb(cr, .44, .44, .44);
     cairo_set_line_width(cr, progress->waiting&&!disabled?2:1);
     cairo_rectangle(cr, button->x+.5, button->y+.5, button->w-1, button->h-1);cairo_stroke(cr);
-    const char *label = cancelling?"Cancelling…":progress->waiting?"Select Folder":progress->picker_open?"Selecting…":"Cancel";
+    const char *label = cancelling?"Cancelling…":progress->waiting==2?"Yes":progress->waiting?"Select Folder":progress->picker_open?"Selecting…":"Cancel";
     catherine_setup_font(cr, 14.67, CAIRO_FONT_WEIGHT_NORMAL);
     cairo_text_extents_t extents;cairo_text_extents(cr, label, &extents);
     cairo_set_source_rgb(cr, disabled?.45:0, disabled?.45:0, disabled?.45:0);
     cairo_move_to(cr, button->x+(button->w-extents.x_advance)/2, button->y+23);cairo_show_text(cr, label);
+    if(progress->waiting==2){
+        cairo_set_source_rgb(cr,.98,.98,.98);cairo_rectangle(cr,setup_no_button.x,setup_no_button.y,setup_no_button.w,setup_no_button.h);cairo_fill_preserve(cr);cairo_set_source_rgb(cr,.44,.44,.44);cairo_stroke(cr);
+        catherine_setup_text(cr,"No",setup_no_button.x+53,setup_no_button.y+23,14.67,CAIRO_FONT_WEIGHT_NORMAL);
+    }
     cairo_destroy(cr);cairo_surface_flush(image);
     if (SDL_LockSurface(target) == 0) {
         SDL_ConvertPixels(target->w, target->h, SDL_PIXELFORMAT_RGB888,
@@ -104,8 +109,8 @@ static void catherine_draw_setup(SDL_Window *window, cairo_surface_t *logo,
     cairo_surface_destroy(image);
 }
 static void catherine_parse_setup_progress(char *line, CatherineSetupProgress *progress) {
-    if ((line[0] != 'P' && line[0] != 'Q') || line[1] != '\t') return;
-    int waiting = line[0] == 'Q';char *number = line+2;
+    if ((line[0] != 'P' && line[0] != 'Q' && line[0] != 'U') || line[1] != '\t') return;
+    int waiting = line[0] == 'U'?2:line[0] == 'Q';char *number = line+2;
     char *stage = strchr(number, '\t');if (!stage) return;*stage++ = 0;
     char *detail = strchr(stage, '\t');if (!detail) return;*detail++ = 0;
     int value = atoi(number);progress->percent = waiting?0:value<0?-1:value<=100?value:100;
@@ -146,7 +151,7 @@ static pid_t catherine_monitor_setup(pid_t child, int fd, int command_fd, int *s
         }
         // Never leave the child waiting for an invisible button if SDL failed.
         if (!window && progress.waiting) {
-            if (send(command_fd, "select\n", 7, MSG_NOSIGNAL) != 7) kill(child, SIGINT);
+            if (send(command_fd, progress.waiting==2?"no\n":"select\n", progress.waiting==2?3:7, MSG_NOSIGNAL) < 0) kill(child, SIGINT);
             progress.waiting = 0;progress.picker_open = 1;
         }
         if (window) {
@@ -163,13 +168,21 @@ static pid_t catherine_monitor_setup(pid_t child, int fd, int command_fd, int *s
                     int y = event.type==SDL_MOUSEMOTION?event.motion.y:event.button.y;
                     SDL_Point point = {x*SETUP_WIDTH/width,y*SETUP_HEIGHT/height};
                     progress.hovered = SDL_PointInRect(&point, &setup_action_button);redraw = 1;
-                    if (event.type == SDL_MOUSEBUTTONUP) activate = progress.hovered;
+                    if (event.type == SDL_MOUSEBUTTONUP) {
+                        if(progress.waiting==2&&SDL_PointInRect(&point,&setup_no_button)){
+                            send(command_fd,"no\n",3,MSG_NOSIGNAL);progress.waiting=0;progress.picker_open=0;redraw=1;continue;
+                        }
+                        activate = progress.hovered;
+                    }
                 }
                 if (activate && !cancelling && !progress.picker_open) {
                     if (progress.waiting) {
-                        if (send(command_fd, "select\n", 7, MSG_NOSIGNAL) != 7) cancel = 1;
+                        if (send(command_fd, progress.waiting==2?"yes\n":"select\n", progress.waiting==2?4:7, MSG_NOSIGNAL) < 0) cancel = 1;
                         else {progress.waiting = 0;progress.picker_open = 1;redraw = 1;}
                     } else cancel = 1;
+                }
+                if(cancel && progress.waiting==2 && !cancelling){
+                    send(command_fd,"no\n",3,MSG_NOSIGNAL);progress.waiting=0;progress.picker_open=0;redraw=1;continue;
                 }
                 if (cancel && !cancelling) {
                     kill(child, SIGINT);shutdown(command_fd, SHUT_WR);cancelling = redraw = 1;

@@ -44,6 +44,9 @@ bool memo_driver_capture(const Recipe& r,memo87::Entry& e,float,float) {
     std::memcpy(e.storage,g_state.storage[r.stage],sizeof e.storage);return true;
 }
 bool memo_lookup(const Recipe& r,float vw,float vh,VkDescriptorBufferInfo& info) {
+    // Model recipes always resolve current transform/observer state. Their
+    // memo source rejects every lookup, so avoid probing unrelated memo slots.
+    if(r.model_transform)return false;
     bool hit=false;
     if(memo87::on()&&r.memo_match) {
         auto& e=memo87::slot(r.legacy);
@@ -63,6 +66,7 @@ bool memo_lookup(const Recipe& r,float vw,float vh,VkDescriptorBufferInfo& info)
     return hit;
 }
 void memo_store(const Recipe& r,float vw,float vh,const VkDescriptorBufferInfo& info) {
+    if(r.model_transform)return;
     if(!memo87::on()||!r.memo_capture)return;
     ++memo87::g_misses;
     auto& e=memo87::slot(r.legacy);e.b=nullptr;

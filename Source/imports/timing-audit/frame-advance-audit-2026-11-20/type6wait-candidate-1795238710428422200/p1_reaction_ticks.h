@@ -88,16 +88,18 @@ static inline int catherine_hold_p1_action15_counter(uint64_t actor) {
     return catherine_p1_reaction_stage(stage);
 }
 
-/* Source-qualified ordinary campaign items: age and effect eligibility share
-   the authored clock. Existing actor action is intentionally unrestricted. */
+/* Source-qualified item clips 0x42..0x45: age and effect eligibility share
+   the authored clock, including the optional-mode item variants. Existing
+   actor action is intentionally unrestricted. */
 static inline int catherine_hold_p1_itemuse_counter(uint64_t actor) {
     if (!catherine_high_refresh_active() || (LD8(0x7000d06360ull)&1u) ||
         catherine_timing_tick() || catherine_npc_clock_contains(actor)) return 0;
     if (LD64(actor)!=0x7000abff90ull || !catherine_puzzle_player_timing(actor) ||
         LD32(actor+0x240ull)!=1 || LD32(actor+0x190ull)!=0) return 0;
     const uint32_t state=LD32(actor+0x18cull), item=LD32(actor+0x5f0ull);
-    if (!((state==0x10000001u && item==1) ||
-          (state==0x40001u && (item==4 || item==5 || item==7)))) return 0;
+    if (!((state==0x10000001u && (item==1 || item==2)) ||
+          (state==0x40001u && (item==4 || item==5 || item==6 || item==7 ||
+                             item==21 || item==25 || item==26)))) return 0;
     const uint64_t registry=LD64(0x7000ccadf0ull);
     if (!registry || (LD64(registry)!=actor && LD64(registry+8ull)!=actor)) return 0;
     const uint64_t holder=LD64(0x7000cca5d8ull);

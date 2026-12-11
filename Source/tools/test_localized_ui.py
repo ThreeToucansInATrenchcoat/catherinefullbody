@@ -19,6 +19,7 @@ class Session:
  def __init__(self,language,level=None,p2=False,settings_from=None,tag_suffix="",renderer_env=(),fresh_save=False,save_from=None,version_from=None):
   self.language=language;self.tag=a.prefix+'-'+language+tag_suffix;self.folder=B/'ultrawide'/self.tag;self.rows=[];self.queue=queue.Queue()
   extras=[]
+  if getattr(a,"russian_pak",None):extras += ["--optional-russian",str(a.russian_pak)]
   if getattr(a,"assets_pak",None):extras += ["--assets-pak",str(a.assets_pak)]
   if fresh_save:extras+=['--fresh-save']
   if save_from:extras+=['--save-from',str(save_from)]

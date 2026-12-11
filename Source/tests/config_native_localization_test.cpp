@@ -10,6 +10,11 @@ extern "C" int asset_pak_contains(const char*){return 0;}
 extern "C" int asset_pak_read_romfs(void*,uint64_t,size_t){return 0;}
 extern "C" int asset_pak_read_alloc(const char*,void**,size_t*){return 0;}
 extern "C" void asset_pak_free(void* p){std::free(p);}
+extern "C" int asset_pak_russian_available(void){return 0;}
+extern "C" int asset_pak_russian_main(void**,size_t*){return 0;}
+extern "C" int asset_pak_russian_asset(uint64_t,void**,size_t*){return 0;}
+// Literal routing is asset-free; any new decoding dependency must be explicit.
+extern "C" size_t tinfl_decompress_mem_to_mem(void*,size_t,const void*,size_t,int){assert(!"Unexpected asset decompression");return size_t(-1);}
 extern "C" unsigned catherine_pc_text_utf16(uint16_t*,unsigned,const char*){assert(!"Native UI entered the PC-added translation catalog");return 0;}
 int main(){
  unsigned checks=0;

@@ -12,6 +12,7 @@
 #include "puzzle_recipe_guest.h"
 #include "story_pending_wait_ticks.h"
 #include "pzl_dead_wait_boundary_ticks.h"
+#include "C:/catherine/recomp/Source/native-motion/native_colosseum_terminal.h"
 
 void f_70000001c0(Cpu *c);
 void f_7000000480(Cpu *c);
@@ -3694,6 +3695,7 @@ void f_7000272910(Cpu *c) {
 
 void f_70002729b0(Cpu *c) {
     FN_ENTER(0x70002729b0ull);
+    const uint64_t colosseum_queue=c->x[0];
     Flags F = {0};
     uint64_t x0 = c->x[0], x8 = c->x[8], x19 = c->x[19], x29 = c->x[29], x30 = c->x[30], sp_ = c->sp;
     sp_ = (uint64_t)(sp_ - 0x30ull);
@@ -3708,7 +3710,13 @@ void f_70002729b0(Cpu *c) {
     x0 = (uint64_t)(sp_ + 0x0ull);
     { uint64_t ea = sp_ + 0x8ull; ST64(ea, x8); }
     x30 = 0x70002729e0ull; c->x[0] = x0; c->x[8] = x8; c->x[29] = x29; c->x[30] = x30; c->sp = sp_; f_700009eeb0(c); x0 = c->x[0]; x8 = c->x[8]; x30 = c->x[30];
+    { const uint64_t colosseum_vm=x0;
+    const uint32_t delivery=catherine_colosseum_vm_delivery_before(colosseum_queue,colosseum_vm);
+    if (delivery) { x0=delivery;c->x[0]=x0; }
+    else {
     x30 = 0x70002729e4ull; c->x[30] = x30; f_7000272b10(c); x0 = c->x[0]; x8 = c->x[8]; x30 = c->x[30];
+    x0=catherine_colosseum_vm_delivery_after(colosseum_queue,colosseum_vm,(uint32_t)x0);c->x[0]=x0;
+    } }
     x19 = (uint32_t)(0u | (uint32_t)x0);
     x0 = (uint64_t)(sp_ + 0x0ull);
     x30 = 0x70002729f0ull; c->x[0] = x0; c->x[19] = x19; c->x[30] = x30; f_700009dad0(c); x0 = c->x[0]; x8 = c->x[8]; x30 = c->x[30];
@@ -3738,6 +3746,7 @@ void f_7000272a10(Cpu *c) {
     x0 = (uint64_t)(sp_ + 0x10ull);
     { uint64_t ea = sp_ + 16; ST64(ea, x21); ST64(ea + 8, x8); }
     x30 = 0x7000272a44ull; c->x[0] = x0; c->x[8] = x8; c->x[21] = x21; c->x[30] = x30; c->sp = sp_; f_700009eeb0(c); x0 = c->x[0]; x8 = c->x[8]; x30 = c->x[30];
+    catherine_colosseum_vm_delivery_release(x0);
     x20 = (uint64_t)(0ull | x0);
     x0 = (uint64_t)(sp_ + 0x10ull);
     x30 = 0x7000272a50ull; c->x[0] = x0; c->x[20] = x20; c->x[30] = x30; f_700009dad0(c); x0 = c->x[0]; x8 = c->x[8]; x30 = c->x[30];
@@ -3800,6 +3809,7 @@ void f_7000272a90(Cpu *c) {
 extern uint32_t catherine_dev_optional_vm_branch(uint64_t vm,uint32_t *destination);
 void f_7000272b10(Cpu *c) {
     FN_ENTER(0x7000272b10ull);
+    if (catherine_hold_colosseum_vm_boundary(c->x[0])) { c->x[0]=1; return; }
     catherine_dev_puzzle_before_vm(c,c->x[0]);
     uint32_t direct_destination = 0;
     uint32_t direct_branch = catherine_dev_optional_vm_branch(c->x[0],&direct_destination);

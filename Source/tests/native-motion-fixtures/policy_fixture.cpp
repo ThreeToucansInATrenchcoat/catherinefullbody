@@ -14,9 +14,28 @@ extern "C" unsigned catherine_timing_tick(){return tick;}extern "C" uint64_t cat
 std::array<uint8_t,1024> paired_block{}, clip_parent{}, clip_ctrl{}, clip_entries{}, clip_lengths{};
 std::array<uint8_t,0x80040> topology{};bool topology_enabled=false;
 std::array<uint8_t,0x30> story_task{};bool story_present=false;
+bool puzzle_task_present=false;uint64_t puzzle_task_vt=0x7000ac1010ULL;uint32_t puzzle_task_phase=32;
+uint32_t fixture_stage_id=2;
+std::array<uint8_t,0x700> linked_model_a{},linked_model_b{};float linked_cell_size=150;
 unsigned fixture_reads=0;
 namespace {
-bool fixture_read(uint64_t p,void* out,size_t n){++fixture_reads;if(p==0x7000d000b8ull&&n==8){uint64_t value=story_present?uint64_t(story_task.data()):0;memcpy(out,&value,8);return true;}if(p>=uint64_t(story_task.data())&&p+n<=uint64_t(story_task.data()+story_task.size())){memcpy(out,(void*)p,n);return true;}if((p==0x7000ac4740ULL||p==0x7000ac4960ULL)&&n==8){uint64_t getter=0x70001bf390ULL;memcpy(out,&getter,8);return true;}if(p>=uint64_t(paired_block.data())&&p+n<=uint64_t(paired_block.data()+paired_block.size())){memcpy(out,(void*)p,n);return true;}for(auto pair:{std::pair<uint64_t,uint8_t*>{0x22300000ULL,clip_parent.data()},{0x22310000ULL,clip_ctrl.data()},{0x22320000ULL,clip_entries.data()},{0x22330000ULL,clip_lengths.data()}})if(p>=pair.first&&p+n<=pair.first+1024){memcpy(out,pair.second+p-pair.first,n);return true;}if(topology_enabled){uint64_t v=0;if(p==0x7000ccac90ULL)v=0x22400000ULL;else if(p==0x22400000ULL)v=0x22401000ULL;else if(p==0x22479260ULL)v=uint64_t(topology.data());if(v&&n==8){memcpy(out,&v,8);return true;}if(p>=uint64_t(topology.data())&&p+n<=uint64_t(topology.data()+topology.size())){memcpy(out,(void*)p,n);return true;}}uint64_t tmp=0;if(p==0x7000cca5d8ULL)tmp=0x12300000ULL;else if(p==0x12300000ULL)tmp=0x12301000ULL;else if(p==0x12301668ULL)tmp=0x12302000ULL;if(tmp&&n==8){memcpy(out,&tmp,8);return true;}if((p==0x12302018ULL||p==0x1230201cULL)&&n==4){uint32_t v=p==0x12302018ULL?2:1;memcpy(out,&v,4);return true;}if(p==0x7000ccadf0ULL&&n==8){std::memcpy(out,&cell,8);return true;}if(p==cell&&n==8){std::memcpy(out,&registered,8);return true;}if(p==0x7000d06360ULL&&n==1){std::memcpy(out,&legacy,1);return true;}if(p==0x70031cc1e8ULL&&n==4){std::memcpy(out,&dt_bits,4);return true;}if(p>=actor_address&&p+n<=actor_address+actor.size()){std::memcpy(out,reinterpret_cast<void*>(p),n);return true;}return false;}
+bool fixture_puzzle_read(uint64_t p,void*out,size_t n){
+ if(!puzzle_task_present)return false;
+ uint64_t value=0;
+ if(p==0x7000ccb640ULL)value=0x22500000ULL;
+ else if(p==0x22500000ULL)value=0x22501000ULL;
+ else if(p==0x7000ccb638ULL)value=0x7000ac1000ULL;
+ else if(p==0x22501000ULL)value=puzzle_task_vt;
+ else if(p==0x22501008ULL&&n==4){memcpy(out,&puzzle_task_phase,4);return true;}
+ if(!value||n!=8)return false;memcpy(out,&value,8);return true;
+}
+bool fixture_linked_read(uint64_t p,void*out,size_t n){
+ if(p==0x7000ccac98ULL&&n==8){uint64_t holder=uint64_t(&linked_cell_size);memcpy(out,&holder,8);return true;}
+ if(p==uint64_t(&linked_cell_size)&&n==4){memcpy(out,&linked_cell_size,4);return true;}
+ for(auto*model:{&linked_model_a,&linked_model_b})if(p>=uint64_t(model->data())&&p+n<=uint64_t(model->data()+model->size())){memcpy(out,(void*)p,n);return true;}
+ return false;
+}
+bool fixture_read(uint64_t p,void* out,size_t n){++fixture_reads;if(fixture_puzzle_read(p,out,n))return true;if(fixture_linked_read(p,out,n))return true;if(p==0x7000d000b8ull&&n==8){uint64_t value=story_present?uint64_t(story_task.data()):0;memcpy(out,&value,8);return true;}if(p>=uint64_t(story_task.data())&&p+n<=uint64_t(story_task.data()+story_task.size())){memcpy(out,(void*)p,n);return true;}if((p==0x7000ac4740ULL||p==0x7000ac4960ULL)&&n==8){uint64_t getter=0x70001bf390ULL;memcpy(out,&getter,8);return true;}if(p>=uint64_t(paired_block.data())&&p+n<=uint64_t(paired_block.data()+paired_block.size())){memcpy(out,(void*)p,n);return true;}for(auto pair:{std::pair<uint64_t,uint8_t*>{0x22300000ULL,clip_parent.data()},{0x22310000ULL,clip_ctrl.data()},{0x22320000ULL,clip_entries.data()},{0x22330000ULL,clip_lengths.data()}})if(p>=pair.first&&p+n<=pair.first+1024){memcpy(out,pair.second+p-pair.first,n);return true;}if(topology_enabled){uint64_t v=0;if(p==0x7000ccac90ULL)v=0x22400000ULL;else if(p==0x22400000ULL)v=0x22401000ULL;else if(p==0x22479260ULL)v=uint64_t(topology.data());if(v&&n==8){memcpy(out,&v,8);return true;}if(p>=uint64_t(topology.data())&&p+n<=uint64_t(topology.data()+topology.size())){memcpy(out,(void*)p,n);return true;}}uint64_t tmp=0;if(p==0x7000cca5d8ULL)tmp=0x12300000ULL;else if(p==0x12300000ULL)tmp=0x12301000ULL;else if(p==0x12301668ULL)tmp=0x12302000ULL;if(tmp&&n==8){memcpy(out,&tmp,8);return true;}if((p==0x12302018ULL||p==0x1230201cULL)&&n==4){uint32_t v=p==0x12302018ULL?fixture_stage_id:1;memcpy(out,&v,4);return true;}if(p==0x7000ccadf0ULL&&n==8){std::memcpy(out,&cell,8);return true;}if(p==cell&&n==8){std::memcpy(out,&registered,8);return true;}if(p==0x7000d06360ULL&&n==1){std::memcpy(out,&legacy,1);return true;}if(p==0x70031cc1e8ULL&&n==4){std::memcpy(out,&dt_bits,4);return true;}if(p>=actor_address&&p+n<=actor_address+actor.size()){std::memcpy(out,reinterpret_cast<void*>(p),n);return true;}return false;}
 }
 // Match the internal-linkage fixture's helper from the production extraction.
 #include "fixture-walk.cpp"
@@ -216,6 +235,57 @@ for(unsigned rate:{40u,60u,120u,240u,1000u}){
  catherine_native_block_forget(actor_address);assert(catherine_native_block_list(list,4)==0);
 }
 
+// Extra render updates must obey the native puzzle pause, including Rapunzel.
+// The frame delta remains positive in its pause menu, so dt alone is not a gate.
+puzzle_task_present=true;tick=0;dt_bits=bits(1.f/60);put(0xec,0x80);
+catherine_native_block_note(actor_address);assert(catherine_native_block_active());
+puzzle_task_phase=34;assert(!catherine_native_block_active());
+uint64_t paused_blocks[4]{};assert(catherine_native_block_list(paused_blocks,4)==0);
+puzzle_task_phase=32;assert(catherine_native_block_active());
+assert(catherine_native_block_list(paused_blocks,4)==1);
+puzzle_task_phase=34;puzzle_task_vt=0;assert(catherine_native_block_active());
+puzzle_task_present=false;
+
+// A Rapunzel linked piece remains rigid when its lower row leaves the grid
+// and becomes freefall while an upper member still uses one-cell settling.
+// Only authored cell offsets survive, and the anchor transform is read live.
+{
+ auto write32=[](uint8_t*p,unsigned off,uint32_t value){memcpy(p+off,&value,4);};
+ auto write64=[](uint8_t*p,unsigned off,uint64_t value){memcpy(p+off,&value,8);};
+ const uint64_t lower=actor_address,upper=uint64_t(paired_block.data());
+ const uint64_t lm=uint64_t(linked_model_a.data()),um=uint64_t(linked_model_b.data());
+ write64(actor.data(),0,0x7000ac0c40ULL);write64(paired_block.data(),0,0x7000ac0c40ULL);
+ write64(actor.data(),0x20,lm);write64(paired_block.data(),0x20,um);
+ write64(linked_model_a.data(),0,0x70009f5a10ULL);write64(linked_model_b.data(),0,0x70009f5a10ULL);
+ auto place=[&](uint8_t*p,float y){write32(p,0x5d0,bits(900));write32(p,0x5d4,bits(y));write32(p,0x5d8,bits(450));};
+ auto flags=[&](unsigned low,unsigned high){write32(actor.data(),0xec,low);write32(paired_block.data(),0xec,high);};
+ actor[0xf0]=paired_block[0xf0]=1;put(0x10c,1);write32(paired_block.data(),0x10c,2);flags(1,1);
+ fixture_stage_id=701;catherine_native_block_note(lower);catherine_native_block_note(upper);
+ flags(0x20,0x20);catherine_native_block_note(lower);catherine_native_block_note(upper);
+ uint32_t xyz[3]{};uint64_t group[4]{};assert(!catherine_native_block_group_position(upper,xyz));
+ actor[0xf0]=0;flags(0x80,0x20);put(0x10c,~0u);write32(paired_block.data(),0x10c,0);
+ place(linked_model_a.data(),-157.5f);place(linked_model_b.data(),-15);
+ catherine_native_block_note(lower);catherine_native_block_note(upper);
+ assert(catherine_native_block_group_list(group,4)==1&&group[0]==upper);
+ assert(catherine_native_block_group_position(upper,xyz)&&xyz[1]==bits(-7.5f));
+ place(linked_model_a.data(),-165);assert(catherine_native_block_group_position(upper,xyz)&&xyz[1]==bits(-15));
+ flags(0x80,1);assert(catherine_native_block_group_list(group,4)==1); // between settling cells
+ paired_block[0xf0]=0;flags(0x80,0x80);catherine_native_block_note(upper);
+ place(linked_model_a.data(),-180);assert(catherine_native_block_group_position(upper,xyz)&&xyz[1]==bits(-30)); // upper also enters freefall
+ puzzle_task_present=true;puzzle_task_vt=0x7000ac1010ULL;puzzle_task_phase=34;
+ assert(!catherine_native_block_group_list(group,4)&&!catherine_native_block_group_position(upper,xyz));
+ puzzle_task_phase=32;assert(catherine_native_block_group_position(upper,xyz));puzzle_task_present=false;
+ write64(actor.data(),0x20,um);assert(!catherine_native_block_group_position(upper,xyz));write64(actor.data(),0x20,lm);
+ flags(1,1);assert(!catherine_native_block_group_list(group,4)); // landing retires the fall binding
+ flags(0x80,0x20);assert(!catherine_native_block_group_position(upper,xyz));
+ fixture_stage_id=2;assert(!catherine_native_block_group_list(group,4)); // campaign unchanged
+ fixture_stage_id=701;actor[0xf0]=paired_block[0xf0]=0;
+ catherine_native_block_note(lower);catherine_native_block_note(upper);
+ assert(!catherine_native_block_group_list(group,4)); // solo blocks unchanged
+ fixture_stage_id=2;catherine_native_block_forget(lower);catherine_native_block_forget(upper);
+ memcpy(actor.data()+0x20,&model,8);
+}
+
 // Settling creates and advances its first authored step in the same stage
 // transaction. Seven successive one-cell drops must not acquire seven extra
 // simulation ticks at high refresh. Slides retain their separate clip clock.
@@ -271,6 +341,24 @@ flags=1;memcpy(paired_block.data()+0xec,&flags,4);assert(catherine_native_intera
 topology_enabled=true;std::array<int32_t,3> old_grid{5,15,11},new_grid{4,15,11};memcpy(paired_block.data()+0x120,old_grid.data(),12);memcpy(paired_block.data()+0x108,new_grid.data(),12);
 uint64_t zero=0;memcpy(paired_block.data()+0x368,&zero,8);auto old_cell=topology.data()+0x38+15*0x2800+11*0x280+5*0x28;auto new_cell=old_cell-0x28;memcpy(old_cell+0x18,&pb,8);
 assert(!catherine_native_interaction_ready(actor_address,1));memcpy(new_cell+0x18,&pb,8);memcpy(new_cell+0x10,&flags,4);assert(!catherine_native_interaction_ready(actor_address,1));memcpy(old_cell+0x18,&zero,8);assert(catherine_native_interaction_ready(actor_address,1));
+
+// Rapunzel kind4 has a long block slide and a short, separate effort clip.
+// Preserve its native actor release while the block consumes its real duration.
+fixture_stage_id=701;flags=2;memcpy(paired_block.data()+0xec,&flags,4);
+uint32_t special_kind=4;memcpy(paired_block.data()+0xe0,&special_kind,4);
+memcpy(paired_block.data()+0x368,&actor_address,8);elapsed=clip_length=.4f;
+memcpy(clip_entries.data()+4,&elapsed,4);memcpy(clip_lengths.data()+8,&clip_length,4);
+dt_bits=bits(1.f/60);unsigned special_age=0;
+for(unsigned frame=0;frame<90;++frame){
+ ++native_walk_frames;special_age=catherine_native_block_advance(pb,special_age,45);
+ assert(catherine_native_interaction_ready(actor_address,1));
+ if(frame==23)assert(special_age==12); // effort has ended, block has not
+}
+assert(special_age==45);
+fixture_stage_id=2;++native_walk_frames;
+special_age=catherine_native_block_advance(pb,0,45);assert(special_age==45);
+assert(!catherine_native_interaction_ready(actor_address,1)); // campaign policy unchanged
+special_kind=0;memcpy(paired_block.data()+0xe0,&special_kind,4);
 
 // Camera keys are evaluated from script time, without rendered pose history.
 for(unsigned rate:{30u,60u,120u,240u,1000u}){

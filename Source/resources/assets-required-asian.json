@@ -100,13 +100,6 @@
    "romfsOffset": 2466536672
   },
   {
-   "path": "romfs/data/movie/crimv_viewer_error_log.txt",
-   "size": 2596,
-   "sha256": "ad8026fd2227cee675a68ec1c9373dc440d5afaf6aa77473c5873ce361de189b",
-   "kind": "game",
-   "romfsOffset": 2621973376
-  },
-  {
    "path": "romfs/data/movie/K_mov021.usm",
    "size": 37813504,
    "sha256": "4c2a35af21641ed85d6182080637f904e85c8ff9e396c28be22062ac49009e87",
@@ -840,13 +833,6 @@
    "sha256": "4dbe656e570530d507350663d7755ee7e5fc3834faaab43a038f4b7b46657efa",
    "kind": "game",
    "romfsOffset": 7851959184
-  },
-  {
-   "path": "romfs/data/movie2/crimv_viewer_error_log.txt",
-   "size": 236,
-   "sha256": "efdc546e0aa8f8b12ca3b3311c42c703c494ea895f99d0ee2cf3cd2bea1210b1",
-   "kind": "game",
-   "romfsOffset": 8556928496
   },
   {
    "path": "romfs/data/movie2/K_mov303.usm",

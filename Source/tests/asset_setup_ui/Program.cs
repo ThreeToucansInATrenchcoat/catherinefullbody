@@ -5,6 +5,13 @@ using Catherine.AssetSetup;
 static class Program
 {
     static string output = "";
+    static string Resources()
+    {
+        foreach(string start in new[]{Directory.GetCurrentDirectory(),AppContext.BaseDirectory})
+            for(var at=new DirectoryInfo(start);at!=null;at=at.Parent)
+                if(File.Exists(Path.Combine(at.FullName,"Source/asset_setup/AssetSetup.csproj")))return Path.Combine(at.FullName,"Source/resources");
+        throw new DirectoryNotFoundException("Cannot locate the source resource fixtures.");
+    }
     static void Check(bool condition, string message) { if (!condition) throw new Exception(message); }
     static T Find<T>(Form form, string name) where T : Control => (T)form.Controls.Find(name, true).Single();
     static void Capture(Form form, string name)
@@ -236,6 +243,127 @@ static class Program
             Check(File.ReadAllBytes(Path.Combine(folder, pair.Key)).SequenceEqual(pair.Value), "Discovery changed an original file");
     }
 
+    static void CheckMethodTheme()
+    {
+        var window=new SetupWindow(output,(_,select,_,_,_)=>select(false));window.EnableInstallWizard();
+        DateTime changed=DateTime.UtcNow;
+        void Hover(Control control, bool enter) => typeof(Control).GetMethod(enter?"OnMouseEnter":"OnMouseLeave",System.Reflection.BindingFlags.Instance|System.Reflection.BindingFlags.NonPublic)!.Invoke(control,new object[]{EventArgs.Empty});
+        RunScenario("themed choices and hover transfer",window,(form,step)=>
+        {
+            var first=Find<CatherineChoiceButton>(form,"ChooseContainers");var second=Find<CatherineChoiceButton>(form,"ChooseDecrypted");
+            if(step==0 && first.Visible)
+            {
+                Check(first.Top==second.Top && first.Size==second.Size,"Choices not aligned");
+                Check(first.RectangleToScreen(first.ClientRectangle).Right<second.RectangleToScreen(second.ClientRectangle).Left,"Choices overlap");
+                Capture(form,"methods-neutral");Hover(first,true);changed=DateTime.UtcNow;return 1;
+            }
+            if(step==1 && (DateTime.UtcNow-changed).TotalMilliseconds>240)
+            {
+                Check(first.Highlight>.95f,"First choice hover did not animate");Capture(form,"methods-containers-hover");Hover(first,false);Hover(second,true);changed=DateTime.UtcNow;return 2;
+            }
+            if(step==2 && (DateTime.UtcNow-changed).TotalMilliseconds>240)
+            {
+                Check(second.Highlight>.95f && first.Highlight<.05f,"Hover did not transfer to decrypted files");Capture(form,"methods-decrypted-hover");form.Close();return 3;
+            }
+            return step;
+        });
+        Check(window.Result==2,"Closing themed choices did not cancel quietly");
+    }
+
+    static void CheckPackageIntegrity()
+    {
+        string path=Path.Combine(output,"modified-valid.pak");
+        var contents=new Dictionary<string,byte[]> { ["main.image"]="modified executable"u8.ToArray(),["romfs/blocks/000000.bin"]="modded assets"u8.ToArray() };
+        using(var directory=new MemoryStream())
+        {
+            using(var writer=new BinaryWriter(directory,System.Text.Encoding.UTF8,true))foreach(var pair in contents.OrderBy(p=>p.Key,StringComparer.Ordinal))
+            {
+                byte[] name=System.Text.Encoding.ASCII.GetBytes(pair.Key);writer.Write((ushort)name.Length);writer.Write(name);writer.Write((ulong)pair.Value.Length);writer.Write(Crc.Compute(pair.Value));writer.Write((ushort)0);
+            }
+            contents["catherine-pak.manifest"]=System.Text.Encoding.ASCII.GetBytes($"CATHERINE_PAK 1\nROMFS_SIZE 13\nBLOCK_SIZE 262144\nENTRY_COUNT 2\nDIRECTORY_CRC32 {Crc.Compute(directory.ToArray()):x8}\n");
+        }
+        using(var zip=System.IO.Compression.ZipFile.Open(path,System.IO.Compression.ZipArchiveMode.Create))foreach(var pair in contents){using var stream=zip.CreateEntry(pair.Key,System.IO.Compression.CompressionLevel.NoCompression).Open();stream.Write(pair.Value);}
+        PackageVerification.VerifyIntegrity(path,CancellationToken.None,_=>{});
+        byte[] bytes=File.ReadAllBytes(path),needle=contents["romfs/blocks/000000.bin"];
+        int offset=bytes.AsSpan().IndexOf(needle);Check(offset>=0,"Missing CRC corruption fixture");bytes[offset]^=1;
+        string corrupt=Path.Combine(output,"corrupt.pak");File.WriteAllBytes(corrupt,bytes);
+        bool rejected=false;try{PackageVerification.VerifyIntegrity(corrupt,CancellationToken.None,_=>{});}catch(InvalidDataException){rejected=true;}
+        Check(rejected,"Corrupt package was accepted");
+        using var cancellation=new CancellationTokenSource();cancellation.Cancel();
+        bool cancelled=false;try{PackageVerification.VerifyIntegrity(path,cancellation.Token,_=>{});}catch(OperationCanceledException){cancelled=true;}
+        Check(cancelled,"Package verification ignored cancellation");
+    }
+
+    static void CheckMinimumInputsAndBaseLayout()
+    {
+        foreach(string name in new[]{"assets-required.json","assets-required-jpn.json","assets-required-asian.json"})
+        {
+            var manifest=AssetManifest.Load(Path.Combine(Resources(),name));
+            Check(!manifest.Files.Any(f=>f.Path.EndsWith(".txt",StringComparison.OrdinalIgnoreCase)),"Unused text file remains required: "+name);
+            Check(new[]{"main","sdk","subsdk0","subsdk1"}.All(n=>manifest.Files.Any(f=>f.Path=="exefs/"+n)),"Runtime module missing from requirements");
+            Check(manifest.Shaders.Where(s=>s.Kind=="raw").All(s=>manifest.Files.Any(f=>f.Path==s.Path)),"Shader conversion source omitted");
+            string probe=Path.Combine(output,name+".region-probe.pak");var blocks=new Dictionary<long,byte[]>();
+            foreach(var segment in manifest.RomfsMetadata)
+            {
+                byte[] data=Convert.FromBase64String(segment.Data);long offset=segment.Offset;int copied=0;
+                while(copied<data.Length){long index=offset/262144;if(!blocks.TryGetValue(index,out var block))blocks[index]=block=new byte[(int)Math.Min(262144,manifest.RomfsSize-index*262144)];int within=(int)(offset%262144),take=Math.Min(block.Length-within,data.Length-copied);data.AsSpan(copied,take).CopyTo(block.AsSpan(within));copied+=take;offset+=take;}
+            }
+            using(var zip=System.IO.Compression.ZipFile.Open(probe,System.IO.Compression.ZipArchiveMode.Create))foreach(var pair in blocks){using var stream=zip.CreateEntry($"romfs/blocks/{pair.Key:D6}.bin").Open();stream.Write(pair.Value);}
+            using(var zip=System.IO.Compression.ZipFile.OpenRead(probe))Check(new PackageRegion(zip,manifest.RomfsSize).Detect()==manifest.Locale,"Wrong filename-based package region: "+name);
+        }
+        string input=Path.Combine(output,"shorter-base-movie.bin");File.WriteAllBytes(input,new byte[4]);
+        byte[] header=new byte[80],table=new byte[32];
+        BitConverter.GetBytes(80UL).CopyTo(header,56);BitConverter.GetBytes(32UL).CopyTo(header,64);BitConverter.GetBytes(512UL).CopyTo(header,72);BitConverter.GetBytes(8UL).CopyTo(table,16);
+        var layout=new AssetManifest{Files=new(){new(){Path="romfs/movie.usm",Size=8,RomfsOffset=512}},RomfsMetadata=new(){new(){Offset=0,Data=Convert.ToBase64String(header)},new(){Offset=80,Data=Convert.ToBase64String(table)}}};
+        var changed=RomfsLayout.ForInputs(layout,new Dictionary<string,string>{{"romfs/movie.usm",input}}).ToArray();
+        Check(BitConverter.ToUInt64(Convert.FromBase64String(changed[1].Data),16)==4,"Shorter movie length not stored in RomFS");
+        Check(BitConverter.ToUInt64(Convert.FromBase64String(layout.RomfsMetadata[1].Data),16)==8,"Source manifest was modified");
+    }
+
+    static void CheckContainerWizard()
+    {
+        string root=Path.Combine(output,"container-wizard"); Directory.CreateDirectory(root);
+        foreach(string path in Directory.GetFiles(Resources(),"assets-*.json"))File.Copy(path,Path.Combine(root,Path.GetFileName(path)),true);
+        string wrong=Path.Combine(root,"wrong.keys");File.WriteAllText(wrong,"header_key = "+new string('1',64));
+        int keys=0;
+        var window=new SetupWindow(root,(_,select,_,_,_)=>select(false));
+        window.EnableInstallWizard();
+        window.ChooseContainerFile=index=>index==0?(++keys==1?wrong:Path.Combine("C:/catherine",KeyFileNames.Primary)):index==1?"C:/catherine/game.nsp":"C:/catherine/update [CF9EBDD7].nsp";
+        RunScenario("phased container installation and wrong-key recovery",window,(form,step)=>
+        {
+            var key=Find<Button>(form,"ContainerBrowse0"); var game=Find<Button>(form,"ContainerBrowse1"); var update=Find<Button>(form,"ContainerBrowse2");var install=Find<Button>(form,"SetupAction");
+            if(step==0 && Find<Button>(form,"ChooseContainers").Visible){Capture(form,"input-method");Find<Button>(form,"ChooseContainers").PerformClick();return 1;}
+            if(step==1 && key.Visible){Check(key.Enabled&&!game.Enabled&&!update.Enabled&&!install.Enabled,"Initial container controls not locked");Capture(form,"container-keys");key.PerformClick();return 2;}
+            if(step==2 && game.Enabled){Check(!update.Enabled&&!install.Enabled,"Wrong controls enabled after keys");game.PerformClick();return 3;}
+            if(step==3 && key.Enabled && !game.Enabled){Check(Find<Label>(form,"SetupInstruction").ForeColor==Color.Red,"Key failure missing red error");Capture(form,"container-wrong-keys");key.PerformClick();return 4;}
+            if(step==4 && game.Enabled){game.PerformClick();return 5;}
+            if(step==5 && update.Enabled){Check(install.Enabled,"Western base-only install is not available");Capture(form,"container-western-game");update.PerformClick();return 6;}
+            if(step==6 && install.Enabled){Capture(form,"container-ready");Find<Button>(form,"SetupBack").PerformClick();return 7;}
+            if(step==7 && Find<Button>(form,"ChooseDecrypted").Visible){Find<Button>(form,"ChooseDecrypted").PerformClick();return 8;}
+            if(step==8 && install.Text=="Open Folder"){form.Close();return 9;}
+            return step;
+        });
+        Check(window.Result==2,"Container wizard close did not cancel cleanly");
+        bool installed=false;
+        var direct=new SetupWindow(root,(_,select,_,_,_)=>select(false));direct.EnableInstallWizard();
+        direct.ChooseContainerFile=index=>index==0?Path.Combine("C:/catherine",KeyFileNames.Primary):"C:/catherine/game.nsp";
+        direct.SetContainerInstall(source=>
+        {
+            Check(source.ReadModules(CancellationToken.None).Count==4,"Modules did not prepare in memory");
+            Check(source.InputLengths(CancellationToken.None).Count==source.Profile!.Files.Count,"Container inputs not available as streams");
+            Check(!Directory.GetDirectories(root,"container-import-*").Any(),"Container import unpacked temporary files");installed=true;
+        });
+        RunScenario("direct container completion returns success",direct,(form,step)=>
+        {
+            if(step==0&&Find<Button>(form,"ChooseContainers").Visible){Find<Button>(form,"ChooseContainers").PerformClick();return 1;}
+            if(step==1&&Find<Button>(form,"ContainerBrowse0").Enabled){Find<Button>(form,"ContainerBrowse0").PerformClick();return 2;}
+            if(step==2&&Find<Button>(form,"ContainerBrowse1").Enabled){Find<Button>(form,"ContainerBrowse1").PerformClick();return 3;}
+            if(step==3&&Find<Button>(form,"SetupAction").Enabled){Find<Button>(form,"SetupAction").PerformClick();return 4;}
+            return step;
+        });
+        Check(installed&&direct.Result==0,"Direct container installation did not finish successfully");
+    }
+
     [STAThread]
     static int Main(string[] args)
     {
@@ -349,7 +477,11 @@ static class Program
                 return step;
             });
             Check(retry.Result == 0 && runs == 2, "Failure retry did not complete");
+            CheckMethodTheme();
             CheckDiscoveryAndSelection();
+            CheckPackageIntegrity();
+            CheckMinimumInputsAndBaseLayout();
+            if(args.Contains("--containers"))CheckContainerWizard();
             File.WriteAllText(Path.Combine(output, "result.json"), JsonSerializer.Serialize(new { passed = true, centered = true, single_action_on_default_page = true, multiple_valid_set_chooser = true, nested_folder_correction = true, file_specific_errors = true, back_navigation = true, full_log_txt_open = true, chosen_set_builds_alone = true, open_when_waiting_cancel_when_working = true, working_cancel_exits = true, manual_folder_open = true, folder_cancel_keeps_setup = true, scan_filename_visible = true, invalid_folder_retries = true, failure_retries = true, cancel_exits = true, original_sources_unchanged = true }));
             return 0;
         }

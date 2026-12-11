@@ -38,6 +38,8 @@
 #include "root12_translation.h"
 #include "root15_family.h"
 
+extern "C" int catherine_beta_performance_scene(void);
+
 namespace nx::nvn::replay {
 
 using namespace nx::vk;
@@ -792,10 +794,55 @@ UniformData uniform_data(const Recipe& recipe,bool batch_value=false) {
     static const bool dedup=std::getenv("NX_NO_DEDUP")==nullptr;
     return {p,native_bytes,size,padding,static_sizes&&uniform&&!size&&dedup};
 }
+namespace rendered_model_memo {
+struct Entry {
+    uint64_t epoch=0,serial=0,padding=0;
+    VkDevice device=VK_NULL_HANDLE;VkBuffer ring=VK_NULL_HANDLE;
+    std::array<uint8_t,64> snapshot{};
+    VkDescriptorBufferInfo info{};
+};
+std::array<Entry,128> entries;
+uint64_t requests=0,hits=0,guards=0;
+bool scene_active=false;
+int setting(){static const int selected=[] {const char*p=std::getenv("CATHERINE_RENDERED_MODEL_MEMO");if(p&&!std::strcmp(p,"auto"))return -1;return p&&p[0]=='1'&&!p[1]?1:0;}();return selected;}
+bool allowed(){static const bool on=std::getenv("NX_NO_DEDUP")==nullptr&&std::getenv("NX_DRAW_SLOW")==nullptr;return on;}
+bool enabled(){return allowed()&&(setting()==1||(setting()==-1&&scene_active));}
+void begin_submit(){if(setting()==-1)scene_active=catherine_beta_performance_scene()==1;}
+bool eligible(const Recipe&r,const UniformData&data){
+    return enabled()&&memo87::on()&&t_replay_serial&&r.model_transform&&r.uniform_descriptor&&data.bytes&&data.size==64&&!data.zero;
+}
+Entry&slot(const UniformData&data){
+    uint32_t x,y,z;std::memcpy(&x,data.bytes+12,4);std::memcpy(&y,data.bytes+28,4);std::memcpy(&z,data.bytes+44,4);
+    const uint32_t h=x^(y*0x9e3779b9u)^(z*0x85ebca6bu);
+    return entries[(h^(h>>16))&127]; // Bucket hint only; all64 bytes must match.
+}
+bool lookup(const Recipe&r,const UniformData&data,VkDescriptorBufferInfo&out){
+    if(!eligible(r,data))return false;
+    ++requests;
+    if(written_overlaps(data.bytes,64)){++guards;return false;}
+    const auto&entry=slot(data);
+    if(entry.epoch!=memo87::g_epoch.load(std::memory_order_relaxed)||entry.serial!=t_replay_serial||entry.device!=vk_device()||entry.ring!=descriptor_ring_buffer()||entry.padding!=data.padding||std::memcmp(entry.snapshot.data(),data.bytes,64))return false;
+    out=entry.info;++hits;return true;
+}
+void store(const Recipe&r,const UniformData&data,const VkDescriptorBufferInfo&info){
+    if(!eligible(r,data)||info.buffer==VK_NULL_HANDLE||written_overlaps(data.bytes,64))return;
+    auto&entry=slot(data);entry.epoch=memo87::g_epoch.load(std::memory_order_relaxed);entry.serial=t_replay_serial;entry.device=vk_device();entry.ring=descriptor_ring_buffer();entry.padding=data.padding;std::memcpy(entry.snapshot.data(),data.bytes,64);entry.info=info;
+}
+void report(){if(enabled())log("Rendered model upload memo: requests %llu exact hits %llu GPU guards %llu",(unsigned long long)requests,(unsigned long long)hits,(unsigned long long)guards);}
+}
+
 VkDescriptorBufferInfo uniform_info(VkCommandBuffer cb,const Recipe& r) {
     if(!mode())return uniform_info89(cb,r.shader,*r.legacy,r.stage,shader_uniform_extents(r.shader));
     const auto data=uniform_data(r);
-    return data.zero?zero_uniform(data.padding):buffer_of(cb,data.bytes,data.size,data.padding,false,data.bytes==data.native);
+    if(!rendered_model_memo::enabled()||!r.model_transform||!r.uniform_descriptor)
+        return data.zero?zero_uniform(data.padding):buffer_of(cb,data.bytes,data.size,data.padding,false,data.bytes==data.native);
+    // Every native pose/provenance callback above still runs in original order.
+    // Only the subsequent immutable upload descriptor can be reused.
+    VkDescriptorBufferInfo info;
+    if(rendered_model_memo::lookup(r,data,info))return info;
+    info=data.zero?zero_uniform(data.padding):buffer_of(cb,data.bytes,data.size,data.padding,false,data.bytes==data.native);
+    rendered_model_memo::store(r,data,info);
+    return info;
 }
 bool matrix_bytes(const Recipe& r,uint8_t* out) {
     if(!mode())return fast91_matrix_bytes(r.shader,*r.legacy,r.stage,out);
@@ -1219,6 +1266,7 @@ bool draw_inputs_shared(VkCommandBuffer cb, const ShaderInfo* vs, bool indexed, 
 }
 
 void sets_begin_submit() {
+    materials::rendered_model_memo::begin_submit();
     handles_reset();
     descriptor_bytes_begin();
     g_set_generation++, g_set_used = 0, g_set_arena.clear();
@@ -1226,6 +1274,7 @@ void sets_begin_submit() {
 }
 
 void sets_log() {
+    materials::rendered_model_memo::report();
     descriptor_bytes_log();
     if (g_handle_hits + g_handle_misses + g_sets_skipped)
         log("nvn: texture handles: %llu from the submit's cache, %llu looked up; %llu empty descriptor sets skipped",

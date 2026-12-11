@@ -1,3 +1,6 @@
+#if CATHERINE_NATIVE_SETUP
+using JsonSerializer = Catherine.AssetSetup.SetupJson;
+#endif
 using System.IO.Compression;
 using System.Security.Cryptography;
 using System.Text;
@@ -30,14 +33,14 @@ sealed class Installer {
    if(profileLocked&&detected.Locale!=manifest.Locale)throw new InvalidDataException("These files belong to another game version. Choose its profile when launching Catherine.");
    detectedLocale=detected.Locale;if(detected.Locale=="ru")folderMode=false;
    if(detected.Locale=="ru"&&pack.Equals(Path.Combine(root,"assets.pak"),StringComparison.OrdinalIgnoreCase))pack=Path.Combine(root,"assets-russian.pak");
-   File.WriteAllText(Path.Combine(root,"assets-detected.json"),JsonSerializer.Serialize(new{Profile=AssetProfiles.Id(detected.Locale),Source=folder,Package=pack,Detection="small source fingerprints"}));
+   File.WriteAllText(Path.Combine(root,"assets-detected.json"),JsonSerializer.Serialize(new Dictionary<string,string>{{"Profile",AssetProfiles.Id(detected.Locale)},{"Source",folder},{"Package",pack},{"Detection","small source fingerprints"}}));
    if(detected.Locale!=manifest.Locale){
     var previous=sourceFolders.ToArray();manifest=detected;missing.Clear();invalid.Clear();locations.Clear();sourceFolders.Clear();foreach(var file in manifest.Files)missing.Add(file.Path,file);
     Report("Detected game version",manifest.Locale=="ru"?"Russian translation files":manifest.Locale=="ja"?"Japanese game files":manifest.Locale=="asian"?"Chinese / Korean game files":"North American / European game files",0);
     foreach(string source in previous)Scan(source);
    }
   }
-  sourceFolders.Add(folder);File.WriteAllText(Path.Combine(root,"assets-sources.json"),JsonSerializer.Serialize(sourceFolders.Order(StringComparer.OrdinalIgnoreCase)));var byName=missing.Values.GroupBy(f=>Path.GetFileName(f.Path),StringComparer.OrdinalIgnoreCase).ToDictionary(g=>g.Key,g=>g.ToList(),StringComparer.OrdinalIgnoreCase);
+  sourceFolders.Add(folder);File.WriteAllText(Path.Combine(root,"assets-sources.json"),JsonSerializer.Serialize(sourceFolders.Order(StringComparer.OrdinalIgnoreCase).ToArray()));var byName=missing.Values.GroupBy(f=>Path.GetFileName(f.Path),StringComparer.OrdinalIgnoreCase).ToDictionary(g=>g.Key,g=>g.ToList(),StringComparer.OrdinalIgnoreCase);
   foreach(string path in Walk(folder)){
    Report("Scanning files",Path.GetRelativePath(folder,path),(manifest.Files.Count-missing.Count)/(double)manifest.Files.Count);
    if(!byName.TryGetValue(Path.GetFileName(path),out var candidates))continue;long size=new FileInfo(path).Length;
@@ -69,7 +72,7 @@ sealed class Installer {
   }
   if(!File.Exists(pack)){
    string saved=Path.Combine(root,"assets-sources.json");string[] previous=Array.Empty<string>();if(File.Exists(saved)){try{previous=JsonSerializer.Deserialize<string[]>(File.ReadAllText(saved))??previous;}catch(JsonException){}}
-   Scan(pending);Scan(Path.Combine(root,"assets"));Scan(Path.Combine(root,"RussianPatch"));Scan(Path.Combine(root,"PATCH"));if(!OperatingSystem.IsWindows())Scan(Path.Combine(root,"Assets"));foreach(string source in previous.Concat(sources).Distinct(StringComparer.OrdinalIgnoreCase))Scan(source);
+   Scan(pending);Scan(Path.Combine(root,"assets"));if(!OperatingSystem.IsWindows())Scan(Path.Combine(root,"Assets"));foreach(string source in previous.Concat(sources).Distinct(StringComparer.OrdinalIgnoreCase))Scan(source);
    while(missing.Count>0){
     bool update=missing.Values.All(f=>f.Kind=="update");string message=update?"Update files are required. Please select the folder containing your extracted update files.":"Game files are required. Please select the folder containing your extracted game files.";
     File.WriteAllText(Path.Combine(root,"assets-missing.txt"),message+Environment.NewLine+$"{missing.Count} of {manifest.Files.Count} required files are missing or invalid."+Environment.NewLine+string.Join(Environment.NewLine,missing.Keys.Order(StringComparer.Ordinal).Select(path=>path+" — "+(invalid.TryGetValue(path,out string? reason)?reason:"Missing"))));
@@ -82,11 +85,7 @@ sealed class Installer {
   }
   if(!scanOnly)CompleteShaders();
   #if !CATHERINE_LINUX_SETUP
-  if(manifest.Locale!="western"){
-   using(var contents=new PackageContents(pack,manifest))contents.VerifyContent(cancel,progress);
-   Verify(contentVerified:true);return;
-  }
-  try{Verify();}catch(IOException e){warn("assets.pak could not be fully verified and may be corrupt. The game may not function correctly. Catherine will try to launch anyway.\n\n"+e.Message);}catch(UnauthorizedAccessException e){warn("assets.pak could not be verified. Catherine will try to launch anyway.\n\n"+e.Message);}
+  Verify();
   #endif
  }
  void BuildFromFolder(AssetFolder folder){
@@ -107,14 +106,35 @@ sealed class Installer {
  #if !CATHERINE_LINUX_SETUP
  void Verify(bool contentVerified=false){
   if(PackageVerification.TryReuse(root,pack,manifest))return;
-  Report("Verifying assets.pak","Checking the package SHA-256",0);using var f=File.OpenRead(pack);var identity=PackageVerification.Begin(root,pack,f);using var sha=IncrementalHash.CreateHash(HashAlgorithmName.SHA256);byte[] buf=new byte[4*1024*1024];int n;while((n=f.Read(buf))>0){sha.AppendData(buf,0,n);Report("Verifying assets.pak",$"{f.Position/(1024*1024):N0} / {f.Length/(1024*1024):N0} MB",f.Position/(double)f.Length);}string hash=Convert.ToHexString(sha.GetHashAndReset()).ToLowerInvariant();
-  File.AppendAllText(Path.Combine(root,"assets-setup.log"),$"{DateTime.UtcNow:O} package SHA256 {hash}\n");
-  if(!contentVerified&&!manifest.PackageSha256.Contains(hash,StringComparer.OrdinalIgnoreCase)&&!hash.Equals(manifest.CanonicalPackageSha256,StringComparison.OrdinalIgnoreCase))warn("assets.pak may be corrupt or from an unsupported version. The game may not function correctly. Catherine will try to launch anyway.\n\nSHA-256: "+hash);
-  PackageVerification.Remember(root,pack,manifest,f,identity,hash,contentVerified);
+  using var f=File.OpenRead(pack);var identity=PackageVerification.Begin(root,pack,f,manifest);
+  PackageVerification.VerifyIntegrity(pack,cancel,progress);
+  File.AppendAllText(Path.Combine(root,"assets-setup.log"),$"{DateTime.UtcNow:O} package CRC integrity check passed\n");
+  PackageVerification.Remember(root,pack,manifest,f,identity,"",true);
  }
  #endif
- void Build(AssetFolder? folder=null){
-  Report("Preparing game modules","Preparing game modules for assets.pak",0);var modules=folder?.PreparedModules()??NsoImage.Prepare(manifest,locations);
+ public void RunExtracted(string folder){
+  if(File.Exists(pack))throw new IOException("assets.pak already exists. Restart the game to use the completed package.");
+  folder=SourceDiscovery.Normalize(folder);
+  // Only small module data is buffered; RomFS files are hashed as they enter the PAK.
+  var source=new ExtractedSource(manifest,folder,progress,cancel);
+  string temporary=pack+".installing-"+Guid.NewGuid().ToString("N");
+  try{
+   var builder=new Installer(root,temporary,true,progress,_=>null,warn,cancel,true,manifest);
+   builder.Build(container:source);
+   builder.CompleteShaders();
+   cancel.ThrowIfCancellationRequested();File.Move(temporary,pack,false);
+  }finally{
+   foreach(string path in new[]{temporary,temporary+".building",temporary+".shader-update",temporary+".shader-update.tmp"})File.Delete(path);
+   CleanShaderScratch(root);
+  }
+ }
+ public void RunContainer(ContainerSource container){
+  if(!container.Ready||container.Profile?.Locale!=manifest.Locale)throw new InvalidDataException("Select a compatible base game first.");
+  if(File.Exists(pack)&&AssetManifest.Load(AssetProfiles.ManifestPath(root,pack)).Locale!=manifest.Locale)throw new IOException("A package for another region has already been built. Restart the game to finish preparing that package.");
+  if(!File.Exists(pack))Build(container:container);CompleteShaders();
+ }
+ void Build(AssetFolder? folder=null,IGameAssetSource? container=null){
+  Report("Preparing game modules","Preparing game modules for assets.pak",0);var modules=folder?.PreparedModules()??NsoImage.Prepare(manifest,locations,container?.ReadModules(cancel));
   var prepared=new Dictionary<string,string>(locations,StringComparer.OrdinalIgnoreCase);
   if(folder==null)foreach(var input in manifest.Files.Where(f=>f.Translation.Length!=0)){Report("Merging Russian language",input.Path,0);prepared[input.Path]=CpkTranslation.Prepare(input,locations,root,cancel);}
   string temp=pack+".building";Directory.CreateDirectory(Path.GetDirectoryName(pack)!);if(File.Exists(temp))File.Delete(temp);
@@ -133,13 +153,26 @@ sealed class Installer {
      }
      Add("catherine/russian-archive-layout.bin",layout.ToArray());
     }
-    if(manifest.Locale=="asian"&&folder==null)Add(RegionalAssets.Entry,RegionalAssets.Create(locations["exefs/main"]));
-    var metadata=manifest.RomfsMetadata.Concat(folder?.Padding??Enumerable.Empty<MetadataSegment>());
-    var ranges=manifest.Files.Where(f=>f.RomfsOffset>=0).Select(f=>(offset:f.RomfsOffset,length:f.PackageSize,path:prepared[f.Path],data:(byte[]?)null)).Concat(metadata.Select(m=>(m.Offset,(long)Convert.FromBase64String(m.Data).Length,"",(byte[]?)Convert.FromBase64String(m.Data)))).OrderBy(r=>r.Item1).ToList();
+    if(manifest.Locale=="asian"&&folder==null)Add(RegionalAssets.Entry,container==null?RegionalAssets.Create(locations["exefs/main"]):RegionalAssets.Create(container.ReadModules(cancel)["exefs/main"]));
+    var metadata=(container!=null?RomfsLayout.ForSizes(manifest,container.InputLengths(cancel)):folder==null?RomfsLayout.ForInputs(manifest,prepared):manifest.RomfsMetadata).Concat(folder?.Padding??Enumerable.Empty<MetadataSegment>());
+    var ranges=manifest.Files.Where(f=>f.RomfsOffset>=0).Select(f=>(offset:f.RomfsOffset,length:f.PackageSize,path:container==null?prepared[f.Path]:f.Path,data:(byte[]?)null)).Concat(metadata.Select(m=>(m.Offset,(long)Convert.FromBase64String(m.Data).Length,"",(byte[]?)Convert.FromBase64String(m.Data)))).OrderBy(r=>r.Item1).ToList();
     byte[] block=new byte[262144],copy=new byte[262144];int used=0,index=0;long position=0;
-    void Feed(ReadOnlySpan<byte> data){while(!data.IsEmpty){int n=Math.Min(block.Length-used,data.Length);data[..n].CopyTo(block.AsSpan(used));used+=n;position+=n;data=data[n..];if(used==block.Length){Add($"romfs/blocks/{index++:D6}.bin",block,position>=2718562544&&position<14940185280);used=0;Report("Building assets.pak",$"{position/(1024*1024):N0} / {manifest.RomfsSize/(1024*1024):N0} MB",position/(double)manifest.RomfsSize);}}}
+    string currentInput="";
+    void Feed(ReadOnlySpan<byte> data){while(!data.IsEmpty){int n=Math.Min(block.Length-used,data.Length);data[..n].CopyTo(block.AsSpan(used));used+=n;position+=n;data=data[n..];if(used==block.Length){Add($"romfs/blocks/{index++:D6}.bin",block,position>=2718562544&&position<14940185280);used=0;Report("Building assets.pak",$"{currentInput} — {position/(1024*1024):N0} / {manifest.RomfsSize/(1024*1024):N0} MB",position/(double)manifest.RomfsSize);}}}
     void Zeros(long count){Array.Clear(copy);while(count>0){int n=(int)Math.Min(count,copy.Length);Feed(copy.AsSpan(0,n));count-=n;}}
-    foreach(var r in ranges){if(r.Item1<position&&r.Item2>0)throw new InvalidDataException("Overlapping RomFS layout.");if(r.Item1>position)Zeros(r.Item1-position);if(r.Item4!=null)Feed(r.Item4);else{using var input=File.OpenRead(r.Item3);int n;while((n=input.Read(copy))>0)Feed(copy.AsSpan(0,n));}}
+    var containerFiles=container==null?null:manifest.Files.ToDictionary(f=>f.Path,StringComparer.Ordinal);
+    foreach(var range in ranges){
+     currentInput=range.Item3;
+     if(range.Item1<position&&range.Item2>0)throw new InvalidDataException("Overlapping RomFS layout.");
+     if(range.Item1>position)Zeros(range.Item1-position);
+     if(range.Item4!=null){Feed(range.Item4);continue;}
+     using var input=container==null?File.OpenRead(range.Item3):container.OpenFile(range.Item3);
+     using var hash=container==null?null:IncrementalHash.CreateHash(HashAlgorithmName.SHA256);
+     int count;
+     while((count=input.Read(copy))>0){cancel.ThrowIfCancellationRequested();hash?.AppendData(copy,0,count);Feed(copy.AsSpan(0,count));}
+     if(hash!=null&&!containerFiles![range.Item3].Accepts(input.Length,Convert.ToHexString(hash.GetHashAndReset())))
+      throw new InvalidDataException("Game file checksum mismatch: "+range.Item3);
+    }
     Zeros(manifest.RomfsSize-position);if(used>0)Add($"romfs/blocks/{index:D6}.bin",block[..used]);
     if(folder!=null)foreach(string name in folder.ExtraEntries.Where(n=>!n.StartsWith("spirv/",StringComparison.Ordinal)))Add(name,File.ReadAllBytes(folder.Resolve(name)));
     using var directory=new MemoryStream();using(var writer=new BinaryWriter(directory,Encoding.UTF8,true))foreach(var r in records.OrderBy(r=>r.name,StringComparer.Ordinal)){byte[] name=Encoding.ASCII.GetBytes(r.name);writer.Write((ushort)name.Length);writer.Write(name);writer.Write((ulong)r.size);writer.Write(r.crc);writer.Write(r.method);}
@@ -148,7 +181,19 @@ sealed class Installer {
    File.Move(temp,pack,false);
   }catch{if(File.Exists(temp))File.Delete(temp);throw;}
  }
+ public void EnsureShaders()=>CompleteShaders();
  void CompleteShaders(AssetFolder? folder=null){
+  try{CompleteShadersCore(folder);}
+  finally{if(folder==null)CleanShaderScratch(root);}
+ }
+ internal static void CleanShaderScratch(string root){
+  string work=Path.Combine(Path.GetFullPath(root),"assets-setup-work"),shaders=Path.Combine(work,"GeneratedShaders");
+  // Delete only our transient shader output, never a folder-mode installation.
+  if(Directory.Exists(work)&&(File.GetAttributes(work)&FileAttributes.ReparsePoint)!=0)throw new IOException("Shader work directory must not be a link.");
+  if(Directory.Exists(shaders))Directory.Delete(shaders,true);
+  if(Directory.Exists(work)&&!Directory.EnumerateFileSystemEntries(work).Any())Directory.Delete(work);
+ }
+ void CompleteShadersCore(AssetFolder? folder){
   using(var zip=ZipFile.OpenRead(pack)){
    if(zip.GetEntry("spirv/results.tsv") is {Length:>0}&&manifest.Shaders.All(s=>zip.GetEntry("spirv/"+s.Hash+".spv") is {Length:>0}))return;
   }
@@ -174,4 +219,5 @@ sealed class Installer {
 static class Crc {
  static readonly uint[] Table=Enumerable.Range(0,256).Select(n=>{uint c=(uint)n;for(int i=0;i<8;i++)c=c%2!=0?0xedb88320^(c>>1):c>>1;return c;}).ToArray();
  public static uint Compute(ReadOnlySpan<byte> bytes){uint c=uint.MaxValue;foreach(byte b in bytes)c=Table[(c^b)&255]^(c>>8);return ~c;}
+ public static uint Update(uint c,ReadOnlySpan<byte> bytes){foreach(byte b in bytes)c=Table[(c^b)&255]^(c>>8);return c;}
 }

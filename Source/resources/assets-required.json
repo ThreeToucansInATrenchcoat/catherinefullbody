@@ -39,8 +39,14 @@
    "path": "romfs/data/Base.cpk",
    "size": 293153784,
    "sha256": "2b1f4cee3f1c868e0b1d09372e8b534261a708562906e46a222f3ba69ae1fde0",
-   "kind": "update",
-   "romfsOffset": 512
+   "kind": "game",
+   "romfsOffset": 512,
+   "alternatives": [
+    {
+     "size": 293153784,
+     "sha256": "0c92e8fbb8f03749e861ae770384683beaf68a3d112612c1818d05d3e22e6234"
+    }
+   ]
   },
   {
    "path": "romfs/data/Keyfree.cpk",
@@ -991,8 +997,14 @@
    "path": "romfs/data/movie2/mov429.usm",
    "size": 305756224,
    "sha256": "d2d917e963ed7108d824ba8c5acd4e36bb58884bd6869e78e5dc1a18aa5498e4",
-   "kind": "update",
-   "romfsOffset": 10543554304
+   "kind": "game",
+   "romfsOffset": 10543554304,
+   "alternatives": [
+    {
+     "size": 305660864,
+     "sha256": "b6e4c9070dd20eeecc7d5e0ac720fdc534321ac7bc41250e4af2bf63fb08d7cd"
+    }
+   ]
   },
   {
    "path": "romfs/data/movie2/mov430.usm",

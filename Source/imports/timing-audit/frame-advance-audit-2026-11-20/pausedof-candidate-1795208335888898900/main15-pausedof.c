@@ -4,6 +4,7 @@
 #include "simd.h"
 #include "puzzle_hotload_guest.h"
 #include "puzzle_timing.h"
+#include "C:/catherine/recomp/Source/native-motion/native_colosseum_terminal.h"
 #include "app_elapsed.h"
 #include "C:/catherine/recomp/Source/native-motion/native_undo_filter.h"
 CatherineUndoFilterDerived catherine_native_undo_filter_state;
@@ -13764,6 +13765,7 @@ L_70002216a0:;
 
 void f_70002216c0(Cpu *c) {
     FN_ENTER(0x70002216c0ull);
+    if (catherine_hold_colosseum_task_boundary(c->x[0])) { c->x[0]=0;return; }
     Flags F = {0};
     uint64_t x0 = c->x[0], x1 = c->x[1], x8 = c->x[8], x9 = c->x[9], x19 = c->x[19], x30 = c->x[30];
     c->sp = (uint64_t)(c->sp - 0xe0ull);
@@ -32240,10 +32242,13 @@ L_7000231104:;
     x30 = 0x700023112cull; c->x[0] = x0; c->x[8] = x8; c->x[9] = x9; c->x[30] = x30; f_70001af280(c); x0 = c->x[0]; x8 = c->x[8]; x9 = c->x[9]; x30 = c->x[30];
     if (((x0 >> 0) & 1) == 0) { goto L_7000231238; }
     { uint64_t ea = x19 + 0x48cull; uint64_t v = LD32(ea); x8 = (uint64_t)(v); }
-    x9 = (uint32_t)((uint32_t)x8 + 0x1ull);
+    { const int colosseum_death_hold=catherine_hold_colosseum_death_counter(x19);
+    x9 = (uint32_t)((uint32_t)x8 + !colosseum_death_hold);
     (void)(fsub32(&F, (uint32_t)x8, 0x5ull));
     { uint64_t ea = x19 + 0x48cull; ST32(ea, (uint32_t)x9); }
+    if (colosseum_death_hold) { goto L_70002315f8; }
     if (fc_sub32(&F, CC_LT)) { goto L_70002315f8; }
+    }
     c->x[1] = (uint32_t)(0u | 0x1ull);
     c->x[2] = (uint32_t)(0u | 0x1ull);
     x0 = (uint64_t)(0ull | x19);

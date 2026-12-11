@@ -2,7 +2,7 @@ using System.Security.Cryptography;
 
 namespace Catherine.AssetSetup;
 
-sealed record SourceCandidate(string Folder, string Profile)
+sealed record SourceCandidate(string Folder, string Profile, string Locale = "")
 {
     public override string ToString() => $"{Folder}  ({Profile})";
 }
@@ -65,9 +65,9 @@ static class SourceDiscovery
     }
 
     public static SourceSearchResult CheckCandidates(string root, IReadOnlyList<string> folders,
-        Action<ProgressState> report, CancellationToken cancel)
+        Action<ProgressState> report, CancellationToken cancel, bool verifyContents = true)
     {
-        var manifests = AssetProfiles.Manifests.Select(n => Path.Combine(root, n)).Where(File.Exists)
+        var manifests = AssetProfiles.Manifests.Where(n => n != AssetProfiles.Manifest("ru")).Select(n => Path.Combine(root, n)).Where(File.Exists)
             .Select(AssetManifest.Load).OrderByDescending(m => m.Locale == "ru").ToArray();
         var result = new List<SourceCandidate>();
         var problems = new List<string>();
@@ -123,9 +123,9 @@ static class SourceDiscovery
             {
                 // Reject incomplete/wrong-size sets before reading large archives.
                 if (!manifest.Files.All(f => files.TryGetValue(Path.GetFileName(f.Path), out var list) && list.Any(p => SizeMatches(p, f)))) continue;
-                if (!manifest.Files.All(f => files[Path.GetFileName(f.Path)].Any(p => SizeMatches(p, f) && Matches(p, f)))) continue;
+                if (verifyContents && !manifest.Files.All(f => files[Path.GetFileName(f.Path)].Any(p => SizeMatches(p, f) && Matches(p, f)))) continue;
                 string profile = manifest.Locale switch { "ja" => "Japanese", "asian" => "Chinese / Korean", "ru" => "Russian", _ => "Western" };
-                result.Add(new(folder, profile)); break;
+                result.Add(new(folder, profile, manifest.Locale)); break;
             }
             if (!result.Any(c => Paths.Equals(c.Folder, folder)))
             {
@@ -137,7 +137,7 @@ static class SourceDiscovery
                         cancel.ThrowIfCancellationRequested();
                         if (!files.TryGetValue(Path.GetFileName(file.Path), out var list)) issues.Add(file.Path + " — Missing");
                         else if (!list.Any(p => SizeMatches(p, file))) issues.Add(file.Path + " — Wrong size; the file may be truncated or from another version");
-                        else if (!list.Any(p => SizeMatches(p, file) && Matches(p, file))) issues.Add(file.Path + " — Checksum mismatch or unreadable file; check the extraction and game/update version");
+                        else if (verifyContents && !list.Any(p => SizeMatches(p, file) && Matches(p, file))) issues.Add(file.Path + " — Checksum mismatch or unreadable file; check the extraction and game/update version");
                     }
                 problems.Add(folder + $"\n{issues.Count} required files missing or invalid:\n" + string.Join("\n", issues));
             }

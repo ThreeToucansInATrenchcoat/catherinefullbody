@@ -36,6 +36,7 @@ int asset_pak_initialize(void){return 1;}
 int asset_pak_initialize_from_native_path(const char* path){return 1;}
 int asset_pak_contains(const char* name){return 1;}
 const char* asset_pak_error(void){return "fixture";}
+int asset_pak_probe_profile(const wchar_t* path,const char* native_path){return 0;}
 int catherine_dev_loader_request(const CatherineDevLoadRequest* request){return 1;}
 void catherine_dev_loader_set_startup_menu(int waiting){}
 ''')
@@ -47,22 +48,25 @@ subprocess.run(['clang', '-std=gnu17', '-O0', '-I'+str(ROOT/'Source/platform'),
                 *libraries, '-o', str(exe)], check=True)
 with tempfile.TemporaryDirectory(prefix='launcher paths ', dir=out) as temporary:
     base = Path(temporary)
-    data, game, update = [base / name for name in ('data café', 'game extracted', 'update 1.0.1')]
-    for path in (data, game, update): path.mkdir()
+    data, game, update, keys = [base / name for name in ('data café', 'game copy.nsp', 'update 1.0.1.nsp','local-test.keys')]
+    data.mkdir()
+    for path in (game,update,keys): path.write_bytes(b'fixture')
     env = {k:v for k,v in os.environ.items() if not k.startswith(('RECOMPLAUNCHER', 'CATHERINE_', 'NX_'))}
-    env.update(RECOMPLAUNCHER_DATA=str(data), SETUP_RESULT='0')
+    env.update(RECOMPLAUNCHER_DATA=str(data), SETUP_RESULT='0',NX_HEADLESS='1')
     def run(args, code, environment=env, guest=False):
         result = subprocess.run([str(exe), *args], cwd=base, env=environment, capture_output=True, text=True, timeout=10)
         assert result.returncode == code, (args, result.returncode, result.stderr)
         assert ('GUEST-STARTED' in result.stdout) == guest
         return result.stdout
-    output = run(['--prepare', '--game='+str(game), '--update='+str(update)], 0)
-    for arg in ('--headless', '--launcher-progress', '--packed', str(data), str(game), str(update)):
+    output = run(['--prepare', '--game='+str(game), '--update='+str(update),'--keys='+str(keys)], 0)
+    for arg in ('--headless', '--launcher-progress', '--packed', '--container-game','--container-update','--keys',str(data), str(game), str(update),str(keys)):
         assert 'ARG:'+arg+'\n' in output, (arg, output)
     assert 'progress 1 Fixture ready' in output
     run(['--prepare'], 9, dict(env, SETUP_RESULT='9'))
     run(['--prepare', '--game', str(game)], 0)
-    for args in (['--prepare','--game'], ['--game=missing','--prepare'], ['--prepare','--dev-menu'],
+    output=run(['--prepare','--game='+str(game),'--keys='+str(keys),'--update='],0)
+    assert 'ARG:--container-update' not in output
+    for args in (['--prepare','--game'], ['--prepare','--dev-menu'],
                  ['--prepare','--game='+str(game),'--game='+str(game)]):
         run(args, 2)
     run([], 77, guest=True)

@@ -14,7 +14,11 @@
 extern "C" unsigned catherine_legacy_intro_flags(void);
 extern "C" int catherine_title_mouse_enabled();
 extern "C" void catherine_menu_cursor_set(unsigned, int);
+extern "C" int asset_pak_russian_available(void){return 0;}
+extern "C" const void* asset_pak_russian_font(void){return nullptr;}
 static uint64_t fixture_romfs_size;
+static int fixture_profile;
+extern "C" int asset_pak_peek_profile(void){return fixture_profile;}
 extern "C" uint64_t asset_pak_romfs_size(void) { return fixture_romfs_size; }
 extern "C" int asset_pak_contains(const char*) { return fixture_romfs_size==15118344896ull; }
 extern "C" uint64_t asset_pak_peek_romfs_size(void){return fixture_romfs_size;}
@@ -58,8 +62,8 @@ int main(int argc, char** argv) {
     if(mode=="camera-load"){
         const auto loaded=host_settings();assert(loaded.camera_preset==2&&loaded.player2.camera_preset==1);return 0;
     }
-    if(mode=="japanese-profile")fixture_romfs_size=12277427360ull;
-    if(mode.rfind("asian-profile-",0)==0)fixture_romfs_size=12973168572ull;
+    if(mode=="japanese-profile")fixture_profile=1;
+    if(mode.rfind("asian-profile-",0)==0)fixture_profile=2;
     if(mode.rfind("russian-profile-",0)==0)fixture_romfs_size=15118344896ull;
     auto s = host_settings();
     if(mode.rfind("russian-profile-",0)==0){int expected=std::stoi(mode.substr(16));assert(catherine_text_language_index()==expected&&s.text_language==expected);if(expected==8)assert(std::string(catherine_pc_localize("Text Language"))=="\u042f\u0437\u044b\u043a \u0442\u0435\u043a\u0441\u0442\u0430");return 0;}
@@ -202,8 +206,10 @@ int main(int argc, char** argv) {
         uint16_t bounded[3]={1,1,0x5555};
         assert(catherine_pc_text_utf16(bounded,2,"Text Language")==1 && bounded[0]==0x8868 && bounded[1]==0 && bounded[2]==0x5555);
         fixture_romfs_size=14940507876ull;
-        assert(catherine_text_language_index()==s.text_language);
+        assert(catherine_text_language_index()==5);
         fixture_romfs_size=12277427361ull;
+        assert(catherine_text_language_index()==5); // Package size cannot change its file-derived profile.
+        fixture_profile=0;
         assert(catherine_text_language_index()==s.text_language);
         return 0;
     } else if (mode.rfind("text-language-",0)==0) {

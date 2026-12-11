@@ -10,7 +10,31 @@ static class EntryPoint {
    }
    string Opt(string name,string fallback){int at=Array.IndexOf(args,name);return at>=0&&at+1<args.Length?args[at+1]:fallback;}
    string root=Path.GetFullPath(Opt("--root",AppContext.BaseDirectory)),pack=Path.GetFullPath(Opt("--pack",Path.Combine(root,"assets.pak")));errorRoot=root;bool hidden=args.Contains("--headless"),forcePacked=args.Contains("--packed"),launcher=args.Contains("--launcher-progress");var sources=new List<string>();for(int i=0;i<args.Length-1;i++)if(args[i]=="--scan")sources.Add(args[++i]);
-   foreach(string folder in new[]{Path.Combine(root,"RussianPatch"),Path.Combine(root,"PATCH")} .Concat(sources.SelectMany(f=>new[]{Path.Combine(f,"patch"),Path.Combine(f,"PATCH")})).Where(Directory.Exists).ToArray())if(!sources.Contains(folder))sources.Add(folder);
+   if(File.Exists(pack)&&!args.Contains("--scan-only")){
+    PackageUpdate.Recover(pack);
+    // Existing packages need neither original-file lists nor installation UI.
+    // The native reader checks the directory and CRCs as content is read.
+    string manifestPath=AssetProfiles.ManifestPath(root,pack);
+    AssetManifest? installed=File.Exists(manifestPath)?AssetManifest.Load(manifestPath):null;bool needsShaders;
+    using(var archive=System.IO.Compression.ZipFile.OpenRead(pack)){
+     needsShaders=archive.GetEntry("spirv/results.tsv") is not {Length:>0} || installed!=null&&installed.Shaders.Any(s=>archive.GetEntry("spirv/"+s.Hash+".spv") is not {Length:>0});
+    }
+    if(needsShaders)new Installer(root,pack,true,p=>{if(launcher)LauncherProgress.Report(p);},_=>null,_=>{},CancellationToken.None,true,installed??AssetManifest.Load(manifestPath)).EnsureShaders();
+    return 0;
+   }
+   if(args.Contains("--container-game")){
+    if(launcher)LauncherProgress.Report(new("Opening game container","Checking the selected base game",0));
+    using var container=new ContainerSource(root,Opt("--keys",""));
+    container.ScanGame(Opt("--container-game",""),CancellationToken.None);
+    if(args.Contains("--container-update"))container.ScanUpdate(Opt("--container-update",""),CancellationToken.None);
+    File.WriteAllText(Path.Combine(root,"container-probe.txt"),$"Region: {container.Profile!.Locale}\nReady: {container.Ready}\n");
+    if(args.Contains("--container-probe"))return 0;
+    using var importLock=new FileStream(pack+".setup-lock",FileMode.OpenOrCreate,FileAccess.ReadWrite,FileShare.None);
+    long previousProgress=0;
+    void ContainerProgress(ProgressState p){long now=Environment.TickCount64;if(launcher&&(now-previousProgress>=100||p.Fraction>=1)){LauncherProgress.Report(LauncherProgress.ContainerState(p));previousProgress=now;}}
+    new Installer(root,pack,true,ContainerProgress,_=>null,_=>{},CancellationToken.None,true,container.Profile).RunContainer(container);
+    if(launcher)LauncherProgress.Report(new("Assets ready","The game can now launch",1));return 0;
+   }
    AssetManifest? detected=AssetProfiles.DetectSources(root,sources,CancellationToken.None);
    if(detected?.Locale=="ru"&&pack.Equals(Path.Combine(root,"assets.pak"),StringComparison.OrdinalIgnoreCase))pack=Path.Combine(root,"assets-russian.pak");
    if(detected is not null&&File.Exists(pack)){

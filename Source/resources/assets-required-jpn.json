@@ -65,13 +65,6 @@
    "romfsOffset": 2076459344
   },
   {
-   "path": "romfs/data/movie/crimv_viewer_error_log.txt",
-   "size": 2124,
-   "sha256": "249f1386f36633d60a2a11f13636dd7d5cf4a90312ffb560ea883ecf1656d276",
-   "kind": "game",
-   "romfsOffset": 2189464560
-  },
-  {
    "path": "romfs/data/movie/mov000.usm",
    "size": 46143008,
    "sha256": "46909cf8a52c3883262401d4871c62feedadc4eebdccdfbb479a2d7f3a07a2a4",

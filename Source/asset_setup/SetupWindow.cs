@@ -1,6 +1,6 @@
 namespace Catherine.AssetSetup;
 
-sealed class SetupWindow : Form
+sealed partial class SetupWindow : Form
 {
     internal const string GamePrompt = "Select your extracted game files. The game version is detected automatically.";
     internal const string UpdatePrompt = "Select your extracted update files, please prepare your game and update files together or it may fail.";
@@ -15,7 +15,7 @@ sealed class SetupWindow : Form
     readonly TextBox problems = new() { Name = "SetupProblems", Dock = DockStyle.Fill, Multiline = true, ReadOnly = true, ScrollBars = ScrollBars.Vertical, WordWrap = true, Visible = false, BackColor = Color.White };
     readonly Button log = new() { Name = "SetupOpenLog", Text = "Open Full Log", Size = new(144, 36), Margin = new(0, 0, 18, 0), Visible = false };
     readonly Button back = new() { Name = "SetupBack", Text = "Back", Size = new(128, 36), Margin = new(0, 0, 18, 0), Visible = false };
-    enum Page { Progress, Selection, Candidates, Problems }
+    enum Page { Progress, Selection, Candidates, Problems, Method, Containers }
     Page page;
     bool discovering;
     readonly Button action = new() { Name = "SetupAction", Text = "Cancel", Size = new(128, 36), Margin = new(0) };
@@ -42,7 +42,7 @@ sealed class SetupWindow : Form
 
     public SetupWindow(string root, string pack, List<string> sources, bool scanOnly, bool forcePacked, AssetManifest? profile=null)
         : this(root, (report, select, warn, token, extra) =>
-            new Installer(root, pack, false, report, select, warn, token, forcePacked, profile).Run(sources.Concat(extra), scanOnly)) { }
+            new Installer(root, pack, false, report, select, warn, token, true, profile).Run(sources.Concat(extra), scanOnly)) { EnableInstallWizard(); installContainer=source=>new Installer(root,pack,false,Report,SelectFolder,Warn,cancelToken,true,source.Profile).RunContainer(source); }
 
     internal SetupWindow(string root,
         Action<Action<ProgressState>, Func<bool, string?>, Action<string>, CancellationToken, IReadOnlyList<string>> runSetup,
@@ -104,20 +104,23 @@ sealed class SetupWindow : Form
         content.Controls.Add(detail);
         content.Controls.Add(problems);
         content.Controls.Add(candidates);
+        InitializeInstallWizard(content);
         layout.Controls.Add(content, 0, 2);
         layout.Controls.Add(bar, 0, 3);
         layout.Controls.Add(buttons, 0, 4);
         Controls.Add(layout);
+        InitializeTheme(header, content);
         action.TabIndex = 0;
         AcceptButton = action;
         action.Click += async (_, _) =>
         {
             if (discovering) { CancelSetup(); return; }
+            if (page == Page.Containers) { await ImportContainer(); return; }
             if (page == Page.Candidates && candidates.SelectedItem is SourceCandidate candidate) SubmitFolder(candidate.Folder);
             else if (folderRequest != null) await OpenFolder();
             else CancelSetup();
         };
-        back.Click += (_, _) => ShowSelection();
+        back.Click += (_, _) => { if (page is Page.Containers || page == Page.Selection && useInstallWizard) ShowMethods(); else ShowSelection(); };
         log.Click += (_, _) => OpenFullLog();
         FormClosing += (_, e) => { if (!complete) { e.Cancel = true; CancelSetup(); } };
         progressTimer.Tick += (_, _) => FlushProgress();
@@ -168,7 +171,9 @@ sealed class SetupWindow : Form
     {
         if (keyData == Keys.Escape)
         {
-            if (page is Page.Candidates or Page.Problems) ShowSelection();
+            if(discovering){CancelSetup();return true;}
+            if (page == Page.Containers) ShowMethods();
+            else if (page is Page.Candidates or Page.Problems) ShowSelection();
             else CancelSetup();
             return true;
         }
@@ -185,6 +190,8 @@ sealed class SetupWindow : Form
 
     void ShowSelection()
     {
+        if (useInstallWizard && !installMethodChosen && !selectingUpdate) { ShowMethods(); return; }
+        HideInstallWizard();
         page = Page.Selection;
         back.Margin = new(0, 0, LogicalToDeviceUnits(18), 0);
         layout.RowStyles[3].Height = 24; buttons.Padding = new(0, 28, 0, 0);
@@ -196,6 +203,7 @@ sealed class SetupWindow : Form
         action.Text = "Open Folder"; action.Enabled = !cancellation.IsCancellationRequested;
         AcceptButton = action;
         action.Focus();
+        if(useInstallWizard)back.Visible = true;
     }
 
     void ShowProblems(string message)
@@ -303,6 +311,7 @@ sealed class SetupWindow : Form
         attempts[selectingUpdate ? 1 : 0]++;
         scanError = null;
         page = Page.Progress;
+        HideInstallWizard();
         candidates.Visible = problems.Visible = back.Visible = log.Visible = false;
         detail.Visible = bar.Visible = action.Visible = true;
         stage.Text = selectingUpdate ? "Scanning update files…" : "Scanning game files…";
@@ -331,7 +340,9 @@ sealed class SetupWindow : Form
                 ShowProblems(File.Exists(missing) ? File.ReadAllText(missing) : "Some required files are still missing. Open another folder to continue.");
             }
         });
-        return request.Task.WaitAsync(cancelToken).GetAwaiter().GetResult();
+        string? selected=request.Task.WaitAsync(cancelToken).GetAwaiter().GetResult();
+        if(containerInstalled)throw new ContainerInstalledException();
+        return selected;
     }
 
     void Report(ProgressState progress)
@@ -378,6 +389,7 @@ sealed class SetupWindow : Form
                     Result = 0;
                     break;
                 }
+                catch (ContainerInstalledException) { Result=0;break; }
                 catch (OperationCanceledException) { throw; }
                 catch (Exception error)
                 {
@@ -391,6 +403,7 @@ sealed class SetupWindow : Form
         catch (OperationCanceledException) { Result = 2; }
         finally
         {
+            if(containerOperation!=null)try{await containerOperation;}catch{ /* worker reports errors on its own page */ }
             progressTimer.Stop();
             complete = true;
             Close();

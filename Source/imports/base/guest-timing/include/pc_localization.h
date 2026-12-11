@@ -5,6 +5,11 @@ extern "C" {
 #endif
 int catherine_text_language_index(void);
 int catherine_russian_assets(void);
+int catherine_text_language_count(void);
+int catherine_regional_audio_only(void);
+int catherine_russian_language_restart(void);
+unsigned catherine_font_face_variant(void);
+int catherine_text_language_at(int index);
 void catherine_prepare_movie_subtitles(void);
 uint64_t catherine_movie_subtitle_table(uint64_t address);
 uint64_t catherine_language_bank(uint64_t bank);

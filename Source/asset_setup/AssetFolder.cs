@@ -1,3 +1,6 @@
+#if CATHERINE_NATIVE_SETUP
+using JsonSerializer = Catherine.AssetSetup.SetupJson;
+#endif
 using System.Security.Cryptography;
 using System.Text;
 using System.Text.Json;

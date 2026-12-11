@@ -1,27 +1,41 @@
 # Changelog
 
-## Beta v1.3 - Smoother gameplay
+## 2.0
 
-This experimental Beta focuses on smoother gameplay above 30 FPS. It is still very much a beta, so your mileage may vary. Use a separate folder from your stable installation.
+Changes since 1.2.2.
 
-- Expanded native, frame-rate-driven movement and animation for Vincent, blocks, falling blocks, pickups, sheep and other campaign characters.
-- Expanded native campaign boss animation, effects, camera shake, directional response and scripted-camera coverage.
-- Smoother puzzle, field and story cameras, including the bar stand-up transition.
-- Native stage fades, Undo-related filters, loading icons, goal/question ornaments, confessional colours and bar-message fades.
-- Native morality-gauge entrance, needle motion and exit, while retaining authored gameplay and event timing.
-- Fixed the movie-to-menu fade losing its native state during the brief scene teardown; logical fade steps retain their authored 30 Hz timing.
-- Fixed missing native-header build dependencies so incremental builds include header-only updates.
-- Includes the setup-folder discovery, readable setup errors, Open Full Log, quiet cancellation and English-language routing fixes for Russian asset packages.
-- Added portable regression coverage for timing, object lifetimes, camera paths, native gauge output and fade handoffs.
+### Gameplay and controls
 
-This pass focuses on the main campaign. Optional modes (Babel, Colosseum and Rapunzel) remain deferred, as does optimisation. Bounded checks do not guarantee every resource or attack combination; visual, timing and performance differences may remain. The previously reported return-to-title/repeated-Start character disappearance is still a known issue.
+- Removed gameplay interpolation. Gameplay movement, animations and cameras now update natively at the running frame rate while preserving normal game speed and timing. Includes Vincent, blocks, falling blocks, pickups, sheep, campaign characters and bosses. This massively reduces input lag and makes the main puzzle gameplay feel much better to play.
+- Further reduced CPU/rendering overhead.
+- Made cinematic pause-screen Resume and Skip/Ctrl clickable using the mouse, further expanding the mouse and keyboard control scheme.
 
-## Unreleased
+### Installation and setup
 
-- Closing setup with X or Cancel now exits quietly without a startup error.
-- Setup now corrects selections inside `exefs` or `romfs`, searches parent folders for extracted sets, and offers a chooser when multiple valid sets are found.
-- Added a readable missing/invalid-file report, Back navigation, and Open Full Log through the default text editor.
-- Fixed Russian phone send-confirmation text appearing when English is selected in a Russian asset package.
+- Added installation from NSP/XCI files using user-supplied keys, while retaining decrypted-folder installation.
+- Folder installation automatically corrects selections inside romfs or exefs, searches nested folders for valid game sets and provides a chooser when multiple sets are found.
+- Improved missing/invalid-file reports and added Open Full Log.
+- Restyled setup with Catherine-themed artwork and grey-to-pink brush highlights.
+- Updated RecompLauncher and Quiver installation inputs for containers, keys and optional updates.
+
+### Russian language support
+
+- Included Russian.pak with Windows and Linux downloads, adding Russian across supported game regions while retaining the original languages.
+- Japanese and Chinese/Korean installations require restarting when switching to or from Russian.
+
+### Automatic updates
+
+- Added automatic checks for newer stable GitHub releases, excluding prereleases.
+- Updates ask for confirmation before downloading, verifying, applying and restarting.
+- Updates preserve game assets, an existing Russian pack, settings and saves, with recovery handling for interrupted installations. The bundled Russian pack is installed if missing.
+- Fast update checks remain invisible.
+- Checks taking longer than one second display Checking for updates... with a Skip button.
+- Failed checks briefly display an error, then launch the installed game. Play Now continues immediately.
+
+### Bug fixes
+
+- Fixed title-screen characters disappearing after returning from gameplay with Skip Intro enabled.
+- Fixed the black menu after returning from developer movie previews.
 
 ## 1.2.2
 

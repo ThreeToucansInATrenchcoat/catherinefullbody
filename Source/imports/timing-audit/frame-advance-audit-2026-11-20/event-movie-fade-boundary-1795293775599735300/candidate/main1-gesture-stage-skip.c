@@ -9,6 +9,7 @@
 #include "C:/catherine/recomp/Source/native-motion/native_stage_alpha.h"
 CatherineTaskFilterDerived catherine_native_task_filter_state={0};
 #include "camera_filter_clock.h"
+#include "cutscene_pause_mouse.h"
 #include "menu_timing.h"
 #include "config_menu_pc.h"
 #include "dev_loader_native.h"
@@ -8323,7 +8324,7 @@ L_7000034708:;
 
 void f_7000034720(Cpu *c) {
     // This package supplies a single Japanese voice bank.
-    if(catherine_regional_text_language() && (c->x[1]&0xffffu)==12)return;
+    if(catherine_regional_audio_only() && (c->x[1]&0xffffu)==12)return;
     FN_ENTER(0x7000034720ull);
     Flags F = {0};
     uint64_t x0 = c->x[0], x8 = c->x[8], x19 = c->x[19], x20 = c->x[20], x30 = c->x[30], sp_ = c->sp;
@@ -46809,6 +46810,8 @@ void f_7000053f50(Cpu *c) {
 void f_7000053f80(Cpu *c) {
     FN_ENTER(0x7000053f80ull);
     const int campaign_skip_hold=((c->x[30]==0x70000d5fbcull || c->x[30]==0x7000248be4ull || c->x[30]==0x70000566b8ull || c->x[30]==0x70000f6be8ull) && catherine_high_refresh_active() && !(LD8(0x7000d06360ull)&1u) && !catherine_timing_tick());
+    const uint32_t pause_mouse = catherine_cutscene_pause_mouse(
+        LD8(LD64(0x7000cc9860ull)) != 0);
     Flags F = {0};
     uint64_t x0 = c->x[0], x8 = c->x[8], x9 = c->x[9], x19 = c->x[19], x30 = c->x[30], sp_ = c->sp;
     sp_ = (uint64_t)(sp_ - 0x70ull);
@@ -46866,6 +46869,7 @@ L_7000054040:;
     x8 = (uint64_t)(0x7000cc9000ull);
     { uint64_t ea = x8 + 0x70ull; uint64_t v = LD64(ea); x8 = (uint64_t)(v); }
     { uint64_t ea = x8 + 0x4ull; uint64_t v = LD32(ea); x8 = (uint64_t)(v); }
+    x8 |= pause_mouse;
     x9 = (uint32_t)(0x4008ull);
     (void)(flogic32(&F, (uint32_t)((uint32_t)x8 & (uint32_t)x9)));
     if (fc_logic32(&F, CC_EQ)) { goto L_70000540d8; }
@@ -46877,6 +46881,7 @@ L_7000054040:;
     c->x[1] = (uint64_t)(0ull | 0ull);
     { uint64_t ea = x8 + 0x0ull; ST8(ea, 0u); }
     { uint64_t ea = c->x[22] + 0x0ull; ST8(ea, 0u); }
+    catherine_cutscene_pause_mouse(0);
     x30 = 0x700005407cull; c->x[0] = x0; c->x[8] = x8; c->x[30] = x30; f_700009da30(c); x0 = c->x[0]; x8 = c->x[8]; x9 = c->x[9]; x30 = c->x[30];
     c->x[1] = (uint64_t)(sp_ + 0x20ull);
     x0 = (uint32_t)(0u | 0u);
@@ -46921,6 +46926,7 @@ L_70000540d8:;
     c->x[1] = (uint64_t)(0ull | 0ull);
     { uint64_t ea = x8 + 0x0ull; ST8(ea, 0u); }
     { uint64_t ea = c->x[22] + 0x0ull; ST8(ea, 0u); }
+    catherine_cutscene_pause_mouse(0);
     x30 = 0x700005411cull; c->x[0] = x0; c->x[8] = x8; c->x[30] = x30; f_700009da30(c); x0 = c->x[0]; x8 = c->x[8]; x9 = c->x[9]; x30 = c->x[30];
     c->x[1] = (uint64_t)(sp_ + 0x10ull);
     x0 = (uint32_t)(0u | 0u);
@@ -47145,6 +47151,7 @@ L_70000543e0:;
     { uint64_t ea = x8 + 0x30ull; uint64_t v = LD64(ea); x8 = (uint64_t)(v); }
     c->x[1] = (uint32_t)(0u | 0u);
     c->pc = x8; x30 = 0x7000054430ull; c->x[0] = x0; c->x[8] = x8; c->x[30] = x30; rt_dispatch(c); x0 = c->x[0]; x8 = c->x[8]; x9 = c->x[9]; x30 = c->x[30];
+    const float skip_prompt_width = VSF32(0);
     x8 = (uint64_t)(0x7000719000ull);
     { uint64_t ea = x8 + 0x714ull; c->v[13] = LD32(ea); }
     c->x[26] = (uint64_t)(0x7000cc9000ull);
@@ -47197,6 +47204,7 @@ L_70000543e0:;
     c->x[1] = (uint32_t)(0x17ull);
     c->x[2] = (uint32_t)(0u | (uint32_t)x19);
     c->x[3] = (uint32_t)(0u | (uint32_t)c->x[21]);
+    catherine_cutscene_pause_target(1, VSF32(14)-VSF32(15), skip_prompt_width, VSF32(0), VSF32(12));
     x30 = 0x7000054504ull; c->x[0] = x0; c->x[8] = x8; c->x[30] = x30; f_700008fd00(c); x0 = c->x[0]; x8 = c->x[8]; x9 = c->x[9]; x30 = c->x[30];
     { uint64_t ea = c->x[27] + 0x0ull; uint64_t v = LD64(ea); x0 = (uint64_t)(v); }
     { uint64_t ea = x0 + 0x0ull; uint64_t v = LD64(ea); x8 = (uint64_t)(v); }
@@ -47205,6 +47213,7 @@ L_70000543e0:;
     c->x[1] = (uint32_t)(0u | 0u);
     fp_op_s(c, FOP_ADD, 14, 14, 0);
     c->pc = x8; x30 = 0x7000054520ull; c->x[0] = x0; c->x[8] = x8; c->x[30] = x30; rt_dispatch(c); x0 = c->x[0]; x8 = c->x[8]; x9 = c->x[9]; x30 = c->x[30];
+    const float resume_prompt_width = VSF32(0);
     fp_op_s(c, FOP_MUL, 1, 0, 13);
     { uint64_t ea = c->x[27] + 0x0ull; uint64_t v = LD64(ea); x0 = (uint64_t)(v); }
     c->v[0] = 0x40000000ull;
@@ -47238,6 +47247,7 @@ L_70000543e0:;
     c->x[1] = (uint32_t)(0u | 0x18ull);
     c->x[2] = (uint32_t)(0u | (uint32_t)x19);
     c->x[3] = (uint32_t)(0u | (uint32_t)c->x[21]);
+    catherine_cutscene_pause_target(0, VSF32(13), resume_prompt_width, VSF32(0), VSF32(12));
     x30 = 0x70000545a8ull; c->x[0] = x0; c->x[30] = x30; f_700008fd00(c); x0 = c->x[0]; x8 = c->x[8]; x9 = c->x[9]; x30 = c->x[30];
     x19 = (uint64_t)(0x7000cc9000ull);
     { uint64_t ea = x19 + 0x858ull; uint64_t v = LD64(ea); x19 = (uint64_t)(v); }

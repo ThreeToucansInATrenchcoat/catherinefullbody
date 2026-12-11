@@ -1,4 +1,3 @@
-#include "asset_pack_priority.h"
 #ifdef _WIN32
 #define WIN32_LEAN_AND_MEAN
 #include <windows.h>
@@ -44,17 +43,8 @@ static int startup_error(const wchar_t *message, BOOL show_dialog) {
     return 2;
 }
 
-// Select by verified version size first, then retain named packages whose shader suffix changed.
+// Prefer the installed package itself; compressed file size is not an identity.
 static int find_auto_asset_pack(const wchar_t* base,wchar_t* result,DWORD capacity) {
-    if(swprintf_s(result,capacity,L"%ls\\assets-russian.pak",base)>=0){DWORD flags=GetFileAttributesW(result);if(flags!=INVALID_FILE_ATTRIBUTES&&!(flags&FILE_ATTRIBUTE_DIRECTORY))return 1;}
-    wchar_t pattern[32768];if(swprintf_s(pattern,ARRAYSIZE(pattern),L"%ls\\*.pak",base)<0)return 0;
-    for(unsigned priority=0;priority<3;++priority){
-        WIN32_FIND_DATAW info;HANDLE scan=FindFirstFileW(pattern,&info);if(scan==INVALID_HANDLE_VALUE)break;
-        do {if(info.dwFileAttributes&FILE_ATTRIBUTE_DIRECTORY)continue;
-            const uint64_t bytes=((uint64_t)info.nFileSizeHigh<<32)|info.nFileSizeLow;
-            if(catherine_asset_pack_rank(bytes)==priority){int ok=swprintf_s(result,capacity,L"%ls\\%ls",base,info.cFileName)>=0;FindClose(scan);return ok;}
-        }while(FindNextFileW(scan,&info));FindClose(scan);
-    }
     const wchar_t* names[]={L"assets.pak",L"assets-jpn.pak",L"assets-asian.pak",L"assets-russian.pak"};
     for(unsigned i=0;i<ARRAYSIZE(names);++i){if(swprintf_s(result,capacity,L"%ls\\%ls",base,names[i])<0)return 0;DWORD flags=GetFileAttributesW(result);if(flags!=INVALID_FILE_ATTRIBUTES&&!(flags&FILE_ATTRIBUTE_DIRECTORY))return 1;}
     *result=0;return 0;
@@ -62,7 +52,7 @@ static int find_auto_asset_pack(const wchar_t* base,wchar_t* result,DWORD capaci
 
 static int prepare_only, explicit_pack;
 static int japanese_profile, asian_profile, russian_profile, profile_selected;
-static wchar_t game_path[32768], update_path[32768];
+static wchar_t game_path[32768], update_path[32768], keys_path[32768];
 
 static const wchar_t *read_launch_arguments(wchar_t *path, DWORD capacity) {
     int argc = 0;
@@ -82,19 +72,23 @@ static const wchar_t *read_launch_arguments(wchar_t *path, DWORD capacity) {
         const wchar_t *value = NULL;
         if (!wcsncmp(argv[index], L"--game=", 7)) { source = game_path; value = argv[index] + 7; }
         else if (!wcsncmp(argv[index], L"--update=", 9)) { source = update_path; value = argv[index] + 9; }
-        else if (!wcscmp(argv[index], L"--game") || !wcscmp(argv[index], L"--update")) {
-            source = !wcscmp(argv[index], L"--game") ? game_path : update_path;
+        else if (!wcsncmp(argv[index], L"--keys=", 7)) { source = keys_path; value = argv[index] + 7; }
+        else if (!wcscmp(argv[index], L"--game") || !wcscmp(argv[index], L"--update") || !wcscmp(argv[index], L"--keys")) {
+            source = !wcscmp(argv[index], L"--game") ? game_path : !wcscmp(argv[index], L"--update") ? update_path : keys_path;
             if (++index < argc) value = argv[index];
         }
         if (source) {
+            if(source==update_path && value && !*value)continue; // Optional launcher input.
             if (*source || !value || !*value || !wcsncmp(value, L"--", 2)) {
-                error = L"Use --game=FOLDER and optionally --update=FOLDER for your extracted Switch files."; break;
+                error = L"Use --game=FILE.nsp (or .xci), --keys=KEYS_FILE and optionally --update=FILE.nsp."; break;
             }
             DWORD count = GetFullPathNameW(value, 32768, source, NULL);
-            DWORD attributes = count && count < 32768 ? GetFileAttributesW(source) : INVALID_FILE_ATTRIBUTES;
-            if (attributes == INVALID_FILE_ATTRIBUTES || !(attributes & FILE_ATTRIBUTE_DIRECTORY)) {
-                error = L"The supplied game or update folder does not exist or cannot be read."; break;
+            // Do not require original sources after assets.pak has been built.
+            // The converter validates file types and accessibility only if needed.
+            if(!count || count>=32768) {
+                error = L"Could not resolve the supplied installation file path."; break;
             }
+            if(source==keys_path && _wputenv_s(L"CATHERINE_INSTALL_KEYS",keys_path)){error=L"Could not pass the keys-file path to setup.";break;}
             continue;
         }
         if (wcscmp(argv[index], L"--dev-level") == 0) {
@@ -166,6 +160,7 @@ int WINAPI wWinMain(HINSTANCE instance, HINSTANCE previous, PWSTR command_line, 
     if (!filename)
         return startup_error(L"Could not locate the Catherine executable.", !redirected);
     filename[1] = L'\0';
+    if (!prepare_only && !game_path[0] && !catherine_dev_loader_pending() && catherine_check_game_updates()) return 0;
     wchar_t data[32768], manifest[32768];
     DWORD data_length = GetEnvironmentVariableW(L"RECOMPLAUNCHER_DATA", data, ARRAYSIZE(data));
     if(data_length>=ARRAYSIZE(data))return startup_error(L"The game data path is too long.",FALSE);
@@ -177,7 +172,7 @@ int WINAPI wWinMain(HINSTANCE instance, HINSTANCE previous, PWSTR command_line, 
     unsigned long long primary_bytes=0;
     if(swprintf_s(primary_pack,ARRAYSIZE(primary_pack),L"%ls\\assets.pak",data_length?data:directory)>=0&&GetFileAttributesExW(primary_pack,GetFileExInfoStandard,&primary_info))
         primary_bytes=((unsigned long long)primary_info.nFileSizeHigh<<32)|primary_info.nFileSizeLow;
-    const int primary_profile=primary_bytes==12351598665ull?1:primary_bytes==13058654924ull?2:0;
+    const int primary_profile=profile_selected&&primary_bytes?asset_pak_probe_profile(primary_pack,NULL):0;
     const int requested_profile=japanese_profile?1:asian_profile?2:russian_profile?3:0;
     const int separate_profile=profile_selected && requested_profile!=primary_profile;
     if(separate_profile) {
@@ -203,8 +198,6 @@ int WINAPI wWinMain(HINSTANCE instance, HINSTANCE previous, PWSTR command_line, 
                (_wcsicmp(manifest,primary_pack)!=0 && !CopyFileW(manifest,primary_pack,FALSE)))
                 return startup_error(L"Could not copy the asset version lists into the game data folder.",FALSE);
         }
-        if (!CreateDirectoryW(L"cache", NULL) && GetLastError() != ERROR_ALREADY_EXISTS)
-            return startup_error(L"Could not create the launcher cache directory.", FALSE);
         _putenv_s("NX_DATA_ROOT", ".");
         wcscpy_s(directory, ARRAYSIZE(directory), data);
     }

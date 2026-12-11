@@ -20,18 +20,44 @@ extern "C" int catherine_direct_character_active(void);
 extern "C" void catherine_native_field_observe(uint64_t,uint64_t);
 extern "C" void catherine_qa_native_field_phase(uint64_t,uint64_t);
 namespace {
-template<class T>bool read(uint64_t p,T& value){return catherine_host_read(reinterpret_cast<const void*>(p),&value,sizeof value)!=0;}
+#ifdef _WIN32
+// Same guarantee as catherine_host_read (an unreadable or stale guest address
+// returns false instead of faulting), without a ReadProcessMemory system call
+// per field. The block/walk guards issue thousands of these per frame on large
+// stages. The copy is reached through an opaque pointer so the call site stays
+// an SEH-protected call (the compiler cannot prove it nounwind and drop the
+// handler); only memory faults are handled, anything else keeps propagating.
+__declspec(noinline) int native_guarded_copy(const void*address,void*out,size_t size){memcpy(out,address,size);return 1;}
+int (*volatile native_guarded_copy_entry)(const void*,void*,size_t)=native_guarded_copy;
+int native_read_fault(unsigned long code){
+ return code==EXCEPTION_ACCESS_VIOLATION||code==EXCEPTION_IN_PAGE_ERROR||code==STATUS_GUARD_PAGE_VIOLATION?EXCEPTION_EXECUTE_HANDLER:EXCEPTION_CONTINUE_SEARCH;
+}
+int native_guarded_read(const void*address,void*out,size_t size){
+ __try{return native_guarded_copy_entry(address,out,size);}
+ __except(native_read_fault(GetExceptionCode())){return 0;}
+}
+int guarded_host_read(const void*address,void*out,size_t size){
+ static const bool enabled=[] {const char*p=std::getenv("CATHERINE_NATIVE_GUARDED_READ");return !p||std::strcmp(p,"0");}();
+ return enabled?native_guarded_read(address,out,size):catherine_host_read(address,out,size);
+}
+#else
+int guarded_host_read(const void*address,void*out,size_t size){return catherine_host_read(address,out,size);}
+#endif
+template<class T>bool read(uint64_t p,T& value){return guarded_host_read(reinterpret_cast<const void*>(p),&value,sizeof value)!=0;}
 }
 extern "C" {
 std::atomic<unsigned> native_walk_active{0};
 std::atomic<unsigned> native_field_active{0};
+std::atomic<unsigned> native_performance_scene{0};
 std::atomic<unsigned> native_story_active{0},native_presentation_active{0};
 std::atomic<uint64_t> native_field_owner{0},native_field_model{0},native_field_updates{0};
 std::atomic<uint64_t> native_walk_frames{0},native_walk_updates{0};
 std::atomic<uint32_t> native_walk_step_bits{0};
 int catherine_native_walk_sample(void){
  static const bool enabled=[] {const char* p=std::getenv("CATHERINE_NATIVE_WALK");return !p||std::strcmp(p,"0");}();
- bool active=false,field=false;if(enabled){auto reader=[](uint64_t p,void* out,size_t n){return p>=0x10000&&n<=0x7fffffffffffULL&&p<=0x7fffffffffffULL-n&&catherine_host_read(reinterpret_cast<const void*>(p),out,n);};const auto area=catherine::window_area::current(reader,true);active=area.kind==catherine::window_area::Area::Puzzle;field=area.kind==catherine::window_area::Area::Pub||area.kind==catherine::window_area::Area::Landing;}
+ unsigned performance_scene=0;
+ bool active=false,field=false;if(enabled){auto reader=[](uint64_t p,void* out,size_t n){return p>=0x10000&&n<=0x7fffffffffffULL&&p<=0x7fffffffffffULL-n&&catherine_host_read(reinterpret_cast<const void*>(p),out,n);};const auto area=catherine::window_area::current(reader,true);active=area.kind==catherine::window_area::Area::Puzzle;field=area.kind==catherine::window_area::Area::Pub||area.kind==catherine::window_area::Area::Landing;performance_scene=area.kind==catherine::window_area::Area::Pub?1:active&&area.stage==9&&area.floor==6?2:0;}
+ native_performance_scene.store(performance_scene,std::memory_order_release);
  native_field_active.store(field,std::memory_order_release);
  native_walk_active.store(active,std::memory_order_release);if(active)++native_walk_frames;
  // Field producers publish live current-state motion under their separate flag.
@@ -51,6 +77,7 @@ int catherine_native_walk_sample(void){
  const bool retire=active||(field&&native_field)||story||(enabled&&native_all&&native_field&&native_story);
  native_presentation_active.store(retire,std::memory_order_release);return retire;
 }
+int catherine_beta_performance_scene(void){return int(native_performance_scene.load(std::memory_order_acquire));}
 int catherine_native_presentation_enabled(void){return native_presentation_active.load(std::memory_order_acquire)!=0;}
 int catherine_native_story_enabled(void){return native_story_active.load(std::memory_order_acquire)!=0;}
 int catherine_native_walk_actor(uint64_t actor){
@@ -352,6 +379,7 @@ struct BlockMotion {
  uint64_t vt=0,model=0,owner=0,epoch=~0ULL,fall_epoch=~0ULL;
  std::array<uint32_t,7> key{};
  double phase=0;uint32_t counter=0,duration=0;bool phase_valid=false;
+ uint8_t linked_group=0;int32_t linked_cell_y=0;bool linked_freefall=false;
 };
 std::map<uint64_t,BlockMotion> blocks;
 struct TurnMotion {uint64_t model=0,epoch=~0ULL;uint32_t angle=0,duration=0,counter=0;double phase=0;float step=0;};
@@ -366,11 +394,65 @@ bool block_context(){
 bool block_identity(uint64_t p,uint64_t&vt,uint64_t&model){
  return p>=0x10000&&p<0x7ffffffff000ULL&&read(p,vt)&&vt>=0x7000000000ULL&&vt<0x7001000000ULL&&read(p+0x20,model)&&model>=0x10000&&model<0x7ffffffff000ULL;
 }
+bool linked_block_identity(uint64_t p,const BlockMotion&b,uint32_t&flags){
+ uint64_t vt=0,model=0,model_vt=0;
+ return b.linked_group&&block_identity(p,vt,model)&&vt==0x7000ac0c40ULL&&vt==b.vt&&model==b.model&&
+        read(model,model_vt)&&model_vt==0x70009f5a10ULL&&read(p+0xec,flags);
+}
+// Native group membership is removed from blocks as they leave the grid. Keep
+// only its authored cell offset for that fall lifetime, never rendered poses.
+// A linked piece can mix continuous freefall below the grid with one-cell
+// settling above it; these must consume the same freshly evaluated transform.
+void linked_block_note(uint64_t p,BlockMotion&b,uint32_t flags){
+ if((block_stage_id!=701&&block_stage_id!=702)||b.vt!=0x7000ac0c40ULL){b.linked_group=0;return;}
+ uint8_t group=0;int32_t cell_y=0;
+ if(!read(p+0xf0,group)||!read(p+0x10c,cell_y))return;
+ if(group&&group!=b.linked_group){b.linked_group=group;b.linked_cell_y=cell_y;b.linked_freefall=false;}
+ if(!b.linked_group)return;
+ if(flags&0x80u)b.linked_freefall=true;
+ bool falling=false;
+ for(const auto&[other,state]:blocks){uint32_t f=0;
+  if(state.linked_group==b.linked_group&&linked_block_identity(other,state,f)&&(f&0xa0u)){falling=true;break;}
+ }
+ if(falling)return;
+ const uint8_t completed=b.linked_group;
+ for(auto&[other,state]:blocks){uint32_t f=0;uint8_t current=0;int32_t y=0;
+  if(state.linked_group==completed&&linked_block_identity(other,state,f)&&read(other+0xf0,current)&&read(other+0x10c,y)){
+   state.linked_group=current;state.linked_cell_y=y;state.linked_freefall=false;
+  }
+ }
+}
+bool linked_block_position(uint64_t p,const BlockMotion&b,std::array<float,3>&position){
+ if((block_stage_id!=701&&block_stage_id!=702)||!b.linked_group)return false;
+ uint32_t flags=0;if(!linked_block_identity(p,b,flags)||(flags&0x42u))return false;
+ const BlockMotion*anchor=nullptr;uint64_t anchor_p=0;
+ for(const auto&[other,state]:blocks){uint32_t f=0;
+  if(state.linked_group!=b.linked_group||!state.linked_freefall||state.linked_cell_y>=b.linked_cell_y||
+     !linked_block_identity(other,state,f)||(f&0x42u))continue;
+  if(!anchor||state.linked_cell_y<anchor->linked_cell_y){anchor=&state;anchor_p=other;}
+ }
+ if(!anchor)return false;
+ uint64_t scale_holder=0;float scale=0,anchor_y=0;
+ if(!read(0x7000ccac98ULL,scale_holder)||!scale_holder||!read(scale_holder,scale)||
+    !std::isfinite(scale)||scale<=0||scale>10000||!read(anchor->model+0x5d4,anchor_y)||
+    !std::isfinite(anchor_y)||!read(b.model+0x5d0,position))return false;
+ const int64_t cells=int64_t(b.linked_cell_y)-anchor->linked_cell_y;
+ if(cells<=0||cells>128)return false;
+ position[1]=anchor_y+float(cells)*scale;
+ for(float value:position)if(!std::isfinite(value))return false;
+ // Both identities must still match after the transform reads.
+ return linked_block_identity(anchor_p,*anchor,flags)&&linked_block_identity(p,b,flags);
+}
 // Block 368 is the native transaction owner; 700 is the actor's reciprocal link.
 // Use the live clip clock (including native playback speed), not a second timer.
+bool rapunzel_authored_slide(uint64_t block){
+ uint32_t kind=0;return (block_stage_id==701||block_stage_id==702)&&read(block+0xe0,kind)&&kind==4;
+}
 bool interaction_owner(uint64_t block,uint64_t& actor){
  uint32_t state=0;uint64_t linked=0;
- return read(block+0x368,actor)&&actor&&catherine_native_walk_actor(actor)&&read(actor+0x18c,state)&&
+ // Rapunzel kind4 deliberately keeps sliding after its short effort clip and
+ // releases the actor first. Preserve that authored duration/unlock ordering.
+ return !rapunzel_authored_slide(block)&&read(block+0x368,actor)&&actor&&catherine_native_walk_actor(actor)&&read(actor+0x18c,state)&&
         (state==5||state==0xb)&&read(actor+0x700,linked)&&linked==block;
 }
 bool interaction_phase(uint64_t block,unsigned duration,double& phase){
@@ -396,13 +478,19 @@ bool interaction_grid_ready(uint64_t block){
  return old_owner!=block&&new_owner==block&&(flags&1);
 }
 float block_dt(){uint32_t b=0;float f=0;if(read(0x70031cc1e8ULL,b))memcpy(&f,&b,4);return f;}
+bool block_render_paused(){
+ uint64_t holder=0,task=0,klass=0,vt=0;uint32_t phase=0;
+ return read(0x7000ccb640ULL,holder)&&holder&&read(holder,task)&&task&&
+        read(0x7000ccb638ULL,klass)&&klass&&read(task,vt)&&vt==klass+16&&
+        read(task+8,phase)&&phase==34;
+}
 }
 extern "C" {
 std::atomic<uint64_t> native_block_calls{0},native_block_phase_updates{0},native_block_fall_updates{0},native_block_last{0};
 std::atomic<uint32_t> native_block_last_flags{0},native_block_last_phase{0};
 int catherine_native_block_active(void){
  static const bool enabled=[](){const char*p=getenv("CATHERINE_NATIVE_BLOCKS");return !p||strcmp(p,"0");}();
- if(!enabled||!native_walk_active.load(std::memory_order_acquire)||!catherine_high_refresh_active())return 0;
+ if(!enabled||!native_walk_active.load(std::memory_order_acquire)||!catherine_high_refresh_active()||block_render_paused())return 0;
  uint8_t legacy=1;const float dt=block_dt();return read(0x7000d06360ULL,legacy)&&!(legacy&1)&&std::isfinite(dt)&&dt>=0&&dt<=.1f;
 }
 
@@ -422,8 +510,10 @@ unsigned catherine_native_turn_advance(uint64_t p,unsigned count){
 }
 unsigned catherine_native_interaction_ready(uint64_t actor,unsigned animation_done){
  if(!animation_done||!catherine_native_block_active()||!catherine_native_walk_actor(actor))return animation_done;
+ if(!block_context())return animation_done;
  uint64_t block=0,owner=0;uint32_t flags=0;
  if(!read(actor+0x700,block)||!block||!read(block+0xec,flags))return animation_done;
+ if(rapunzel_authored_slide(block))return animation_done;
  if(!interaction_owner(block,owner)||owner!=actor){
   auto it=blocks.find(block);uint64_t vt=0,model=0;
   if(it==blocks.end()||it->second.owner!=actor||!block_identity(block,vt,model)||vt!=it->second.vt||model!=it->second.model)return animation_done;
@@ -436,7 +526,20 @@ void catherine_native_block_note(uint64_t p){
  uint64_t vt=0,model=0;if(!block_identity(p,vt,model))return;
  auto&b=blocks[p];if(b.vt!=vt||b.model!=model){b=BlockMotion{};b.vt=vt;b.model=model;}
  ++native_block_calls;uint32_t flags=0;read(p+0xec,flags);
+ linked_block_note(p,b,flags);
  if(flags&0xe2){native_block_last=p;native_block_last_flags=flags;}
+}
+unsigned catherine_native_block_group_list(uint64_t*out,unsigned cap){
+ if(!catherine_native_block_active()||!block_context()||(block_stage_id!=701&&block_stage_id!=702))return 0;
+ unsigned n=0;for(auto&[p,b]:blocks){uint32_t flags=0;if(linked_block_identity(p,b,flags))linked_block_note(p,b,flags);}
+ for(const auto&[p,b]:blocks){std::array<float,3> position{};if(n<cap&&linked_block_position(p,b,position))out[n++]=p;}
+ return n;
+}
+unsigned catherine_native_block_group_position(uint64_t p,uint32_t*out){
+ if(!out||!catherine_native_block_active()||!block_context())return 0;
+ const auto it=blocks.find(p);std::array<float,3> position{};
+ if(it==blocks.end()||!linked_block_position(p,it->second,position))return 0;
+ memcpy(out,position.data(),sizeof position);return 1;
 }
 unsigned catherine_native_block_list(uint64_t*out,unsigned cap){
  if(!catherine_native_block_active()||!block_context())return 0;

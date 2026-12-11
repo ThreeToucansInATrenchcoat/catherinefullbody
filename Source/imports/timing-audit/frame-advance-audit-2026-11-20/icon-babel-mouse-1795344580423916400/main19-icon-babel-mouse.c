@@ -8,6 +8,7 @@
 #include "timing_clock.h"
 #include "config_pc_host.h"
 #include "piano_mouse_pc.h"
+#include "../../../../native-motion/title_scene_entry.h"
 
 extern int catherine_dev_direct_title_prepare(Cpu *);
 extern int catherine_dev_direct_title_dispatch(Cpu *);
@@ -439,6 +440,7 @@ L_700028fff8:;
     (void)(fsub32(&F, (uint32_t)c->x[9], 0x7ull));
     if (return_from_movie || skip_startup_logos) {
         c->x[22]=0;
+        catherine_title_skip_intro_selection(skip_startup_logos, return_from_movie);
         goto L_7000290454;
     }
     if (fc_sub32(&F, CC_NE)) { goto L_700029002c; }
@@ -921,7 +923,9 @@ L_70002906d8:;
     if (((x0 >> 0) & 1) == 0) { goto L_70002906c8; }
     { uint64_t ea = c->x[26] + 0x0ull; uint64_t v = (uint64_t)(int64_t)(int16_t)LD16(ea); x8 = (uint32_t)(v); }
     (void)(fadd32(&F, (uint32_t)x8, 0x1ull));
-    if (fc_add32(&F, CC_EQ)) { goto L_7000290700; }
+    /* A standalone DEV movie can return before any piano selection exists.
+       Its completed black fade still needs the normal native reveal. */
+    if (fc_add32(&F, CC_EQ) && !return_from_movie) { goto L_7000290700; }
     { uint64_t ea = c->x[25] + 0x0ull; uint64_t v = LD64(ea); x0 = (uint64_t)(v); }
     c->v[0] = 0x3f400000ull;
     x1 = (uint32_t)(0u | 0u);

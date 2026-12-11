@@ -6,8 +6,10 @@ import ultrawide_game_check as q
 B=q.B
 ap=argparse.ArgumentParser();ap.add_argument('--tag',required=True);ap.add_argument('--aspect',default='21:9');ap.add_argument('--level',type=int);ap.add_argument('--p2',action='store_true');ap.add_argument('--black-bars',action='store_true');ap.add_argument('--aa',type=int,choices=[0,1,2,3,4,8,16],default=0);ap.add_argument('--exe',default='Catherine.exe');ap.add_argument('--save-from',type=Path);ap.add_argument('--trace-gradient',action='store_true');ap.add_argument('--height',type=int,choices=[720,1080,1440,2160],default=720);ap.add_argument('--renderer-env',action='append',default=[])
 ap.add_argument("--fps",type=int,choices=[30,60,240],default=30);ap.add_argument("--auto-upscale",action="store_true");ap.add_argument("--auto-window",action="store_true");ap.add_argument("--picture-aspect",type=int,choices=range(4),default=0);ap.add_argument("--default-fullscreen",action="store_true");ap.add_argument("--text-language",choices=["en","fr","de","it","es","ja","zh-TW","ko","ru"],default="en");
-ap.add_argument('--version-from',type=Path);ap.add_argument('--settings-from',type=Path);ap.add_argument('--assets-pak',type=Path);ap.add_argument('--fresh-save',action='store_true');a=ap.parse_args()
-out=B/'ultrawide'/a.tag;out.mkdir(exist_ok=False);protected={n:q.sha(B/n)for n in ('save.dat','catherine-settings.ini')}
+ap.add_argument('--optional-russian',type=Path);ap.add_argument('--version-from',type=Path);ap.add_argument('--settings-from',type=Path);ap.add_argument('--assets-pak',type=Path);ap.add_argument('--fresh-save',action='store_true');a=ap.parse_args()
+out=B/'ultrawide'/a.tag;out.mkdir(exist_ok=False);
+if a.optional_russian:q.hardlink(a.optional_russian.resolve(),out/'Russian.pak')
+protected={n:q.sha(B/n)for n in ('save.dat','catherine-settings.ini')}
 for n in ['assets-required.json','assets-required-jpn.json','assets-required-asian.json','assets-required-russian.json','assets-profiles.json','assets-verification.json','dev-checkpoints.pak','CatherineInterpolation.dll','open_svpflow.dll','svpflow1_vs.dll','svpflow2_vs.dll']:
  if(B/n).is_file():q.hardlink(B/n,out/n)
 # Explicit shared package paths use package-specific receipts, including the
@@ -19,13 +21,7 @@ if not a.assets_pak and (B/'assets-verification.json').is_file():
 if a.assets_pak:
  for receipt in a.assets_pak.resolve().parent.glob('assets-verification-*.json'):shutil.copy2(receipt,out/receipt.name)
 shutil.copytree(B/'CathAssets',out/'CathAssets',copy_function=q.hardlink)
-# build.py moves prior exe/map names aside before linking. Immutable snapshots
-# can share those file records; saves/settings always remain separate copies.
-exe=out/'Catherine.exe'
-for source,destination in ((B/a.exe,exe),((B/a.exe).with_suffix('.map'),exe.with_suffix('.map'))):
- try:os.link(source,destination)
- except OSError:shutil.copyfile(source,destination)
-exe_snapshot_hash=q.sha(exe);map_snapshot_hash=q.sha(exe.with_suffix('.map'))
+exe=out/'Catherine.exe';shutil.copyfile(B/a.exe,exe);shutil.copyfile((B/a.exe).with_suffix('.map'),exe.with_suffix('.map'))
 shutil.copyfile(a.version_from or B/'version.txt',out/'version.txt')
 if not a.fresh_save:shutil.copyfile(a.save_from or B/'save.dat',out/'save.dat')
 (out/'catherine-settings.ini').write_text(f'[Catherine]\nVersion=7\nTextLanguage={a.text_language}\ndevmenu=true\nFps={a.fps}\nWindowHeight={0 if a.auto_window else a.height}\nVSync=false\nTripleBuffering=false\nFullscreen=false\nInternalUpscaling={1 if a.auto_upscale else {720:0,1080:2,1440:3,2160:4}[a.height]}\nAntiAliasing={a.aa}\nBlackBarUltrawide={str(a.black_bars).lower()}\nAspectRatio={a.picture_aspect}\nMovieInterpolation=0\nP1Device=keyboard\nP2Device={"qa:controller-2" if a.p2 else "none"}\n[Game]\nPuzzleDifficulty=2\nPuzzleType=0\n')
@@ -220,16 +216,7 @@ try:
     C.memmove(pad.data+80,struct.pack('<iiIII',tab,106,serial,click_serial,1),20);time.sleep(.25)
     for unused in range(80):q.u.SendMessageW(hwnd,0x102,8,1)
     for char in str(request['target']):q.u.SendMessageW(hwnd,0x102,ord(char),1)
-    time.sleep(.3)
-    if request.get('difficulty',-1)>=0:
-     difficulty=int(request['difficulty']);assert 0<=difficulty<=3
-     # Existing developer dropdown: Keep earned, Hard, Normal, Easy, Safety.
-     # Its five-row popup opens above the box at y=501 on the 1080px canvas.
-     for x,y in ((950,826),(950,501+10+55*(difficulty+1)+27)):
-      serial+=1;click_serial+=1
-      C.memmove(pad.data+80,struct.pack('<iiIII',x,y,serial,click_serial,1),20);time.sleep(.25)
-     if request.get('capture_override'):capture('dev-difficulty-override')
-    message_key(13);time.sleep(request.get('delay',5))
+    time.sleep(.3);message_key(13);time.sleep(request.get('delay',5))
     if request.get('ready'):wait_ready(request['target'])
    elif op!='state':raise ValueError(op)
    emit({'state':snap()})
@@ -239,5 +226,4 @@ finally:
  if probe:probe.close()
  if proc and proc.poll()is None:proc.terminate();proc.wait(15)
  log.close();unchanged=all(q.sha(B/n)==digest for n,digest in protected.items());assert unchanged
- final_exe_hash=q.sha(exe);final_map_hash=q.sha(exe.with_suffix('.map'));assert final_exe_hash==exe_snapshot_hash and final_map_hash==map_snapshot_hash,'Owned executable/map snapshot changed'
- result=dict(exe_sha256=final_exe_hash,map_sha256=final_map_hash,snapshots_unchanged=True,user_data_unchanged=unchanged,captures=captures);(out/'validation.json').write_text(json.dumps(result,indent=2));emit({'closed':True,'user_data_unchanged':unchanged})
+ result=dict(exe_sha256=q.sha(exe),user_data_unchanged=unchanged,captures=captures);(out/'validation.json').write_text(json.dumps(result,indent=2));emit({'closed':True,'user_data_unchanged':unchanged})

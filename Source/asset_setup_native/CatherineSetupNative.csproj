@@ -1,0 +1,28 @@
+<Project Sdk="Microsoft.NET.Sdk">
+ <PropertyGroup>
+  <TargetFramework>net10.0</TargetFramework><RuntimeIdentifier>win-x64</RuntimeIdentifier>
+  <AssemblyName>CatherineSetupNative</AssemblyName><OutputType>Library</OutputType>
+  <RuntimeFrameworkVersion>10.0.14</RuntimeFrameworkVersion><IlcPackageVersion>10.0.14</IlcPackageVersion><PublishAot>true</PublishAot><NativeLib>Static</NativeLib><SelfContained>true</SelfContained>
+  <DefineConstants>$(DefineConstants);CATHERINE_NATIVE_SETUP</DefineConstants>
+  <AllowUnsafeBlocks>true</AllowUnsafeBlocks><InvariantGlobalization>true</InvariantGlobalization>
+  <Nullable>enable</Nullable><ImplicitUsings>enable</ImplicitUsings><EnableDefaultCompileItems>false</EnableDefaultCompileItems>
+  <JsonSerializerIsReflectionEnabledByDefault>true</JsonSerializerIsReflectionEnabledByDefault>
+  <IlcGenerateCompleteTypeMetadata>true</IlcGenerateCompleteTypeMetadata>
+  <IlcGenerateStackTraceData>true</IlcGenerateStackTraceData>
+ </PropertyGroup>
+ <ItemGroup>
+  <Compile Include="Exports.cs" /><Compile Include="SetupJson.cs" />
+  <Compile Include="../asset_setup/*.cs" Exclude="../asset_setup/EntryPoint.cs;../asset_setup/SetupWindow*.cs" />
+  <Compile Include="../asset_setup/Shaders/*.cs" />
+  <DirectPInvoke Include="__Internal" />
+  <PackageReference Include="LibHac" Version="0.19.0" />
+  <Reference Include="../asset_setup/vendor/lib/*.dll" />
+  <TrimmerRootAssembly Include="CatherineSetupNative" />
+  <TrimmerRootAssembly Include="LibHac" />
+  <TrimmerRootAssembly Include="Ryujinx.Graphics.Shader" />
+  <TrimmerRootAssembly Include="Spv.Generator" />
+  <EmbeddedResource Include="../asset_setup/Compatibility/main-93a79c77.xor.zlib" LogicalName="Catherine.AssetSetup.Compatibility.Main93a79c77" />
+  <EmbeddedResource Include="../asset_setup/Compatibility/main-japanese.bsdiff.zlib" LogicalName="Catherine.AssetSetup.Compatibility.MainJapanese" />
+  <EmbeddedResource Include="../asset_setup/Compatibility/main-asian.bsdiff.zlib" LogicalName="Catherine.AssetSetup.Compatibility.MainAsian" />
+ </ItemGroup>
+</Project>

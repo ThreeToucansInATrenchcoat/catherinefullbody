@@ -12,6 +12,13 @@ void f_700023f0e0(Cpu *);
 void f_700023fd40(Cpu *);
 void f_7000224390(Cpu *);
 void f_70002f2ce0(Cpu *);
+void f_70000918d0(Cpu *);
+void f_700008c790(Cpu *);
+void f_700008c8c0(Cpu *);
+void f_70001ae640(Cpu *);
+void f_70001ae730(Cpu *);
+void f_700023f100(Cpu *);
+void f_70001554d0(Cpu *);
 extern int catherine_multiplayer_available(void);
 #include "../../../../../platform/host_clock.h"
 
@@ -21,6 +28,7 @@ static uint32_t catherine_optional_target;
 static uint32_t catherine_optional_previous;
 static int catherine_optional_saw_args;
 static int catherine_optional_rapunzel_chosen;
+static int catherine_optional_rapunzel_revealed;
 static int catherine_optional_release_arcade;
 static unsigned long long catherine_optional_deadline;
 static uint64_t catherine_optional_verified_vm;
@@ -45,6 +53,30 @@ static int catherine_dev_optional_pair(uint32_t id) {
 }
 static int catherine_dev_optional_available(uint32_t id) {
     return !catherine_dev_optional_pair(id) || catherine_multiplayer_available();
+}
+static void catherine_dev_optional_retire_rapunzel_effects(Cpu *cpu,int current_root) {
+    if (current_root!=3 && current_root!=5) return;
+    const uint64_t holder=LD64(0x7000cca5d8ull);
+    const uint64_t manager=holder ? LD64(holder) : 0;
+    const uint64_t world_type=LD64(0x7000ccb650ull);
+    if (!manager || !world_type || LD64(manager)!=world_type+0x10) return;
+    const uint64_t stage=LD64(manager+0x668);
+    if (!stage || LD64(stage)!=world_type+0x10 ||
+        (LD32(stage+0x18)!=701 && LD32(stage+0x18)!=702)) return;
+    const uint64_t registry=LD64(0x7000ccadf0ull);
+    const uint64_t actor=registry ? LD64(registry) : 0;
+    if (!actor || LD64(actor)!=0x7000abff90ull || !LD64(actor+0x20)) return;
+    const uint64_t effects=LD64(actor+0x2b0);
+    const uint64_t effects_type=LD64(0x7000ccae20ull);
+    if (!effects || !effects_type || LD64(effects)!=effects_type+0x10 ||
+        !LD64(effects+0x18)) return;
+    /* Rapunzel retains its player between puzzle roots. A direct warp skips
+       the ordinary restore path at f238c6c, which drains these timed effects
+       before their scene references are recycled. Retire them through that
+       same native operation while the old scene still owns the references. */
+    Cpu scratch=*cpu;
+    scratch.x[0]=effects;
+    f_70001554d0(&scratch);
 }
 static void catherine_dev_optional_enqueue(Cpu *c,uint32_t id) {
     const int root = catherine_dev_optional_root(id);
@@ -81,6 +113,7 @@ static void catherine_dev_optional_apply(Cpu *c,uint64_t config,uint32_t id) {
     catherine_optional_saw_args = 0;
     catherine_optional_verified_vm = 0;
     catherine_optional_rapunzel_chosen = 0;
+    catherine_optional_rapunzel_revealed = 0;
     if (root == 11) return;
     catherine_optional_deadline = catherine_host_milliseconds() + 120000;
     if (root == 16) {
@@ -179,6 +212,11 @@ static void catherine_dev_optional_tick(Cpu *cpu,uint64_t root) {
     }
     const uint32_t id = catherine_optional_target;
     if (!id) return;
+    if (catherine_host_milliseconds() >= catherine_optional_deadline) {
+        catherine_optional_target = 0;
+        catherine_dev_loader_finish(-49,"The selected optional puzzle did not finish loading.");
+        return;
+    }
     const int arcade = catherine_dev_optional_root(id) == 16;
     const int puzzle = arcade ? 3 : 5;
     if (LD32(root+4) == (uint32_t)puzzle) {
@@ -197,14 +235,43 @@ static void catherine_dev_optional_tick(Cpu *cpu,uint64_t root) {
             const uint64_t actor = registry ? LD64(registry) : 0;
             if (puzzle_task && LD32(puzzle_task+8)==32 && actor && LD64(actor+0x20) &&
                 (!catherine_dev_optional_pair(id) || LD64(registry+8))) {
+                /* Root 16 opens the quote loading screen while its arcade
+                   archive loads. Direct floor selection bypasses the title's
+                   ordinary handoff, so request the screen's native close and
+                   let its fade/task cleanup finish before declaring play ready. */
+                if (arcade) {
+                    Cpu scratch = *cpu;
+                    const uint64_t fade_holder = LD64(0x7000cc9488ull);
+                    const uint64_t fade = fade_holder ? LD64(fade_holder) : 0;
+                    if (!fade) return;
+                    if (!catherine_optional_rapunzel_revealed) {
+                        /* Replay the skipped native title reveal at f1f7fc0:
+                           fade the global cover and retained arcade owner in,
+                           then dismiss its transition component. */
+                        scratch.x[0] = fade;
+                        f_700008c8c0(&scratch);
+                        if (scratch.x[0]&1) {
+                            scratch.x[0] = fade;
+                            scratch.x[1] = 0;
+                            scratch.v[0] = 0x3f800000u;
+                            f_700008c790(&scratch);
+                        }
+                        scratch.v[0] = 0x3f800000u;
+                        f_70001ae640(&scratch);
+                        f_700023f100(&scratch);
+                        catherine_optional_rapunzel_revealed = 1;
+                    }
+                    f_70000918d0(&scratch);
+                    const uint64_t loading = LD64(0x7000d02418ull);
+                    if (loading && LD64(loading+16)) return;
+                    if ((LD32(fade+0xc)|4u)!=7u) return;
+                    f_70001ae730(&scratch);
+                    if (scratch.x[0]&1) return;
+                }
                 catherine_optional_target = 0;
                 catherine_dev_loader_finish(0,"The selected native puzzle and player are loaded.");
                 return;
             }
         }
-    }
-    if (catherine_host_milliseconds() >= catherine_optional_deadline) {
-        catherine_optional_target = 0;
-        catherine_dev_loader_finish(-49,"The selected optional puzzle did not finish loading.");
     }
 }

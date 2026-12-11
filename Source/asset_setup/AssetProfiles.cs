@@ -1,3 +1,6 @@
+#if CATHERINE_NATIVE_SETUP
+using JsonSerializer = Catherine.AssetSetup.SetupJson;
+#endif
 using System.IO.Compression;
 using System.Security.Cryptography;
 using System.Text;
@@ -6,28 +9,23 @@ using System.Text.Json;
 namespace Catherine.AssetSetup;
 
 static class AssetProfiles {
- public const long JapaneseRomfsSize=12277427360;
- public const long AsianRomfsSize=12973168572;
  public static string Id(string locale)=>locale is "ru" or "russian"?"russian":locale=="ja"?"japanese":locale=="asian"?"asian":"western";
  public static string Folder(string locale)=>locale is "ru" or "russian"?"Russian":locale=="ja"?"Japanese":locale=="asian"?"Asian":"Western";
  public static string Manifest(string locale)=>locale is "ru" or "russian"?"assets-required-russian.json":locale=="ja"?"assets-required-jpn.json":locale=="asian"?"assets-required-asian.json":"assets-required.json";
  public static string Package(string locale)=>locale is "ru" or "russian"?"assets-russian.pak":locale=="ja"?"assets-jpn.pak":locale=="asian"?"assets-asian.pak":"assets.pak";
  public static readonly string[] Manifests={"assets-required.json","assets-required-jpn.json","assets-required-asian.json","assets-required-russian.json"};
- static readonly Dictionary<string,(long Bytes,long Stamp,string Manifest)> known=new(OperatingSystem.IsWindows()?StringComparer.OrdinalIgnoreCase:StringComparer.Ordinal);
- sealed class Catalog {public List<Profile> Profiles {get;set;}=new();}
- sealed class Profile {
+ internal sealed class Catalog {public List<Profile> Profiles {get;set;}=new();}
+ internal sealed class Profile {
   public string Id {get;set;}="";public string Manifest {get;set;}="";
-  public List<long> PackageBytes {get;set;}=new();public long RomfsBytes {get;set;}
-  public string RomfsProbeEntry {get;set;}="";public string RomfsProbeSha256 {get;set;}="";
   public List<SourceProbe> SourceProbes {get;set;}=new();
  }
- sealed class SourceProbe {public string Name {get;set;}="";public long Bytes {get;set;}public int PrefixBytes {get;set;}public string Sha256 {get;set;}="";}
+ internal sealed class SourceProbe {public string Name {get;set;}="";public long Bytes {get;set;}public int PrefixBytes {get;set;}public string Sha256 {get;set;}="";}
  static List<Profile> Profiles(string root){
   string path=Path.Combine(root,"assets-profiles.json");if(!File.Exists(path))return new();
   if(new FileInfo(path).Length>65536)throw new InvalidDataException("Asset profile list is too large.");
   var result=JsonSerializer.Deserialize<Catalog>(File.ReadAllText(path),new JsonSerializerOptions{PropertyNameCaseInsensitive=true})??throw new InvalidDataException("Asset profile list is empty.");
   foreach(var p in result.Profiles){
-   if(p.Id is not("western" or "japanese" or "asian" or "russian")||p.Manifest!=Manifest(p.Id=="japanese"?"ja":p.Id)||p.RomfsBytes<=0||p.RomfsProbeEntry!="romfs/blocks/000000.bin"||!AssetManifest.IsHash(p.RomfsProbeSha256)||p.PackageBytes.Any(n=>n<=0))throw new InvalidDataException("Invalid asset profile record.");
+   if(p.Id is not("western" or "japanese" or "asian" or "russian")||p.Manifest!=Manifest(p.Id=="japanese"?"ja":p.Id))throw new InvalidDataException("Invalid asset profile record.");
    foreach(var probe in p.SourceProbes)if(probe.Name!="Base.cpk"||probe.Bytes<=0||probe.PrefixBytes<64||probe.PrefixBytes>1048576||!AssetManifest.IsHash(probe.Sha256))throw new InvalidDataException("Invalid source fingerprint.");
   }
   return result.Profiles;
@@ -35,34 +33,26 @@ static class AssetProfiles {
  public static string ManifestPath(string root,string pack){
   string manifest=Path.GetFileName(pack).Equals("assets-russian.pak",StringComparison.OrdinalIgnoreCase)?Manifest("ru"):Path.GetFileName(pack).Equals("assets-jpn.pak",StringComparison.OrdinalIgnoreCase)?Manifest("ja"):Path.GetFileName(pack).Equals("assets-asian.pak",StringComparison.OrdinalIgnoreCase)?Manifest("asian"):Manifest("western");
   if(File.Exists(pack)){
-   var identity=new FileInfo(pack);string full=Path.GetFullPath(pack);long length=identity.Length,stamp=identity.LastWriteTimeUtc.Ticks;
-   lock(known)if(known.TryGetValue(full,out var cached)&&cached.Bytes==length&&cached.Stamp==stamp)
-    return Path.Combine(root,cached.Manifest);
    using var archive=ZipFile.OpenRead(pack);var entry=archive.GetEntry("catherine-pak.manifest")??throw new InvalidDataException("The package has no Catherine manifest.");
    if(entry.Length>512)throw new InvalidDataException("The package manifest is too large.");
    string text;using(var input=new StreamReader(entry.Open(),Encoding.ASCII))text=input.ReadToEnd();
    var line=text.Split('\n').FirstOrDefault(s=>s.StartsWith("ROMFS_SIZE ",StringComparison.Ordinal));
    if(line is null||!long.TryParse(line[11..],out long size))throw new InvalidDataException("The package has no valid RomFS size.");
-   var profiles=Profiles(root);var sized=profiles.Where(p=>p.PackageBytes.Contains(length)).ToList();
-   var profile=profiles.SingleOrDefault(p=>p.RomfsBytes==size);
-   if(profiles.Count!=0){
-    if(profile is null||sized.Count>0&&!sized.Contains(profile))throw new InvalidDataException("Package size and content identify incompatible game versions.");
-    var block=archive.GetEntry(profile.RomfsProbeEntry)??throw new InvalidDataException("The package identity block is missing.");
-    if(block.Length!=262144)throw new InvalidDataException("The package identity block has an invalid size.");
-    using var bytes=block.Open();string hash=Convert.ToHexString(SHA256.HashData(bytes));
-    if(!hash.Equals(profile.RomfsProbeSha256,StringComparison.OrdinalIgnoreCase))throw new InvalidDataException("The package files do not match its game version.");
-    manifest=profile.Manifest;
-   }else manifest=Manifest(size==JapaneseRomfsSize?"ja":size==AsianRomfsSize?"asian":"western");
-   lock(known)known[full]=(length,stamp,manifest);
+   if(archive.GetEntry("main.image") is null || archive.GetEntry("romfs/blocks/000000.bin") is null)
+    throw new InvalidDataException("The package is missing its game executable or RomFS.");
+   string probed=new PackageRegion(archive,size).Detect();
+   // Preserve existing Russian packages; new source installation never detects patches.
+   if(archive.GetEntry("western/main.image") is not null)probed="ru";
+   manifest=Manifest(probed);
   }
   return Path.Combine(root,manifest);
  }
  // Identify versions with small module hashes and 64 KiB CPK fingerprints.
- // File-list completeness uses sizes here; the selected set is fully hashed by Installer.Scan.
+ // File-list completeness uses sizes here; full checksums are checked during installation.
  public static AssetManifest? DetectFolder(string root,string folder,CancellationToken cancel)=>DetectSources(root,new[]{folder},cancel);
  public static AssetManifest? DetectSources(string root,IEnumerable<string> folders,CancellationToken cancel){
-  var manifests=Manifests.Select(n=>Path.Combine(root,n)).Where(File.Exists).Select(AssetManifest.Load).ToList();
-  var profiles=Profiles(root);var files=new Dictionary<string,List<(string Path,long Size)>>(StringComparer.OrdinalIgnoreCase);
+  var manifests=Manifests.Where(n=>n!=Manifest("ru")).Select(n=>Path.Combine(root,n)).Where(File.Exists).Select(AssetManifest.Load).ToList();
+  var profiles=Profiles(root).Where(p=>p.Id!="russian").ToList();var files=new Dictionary<string,List<(string Path,long Size)>>(StringComparer.OrdinalIgnoreCase);
   var pending=new Stack<string>(folders.Where(Directory.Exists).Select(SourceDiscovery.Normalize));var visited=new HashSet<string>(OperatingSystem.IsWindows()?StringComparer.OrdinalIgnoreCase:StringComparer.Ordinal);
   var setRoots=new HashSet<string>(OperatingSystem.IsWindows()?StringComparer.OrdinalIgnoreCase:StringComparer.Ordinal);
   while(pending.Count>0){
@@ -120,8 +110,8 @@ static class AssetProfiles {
   string name=new(Path.GetFileNameWithoutExtension(pack).Where(c=>char.IsAsciiLetterOrDigit(c)||c is '-' or '_').Take(32).ToArray());
   return Path.Combine(root,$"assets-verification-{name}-{id}.json");
  }
- sealed record PackageRecord(string Path,string Profile,string Manifest,string Sha256,long Bytes,string Verification,string VerifiedUtc);
- sealed record Registry(int Version,List<PackageRecord> Packages);
+ internal sealed record PackageRecord(string Path,string Profile,string Manifest,string Sha256,long Bytes,string Verification,string VerifiedUtc);
+ internal sealed record Registry(int Version,List<PackageRecord> Packages);
  public static void Record(string root,string pack,AssetManifest manifest,string hash){
   string registry=Path.Combine(root,"assets-packages.json");
   using var gate=RegistryLock(registry+".lock");

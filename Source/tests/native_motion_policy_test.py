@@ -7,7 +7,7 @@ ROOT=Path(__file__).resolve().parents[2]
 OUT=ROOT/'Build/native-motion/policy-test'
 OUT.mkdir(parents=True,exist_ok=True)
 source=(ROOT/'Source/native-motion/direct_speed.cpp').read_text()
-original='template<class T>bool read(uint64_t p,T& value){return catherine_host_read(reinterpret_cast<const void*>(p),&value,sizeof value)!=0;}'
+original='template<class T>bool read(uint64_t p,T& value){return guarded_host_read(reinterpret_cast<const void*>(p),&value,sizeof value)!=0;}'
 replacement='extern bool fixture_read(uint64_t,void*,size_t);\ntemplate<class T>bool read(uint64_t p,T& value){return fixture_read(p,&value,sizeof value);}'
 assert original in source
 source=source.replace(original,replacement).replace('C:/catherine/recomp/',ROOT.as_posix()+'/')

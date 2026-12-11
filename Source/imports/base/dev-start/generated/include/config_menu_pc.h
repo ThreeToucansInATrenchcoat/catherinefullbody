@@ -389,7 +389,7 @@ static inline float pc_list_top(uint64_t menu) {
 }
 
 static inline float pc_audio_text_choice_y(void) {
-    return catherine_regional_text_language() ? 421.5f : 561.5f;
+    return catherine_regional_audio_only() ? 421.5f : 561.5f;
 }
 
 static inline float catherine_config_pc_y(uint64_t menu) {
@@ -586,7 +586,7 @@ static inline void catherine_config_pc_prepare(Cpu *c, uint64_t menu) {
     // Voice choice is live in every full Config context, including gameplay.
     // Regional packages contain Japanese voices only; omit their fixed row.
     for(unsigned mode=0;mode<6;++mode)
-        ST8(0x70007a0448ull+0xfc+mode,(pc_config_text_language>=5&&pc_config_text_language<=7)?2:0);
+        ST8(0x70007a0448ull+0xfc+mode,catherine_regional_audio_only()?2:0);
     catherine_config_pc.previous_tab = (unsigned)-1;
     catherine_config_pc.mouse_move = catherine_pc_mouse(2);
     catherine_config_pc.mouse_click = catherine_pc_mouse(3);
@@ -1114,7 +1114,7 @@ static inline enum CatherineConfigPointerInput pc_config_pointer_input(Cpu *c, u
             if (clicked) {
                 if (tab == CATHERINE_CONFIG_CONTROL) pc_bindings_open(c);
                 else if (tab == CATHERINE_CONFIG_AUDIO && row == 1) {
-                    if(catherine_text_language_index()!=5){const int asian=catherine_asian_text_language(),russian=catherine_russian_assets();const int step=asian?420:russian?220:260,count=asian?2:russian?6:5;catherine_config_setting(PC_TEXT_LANGUAGE,x>=332 && x<332+step*count?100+(x-332)/step:1);}
+                    if(catherine_text_language_count()>1){const int count=catherine_text_language_count(),step=count>=6?220:count>=5?260:420;catherine_config_setting(PC_TEXT_LANGUAGE,x>=332 && x<332+step*count?100+(x-332)/step:1);}
                 }
                 else if (pc_config_graphics_page(tab))
                     catherine_config_pc.notice = catherine_config_setting(pc_config_graphics_field(tab,row), 1) ? 0 : "This display setting could not be applied.";
@@ -1492,7 +1492,7 @@ static inline enum CatherineConfigPcInput catherine_config_pc_input(Cpu *c, uint
                 return CATHERINE_CONFIG_INPUT_HANDLED;
             } else if (left || right) {
                 if (catherine_config_pc.row) {
-                    if(catherine_text_language_index()!=5)catherine_config_setting(PC_TEXT_LANGUAGE, left ? -1 : 1);
+                    if(catherine_text_language_count()>1)catherine_config_setting(PC_TEXT_LANGUAGE, left ? -1 : 1);
                 } else {
                     Cpu adjust = *c;adjust.x[0] = menu;adjust.x[1] = 2;
                     adjust.x[2] = left ? 0xff : 1;f_7000034720(&adjust);
@@ -2099,36 +2099,18 @@ static inline void catherine_config_pc_draw(Cpu *c, uint64_t menu) {
             pc_bindings_brush(c,menu,249.f,y-74.5f,1.f,0x76767600u|alpha);
         f_700008fd00(&heading);
         pc_draw_text_impl(c,60,"Text Language",322.0f,y-70.f,1.5f,0xffffff00u|alpha,1);
-        static const char*const languages[]={"English","Fran\u00e7ais","Deutsch","Italiano","Espa\u00f1ol","Russian"};
-        const unsigned chosen=catherine_config_setting(PC_TEXT_LANGUAGE,0);
-        if(catherine_text_language_index()==5) {
-            // This added Audio page has no heading in the four-page regional atlas.
-            // The native heading now draws our bundled AUDIO artwork.
-            pc_draw_choice(c,menu,61,"Japanese",332.f,y,220.f,.9f,1,alpha,0);
-            if(catherine_config_pc_selected(menu)&&catherine_config_pc.row)pc_draw_text(c,16,"Text and voices are Japanese in this version.",247.f,915.f+offset,0xffffff00u|alpha);
-            return;
-        }
-        if(catherine_asian_text_language()) {
-            // The added regional Audio/Text Language page needs its own title.
-            // The native heading now draws our bundled AUDIO artwork.
-            static const char*const regional[]={"Traditional Chinese","Korean"};
-            for(unsigned i=0;i<2;++i) {
-                const int hovered=catherine_pc_mouse(4) && catherine_pc_mouse(0)>=332+420*(int)i && catherine_pc_mouse(0)<752+420*(int)i && catherine_pc_mouse(1)>=y-8 && catherine_pc_mouse(1)<y+65;
-                pc_draw_choice(c,menu,61+4*i,regional[i],332.f+420*i,y,300.f,.9f,i==chosen||hovered,alpha,0);
-            }
-            pc_draw_text_scaled(c,66,"/",682.f,y,.9f,0xffffff00u|alpha);
-            if(catherine_config_pc_selected(menu)&&catherine_config_pc.row)pc_draw_text(c,16,"Applies the text language when you save settings.",247.f,915.f+offset,0xffffff00u|alpha);
-            return;
-        }
-        const unsigned count=catherine_russian_assets()?6:5;const float step=count==6?220.f:260.f,width=count==6?180.f:220.f;
+        static const char*const languages[]={"English","Fran\u00e7ais","Deutsch","Italiano","Espa\u00f1ol","Japanese","Traditional Chinese","Korean","Russian"};
+        const unsigned chosen=catherine_config_setting(PC_TEXT_LANGUAGE,0),count=catherine_text_language_count();
+        const float step=count>=6?220.f:count>=5?260.f:420.f,width=count>=6?180.f:count>=5?220.f:300.f;
         for(unsigned i=0;i<count;++i) {
+            const int language=catherine_text_language_at(i);
             const int hovered=catherine_pc_mouse(4) && catherine_pc_mouse(0)>=332+step*i &&
                 catherine_pc_mouse(0)<332+step*(i+1) && catherine_pc_mouse(1)>=y-8 && catherine_pc_mouse(1)<y+65;
-            pc_draw_choice(c,menu,61+i,languages[i],332.f+step*i,y,width,.9f,i==chosen||hovered,alpha,i==5);
+            pc_draw_choice(c,menu,61+i,languages[language],332.f+step*i,y,width,.9f,i==chosen||hovered,alpha,language==8);
             if(i+1<count)pc_draw_text_scaled(c,61+count+i,"/",332.f+width+10.f+step*i,y,.9f,0xffffff00u|alpha);
         }
         if (catherine_config_pc_selected(menu)&&catherine_config_pc.row)
-            pc_draw_text(c,16,"Applies the text language when you save settings.",247.0f,915.0f+offset,0xffffff00u|alpha);
+            pc_draw_text(c,16,catherine_russian_language_restart()?"Restart the game to switch to or from Russian.":"Applies the text language when you save settings.",247.0f,915.0f+offset,0xffffff00u|alpha);
         return;
     }
     const int display_page = tab == CATHERINE_CONFIG_DISPLAY;

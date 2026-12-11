@@ -1,6 +1,8 @@
 #if defined(CATHERINE_CPU_DISPATCH)
 #include "C:/catherine/recomp/Source/native-renderer/cpu_dispatch.h"
 #endif
+// Published by the existing typed area sample; no guest reads on replay.
+extern "C" int catherine_beta_performance_scene(void);
 // Compute results within a submit (docs/nvn/GLITCH-PLAN.md G5). A storage buffer a compute shader writes is a copy in
 // the upload buffer, written back to guest memory once the submit completed. Each binding used to get a copy of its
 // own: later draws and dispatches of the submit read the guest bytes from before the dispatch, two dispatches writing
@@ -394,7 +396,7 @@ bool aligned_disjoint(const uint8_t* source, uint64_t source_size, const uint8_t
            (src >= dst + dest_size || dst >= src + source_size);
 }
 
-bool finite_morph_inputs(const uint8_t* source, const uint8_t* base, uint32_t count, uint32_t base_stride) {
+bool finite_morph_inputs_original(const uint8_t* source, const uint8_t* base, uint32_t count, uint32_t base_stride) {
     const __m128i exponent = _mm_set1_epi32(0x7f800000);
     for (uint32_t i = 0; i < count; ++i) {
         const __m128i s = _mm_loadu_si128(reinterpret_cast<const __m128i*>(source + uint64_t(i) * 16));
@@ -403,6 +405,30 @@ bool finite_morph_inputs(const uint8_t* source, const uint8_t* base, uint32_t co
                                                 _mm_cmpeq_epi32(_mm_and_si128(d, exponent), exponent));
         if (_mm_movemask_ps(_mm_castsi128_ps(exceptional)) & 7) return false;
     }
+    return true;
+}
+
+// The admission result has no first-invalid index or other side effects. Check
+// four records before branching, retaining the exact xyz exponent predicate and
+// loading only the same 16-byte records as the original loop.
+bool finite_morph_inputs(const uint8_t* source,const uint8_t* base,uint32_t count,uint32_t base_stride) {
+    static const int override=[] {const char*p=std::getenv("CATHERINE_MORPH_FINITE_UNROLL");return p?int(std::strcmp(p,"0")!=0):-1;}();
+    const bool enabled=override>=0?override:catherine_beta_performance_scene()==1;
+    if(!enabled)return finite_morph_inputs_original(source,base,count,base_stride);
+    const __m128i exponent=_mm_set1_epi32(0x7f800000);
+    auto exceptional=[&](uint32_t i) {
+        const auto s=_mm_loadu_si128(reinterpret_cast<const __m128i*>(source+uint64_t(i)*16));
+        const auto d=_mm_loadu_si128(reinterpret_cast<const __m128i*>(base+uint64_t(i)*base_stride));
+        return _mm_or_si128(_mm_cmpeq_epi32(_mm_and_si128(s,exponent),exponent),
+                            _mm_cmpeq_epi32(_mm_and_si128(d,exponent),exponent));
+    };
+    uint32_t i=0;
+    for(;count-i>=4;i+=4) {
+        const auto a=_mm_or_si128(exceptional(i),exceptional(i+1));
+        const auto b=_mm_or_si128(exceptional(i+2),exceptional(i+3));
+        if(_mm_movemask_ps(_mm_castsi128_ps(_mm_or_si128(a,b)))&7)return false;
+    }
+    for(;i<count;++i)if(_mm_movemask_ps(_mm_castsi128_ps(exceptional(i)))&7)return false;
     return true;
 }
 
@@ -711,7 +737,7 @@ bool run_cpu_skin_fused80(const uint8_t* source, const std::vector<SkinMatrix>& 
     static uint64_t calls = 0;
     if ((++calls & 0x3fff) == 0)
         log("parallel80: helpers %d, skin calls %llu, jobs %llu, chunks %llu, helper chunks %llu, serial jobs %llu",
-            int(pool.on()), (unsigned long long)calls, (unsigned long long)parallel80::g_stats.jobs.load(),
+            int(pool.helpers()), (unsigned long long)calls, (unsigned long long)parallel80::g_stats.jobs.load(),
             (unsigned long long)parallel80::g_stats.chunks.load(),
             (unsigned long long)parallel80::g_stats.helper_chunks.load(),
             (unsigned long long)parallel80::g_stats.serial_jobs.load());
@@ -1542,6 +1568,7 @@ void written_reset() {
 void written_log() {
 #if defined(__x86_64__) && (defined(_WIN32) || (defined(__linux__) && !defined(__ANDROID__)))
     skin_repeat_joints::report();
+    if(skin_avx2_admission::mode())log("AVX2 skin admission: available %d compared chunks %llu mismatches %llu",int(skin_avx2_admission::available()),(unsigned long long)skin_repeat_joints::compared_chunks.load(),(unsigned long long)skin_repeat_joints::mismatches.load());
 #endif
     if(native_compute_bind_cache())log("Native compute pipeline binds: issued %llu avoided %llu",
         (unsigned long long)g_native_compute_bind_calls,(unsigned long long)g_native_compute_bind_skips);

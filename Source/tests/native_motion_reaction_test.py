@@ -70,7 +70,36 @@ int main(void){
   mode=1;assert(guards[g](actor)==(g<5));mode=0;
   if(g==2){action=13;assert(guards[g](actor));action=14;assert(!guards[g](actor));action=actions[g];}
  }
- printf("PASS: %u reaction guard cases, both players, optional floor bounds and authored/NPC/mode guards.\n",checks);
+ // All native f14b9b0 item-use branches that select clips 0x42..0x45
+ // share state 0x40001 and the f1bfce0 age/event eligibility check. Types
+ // 6/21/25/26 must not consume at twice the authored speed at 60 FPS.
+ stage_id=501;floor_id=1;state=0x40001;state2=0;action=0;
+ for(actor_id=0;actor_id<2;actor_id++){
+  const uint64_t actor=actor_id?0x200000:0x100000;
+  for(item=0;item<32;item++){
+   const unsigned accepted=item==4||item==5||item==6||item==7||item==21||item==25||item==26;
+   assert(catherine_hold_p1_itemuse_counter(actor)==accepted);checks++;
+   state=0x10000001;assert(catherine_hold_p1_itemuse_counter(actor)==(item==1||item==2));state=0x40001;
+   state=1;assert(!catherine_hold_p1_itemuse_counter(actor));state=0x40001;
+   high=0;assert(!catherine_hold_p1_itemuse_counter(actor));high=1;
+   tick=1;assert(!catherine_hold_p1_itemuse_counter(actor));tick=0;
+   npc=1;assert(!catherine_hold_p1_itemuse_counter(actor));npc=0;
+   legacy=1;assert(!catherine_hold_p1_itemuse_counter(actor));legacy=0;
+   stage_id=0;assert(!catherine_hold_p1_itemuse_counter(actor));stage_id=501;
+   stage_id=801;assert(!catherine_hold_p1_itemuse_counter(actor));stage_id=501;
+   if(!accepted)continue;
+   unsigned age=0,frames=0;high=1;
+   while(age<16){tick=frames&1u;age+=!catherine_hold_p1_itemuse_counter(actor);frames++;}
+   assert(frames==32); // 32 / 60 seconds == the authored 16 / 30 seconds.
+   high=0;tick=0;age=0;frames=0;
+   while(age<16){age+=!catherine_hold_p1_itemuse_counter(actor);frames++;}
+   assert(frames==16);high=1;
+   state2=1;assert(!catherine_hold_p1_itemuse_counter(actor));state2=0;
+   state=1;assert(!catherine_hold_p1_itemuse_counter(actor));state=0x40001;
+   registry[actor_id]=0;assert(!catherine_hold_p1_itemuse_counter(actor));registry[actor_id]=actor;
+  }
+ }
+ printf("PASS: %u reaction guard cases, both players, optional floor bounds, authored item age and typed/registered/NPC/mode guards.\n",checks);
 }
 '''
 (OUT/'test.c').write_text(code)

@@ -11,20 +11,23 @@
 #include <cstdio>
 
 namespace catherine::russian_language {
-inline bool available(){return asset_pak_contains("western/main.image")!=0;}
+inline bool available(){return asset_pak_russian_available() || asset_pak_contains("western/main.image")!=0;}
 inline unsigned column(unsigned language){return language==8?5:language;}
 inline bool asian(unsigned language){return language==6||language==7;}
 struct Main {
     void* data=nullptr;size_t size=0;
-    Main(){if(!asset_pak_read_alloc("western/main.image",&data,&size)||size!=63758336){asset_pak_free(data);data=nullptr;size=0;}}
+    Main(){const char* path=asset_pak_contains("western/main.image")?"western/main.image":"main.image";if(!asset_pak_read_alloc(path,&data,&size)||size!=63758336){asset_pak_free(data);data=nullptr;size=0;}}
     ~Main(){asset_pak_free(data);}
 };
 inline Main& original(){static Main value;return value;}
+struct RussianMain {void* data=nullptr;size_t size=0;RussianMain(){asset_pak_russian_main(&data,&size);}~RussianMain(){asset_pak_free(data);}};
+inline RussianMain& translated_main(){static RussianMain value;return value;}
+inline uint64_t russian_address(unsigned offset){if(asset_pak_russian_available()){const auto& main=translated_main();return main.data?uint64_t(uintptr_t(main.data))+offset:0;}return 0x7000000000ull+offset;}
 inline std::atomic<uintptr_t>& original_address(){static std::atomic<uintptr_t> value{0};return value;}
-// Phone, escort and puzzle HUD captions are edited in place (the send question moves
-// eight bytes), so the changed-pointer index cannot restore them. Font handles
-// may retain private UTF-16 copies across English/Russian language changes.
-inline uint64_t embedded_raw_text(uint64_t raw,unsigned language){
+// These raw phone captions are edited in place (and the send question moves
+// eight bytes). They have no changed absolute pointer for the pointer index to
+// restore. Font handles may also retain a private copy of their UTF-16 text.
+inline uint64_t phone_raw_text(uint64_t raw,unsigned language){
     if(!raw || (language!=0 && language!=8) || !available())return 0;
     if(language==8 && !original_address().load())return 0;
     const auto& main=original();if(!main.data)return 0;
@@ -33,11 +36,7 @@ inline uint64_t embedded_raw_text(uint64_t raw,unsigned language){
         {0x79db60,0x79db68},
         {0xacc46a,0xacc46a},{0xacc48a,0xacc48a},
         {0xad8cf0,0xad8cf0},{0xad8d10,0xad8d10},
-        {0xae0f68,0xae0f68},{0xae0fe8,0xae0fe8},
-        {0xac604c,0xac604c},{0xac608c,0xac608c}, // Rin: follow/wait
-        {0xac644c,0xac644c},{0xac648c,0xac648c}, // Katherine: follow/wait
-        {0x791e18,0x791e18},{0x794a6e,0x794a6e}, // Autoplay labels
-        {0x79606c,0x79606c},{0x796bb4,0x796bb4}
+        {0xae0f68,0xae0f68},{0xae0fe8,0xae0fe8}
     };
     const auto source=uint64_t(uintptr_t(main.data));
     auto equal=[](uint64_t a,uint64_t b){
@@ -47,7 +46,8 @@ inline uint64_t embedded_raw_text(uint64_t raw,unsigned language){
         return false;
     };
     for(const auto& row:rows){
-        const uint64_t english=source+row[0],russian=guest+row[1];
+        const uint64_t english=source+row[0],russian=russian_address(row[1]);
+        if(!russian)continue;
         if(raw==guest+row[0] || raw==russian || raw==english || equal(raw,english) || equal(raw,russian))
             return language==8?russian:english;
     }
@@ -59,11 +59,13 @@ inline void update(unsigned language){
     if(!available())return;
     static std::mutex mutex;static int applied=-1;
     std::lock_guard lock(mutex);if(applied==int(language))return;
+    if(asset_pak_russian_available() && language!=8 && applied==-1)return;
     uintptr_t source=original_address().load();
-    if(language!=8){source=uintptr_t(original().data);if(!source)return;original_address().store(source);}
+    if(language!=8 || asset_pak_russian_available()){source=uintptr_t(original().data);if(!source)return;original_address().store(source);}
     for(const auto& row:catherine_russian_pointers){
         auto* slot=reinterpret_cast<uint64_t*>(uintptr_t(0x7000000000ull+row.slot));
-        const uint64_t current=*slot,english=source+row.original,russian=0x7000000000ull+row.russian;
+        const uint64_t current=*slot,english=source+row.original,russian=russian_address(row.russian);
+        if(!russian)continue;
         if(current==0x7000000000ull+row.original||current==russian||(source&&current==english))
             *slot=language==8?russian:english;
     }
@@ -82,6 +84,7 @@ struct ArchiveLayout {
     }
 };
 inline bool read_original(uint64_t offset,unsigned stored,std::vector<uint8_t>& output){
+    if(asset_pak_russian_available()){output.resize(stored);return asset_pak_read_romfs(output.data(),offset,stored)!=0;}
     static const ArchiveLayout layout;
     if(!layout.valid)return false;
     output.resize(stored);

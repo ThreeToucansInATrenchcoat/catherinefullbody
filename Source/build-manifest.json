@@ -1370,8 +1370,11 @@
         "C:/catherine/recomp/Source/platform/screenshot_png.h",
         "C:/catherine/recomp/Source/platform/screenshot_capture.inc",
         "C:/catherine/recomp/Source/native-motion/native_goal_ornament.h",
+        "C:/catherine/recomp/Source/native-motion/native_babel_clear_ornament.h",
+        "C:/catherine/recomp/Source/native-motion/native_colosseum_ornament.h",
         "C:/catherine/recomp/Source/native-motion/native_qa_ornament.h",
-        "C:/catherine/recomp/Source/native-motion/qa_completed.h"
+        "C:/catherine/recomp/Source/native-motion/qa_completed.h",
+        "C:/catherine/recomp/Source/native-motion/native_colosseum_results_clock.h"
       ]
     },
     {
@@ -1433,7 +1436,8 @@
         "C:/catherine/recomp/Source/platform/screenshot.h",
         "C:/catherine/recomp/Source/platform/screenshot_png.h",
         "C:/catherine/recomp/Source/platform/screenshot_capture.inc",
-        "C:/catherine/recomp/Source/native-motion/native_undo_filter.h"
+        "C:/catherine/recomp/Source/native-motion/native_undo_filter.h",
+        "C:/catherine/recomp/Source/native-motion/native_colosseum_terminal.h"
       ]
     },
     {
@@ -1581,7 +1585,8 @@
         "C:/catherine/recomp/Source/platform/screenshot_capture.inc",
         "C:/catherine/recomp/Source/platform/screenshot_png.h",
         "C:/catherine/recomp/Source/imports/base/guest-timing/include/russian_asset_paths.h",
-        "C:/catherine/recomp/Source/imports/base/guest-timing/include/russian_asset_index.h"
+        "C:/catherine/recomp/Source/imports/base/guest-timing/include/russian_asset_index.h",
+        "C:/catherine/recomp/Source/native-motion/native_colosseum_terminal.h"
       ]
     },
     {
@@ -1710,7 +1715,8 @@
         "C:/catherine/recomp/Source/platform/fps_counter_raster.h",
         "C:/catherine/recomp/Source/platform/screenshot.h",
         "C:/catherine/recomp/Source/platform/screenshot_png.h",
-        "C:/catherine/recomp/Source/platform/screenshot_capture.inc"
+        "C:/catherine/recomp/Source/platform/screenshot_capture.inc",
+        "C:/catherine/recomp/Source/native-motion/title_scene_entry.h"
       ]
     },
     {
@@ -14963,7 +14969,8 @@
         "C:/catherine/recomp/Source/platform/fps_counter_raster.h",
         "C:/catherine/recomp/Source/platform/screenshot.h",
         "C:/catherine/recomp/Source/platform/screenshot_png.h",
-        "C:/catherine/recomp/Source/platform/screenshot_capture.inc"
+        "C:/catherine/recomp/Source/platform/screenshot_capture.inc",
+        "C:/catherine/recomp/Source/imports/base/native_setup_window.h"
       ]
     },
     {

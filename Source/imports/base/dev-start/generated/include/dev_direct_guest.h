@@ -156,6 +156,7 @@ static int catherine_dev_direct_tick(Cpu *cpu,uint64_t root) {
   return 0;
  }
  Cpu scratch=*cpu;
+ catherine_dev_optional_retire_rapunzel_effects(cpu,current);
  fprintf(stderr,"[dev-direct] leaving root %d for game sequence\n",current);
  catherine_dev_direct_enqueue(&scratch,catherine_dev_direct_target);return 1;
 }

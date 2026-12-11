@@ -20,10 +20,13 @@
     <BaseOutputPath>../../Build/asset-setup/bin/</BaseOutputPath>
   </PropertyGroup>
   <ItemGroup>
+    <PackageReference Include="LibHac" Version="0.19.0" />
     <AssemblyAttribute Include="System.Runtime.CompilerServices.InternalsVisibleToAttribute">
       <_Parameter1>Catherine.AssetSetup.UiTests</_Parameter1>
     </AssemblyAttribute>
     <Reference Include="vendor/lib/*.dll" />
+    <EmbeddedResource Include="../resources/setup-brush.png" LogicalName="Catherine.AssetSetup.Brush" />
+    <EmbeddedResource Include="../resources/setup-paper.png" LogicalName="Catherine.AssetSetup.Paper" />
     <EmbeddedResource Include="../resources/catherine-full-body-logo.png" LogicalName="Catherine.AssetSetup.Logo" />
     <EmbeddedResource Include="../resources/catherine.ico" LogicalName="Catherine.AssetSetup.Icon" />
     <EmbeddedResource Include="vendor/tools/*.exe" LogicalName="%(Filename)%(Extension)" />

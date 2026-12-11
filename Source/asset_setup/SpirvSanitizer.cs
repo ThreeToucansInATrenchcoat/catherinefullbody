@@ -6,9 +6,13 @@ namespace Catherine.AssetSetup;
 static class SpirvSanitizer {
  record Ins(string Text,string Result,string Op,string[] Args);
  static readonly Regex Token=new("\"(?:[^\"\\\\]|\\\\.)*\"|[^\\s]+",RegexOptions.Compiled);
+#if !CATHERINE_NATIVE_SETUP
  static string Tools="";
+#endif
  public static void PrepareTools(){
-#if CATHERINE_LINUX_SETUP
+#if CATHERINE_NATIVE_SETUP
+  // SPIRV-Tools is linked into the game; no files or child processes.
+#elif CATHERINE_LINUX_SETUP
   foreach(string name in new[]{"spirv-dis","spirv-as","spirv-val"}){
    if(!((Environment.GetEnvironmentVariable("PATH")??"").Split(Path.PathSeparator).Any(dir=>dir.Length>0&&File.Exists(Path.Combine(dir,name)))))
     throw new FileNotFoundException("Install SPIRV-Tools and make "+name+" available on PATH.");
@@ -23,12 +27,26 @@ static class SpirvSanitizer {
   }
 #endif
  }
+#if CATHERINE_NATIVE_SETUP
+ [System.Runtime.InteropServices.DllImport("__Internal")]static extern unsafe int catherine_spirv_tool(int operation,byte* input,nuint size,uint version,out nint output,out nuint length);
+ [System.Runtime.InteropServices.DllImport("__Internal")]static extern void catherine_spirv_free(nint memory);
+ static unsafe byte[] Run(string name,string args,byte[] input){
+  int operation=name.StartsWith("spirv-dis",StringComparison.Ordinal)?0:name.StartsWith("spirv-as",StringComparison.Ordinal)?1:2;
+  uint version=0x10600;
+  if(operation==1){var m=Regex.Match(args,@"spv(\d)\.(\d)");if(m.Success)version=(uint)(int.Parse(m.Groups[1].Value)<<16|int.Parse(m.Groups[2].Value)<<8);}
+  nint memory=0;
+  try{fixed(byte* bytes=input){int status=catherine_spirv_tool(operation,bytes,(nuint)input.Length,version,out memory,out nuint size);if(status!=0)throw new InvalidDataException("Shader validation failed: "+System.Runtime.InteropServices.Marshal.PtrToStringUTF8(memory));byte[] result=new byte[checked((int)size)];if(size>0)System.Runtime.InteropServices.Marshal.Copy(memory,result,0,result.Length);return result;}}
+  finally{if(memory!=0)catherine_spirv_free(memory);}
+ }
+#else
  static byte[] Run(string name,string args,byte[] input){
 #if CATHERINE_LINUX_SETUP
   name=Path.GetFileNameWithoutExtension(name);
 #endif
   using var p=new Process{StartInfo=new(Path.Combine(Tools,name),args){UseShellExecute=false,CreateNoWindow=true,RedirectStandardInput=true,RedirectStandardOutput=true,RedirectStandardError=true}};p.Start();var output=new MemoryStream();var o=p.StandardOutput.BaseStream.CopyToAsync(output);var e=p.StandardError.ReadToEndAsync();p.StandardInput.BaseStream.Write(input);p.StandardInput.Close();p.WaitForExit();o.GetAwaiter().GetResult();string error=e.GetAwaiter().GetResult();if(p.ExitCode!=0)throw new InvalidDataException(name+": "+error);return output.ToArray();
  }
+#endif
+
  public static byte[] Sanitize(byte[] binary){
   string asm=Encoding.UTF8.GetString(Run("spirv-dis.exe","--raw-id -",binary));var list=new List<Ins>();
   foreach(var line in asm.Split('\n')){var t=Token.Matches(line).Select(m=>m.Value).ToArray();if(t.Length==0||t[0].StartsWith(';'))continue;bool result=t.Length>2&&t[1]=="=";list.Add(new(line,result?t[0]:"",t[result?2:0],t.Skip(result?3:1).ToArray()));}

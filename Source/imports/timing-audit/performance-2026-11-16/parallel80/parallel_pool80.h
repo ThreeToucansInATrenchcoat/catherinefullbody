@@ -38,6 +38,7 @@ public:
         return pool;
     }
     bool on() const { return helpers_ > 0; }
+    unsigned helpers() const { return helpers_; }
 
     // Runs fn(ctx, k) for every k in [0, chunks) on the caller and the helpers; returns when all are done.
     void run(uint32_t chunks, Fn fn, void* ctx) {

@@ -101,3 +101,15 @@ subprocess.run([sys.executable, str(root/"Source/tests/native_scripted_boss_came
 subprocess.run([sys.executable, str(root/"Source/tests/native_gauge_compatibility_test.py")], check=True)
 subprocess.run([sys.executable, str(root/"Source/tests/native_gauge_curve_test.py")], check=True)
 subprocess.run([sys.executable, str(root/"Source/tests/native_gauge_curve_test.py"), "--disabled"], check=True)
+
+for test in (
+    "title_skip_intro_test.py",
+    "title_movie_return_test.py",
+    "rapunzel_warp_lifecycle_test.py",
+    "native_motion_reaction_test.py",
+    "native_item_use_test.py",
+    "native_colosseum_terminal_test.py",
+    "native_colosseum_vm_test.py",
+    "native_colosseum_results_test.py",
+):
+    subprocess.run([sys.executable, str(root/"Source/tests"/test)], check=True)

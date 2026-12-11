@@ -989,15 +989,12 @@ extern "C" int catherine_config_setting(unsigned field,int change) {
         config.fps=change>=100?values[std::clamp(change-100,0,6)]:step_fps_limit(config.fps,change);
         return store_host_settings(config,true);
     }
-    if(field==PC_TEXT_LANGUAGE && catherine_asian_text_language()){
-        int selected=config.text_language==7?1:0;if(!change)return selected;
-        selected=change>=100?std::clamp(change-100,0,1):(selected+1)%2;
-        config.text_language=6+selected;return store_host_settings(config);
-    }
-    if(field==PC_TEXT_LANGUAGE&&catherine_russian_assets()){
-        int selected=config.text_language==8?5:std::clamp(config.text_language,0,4);if(!change)return selected;
-        selected=change>=100?std::clamp(change-100,0,5):(selected+(change<0?5:1))%6;
-        config.text_language=selected==5?8:selected;return store_host_settings(config);
+    if(field==PC_TEXT_LANGUAGE){
+        int count=catherine_text_language_count(),selected=0;
+        for(int i=0;i<count;++i)if(catherine_text_language_at(i)==config.text_language)selected=i;
+        if(!change)return selected;
+        selected=change>=100?std::clamp(change-100,0,count-1):(selected+(change<0?count-1:1))%count;
+        config.text_language=catherine_text_language_at(selected);return store_host_settings(config);
     }
     if (field==PC_AA || field==PC_MOVIES || field==PC_BUTTON_PROMPTS || field==PC_TEXT_LANGUAGE) {
         constexpr int aa[]{0,1,3,2,4,8,16},movies[]{0,60,120,240,-1},prompts[]{0,1,2,3,4};

@@ -1,3 +1,6 @@
+#if CATHERINE_NATIVE_SETUP
+using JsonSerializer = Catherine.AssetSetup.SetupJson;
+#endif
 using System.Text.Json;
 namespace Catherine.AssetSetup;
 
@@ -61,7 +64,7 @@ sealed class AssetManifest {
   foreach(var f in m.Files){
    if(!SafeRelative(f.Path)||!seen.Add(f.Path)||f.Size<0||!IsHash(f.Sha256))throw new InvalidDataException("Invalid required-file record: "+f.Path);
    if(f.Alternatives is null||f.Alternatives.Count>16||f.Alternatives.Any(v=>v is null||v.Size<0||!IsHash(v.Sha256)))throw new InvalidDataException("Invalid alternative-file record: "+f.Path);
-   if(f.Alternatives.Count!=0&&f.RomfsOffset>=0)throw new InvalidDataException("RomFS inputs must match their exact packaged layout: "+f.Path);
+   if(f.RomfsOffset>=0&&f.Alternatives.Any(v=>v.Size>f.Size))throw new InvalidDataException("Alternative RomFS inputs must fit their reserved layout: "+f.Path);
   }
   if(m.Files.Any(f=>f.OriginalRomfsOffset < -1 || (f.OriginalRomfsOffset>=0 && (m.Locale!="ru"||f.RomfsOffset<0||!f.Path.EndsWith(".cpk",StringComparison.Ordinal)||f.OriginalRomfsOffset>64L*1024*1024*1024-f.Size))))throw new InvalidDataException("Invalid original archive layout.");
   if(m.PackageSha256.Any(x=>!IsHash(x))||m.CanonicalPackageSha256!=""&&!IsHash(m.CanonicalPackageSha256))throw new InvalidDataException("Invalid package hash in the required-files list.");

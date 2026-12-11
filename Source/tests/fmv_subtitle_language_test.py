@@ -61,11 +61,13 @@ fallback=r'''#include <array>
 #include <cstdint>
 static int language;
 int catherine_text_language_index(){return language;}
+int asset_pak_russian_available(){return 0;}
 namespace catherine::russian_language {
 struct Main {void* data;size_t size;};
 static Main image;
 bool available(){return true;}
 Main& original(){return image;}
+uint64_t russian_address(unsigned){return 0;}
 }
 '''+h[a:b]+r'''
 int main(int argc,char**argv){
