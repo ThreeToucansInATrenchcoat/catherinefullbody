@@ -2,14 +2,12 @@
 
 The main branch contains the **2.0 source**, with native gameplay movement, animation and cameras, expanded installation options, and bundled Russian language support.
 
-Windows and Linux packages are built by [GitHub Actions](https://github.com/ThreeToucansInATrenchcoat/catherinefullbody/actions/workflows/release.yml). Version 2.0 is available for Windows and Linux from the [latest published release](https://github.com/ThreeToucansInATrenchcoat/catherinefullbody/releases/latest). See the [2.0 changelog](.github/2.0-notes.md).
-
 Based on the Switch version of the game.
 
 ## Features
 
 - Native Windows and Linux support.
-- 60 FPS by default, with an optional 40 FPS cap and an uncapped option. Gameplay movement, animation and cameras update natively at the running frame rate while preserving normal game speed.
+- 60 FPS by default but up to uncapped option. Gameplay movement, animation and cameras update natively at the running frame rate while preserving normal game speed.
 - Full keyboard and mouse support.
 - Native 21:9 and 32:9 ultrawide support, with proportioned gameplay, HUD, menus, dialogue, tutorials and cutscenes. Rapunzel retains its centred cabinet layout.
 - Button prompts switch automatically between keyboard and mouse icons and the active controller’s icons.
