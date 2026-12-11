@@ -20,6 +20,10 @@ on:
         type: choice
         options: [prerelease, release]
         default: prerelease
+      run_input_checks:
+        description: 'Run the full Windows input and timing regression suite'
+        type: boolean
+        default: true
 permissions:
   contents: read
 jobs:
@@ -98,7 +102,7 @@ jobs:
         if: runner.os == 'Windows'
         run: python -m pip install Pillow==12.3.0
       - name: Run input and timing checks
-        if: runner.os == 'Windows'
+        if: runner.os == 'Windows' && (github.event_name != 'workflow_dispatch' || inputs.run_input_checks)
         run: python Source/tools/release_input_checks.py
       - name: Check automatic AVX selection
         if: runner.os == 'Windows'
