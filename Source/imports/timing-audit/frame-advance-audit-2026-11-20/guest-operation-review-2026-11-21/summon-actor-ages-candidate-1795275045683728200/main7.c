@@ -1,5 +1,6 @@
+#include <stdint.h>
 extern void catherine_direct_character_note(unsigned long long);
-extern unsigned catherine_direct_character_list(unsigned long long*,unsigned);
+extern unsigned catherine_direct_character_list(uint64_t*,unsigned);
 extern int catherine_native_walk_actor(unsigned long long);
 extern unsigned long long catherine_native_walk_enter(unsigned long long);
 extern void catherine_native_walk_leave(unsigned long long,unsigned long long);

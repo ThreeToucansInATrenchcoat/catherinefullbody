@@ -5,8 +5,8 @@ extern void catherine_native_block_note(unsigned long long);
 extern unsigned catherine_native_block_advance(unsigned long long,unsigned,unsigned);
 extern unsigned catherine_native_block_phase(unsigned long long,unsigned);
 extern unsigned catherine_native_block_step(unsigned long long,unsigned);
-extern unsigned catherine_native_block_list(unsigned long long*,unsigned);
-extern unsigned catherine_native_block_group_list(unsigned long long*,unsigned);
+extern unsigned catherine_native_block_list(uint64_t*,unsigned);
+extern unsigned catherine_native_block_group_list(uint64_t*,unsigned);
 extern unsigned catherine_native_block_group_position(unsigned long long,unsigned*);
 void f_70001bf330(Cpu*);
 
