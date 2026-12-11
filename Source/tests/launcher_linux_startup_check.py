@@ -5,7 +5,7 @@ import subprocess
 import tempfile
 
 ROOT = Path(__file__).resolve().parents[2]
-out = ROOT / 'Build/launcher-linux-startup-test'
+out = (ROOT / 'Build/launcher-linux-startup-test').resolve()
 out.mkdir(exist_ok=True)
 payload = out / 'setup.sh'
 payload.write_text('#!/bin/sh\nprintf "ARG:%s\\n" "$@"\nprintf "progress 1 Fixture ready\\n"\nexit "${SETUP_RESULT:-0}"\n')
@@ -32,6 +32,7 @@ int catherine_dev_save_isolate_startup(void){return 1;}
 int catherine_guest_main(void){puts("GUEST-STARTED");return 77;}
 int catherine_linux_run(int (*guest)(void)){return guest();}
 int catherine_alt_build_mode(void){return 0;}
+const char* catherine_app_version(void){return "0.0.0-fixture";}
 int asset_pak_initialize(void){return 1;}
 int asset_pak_initialize_from_native_path(const char* path){return 1;}
 int asset_pak_contains(const char* name){return 1;}
