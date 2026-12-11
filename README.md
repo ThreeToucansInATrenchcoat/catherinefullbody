@@ -91,7 +91,7 @@ Normal desktop launches check the GitHub repository's latest stable release. If 
 
 1. If `assets.pak` already exists, the installer is skipped. The game identifies its region, generates missing shaders if needed, and launches.
 
-2. Otherwise, launch `Catherine.exe` on Windows and choose **XCI / NSPs** or **Decrypted Files**. For containers, select your decryption key file, then the base game, and optionally the Western 1.01 update NSP. Put `title.keys` beside your decryption key file if your dump needs it. For decrypted files, select the folder containing `exefs` and `romfs`. On Linux, launch `./catherine` and select your extracted folder.
+2. Otherwise, launch `Catherine.exe` on Windows and choose **XCI / NSPs** or **Decrypted Files**. For containers, select your decryption key file, then the base game, and optionally the Western 1.01 update NSP. 
 
 3. Setup builds `assets.pak`, then generates the Vulkan shaders.
 
