@@ -115,7 +115,7 @@ for name, body in mutants.items():
     result = run(name, fixture.replace('"title_scene_entry.h"', '"' + name + '.h"'), False)
     negative.append(dict(name=name, rejected=True, exit_code=result.returncode))
 report = dict(passed=True, accepted=accepted, missing_integration_rejected=missing_integration_rejected,
-              negative_controls=negative, inputs={str(p.relative_to(ROOT)): hashlib.sha256(p.read_bytes()).hexdigest() for p in (source, header)},
+              negative_controls=negative, inputs={str(p.resolve().relative_to(ROOT)): hashlib.sha256(p.read_bytes()).hexdigest() for p in (source, header)},
               scope='All 16-bit retained selections and both entry flags. Exact guest-memory, read and store-width/order equivalence with the original L2903a8 reset. No writes on movie continuations or the unskipped path. No GPU or live-camera claim.')
 (OUT / 'result.json').write_text(json.dumps(report, indent=2))
 print(json.dumps(report, indent=2))

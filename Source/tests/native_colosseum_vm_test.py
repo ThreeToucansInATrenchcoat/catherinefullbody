@@ -42,5 +42,5 @@ for name,body,hh in [
  ('cleared_by_other_vm',candidate,h.replace('if (s->vm!=vm || !vm) continue;','if (s->vm!=vm || !vm) { *s=(CatherineColosseumVmDelivery){0};return 0; }')),
 ]:run(name,body,hh,False);negative.append(name)
 (O/header.name).write_text(h)
-report=dict(passed=True,accepted=json.loads(v.stdout),negative_controls=negative,hashes={str(p.relative_to(R)):hashlib.sha256(p.read_bytes()).hexdigest()for p in(header,Path(u17['source']),Path(u15['source']),F/'native_colosseum_vm_original.c',F/'native_colosseum_vm_opcodes.c',F/'native_colosseum_vm_harness.cpp')},scope='Actual task/queue/cleanup/interpreter and PROC/CALL/END/PUSH/WAIT callbacks. External COMM formatting, resource readiness and reference services stubbed; no GPU/full-match claim.')
+report=dict(passed=True,accepted=json.loads(v.stdout),negative_controls=negative,hashes={str(p.resolve().relative_to(R)):hashlib.sha256(p.read_bytes()).hexdigest()for p in(header,Path(u17['source']),Path(u15['source']),F/'native_colosseum_vm_original.c',F/'native_colosseum_vm_opcodes.c',F/'native_colosseum_vm_harness.cpp')},scope='Actual task/queue/cleanup/interpreter and PROC/CALL/END/PUSH/WAIT callbacks. External COMM formatting, resource readiness and reference services stubbed; no GPU/full-match claim.')
 (O/'result.json').write_text(json.dumps(report,indent=2));print(json.dumps(report,indent=2))

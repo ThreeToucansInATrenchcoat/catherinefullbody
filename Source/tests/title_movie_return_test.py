@@ -71,5 +71,5 @@ mutants={'missing_movie_reveal':body.replace(' && !return_from_movie',''),'inver
 negative=[]
 for name,b in mutants.items():
  assert b!=body;r=run(name,b,False);negative.append(dict(name=name,rejected=True,exit_code=r.returncode))
-report=dict(passed=True,accepted=accepted,negative_controls=negative,source=str(source.relative_to(ROOT)),source_sha256=hashlib.sha256(source.read_bytes()).hexdigest(),scope='Compile the actual production title fade gate and native call prefix. Exhaust all 16-bit selections and both movie-return flags, comparing guest-read/call ledger and caller Cpu with original or forced native prefix. No GPU claim.')
+report=dict(passed=True,accepted=accepted,negative_controls=negative,source=str(source.resolve().relative_to(ROOT)),source_sha256=hashlib.sha256(source.read_bytes()).hexdigest(),scope='Compile the actual production title fade gate and native call prefix. Exhaust all 16-bit selections and both movie-return flags, comparing guest-read/call ledger and caller Cpu with original or forced native prefix. No GPU claim.')
 (OUT/'result.json').write_text(json.dumps(report,indent=2));print(json.dumps(report,indent=2))

@@ -2,6 +2,10 @@
 
 ## 2.0
 
+**This is a large update. Please report any bugs you find so I can promptly fix them.**
+
+I gave in and decided I was being too paranoid about installation, so NSP/XCI installation is now supported using your own keys. Getting the game set up should be much easier.
+
 Changes since 1.2.2.
 
 ### Gameplay and controls
@@ -9,6 +13,8 @@ Changes since 1.2.2.
 - Removed gameplay interpolation. Gameplay movement, animations and cameras now update natively at the running frame rate while preserving normal game speed and timing. Includes Vincent, blocks, falling blocks, pickups, sheep, campaign characters and bosses. This massively reduces input lag and makes the main puzzle gameplay feel much better to play.
 - Further reduced CPU/rendering overhead.
 - Made cinematic pause-screen Resume and Skip/Ctrl clickable using the mouse, further expanding the mouse and keyboard control scheme.
+
+*Scott's train of thought still runs at three frames per second. We're investigating.*
 
 ### Installation and setup
 
@@ -18,10 +24,14 @@ Changes since 1.2.2.
 - Restyled setup with Catherine-themed artwork and grey-to-pink brush highlights.
 - Updated RecompLauncher and Quiver installation inputs for containers, keys and optional updates.
 
+*Setup now finds the correct folder automatically, because Scott couldn't be trusted to find it himself.*
+
 ### Russian language support
 
 - Included Russian.pak with Windows and Linux downloads, adding Russian across supported game regions while retaining the original languages.
 - Japanese and Chinese/Korean installations require restarting when switching to or from Russian.
+
+*Another language added. Scott still barely understands compiler errors.*
 
 ### Automatic updates
 
@@ -32,10 +42,19 @@ Changes since 1.2.2.
 - Checks taking longer than one second display Checking for updates... with a Skip button.
 - Failed checks briefly display an error, then launch the installed game. Play Now continues immediately.
 
+*The game can now update itself. Scott is still waiting for his first useful patch.*
+
 ### Bug fixes
 
 - Fixed title-screen characters disappearing after returning from gameplay with Skip Intro enabled.
 - Fixed the black menu after returning from developer movie previews.
+
+*Fixed disappearing characters. Scott still disappears whenever someone mentions testing.*
+
+
+<img src="https://raw.githubusercontent.com/ThreeToucansInATrenchcoat/catherinefullbody/v2.0/.github/release-art/2.0-flamingos-vs-toucan-kraken.png" alt="A flamingo army fighting a toucan-faced kraken" width="50%">
+
+*This image has nothing to do with this project, but we haven't defeated it yet.*
 
 ## 1.2.2
 
