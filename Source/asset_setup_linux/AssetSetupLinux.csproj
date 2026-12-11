@@ -11,7 +11,7 @@
     <EnableDefaultCompileItems>false</EnableDefaultCompileItems>
   </PropertyGroup>
   <ItemGroup>
-    <Compile Include="EntryPoint.cs" />
+    <Compile Include="EntryPoint.cs" /><Compile Include="DesktopSetup.cs" />
     <Compile Include="../asset_setup/*.cs" Exclude="../asset_setup/EntryPoint.cs;../asset_setup/SetupWindow*.cs;../asset_setup/PackageVerification.cs" />
     <PackageReference Include="LibHac" Version="0.19.0" />
     <Compile Include="../asset_setup/Shaders/*.cs" />

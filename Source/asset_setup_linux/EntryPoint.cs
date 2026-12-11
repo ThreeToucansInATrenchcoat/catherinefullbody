@@ -58,7 +58,7 @@ static class EntryPoint
 
             var pack = requestedPack ?? Path.Combine(root, "assets.pak");
             dialogs = new LinuxSetupDialogs(root, headless, nativeProgress, cancellation);
-            if(updateVersion!=null&&!headless){
+            if(updateVersion!=null&&!headless&&!nativeProgress){
                 using var updater=new GameUpdater(root,Path.Combine(root,"catherine"),dialogs.Report,cancellation.Token);
                 bool available=false;
                 try{available=updater.Check(updateVersion);}catch(Exception e)when(e is not OperationCanceledException){Console.Error.WriteLine("Update check skipped: "+e.Message);}
@@ -72,6 +72,7 @@ static class EntryPoint
             InstallResource(Path.Combine(root, "assets-required-asian.json"), "Catherine.AssetSetup.AsianManifest");
             InstallResource(Path.Combine(root, "assets-required-russian.json"), "Catherine.AssetSetup.RussianManifest");
             InstallResource(Path.Combine(root, "assets-profiles.json"), "Catherine.AssetSetup.Profiles");
+            if(nativeProgress&&!headless)return new DesktopSetup(root,pack,dialogs,cancellation).Run(updateVersion);
             AssetManifest? detected = File.Exists(pack)?AssetManifest.Load(AssetProfiles.ManifestPath(root,pack)):containerGame==null?AssetProfiles.DetectSources(root,sources,cancellation.Token):null;
             if(detected?.Locale=="ru"&&pack==Path.Combine(root,"assets.pak"))pack=Path.Combine(root,"assets-russian.pak");
             if (detected is not null && File.Exists(pack))
@@ -208,6 +209,16 @@ sealed class LinuxSetupDialogs
             return (process.ExitCode, output.TrimEnd('\r', '\n'));
         }
         catch (Win32Exception) { return (-1, ""); }
+    }
+
+    public string? PickDirectory()=>Pick("Select your extracted game files",true);
+    public string? PickFile(string title)=>Pick(title,false);
+    string? Pick(string title,bool directory)
+    {
+        if(picker==null)throw new IOException("Install kdialog or zenity to select files.");
+        var result=kde?Run(picker,"--icon",icon,"--title",title,directory?"--getexistingdirectory":"--getopenfilename",Environment.GetFolderPath(Environment.SpecialFolder.UserProfile)):
+            directory?Run(picker,"--file-selection","--directory","--title="+title):Run(picker,"--file-selection","--title="+title);
+        return result.Status==0&&result.Output.Length>0?result.Output:null;
     }
 
     public string? Select(bool update)

@@ -91,7 +91,9 @@ jobs:
           python Source/tools/cpu_linux_compat_check.py Build/catherine --allow-dispatched-assets --report Build/automatic-cpu-verified.json
       - name: Check Linux setup window
         if: runner.os == 'Linux'
-        run: python Source/tests/linux_setup_window_test.py
+        run: |
+          python Source/tests/linux_setup_window_test.py
+          python Source/tests/linux_desktop_updates_test.py
       - name: Install artwork-check dependency
         if: runner.os == 'Windows'
         run: python -m pip install Pillow==12.3.0

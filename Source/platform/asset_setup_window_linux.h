@@ -8,14 +8,16 @@
 #include <sys/wait.h>
 #include <unistd.h>
 
-// Match the Windows setup's client size, spacing, logo and single action.
-enum { SETUP_WIDTH = 620, SETUP_HEIGHT = 325 };
-static const SDL_Rect setup_action_button = {460, 257, 128, 36};
-static const SDL_Rect setup_no_button = {310, 257, 128, 36};
+// Themed Linux desktop pages, driven by the shared installer backend.
+enum { SETUP_WIDTH = 900, SETUP_HEIGHT = 530 };
+static const SDL_Rect setup_action_button = {710, 455, 150, 42};
+static const SDL_Rect setup_no_button = {540, 455, 150, 42};
 static const char setup_game_prompt[] = "Select your extracted game files. The game version is detected automatically.";
 typedef struct {
     char stage[560], detail[1024];
     int percent, waiting, picker_open, hovered;
+    int page, enabled, selection, count;
+    char paths[3][4096], note[512], choices[64][4096];
 } CatherineSetupProgress;
 
 static void catherine_setup_copy(char *out, size_t capacity, const char *text) {
@@ -54,67 +56,94 @@ static void catherine_setup_wrapped(cairo_t *cr, const char *text, double x, dou
         text += count;while (*text == ' ' || *text == '\n') ++text;
     }
 }
-static void catherine_draw_setup(SDL_Window *window, cairo_surface_t *logo,
-                                 const CatherineSetupProgress *progress, int cancelling) {
-    SDL_Surface *target = SDL_GetWindowSurface(window);if (!target) return;
-    cairo_surface_t *image = cairo_image_surface_create(CAIRO_FORMAT_RGB24, target->w, target->h);
-    cairo_t *cr = cairo_create(image);
-    cairo_scale(cr, target->w / (double)SETUP_WIDTH, target->h / (double)SETUP_HEIGHT);
-    cairo_set_source_rgb(cr, 240.0/255, 240.0/255, 240.0/255);cairo_paint(cr);
-    if (cairo_surface_status(logo) == CAIRO_STATUS_SUCCESS) {
-        double width = cairo_image_surface_get_width(logo), height = cairo_image_surface_get_height(logo);
-        double scale = 100.0/width;if (70.0/height < scale) scale = 70.0/height;
-        cairo_save(cr);cairo_translate(cr, 32+(100-width*scale)/2, 32+(70-height*scale)/2);
-        cairo_scale(cr, scale, scale);cairo_set_source_surface(cr, logo, 0, 0);cairo_paint(cr);cairo_restore(cr);
-    }
-    cairo_set_source_rgb(cr, 0, 0, 0);
-    catherine_setup_text(cr, "Catherine Full Body Setup", 150, 76, 24, CAIRO_FONT_WEIGHT_BOLD);
-    catherine_setup_wrapped(cr, cancelling ? "Cancelling setup…" : progress->stage, 32, 143, 556);
-    cairo_save(cr);cairo_rectangle(cr, 32, 178, 556, 22);cairo_clip(cr);
-    catherine_setup_text(cr, progress->detail, 32, 194, 13.5, CAIRO_FONT_WEIGHT_NORMAL);cairo_restore(cr);
-    cairo_set_source_rgb(cr, .74, .74, .74);cairo_rectangle(cr, 32, 208, 556, 24);cairo_fill(cr);
-    cairo_set_source_rgb(cr, .90, .90, .90);cairo_rectangle(cr, 33, 209, 554, 22);cairo_fill(cr);
-    if (progress->percent >= 0) {
-        cairo_set_source_rgb(cr, .02, .69, .15);cairo_rectangle(cr, 33, 209, 554*progress->percent/100.0, 22);cairo_fill(cr);
-    } else if (!progress->waiting && !progress->picker_open && !cancelling) {
-        double start = (SDL_GetTicks64()%1600)/1600.0*554;
-        cairo_set_source_rgb(cr, .02, .69, .15);
-        cairo_rectangle(cr, 33+start, 209, start>454?554-start:100, 22);cairo_fill(cr);
-    }
-    const SDL_Rect *button = &setup_action_button;
-    int disabled = cancelling || progress->picker_open;
-    cairo_set_source_rgb(cr, progress->hovered&&!disabled?.90:.98, progress->hovered&&!disabled?.95:.98, .98);
-    cairo_rectangle(cr, button->x, button->y, button->w, button->h);cairo_fill(cr);
-    if (disabled) cairo_set_source_rgb(cr, .70, .70, .70);
-    else if (progress->waiting || progress->hovered) cairo_set_source_rgb(cr, 0, .47, .84);
-    else cairo_set_source_rgb(cr, .44, .44, .44);
-    cairo_set_line_width(cr, progress->waiting&&!disabled?2:1);
-    cairo_rectangle(cr, button->x+.5, button->y+.5, button->w-1, button->h-1);cairo_stroke(cr);
-    const char *label = cancelling?"Cancelling…":progress->waiting==2?"Yes":progress->waiting?"Select Folder":progress->picker_open?"Selecting…":"Cancel";
-    catherine_setup_font(cr, 14.67, CAIRO_FONT_WEIGHT_NORMAL);
-    cairo_text_extents_t extents;cairo_text_extents(cr, label, &extents);
-    cairo_set_source_rgb(cr, disabled?.45:0, disabled?.45:0, disabled?.45:0);
-    cairo_move_to(cr, button->x+(button->w-extents.x_advance)/2, button->y+23);cairo_show_text(cr, label);
-    if(progress->waiting==2){
-        cairo_set_source_rgb(cr,.98,.98,.98);cairo_rectangle(cr,setup_no_button.x,setup_no_button.y,setup_no_button.w,setup_no_button.h);cairo_fill_preserve(cr);cairo_set_source_rgb(cr,.44,.44,.44);cairo_stroke(cr);
-        catherine_setup_text(cr,"No",setup_no_button.x+53,setup_no_button.y+23,14.67,CAIRO_FONT_WEIGHT_NORMAL);
+extern const unsigned char catherine_setup_paper_start[],catherine_setup_paper_end[];
+extern const unsigned char catherine_setup_brush_start[],catherine_setup_brush_end[];
+static cairo_surface_t *setup_paper,*setup_brush;
+static void setup_art(cairo_t* cr,cairo_surface_t* art,double x,double y,double w,double h,int tint) {
+    if(!art||cairo_surface_status(art)!=CAIRO_STATUS_SUCCESS)return;
+    cairo_save(cr);cairo_translate(cr,x,y);cairo_scale(cr,w/cairo_image_surface_get_width(art),h/cairo_image_surface_get_height(art));
+    if(tint>=0){cairo_set_source_rgb(cr,tint?.98:.52,tint?.02:.52,tint?.43:.52);cairo_mask_surface(cr,art,0,0);}
+    else{cairo_set_source_surface(cr,art,0,0);cairo_paint(cr);}cairo_restore(cr);
+}
+static void setup_button(cairo_t*cr,const char*label,int x,int y,int w,int active) {
+    cairo_set_source_rgb(cr,1,1,1);cairo_rectangle(cr,x,y,w,42);cairo_fill_preserve(cr);
+    cairo_set_source_rgb(cr,active?.65:.82,active?.15:.82,active?.4:.82);cairo_stroke(cr);
+    cairo_set_source_rgb(cr,active?0:.6,active?0:.6,active?0:.6);
+    catherine_setup_text(cr,label,x+18,y+27,17,CAIRO_FONT_WEIGHT_NORMAL);
+}
+static void catherine_draw_setup(SDL_Window *window,cairo_surface_t* logo,const CatherineSetupProgress*p,int cancelling) {
+    SDL_Surface*target=SDL_GetWindowSurface(window);if(!target)return;
+    cairo_surface_t*image=cairo_image_surface_create(CAIRO_FORMAT_RGB24,target->w,target->h);cairo_t*cr=cairo_create(image);
+    cairo_scale(cr,target->w/(double)SETUP_WIDTH,target->h/(double)SETUP_HEIGHT);
+    cairo_set_source_rgb(cr,.98,.96,.93);cairo_paint(cr);setup_art(cr,setup_paper,0,0,900,530,-1);
+    setup_art(cr,logo,44,42,110,80,-1);cairo_set_source_rgb(cr,0,0,0);
+    catherine_setup_text(cr,"Catherine Full Body Setup",190,95,29,CAIRO_FONT_WEIGHT_BOLD);
+    if(p->page==1&&p->stage[0]&&strcmp(p->stage,"Select your keys and base game:"))cairo_set_source_rgb(cr,.8,0,.1);
+    catherine_setup_wrapped(cr,cancelling?"Cancelling setup…":p->page==1&&!p->stage[0]?"Select your keys and base game:":p->stage,40,170,820);
+    if(p->page==0) {
+        setup_art(cr,setup_brush,40,240,390,95,p->hovered==1);setup_art(cr,setup_brush,470,240,390,95,p->hovered==2);
+        cairo_set_source_rgb(cr,1,1,1);catherine_setup_text(cr,"XCI / NSPs",150,296,25,CAIRO_FONT_WEIGHT_BOLD);
+        catherine_setup_text(cr,"Decrypted Files",555,296,25,CAIRO_FONT_WEIGHT_BOLD);
+        cairo_set_source_rgb(cr,.2,.1,.15);catherine_setup_wrapped(cr,"Requires keys, supplied by you.",65,375,350);
+        catherine_setup_wrapped(cr,"Files must already be decrypted.",490,375,350);
+    }else if(p->page==1) {
+        for(int i=0;i<3;i++) {
+            if(i==2&&!(p->enabled&4))continue;
+            int y=215+i*70;int active=p->enabled&(1<<i);
+            cairo_set_source_rgb(cr,active?0:.6,active?0:.6,active?0:.6);
+            catherine_setup_text(cr,i==0?"1. Keys":i==1?"2. Base game":"3. Update 1.01",40,y+27,17,CAIRO_FONT_WEIGHT_NORMAL);
+            cairo_set_source_rgb(cr,1,1,1);cairo_rectangle(cr,205,y,490,42);cairo_fill_preserve(cr);cairo_set_source_rgb(cr,.6,.6,.6);cairo_stroke(cr);
+            cairo_save(cr);cairo_rectangle(cr,215,y,470,42);cairo_clip(cr);cairo_set_source_rgb(cr,0,0,0);catherine_setup_text(cr,p->paths[i],215,y+27,15,CAIRO_FONT_WEIGHT_NORMAL);cairo_restore(cr);
+            setup_button(cr,"Browse…",710,y,150,active);
+        }
+        if(p->enabled&4){cairo_set_source_rgb(cr,p->note[0]?.85:0,0,0);catherine_setup_wrapped(cr,p->note[0]?p->note:"This is optional, The game will work without it",205,416,655);}
+        setup_button(cr,"Back",540,455,150,1);setup_button(cr,"Install",710,455,150,p->enabled&8);
+    }else if(p->page==3) {
+        for(int i=0;i<4&&i+p->selection<p->count;i++) {
+            int n=i+p->selection;cairo_set_source_rgb(cr,i==0?1:.95,i==0?.02:.93,i==0?.45:.9);cairo_rectangle(cr,40,215+i*47,820,42);cairo_fill(cr);
+            cairo_save(cr);cairo_rectangle(cr,48,215+i*47,804,42);cairo_clip(cr);cairo_set_source_rgb(cr,i==0?1:0,i==0?1:0,i==0?1:0);catherine_setup_text(cr,p->choices[n],48,243+i*47,15,CAIRO_FONT_WEIGHT_NORMAL);cairo_restore(cr);
+        }
+        setup_button(cr,"Back",540,455,150,1);setup_button(cr,"Choose",710,455,150,1);
+    }else if(p->page==2||p->waiting==1){setup_button(cr,"Back",540,455,150,1);setup_button(cr,"Open Folder",710,455,150,1);}
+    else if(p->page==4){cairo_set_source_rgb(cr,.8,0,.1);catherine_setup_wrapped(cr,"The selected files are incomplete or could not be read.",40,215,820);setup_button(cr,"Open Full Log",540,455,150,1);setup_button(cr,"Back",710,455,150,1);}
+    else if(p->page==7||p->waiting==2){setup_button(cr,"No",540,455,150,1);setup_button(cr,"Yes",710,455,150,1);}
+    else {
+        cairo_set_source_rgb(cr,0,0,0);catherine_setup_wrapped(cr,p->detail,40,240,820);
+        if(p->page!=5&&p->page!=6){cairo_set_source_rgb(cr,.8,.8,.8);cairo_rectangle(cr,40,350,820,24);cairo_fill(cr);cairo_set_source_rgb(cr,1,.02,.45);double f=p->percent<0?.2:p->percent/100.0;cairo_rectangle(cr,40,350,820*f,24);cairo_fill(cr);}
+        setup_button(cr,p->page==5?"Skip":p->page==6?"Play Now":"Cancel",710,455,150,1);
     }
     cairo_destroy(cr);cairo_surface_flush(image);
-    if (SDL_LockSurface(target) == 0) {
-        SDL_ConvertPixels(target->w, target->h, SDL_PIXELFORMAT_RGB888,
-            cairo_image_surface_get_data(image), cairo_image_surface_get_stride(image),
-            target->format->format, target->pixels, target->pitch);
-        SDL_UnlockSurface(target);SDL_UpdateWindowSurface(window);
-    }
+    if(!SDL_LockSurface(target)){SDL_ConvertPixels(target->w,target->h,SDL_PIXELFORMAT_RGB888,cairo_image_surface_get_data(image),cairo_image_surface_get_stride(image),target->format->format,target->pixels,target->pitch);SDL_UnlockSurface(target);SDL_UpdateWindowSurface(window);}
     cairo_surface_destroy(image);
 }
+static const char* setup_command(CatherineSetupProgress*p,int x,int y,int activate,int back,int wheel) {
+    static char choice[32];
+    if(p->picker_open)return NULL;
+    if(p->page==3&&wheel){int n=p->selection-wheel;if(n<0)n=0;if(n>=p->count)n=p->count-1;p->selection=n;}
+    if(back)return p->page==7?"no":p->page==5||p->page==6?"skip":p->page==8?"cancel":"back";
+    if(p->page==0){p->hovered=(y>=240&&y<=335)?(x>=40&&x<430?1:x>=470&&x<860?2:0):0;if(activate)return p->hovered==1?"containers":p->hovered==2?"folders":NULL;}
+    if(!activate)return NULL;
+    if(p->page==1){for(int i=0;i<3;i++)if(x>=710&&y>=215+i*70&&y<=257+i*70&&(p->enabled&(1<<i))){snprintf(choice,sizeof choice,"browse%d",i);return choice;}if(y>=455&&y<=497&&x>=710&&x<=860&&(p->enabled&8))return "install";}
+    if(p->page==3){if(y>=215&&y<403){int n=p->selection+(y-215)/47;if(n<p->count)p->selection=n;return NULL;}if(y>=455&&y<=497&&x>=710&&x<=860){snprintf(choice,sizeof choice,"choose%d",p->selection);return choice;}}
+    if(y>=455&&y<=497){if(p->page==4)return x>=710?"back":x>=540?"log":NULL;if(p->page==7||p->waiting==2)return x>=710?"yes":x>=540?"no":NULL;if(x>=710)return p->page==2||p->waiting==1?"select":p->page==5||p->page==6?"skip":p->page==8?"cancel":NULL;if(x>=540)return "back";}
+    return NULL;
+}
 static void catherine_parse_setup_progress(char *line, CatherineSetupProgress *progress) {
+    if(line[0]=='L'&&line[1]=='\t'){if(progress->count<64)catherine_setup_copy(progress->choices[progress->count++],4096,line+2);return;}
+    if(line[0]=='V'&&line[1]=='\t'){
+        char*fields[8]={0};char*at=line+2;
+        for(int i=0;i<8;i++){fields[i]=at;char*end=strchr(at,'\t');if(!end)break;*end=0;at=end+1;}
+        if(!fields[2])return;progress->page=atoi(fields[0]);progress->enabled=atoi(fields[1]);progress->count=progress->selection=0;progress->waiting=0;progress->picker_open=0;
+        catherine_setup_copy(progress->stage,sizeof progress->stage,fields[2]);
+        for(int i=0;i<3;i++)catherine_setup_copy(progress->paths[i],4096,fields[3+i]?fields[3+i]:"");
+        catherine_setup_copy(progress->note,sizeof progress->note,fields[6]?fields[6]:"");return;
+    }
     if ((line[0] != 'P' && line[0] != 'Q' && line[0] != 'U') || line[1] != '\t') return;
     int waiting = line[0] == 'U'?2:line[0] == 'Q';char *number = line+2;
     char *stage = strchr(number, '\t');if (!stage) return;*stage++ = 0;
     char *detail = strchr(stage, '\t');if (!detail) return;*detail++ = 0;
     int value = atoi(number);progress->percent = waiting?0:value<0?-1:value<=100?value:100;
-    progress->waiting = waiting;progress->picker_open = 0;
+    progress->page=8;progress->waiting = waiting;progress->picker_open = 0;
     catherine_setup_copy(progress->stage, sizeof progress->stage, stage);
     catherine_setup_copy(progress->detail, sizeof progress->detail, detail);
 }
@@ -135,17 +164,20 @@ static pid_t catherine_monitor_setup(pid_t child, int fd, int command_fd, int *s
             icon = catherine_game_icon_png();catherine_set_window_icon(window, icon);
             CatherineIconPng png = {catherine_setup_logo_start,(uintptr_t)catherine_setup_logo_end-(uintptr_t)catherine_setup_logo_start};
             logo = cairo_image_surface_create_from_png_stream(catherine_read_icon_png, &png);
-            SDL_SetWindowMinimumSize(window, width, height);SDL_SetWindowMaximumSize(window, width, height);SDL_ShowWindow(window);
+            SDL_SetWindowMinimumSize(window, width, height);SDL_SetWindowMaximumSize(window, width, height);
         }
     }
-    CatherineSetupProgress progress = {0};catherine_setup_copy(progress.stage, sizeof progress.stage, setup_game_prompt);
-    int cancelling = 0, redraw = 1;char buffer[4096];size_t used = 0;pid_t result;
+    CatherineIconPng paper={catherine_setup_paper_start,(uintptr_t)catherine_setup_paper_end-(uintptr_t)catherine_setup_paper_start},brush={catherine_setup_brush_start,(uintptr_t)catherine_setup_brush_end-(uintptr_t)catherine_setup_brush_start};
+    setup_paper=cairo_image_surface_create_from_png_stream(catherine_read_icon_png,&paper);setup_brush=cairo_image_surface_create_from_png_stream(catherine_read_icon_png,&brush);
+    CatherineSetupProgress progress = {0};int shown=0,focus=-1,select_all=0;catherine_setup_copy(progress.stage, sizeof progress.stage, setup_game_prompt);
+    if(!window){fprintf(stderr,"Could not create the setup window.\n");kill(child,SIGTERM);}
+    int cancelling = 0, redraw = 1;char buffer[32768];size_t used = 0;pid_t result;
     while ((result = waitpid(child, status, WNOHANG)) == 0 || (result < 0 && errno == EINTR)) {
         ssize_t count = read(fd, buffer+used, sizeof buffer-used-1);
         if (count > 0) {
             used += (size_t)count;buffer[used] = 0;char *line = buffer, *end;
             while ((end = strchr(line, '\n'))) {
-                *end = 0;catherine_parse_setup_progress(line, &progress);line = end+1;redraw = 1;
+                *end = 0;catherine_parse_setup_progress(line, &progress);if(window&&!shown){SDL_ShowWindow(window);shown=1;}line = end+1;redraw = 1;
             }
             used -= (size_t)(line-buffer);memmove(buffer, line, used);if (used == sizeof buffer-1) used = 0;
         }
@@ -157,36 +189,30 @@ static pid_t catherine_monitor_setup(pid_t child, int fd, int command_fd, int *s
         if (window) {
             SDL_Event event;
             while (SDL_PollEvent(&event)) {
-                int cancel = event.type == SDL_QUIT ||
-                    (event.type == SDL_WINDOWEVENT && event.window.event == SDL_WINDOWEVENT_CLOSE) ||
-                    (event.type == SDL_KEYDOWN && event.key.keysym.sym == SDLK_ESCAPE);
-                int activate = event.type == SDL_KEYDOWN && !event.key.repeat &&
-                    (event.key.keysym.sym == SDLK_RETURN || event.key.keysym.sym == SDLK_KP_ENTER || event.key.keysym.sym == SDLK_SPACE);
-                if (event.type == SDL_MOUSEMOTION || (event.type == SDL_MOUSEBUTTONUP && event.button.button == SDL_BUTTON_LEFT)) {
-                    int width, height;SDL_GetWindowSize(window, &width, &height);
-                    int x = event.type==SDL_MOUSEMOTION?event.motion.x:event.button.x;
-                    int y = event.type==SDL_MOUSEMOTION?event.motion.y:event.button.y;
-                    SDL_Point point = {x*SETUP_WIDTH/width,y*SETUP_HEIGHT/height};
-                    progress.hovered = SDL_PointInRect(&point, &setup_action_button);redraw = 1;
-                    if (event.type == SDL_MOUSEBUTTONUP) {
-                        if(progress.waiting==2&&SDL_PointInRect(&point,&setup_no_button)){
-                            send(command_fd,"no\n",3,MSG_NOSIGNAL);progress.waiting=0;progress.picker_open=0;redraw=1;continue;
-                        }
-                        activate = progress.hovered;
+                if(progress.page==1&&event.type==SDL_MOUSEBUTTONUP){int ww,hh;SDL_GetWindowSize(window,&ww,&hh);int px=event.button.x*SETUP_WIDTH/ww,py=event.button.y*SETUP_HEIGHT/hh;focus=-1;for(int r=0;r<3;r++)if(px>=205&&px<695&&py>=215+r*70&&py<=257+r*70&&(progress.enabled&(1<<r)))focus=r;if(focus>=0){SDL_StartTextInput();select_all=1;continue;}SDL_StopTextInput();}
+                if(progress.page==1&&focus>=0){
+                    char*path=progress.paths[focus];size_t length=strlen(path);
+                    if(event.type==SDL_TEXTINPUT){if(select_all)path[0]=0;select_all=0;size_t remain=4095-strlen(path);strncat(path,event.text.text,remain);redraw=1;continue;}
+                    if(event.type==SDL_KEYDOWN){
+                        SDL_Keycode key=event.key.keysym.sym;
+                        if((event.key.keysym.mod&KMOD_CTRL)&&key==SDLK_a){select_all=1;continue;}
+                        if((event.key.keysym.mod&KMOD_CTRL)&&key==SDLK_v){char*paste=SDL_GetClipboardText();if(select_all)path[0]=0;select_all=0;for(char*q=paste;*q;++q)if(*q=='\n'||*q=='\r'||*q=='\t')*q=' ';strncat(path,paste,4095-strlen(path));SDL_free(paste);redraw=1;continue;}
+                        if(key==SDLK_BACKSPACE){if(select_all)path[0]=0;else if(length){do{--length;}while(length&&((unsigned char)path[length]&0xc0)==0x80);path[length]=0;}select_all=0;redraw=1;continue;}
+                        if(key==SDLK_RETURN||key==SDLK_KP_ENTER){char message[4120];int n=snprintf(message,sizeof message,"path%d\t%s\n",focus,path);send(command_fd,message,n,MSG_NOSIGNAL);focus=-1;progress.picker_open=1;SDL_StopTextInput();continue;}
                     }
                 }
-                if (activate && !cancelling && !progress.picker_open) {
-                    if (progress.waiting) {
-                        if (send(command_fd, progress.waiting==2?"yes\n":"select\n", progress.waiting==2?4:7, MSG_NOSIGNAL) < 0) cancel = 1;
-                        else {progress.waiting = 0;progress.picker_open = 1;redraw = 1;}
-                    } else cancel = 1;
-                }
-                if(cancel && progress.waiting==2 && !cancelling){
-                    send(command_fd,"no\n",3,MSG_NOSIGNAL);progress.waiting=0;progress.picker_open=0;redraw=1;continue;
-                }
-                if (cancel && !cancelling) {
-                    kill(child, SIGINT);shutdown(command_fd, SHUT_WR);cancelling = redraw = 1;
-                }
+                int close=event.type==SDL_QUIT||(event.type==SDL_WINDOWEVENT&&event.window.event==SDL_WINDOWEVENT_CLOSE);
+                int back=event.type==SDL_KEYDOWN&&event.key.keysym.sym==SDLK_ESCAPE;
+                int activate=event.type==SDL_KEYDOWN&&!event.key.repeat&&(event.key.keysym.sym==SDLK_RETURN||event.key.keysym.sym==SDLK_KP_ENTER||event.key.keysym.sym==SDLK_SPACE);
+                if(event.type==SDL_KEYDOWN&&progress.page==0&&(event.key.keysym.sym==SDLK_TAB||event.key.keysym.sym==SDLK_RIGHT||event.key.keysym.sym==SDLK_LEFT)){progress.hovered=progress.hovered==2?1:2;redraw=1;}
+                int x=progress.page==0?(progress.hovered==2?650:230):785,y=progress.page==0?280:475,w,h;SDL_GetWindowSize(window,&w,&h);
+                if(event.type==SDL_MOUSEMOTION||event.type==SDL_MOUSEBUTTONUP){x=(event.type==SDL_MOUSEMOTION?event.motion.x:event.button.x)*SETUP_WIDTH/w;y=(event.type==SDL_MOUSEMOTION?event.motion.y:event.button.y)*SETUP_HEIGHT/h;activate=event.type==SDL_MOUSEBUTTONUP&&event.button.button==SDL_BUTTON_LEFT;redraw=1;}
+                int wheel=event.type==SDL_MOUSEWHEEL?event.wheel.y:0;
+                if(event.type==SDL_KEYDOWN&&progress.page==3){if(event.key.keysym.sym==SDLK_UP)wheel=1;if(event.key.keysym.sym==SDLK_DOWN)wheel=-1;}
+                const char*command=setup_command(&progress,x,y,activate,back,wheel);if(wheel)redraw=1;
+                if(close||(back&&progress.page==0)||command&&!strcmp(command,"cancel")){
+                    if(!cancelling){kill(child,SIGINT);shutdown(command_fd,SHUT_WR);cancelling=redraw=1;}
+                }else if(command&&!cancelling){if(!strncmp(command,"browse",6)||!strcmp(command,"select"))progress.picker_open=1;send(command_fd,command,strlen(command),MSG_NOSIGNAL);send(command_fd,"\n",1,MSG_NOSIGNAL);redraw=1;}
                 if (event.type == SDL_WINDOWEVENT) redraw = 1;
             }
             if (redraw || (progress.percent<0&&!progress.waiting&&!progress.picker_open&&!cancelling)) {
@@ -195,6 +221,7 @@ static pid_t catherine_monitor_setup(pid_t child, int fd, int command_fd, int *s
         }
         if (video) SDL_Delay(35);else usleep(35000);
     }
+    cairo_surface_destroy(setup_paper);cairo_surface_destroy(setup_brush);setup_paper=setup_brush=NULL;
     if (logo) cairo_surface_destroy(logo);if (icon) cairo_surface_destroy(icon);
     if (window) SDL_DestroyWindow(window);if (video) SDL_QuitSubSystem(SDL_INIT_VIDEO);
     close(fd);close(command_fd);return result;
