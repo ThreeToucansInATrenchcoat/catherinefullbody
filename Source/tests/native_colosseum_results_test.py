@@ -10,7 +10,7 @@ prefix='    const int colosseum_results_authored=catherine_colosseum_results_aut
 gate='    if (colosseum_results_authored && !catherine_timing_tick()) goto L_7000205690;\n'
 assert candidate.count(prefix)==1 and candidate.count(gate)==1
 assert candidate.replace(prefix,'').replace(gate,'').replace('if (!colosseum_results_authored && catherine_high_refresh_active()', 'if (catherine_high_refresh_active()')==original
-header=R/'Source/native-motion/native_colosseum_results_clock.h';assert str(header).replace('\\','/') in u['dependencies'];(O/header.name).write_bytes(header.read_bytes())
+header=R/'Source/native-motion/native_colosseum_results_clock.h';assert header.resolve() in {Path(v).resolve() for v in u['dependencies']};(O/header.name).write_bytes(header.read_bytes())
 app=R/'Source/imports/base/guest-timing/include/app_elapsed.h';(O/app.name).write_bytes(app.read_bytes())
 names=sorted(set(re.findall(r'\b(f_7000[0-9a-f]+)\(c\)',candidate)))
 bodies={'f_700009c1a0':'c->x[0]=(uintptr_t)app;','f_70001f1620':'++outros;ST8(c->x[0],LD8(c->x[0])|3);','f_700008e520':'++resource_polls;c->x[0]=0;'}

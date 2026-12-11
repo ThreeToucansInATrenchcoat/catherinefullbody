@@ -108,6 +108,7 @@ jobs:
         if: runner.os == 'Windows'
         run: |
           python -m pip install capstone==5.0.7 pefile==2024.8.26
+          python Source/tests/native_setup_isa_test.py
           python Source/tools/native_renderer_checks.py --compatible
           python Source/tests/cpu_only_skinning_test.py
           python Source/tests/cpu_build_profile_test.py

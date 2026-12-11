@@ -17,7 +17,7 @@ old='''    x9 = (uint32_t)((uint32_t)x8 + 0x1ull);
     { uint64_t ea = x19 + 0x48cull; ST32(ea, (uint32_t)x9); }
     if (fc_sub32(&F, CC_LT)) { goto L_70002315f8; }'''
 assert candidate.count(new)==1 and candidate.replace(new,old)==original
-assert str(header).replace('\\','/')in unit['dependencies']
+assert header.resolve() in {Path(v).resolve() for v in unit['dependencies']}
 names=sorted(set(re.findall(r'\b(f_7000[0-9a-f]+)\(c\)',candidate)))
 bodies={'f_7000154c30':'c->x[0]=(uintptr_t)actors[c->x[0]&1];','f_70001af1e0':'c->x[0]=1;','f_70001af280':'c->x[0]=c->x[0]==501;','f_700022a050':'c->x[0]=death;','f_7000249ca0':'++services;c->x[0]=0;','f_70001e12e0':'++rounds;c->x[0]=0;'}
 stubs='\n'.join('void '+n+'(Cpu*c){'+bodies.get(n,'c->x[0]=0;')+'}'for n in names)

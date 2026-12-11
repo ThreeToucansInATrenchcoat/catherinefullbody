@@ -29,7 +29,7 @@ _PE_ADMISSION = re.compile(
 _FMA3 = re.compile(r'^vf(?:madd|msub|nmadd|nmsub|maddsub|msubadd)(?:132|213|231)(?:ps|pd|ss|sd)$')
 _ADMISSION_AVX2 = {
     'vpbroadcastd', 'vinserti128', 'vpand', 'vpcmpgtd', 'vpshufd',
-    'vbroadcastsd', 'vbroadcastss',
+    'vbroadcastsd', 'vbroadcastss', 'vpmaxud', 'vpcmpeqd',
 }
 
 
@@ -43,7 +43,8 @@ def guarded_skin_kernel(name, instructions, origin=None, *, too_new=False):
     else:
         if not origin.lower().endswith('210-written-candidate.obj'):
             return False
-        compare = bool(_PE_COMPARE.fullmatch(name))
+        catch = re.fullmatch(r'\?catch\$[0-9]+@\?0\?(\?\?\$compare_cpu_skin_repeat_joints.+@Z)@4HA', name)
+        compare = bool(_PE_COMPARE.fullmatch(catch[1] if catch else name))
         admission = bool(_PE_ADMISSION.fullmatch(name))
     if not compare and not admission:
         return False

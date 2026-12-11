@@ -14,7 +14,7 @@ old_queue=queue.replace('    const uint64_t colosseum_queue=c->x[0];\n','');begi
 old_queue=old_queue[:begin]+'    x30 = 0x70002729e4ull; c->x[30] = x30; f_7000272b10(c); x0 = c->x[0]; x8 = c->x[8]; x30 = c->x[30];'+old_queue[end:]
 assert old_queue==fn(original,'2729b0')
 for n in re.findall(r'void f_7000([0-9a-f]+)\(Cpu \*c\) \{',opcodes):assert fn(opcodes,n)==fn(s17,n)
-header=R/'Source/native-motion/native_colosseum_terminal.h';h=header.read_text();(O/header.name).write_text(h);assert str(header).replace('\\','/')in u17['dependencies'] and str(header).replace('\\','/')in u15['dependencies']
+header=R/'Source/native-motion/native_colosseum_terminal.h';h=header.read_text();(O/header.name).write_text(h);assert all(header.resolve() in {Path(v).resolve() for v in unit['dependencies']} for unit in (u17,u15))
 original='\n\n'.join((original,original_task))
 for n in ('272b10','2729b0','272a10','2216c0'):original=original.replace('f_7000'+n+'(', 'original_'+n+'(')
 scheduler=(F/'native_colosseum_vm_scheduler.c').read_text().strip();u3=next(u for u in d['units']if u['source'].endswith('/main3-walknative60/candidate/main3-walknative60.c'));assert scheduler==fn(Path(u3['source']).read_text(),'09dfc0')
