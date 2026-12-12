@@ -7,7 +7,7 @@ Based on the Switch version of the game.
 ## Features
 
 - Native Windows and Linux support.
-- 60 FPS by default but up to uncapped option. Gameplay movement, animation and cameras update natively at the running frame rate while preserving normal game speed. It doesn't matter what framerate your game runs at, it will always run at full speed!
+- 60 FPS by default but up to uncapped option. 100% Fully native Gameplay movement, animation and cameras support everywhere!
 - Full keyboard and mouse support. 
 - Native 21:9 and 32:9 ultrawide support, with proportioned gameplay, HUD, menus, dialogue, tutorials and cutscenes. Rapunzel retains its centred cabinet layout.
 - Button prompts switch automatically between keyboard and mouse icons and the active controller’s icons.
