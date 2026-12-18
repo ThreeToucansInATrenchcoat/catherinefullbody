@@ -1,0 +1,11 @@
+#!/bin/sh
+set -eu
+
+# Flatpak sets XDG_DATA_HOME to the per-user, per-app persistent data directory.
+# Delegate setup, profile selection, shader caching and saves to the Linux port.
+: "${XDG_DATA_HOME:?Missing Flatpak data directory}"
+export RECOMPLAUNCHER_DATA="$XDG_DATA_HOME"
+mkdir -p -- "$RECOMPLAUNCHER_DATA"
+export CATHERINE_SKIP_UPDATE_CHECK=1
+export GTK_USE_PORTAL=1
+exec /app/lib/catherine/catherine "$@"

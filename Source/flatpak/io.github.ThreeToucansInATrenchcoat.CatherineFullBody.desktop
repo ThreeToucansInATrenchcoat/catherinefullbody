@@ -1,0 +1,8 @@
+[Desktop Entry]
+Type=Application
+Name=Catherine: Full Body
+Comment=Play the PC port with your own game files
+Exec=catherine
+Icon=io.github.ThreeToucansInATrenchcoat.CatherineFullBody
+Terminal=false
+Categories=Game;LogicGame;

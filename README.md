@@ -92,7 +92,24 @@ Normal desktop launches check the GitHub repository's latest stable release. If 
 
 2. Setup builds `assets.pak`, then generates the Vulkan shaders.
 
-Linux setup also needs SPIRV-Tools and either KDialog or Zenity. See the [Windows setup guide](Source/resources/INSTALL-ASSETS.txt) for more details.
+The Linux tarball also needs SPIRV-Tools and either KDialog or Zenity. See the [Windows setup guide](Source/resources/INSTALL-ASSETS.txt) for more details.
+
+### Linux Flatpak (x86-64)
+
+Download the `.flatpak` file from [GitHub Releases](https://github.com/ThreeToucansInATrenchcoat/catherinefullbody/releases). Open it with your software manager or run these commands from the folder containing the download.
+
+```sh
+flatpak install --user ./Catherine-Full-Body-PC-*-x86_64.flatpak
+flatpak run io.github.ThreeToucansInATrenchcoat.CatherineFullBody
+```
+
+On first install, let Flatpak fetch the Freedesktop runtime from Flathub if prompted. The app includes the shader tools and uses the desktop file picker. Select your own game files in setup. For an existing installation, you can instead copy your prepared `assets.pak` into the data folder before launch. The optional `Russian.pak`, settings and saves also live here.
+
+```text
+~/.var/app/io.github.ThreeToucansInATrenchcoat.CatherineFullBody/data/
+```
+
+For updates, install the newer bundle from GitHub. The in-game updater is disabled in this package. If an older Flatpak client says the app is already installed, run `flatpak uninstall --user io.github.ThreeToucansInATrenchcoat.CatherineFullBody` without deleting app data, then install the new file. For gamepad access, use a Flatpak version with the [input device permission](https://docs.flatpak.org/en/latest/sandbox-permissions.html), such as 1.16 or newer.
 
 ## Launcher integration
 
@@ -127,6 +144,18 @@ python3 build.py --jobs 2
 ```
 
 The header clone is a one-time setup step. System Vulkan headers alone must be version 1.4.363 or newer. Keep `ffmpeg-runtime/` beside the executable for bundled playback. Linux requires x86-64-v2 plus base AVX; AVX2 and FMA are optional, selected only when the CPU and OS support them. The default Linux build uses O3 and ThinLTO. Use `--pgo` with a [locally trained Linux profile](Source/native-renderer/README.md#linux-profile-guided-builds).
+
+#### Optional Flatpak packaging
+
+On x86-64 Ubuntu 24.04, run the following after the Linux build with Python 3.12. GitHub Actions uses the same packaging script. It verifies the Linux archive and its checksum and writes the bundle and a new checksum to `Build/flatpak/`.
+
+```sh
+sudo apt-get install flatpak desktop-file-utils spirv-tools
+flatpak remote-add --user --if-not-exists flathub https://dl.flathub.org/repo/flathub.flatpakrepo
+flatpak install --user --no-related flathub org.freedesktop.Platform//25.08
+python3 Source/tools/package_ci_release.py
+python3 Source/tools/package_flatpak.py Build/release/*-Linux-x86_64.tar.gz
+```
 
 ### Windows
 

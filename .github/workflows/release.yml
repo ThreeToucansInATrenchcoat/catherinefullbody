@@ -65,6 +65,7 @@ jobs:
         run: |
           sudo apt-get update
           sudo apt-get install -y clang lld pkg-config libvulkan-dev libsdl2-dev libcairo2-dev libssl-dev make xz-utils
+          sudo apt-get install -y --no-install-recommends flatpak desktop-file-utils spirv-tools
       - name: Build bundled FFmpeg
         if: runner.os == 'Linux'
         run: bash Source/tools/build_bundled_ffmpeg.sh 2
@@ -131,6 +132,21 @@ jobs:
           name: Catherine-${{ matrix.artifact }}
           path: Build/release/*
           if-no-files-found: error
+      - name: Package standalone Linux Flatpak
+        if: runner.os == 'Linux'
+        run: |
+          flatpak remote-add --user --if-not-exists flathub https://dl.flathub.org/repo/flathub.flatpakrepo
+          flatpak install --user --noninteractive -y --no-related flathub org.freedesktop.Platform//25.08
+          python Source/tools/package_flatpak.py Build/release/*-Linux-x86_64.tar.gz
+          (cd Build/flatpak && sha256sum -c *.flatpak.sha256)
+      - name: Upload Flatpak and checksum
+        if: runner.os == 'Linux'
+        uses: actions/upload-artifact@v4
+        with:
+          name: Catherine-Flatpak
+          path: Build/flatpak/*
+          if-no-files-found: error
+          compression-level: 0
       - name: Upload optional Russian translation once
         if: matrix.platform == 'Windows' || inputs.platform == 'Linux'
         uses: actions/upload-artifact@v4
