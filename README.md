@@ -89,7 +89,9 @@ Setup extracts only the selected packs into `LanguagePacks` and preserves existi
 2. Extract the `.pak` file for your preferred language directly into the installation folder, beside the game executable.
 3. Restart the game, select your language under **Text Language** and save your settings.
 
-The included Russian translation is ru.pak. If you supply the older Russian.pak in the data folder (recompdata for RecompLauncher) or beside the executable, it takes priority on the next launch. Remove it to use the bundled version again. The older pack still supports Japanese and Chinese/Korean assets, where switching to or from Russian requires a restart.
+On startup, the game copies missing language packs from the installation folder into `recompdata/` if that folder exists. Originals and existing packs are preserved. To disable automatic copying, set `CopyLanguagePacks=false` under `[Catherine]` in `catherine-settings.ini`.
+
+The included Russian translation is `ru.pak`. If you supply the older Russian.pak in the data folder (recompdata for RecompLauncher) or beside the executable, it takes priority on the next launch. Remove it to use the bundled version again. The older pack still supports Japanese and Chinese/Korean assets, where switching to or from Russian requires a restart.
 
 ### Game updates
 

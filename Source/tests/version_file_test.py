@@ -1,9 +1,9 @@
 """Version text is bounded, sanitized, executable-relative and independent of settings."""
 from pathlib import Path
-import json,subprocess,sys,tempfile
+import subprocess,sys,tempfile
 r=Path(__file__).resolve().parents[2];sys.path.insert(0,str(r/'Source/tools'))
+from settings_ini_check import compile_settings_test
 from app_version import generate_default
-from build_workspace import relocate_text
 default=generate_default(r)
 d=r/'Build/version-file-test';d.mkdir(parents=True,exist_ok=True)
 source=d/'version.cpp';source.write_text(r'''#include <cassert>
@@ -23,9 +23,8 @@ int main(int argc,char**argv){
  assert(std::wstring(catherine::app_version::wide_label())==L"[v"+std::wstring(expected.begin(),expected.end())+L"]");
 }
 ''')
-m=json.loads((r/'Source/build-manifest.json').read_text());u=next(u for u in m['units']if u['source'].endswith('/catherine_refresh.cpp'))
-c=[relocate_text(v,r)for v in u['command']if v!='-DNDEBUG'];exe=d/'version.exe'
-subprocess.run(c[:c.index('-c')]+['-I'+str(r/'Source/platform'),str(source),'-luser32','-o',str(exe)],check=True)
+exe=d/'version.exe'
+compile_settings_test(source, exe)
 version=d/'version.txt';settings=d/'catherine-settings.ini';marker=b'[Catherine]\nVersion=7\nAppVersion=IGNORE-ME\nFps=120\n';settings.write_bytes(marker)
 cases=[(None,default),(b'',default),(b'1.2.3b','1.2.3b'),(b'  2.0-preview+3\r\n','2.0-preview+3'),(b'\xef\xbb\xbf3.0\n','3.0'),(b'a'*64,'a'*64)]
 for raw in [b'bad version',b'[v1.2]',b'%s%s%n',b'1.2\x00evil',b'\xff',b'1.2\n3.4',b'a'*65,b'x'*129,b'x'*1000000,b'../../version',b'<bad>']:

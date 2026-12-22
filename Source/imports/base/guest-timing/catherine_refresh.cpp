@@ -485,6 +485,30 @@ std::string load_app_version() {
     return app_version_value(std::move(value));
 }
 
+const Ini& initial_ini(const std::filesystem::path& path);
+
+static bool copy_language_packs_enabled(const std::filesystem::path& path) {
+    return boolean(field(initial_ini(path),"Catherine","CopyLanguagePacks"),true);
+}
+
+static void copy_language_packs() {
+    namespace fs = std::filesystem;
+    const auto exe = catherine_executable_root();
+    if (exe.empty()) return;
+    auto data = catherine_data_root();
+    if (data == exe) data = exe / "recompdata";
+    std::error_code ec;
+    if (!fs::is_directory(data,ec)) return;
+    auto copy_missing = [&](const std::string& name) {
+        if (fs::exists(data/name,ec) || ec || fs::exists(data/"LanguagePacks"/name,ec) || ec) return;
+        if (!fs::is_regular_file(exe/name,ec)) return;
+        if (!fs::copy_file(exe/name,data/name,fs::copy_options::skip_existing,ec) && ec)
+            std::fprintf(stderr,"Could not copy language pack %s (%d)\n",name.c_str(),ec.value());
+    };
+    for (auto code : community::codes) copy_missing(std::string(code)+".pak");
+    copy_missing("Russian.pak");
+}
+
 bool write_settings(const std::filesystem::path& path, const HostSettings& value, bool devmenu, const NativeValues& native, bool black_bar_ultrawide) {
     if (path.empty()) return false;
     std::ostringstream out;
@@ -494,6 +518,8 @@ bool write_settings(const std::filesystem::path& path, const HostSettings& value
         << "\nMusicVolume=" << value.music_volume << "\nVoiceVolume=" << value.voice_volume
         << "\nFMVSubtitles=" << (value.fmv_subtitles?"true":"false")
         << "\nCutsceneSubtitles=" << (value.cutscene_subtitles?"true":"false")
+        << "\n; Copy missing language packs to an existing RecompLauncher data folder on startup."
+        << "\nCopyLanguagePacks=" << (copy_language_packs_enabled(path)?"true":"false")
         << "\nSkipStartupLogos=" << (value.skip_startup_logos?"true":"false")
         << "\nFps=" << value.fps << "\nFullscreen=" << int(value.fullscreen)
         << "\n; Fullscreen=true uses borderless by default; enable ExclusiveFullscreen for driver-managed exclusive mode."
@@ -670,9 +696,11 @@ struct RuntimeSettings {
     std::atomic<uint64_t> keyboard_version{1};
     std::atomic<uint64_t> player2_keyboard_version{1};
     RuntimeSettings(){
+        if (copy_language_packs_enabled(path)) copy_language_packs();
         for(unsigned i=0;i<kKeyboardBindings;++i){keyboard[i].store(values.keyboard[i]);player2_keyboard[i].store(values.player2.keyboard[i]);}
         if((field(initial_ini(path),"Catherine","ShadowResolution").empty() ||
            field(initial_ini(path),"Catherine","ExclusiveFullscreen").empty() ||
+           field(initial_ini(path),"Catherine","CopyLanguagePacks").empty() ||
            field(initial_ini(path),"Catherine","SkipStartupLogos").empty() ||
            field(initial_ini(path),"Catherine","BlackBarUltrawide").empty() ||
            field(initial_ini(path),"Catherine","AspectRatio").empty() ||

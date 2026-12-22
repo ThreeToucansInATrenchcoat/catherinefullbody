@@ -1,6 +1,9 @@
 """Verify Skip Intro defaults, Config save/discard and next-launch loading."""
 from pathlib import Path
-import configparser,json,subprocess
+import sys
+sys.path.insert(0, str(Path(__file__).resolve().parents[1] / 'tools'))
+from settings_ini_check import compile_settings_test
+import configparser,subprocess
 root=Path(__file__).resolve().parents[2]
 build=root/'Build/skip-intro-menu-test';build.mkdir(parents=True,exist_ok=True)
 source=build/'skip.cpp'
@@ -63,10 +66,8 @@ int main(int argc,char**argv){
  assert(catherine_skip_startup_logos()==expected);
 }
 ''',encoding='utf-8')
-manifest=json.loads((root/'Source/build-manifest.json').read_text())
-unit=next(u for u in manifest['units']if u['source'].endswith('/catherine_refresh.cpp'))
-command=[v for v in unit['command']if v!='-DNDEBUG'];exe=build/'skip.exe'
-subprocess.run(command[:command.index('-c')]+[str(source),'-luser32','-o',str(exe)],check=True)
+exe=build/'skip.exe'
+compile_settings_test(source, exe)
 for value,expected in [(None,False),('false',False),('bad',False),('true',True)]:
  ini=build/'catherine-settings.ini'
  ini.write_text('[Catherine]\n'+('SkipStartupLogos='+value+'\n'if value else ''),encoding='utf-8')

@@ -1,6 +1,9 @@
 """Exercise real INI/menu transactions and executable-relative Classic font loading."""
 from pathlib import Path
-import json,shutil,subprocess,tempfile
+import sys
+sys.path.insert(0, str(Path(__file__).resolve().parents[1] / 'tools'))
+from settings_ini_check import compile_settings_test
+import shutil,subprocess,tempfile
 r=Path(__file__).resolve().parents[2];d=r/'Build/classic-font-test';d.mkdir(parents=True,exist_ok=True)
 source=d/'classic.cpp';source.write_text(r'''#include <cassert>
 #include <cstdint>
@@ -34,9 +37,8 @@ int main(int argc,char**argv){
  assert(catherine::host_settings().classic_font!=expected); // Discard restored draft.
 }
 ''')
-m=json.loads((r/'Source/build-manifest.json').read_text());u=next(u for u in m['units']if u['source'].endswith('/catherine_refresh.cpp'))
-c=[v for v in u['command']if v!='-DNDEBUG'];exe=d/'classic.exe'
-subprocess.run(c[:c.index('-c')]+[str(source),'-luser32','-o',str(exe)],check=True)
+exe=d/'classic.exe'
+compile_settings_test(source, exe)
 font=d/'CathAssets/Fonts/Chivo-Regular.ttf';font.parent.mkdir(parents=True,exist_ok=True);original=(r/'Source/CathAssets/Fonts/Chivo-Regular.ttf').read_bytes()
 cases=[('',0,'en',False),('classicfont=false',0,'en',False),('classicfont=weird',0,'en',False)]
 for lang in ['en','fr','de','it','es']:cases.append(('classicfont=true',0,lang,True))

@@ -24,8 +24,8 @@ def load():
     config.read(INI, encoding="utf-8")
     return config
 
-def main():
-    OUT.mkdir(exist_ok=True)
+def compile_settings_test(source, exe):
+    out = exe.parent
     units = configure_workspace(ROOT, json.loads((ROOT / "Source/build-manifest.json").read_text()))["units"]
     unit = next(u for u in units if u["source"].endswith("/catherine_refresh.cpp"))
     # The settings reader discovers community packs via miniz and Zstandard.
@@ -33,13 +33,17 @@ def main():
     miniz = next(u["command"] for u in units if u["source"].endswith("/miniz.c"))
     for src in ("miniz/miniz.c", "miniz/miniz_tinfl.c", "miniz/miniz_zip.c", "zstd/zstddeclib.c"):
         path = ROOT / "Source/imports/base/third_party" / src
-        obj = OUT / (path.stem + ".obj")
+        obj = out / (path.stem + ".obj")
         subprocess.run(miniz[:miniz.index("-c")-1] + [str(path), "-c", "-o", str(obj)],
-                       cwd=OUT, check=True)
+                       cwd=out, check=True)
         objects.append(str(obj))
     command = [argument for argument in unit["command"] if argument != "-DNDEBUG"]
-    subprocess.run(command[:command.index("-c")] + [str(ROOT / "Source/tools/settings_ini_check.cpp"),
-                   *objects, "-luser32", "-o", str(EXE)], cwd=OUT, check=True)
+    subprocess.run(command[:command.index("-c")] + ["-I"+str(ROOT/"Source/platform"), str(source),
+                   *objects, "-luser32", "-o", str(exe)], cwd=out, check=True)
+
+def main():
+    OUT.mkdir(exist_ok=True)
+    compile_settings_test(ROOT / "Source/tools/settings_ini_check.cpp", EXE)
     protected = {name: (BUILD / name).read_bytes() for name in ("save.dat", "catherine-settings.ini")
                  if (BUILD / name).is_file()}
     try:
@@ -56,6 +60,22 @@ def main():
             def russian(mode):
                 subprocess.run([exe,"ru-"+mode],cwd=data,env=dict(os.environ,RECOMPLAUNCHER_DATA=str(data)),check=True,timeout=15)
             russian("community")
+            # No assets.pak required. Keep originals, existing packs and unrelated files intact.
+            (exe.parent/"hi.pak").write_bytes(b"manual")
+            (exe.parent/"assets.pak").write_bytes(b"unrelated")
+            (exe.parent/"ru.pak").write_bytes(b"stale")
+            (data/"LanguagePacks").mkdir()
+            (data/"LanguagePacks/ar.pak").write_bytes(b"installed")
+            (exe.parent/"ar.pak").write_bytes(b"other")
+            russian("community")
+            assert (data/"hi.pak").read_bytes()==(exe.parent/"hi.pak").read_bytes()==b"manual"
+            assert not (data/"assets.pak").exists() and not (data/"ar.pak").exists()
+            (exe.parent/"hi.pak").write_bytes(b"replacement")
+            (exe.parent/"ur.pak").write_bytes(b"new")
+            (data/"catherine-settings.ini").write_text("[Catherine]\nTextLanguage=ru\nCopyLanguagePacks=false\n")
+            russian("community")
+            assert not (data/"ur.pak").exists() and (data/"hi.pak").read_bytes()==b"manual"
+            assert "CopyLanguagePacks=false" in (data/"catherine-settings.ini").read_text()
             for location in (data,exe.parent):
                 legacy=location/"Russian.pak"
                 legacy.touch()
