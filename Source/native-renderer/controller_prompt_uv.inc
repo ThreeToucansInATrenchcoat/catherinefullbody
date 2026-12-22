@@ -39,7 +39,7 @@ void controller_prompt_uv(DrawInputs& in,const Cmd& cmd,uint32_t mode,bool index
     const GpuImage* image=nullptr;
     for(const auto& binding:g_textures.resolved) {
         const auto* object=binding.texture?get<Texture>(binding.texture):nullptr;
-        if(object&&object->image&&controller_art_hd_image(*object->image)){image=object->image.get();break;}
+        if(object&&object->image&&controller_art_has_regions(*object->image)){image=object->image.get();break;}
     }
     if(!image)return;
     const auto& range=g_state.vertex_buffers[a.stream];const unsigned stride=g_state.streams[a.stream].stride;
@@ -66,7 +66,7 @@ void controller_prompt_uv(DrawInputs& in,const Cmd& cmd,uint32_t mode,bool index
     for(unsigned i=0;i+2<count;i+=step) {
         float u0=INFINITY,v0=INFINITY,u1=-INFINITY,v1=-INFINITY;
         for(unsigned k=0;k<3;++k){const auto& p=points[i+k];u0=std::min(u0,p.u);u1=std::max(u1,p.u);v0=std::min(v0,p.v);v1=std::max(v1,p.v);}
-        const int region=controller_art_hd_region(*image,u0,v0,u1,v1);
+        const int region=controller_art_hd_region(*image,u0,v0,u1,v1,g_pass_extent.height);
         for(unsigned k=0;k<3;++k){auto [it,added]=regions.emplace(points[i+k].index,region);if(!added&&it->second!=region)conflict=true;}
     }
     if(regions.empty())return;

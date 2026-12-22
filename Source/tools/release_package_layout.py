@@ -3,7 +3,7 @@ from pathlib import Path
 import hashlib,re,struct,zipfile
 
 COMMON_FILES=(
-    'recomplauncher.json','assets-required.json','assets-required-jpn.json',
+    'Catherine-Languages.zip','recomplauncher.json','assets-required.json','assets-required-jpn.json',
     'assets-required-asian.json','assets-required-russian.json','assets-profiles.json','SMAA-LICENSE.txt',
     'ASSET-TOOLS-LICENSES.txt','LIBDEFLATE-LICENSE.txt','version.txt',
 )
@@ -27,6 +27,7 @@ def validate_russian_pack(path):
 
 def validate_layout(stage,source_root,platform):
     stage,source_root=Path(stage),Path(source_root)
+    assert digest(stage/'Catherine-Languages.zip')==digest(source_root/'Source/resources/Catherine-Languages.zip')
     expected=set(COMMON_FILES)|set(RUNTIME_ARTWORK)
     if platform=='Windows':expected.update(WINDOWS_FILES)
     else:

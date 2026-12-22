@@ -61,8 +61,9 @@ def snap():
  except Exception:pass
  try:
   if result.get('config'):
-   address=sym(' pc_text ');raw=probe.read(address,80*136)
-   result['config']['pc_text']={str(i):raw[i*136+8:(i+1)*136].decode('utf-16-le').split('\0')[0] for i in range(80) if struct.unpack_from('<Q',raw,i*136)[0]}
+   stride=8+192*2 # pc_text handle and UTF-16 buffer in config_menu_pc.h
+   address=sym(' pc_text ');raw=probe.read(address,80*stride)
+   result['config']['pc_text']={str(i):raw[i*stride+8:(i+1)*stride].decode('utf-16-le').split('\0')[0] for i in range(80) if struct.unpack_from('<Q',raw,i*stride)[0]}
  except Exception:pass
  try:
   owner=probe.q(sym(' catherine_pc_question_mouse_owner'))

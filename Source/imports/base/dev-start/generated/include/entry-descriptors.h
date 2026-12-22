@@ -99,6 +99,13 @@ static const CatherineDevPuzzleEntryProfile catherine_dev_puzzle_entry_profiles[
 {11002,10,2,33,40,43,44,3460,3700,645,880,23,144,0x50de60dae913c2a0ull,"story_day_10","6e36ce9ddcc064515c979e8b66f2bf437e3b762bdf49add107c382109f44acfb"},
 {11003,10,3,34,54,57,58,3460,3700,645,880,23,144,0x50de60dae913c2a0ull,"story_day_10","6e36ce9ddcc064515c979e8b66f2bf437e3b762bdf49add107c382109f44acfb"},
 {11004,10,4,35,68,71,72,3460,3700,645,880,23,144,0x50de60dae913c2a0ull,"story_day_10","6e36ce9ddcc064515c979e8b66f2bf437e3b762bdf49add107c382109f44acfb"},
+/* Western base game: the shorter day 9 script has the same six puzzle entry points. */
+{10901,9,1,26,47,50,51,7560,7800,1366,2096,61,144,0x16eb69cb84d74720ull,"story_day_09","adac836dfb6f7da7178e6a6cb32ff588c6b5ca23d52abe8e7880f81a03d7f4c7"},
+{10902,9,2,27,73,76,77,7560,7800,1366,2096,61,144,0x16eb69cb84d74720ull,"story_day_09","adac836dfb6f7da7178e6a6cb32ff588c6b5ca23d52abe8e7880f81a03d7f4c7"},
+{10903,9,3,28,99,102,103,7560,7800,1366,2096,61,144,0x16eb69cb84d74720ull,"story_day_09","adac836dfb6f7da7178e6a6cb32ff588c6b5ca23d52abe8e7880f81a03d7f4c7"},
+{10904,9,4,29,125,128,129,7560,7800,1366,2096,61,144,0x16eb69cb84d74720ull,"story_day_09","adac836dfb6f7da7178e6a6cb32ff588c6b5ca23d52abe8e7880f81a03d7f4c7"},
+{10905,9,5,30,151,154,155,7560,7800,1366,2096,61,144,0x16eb69cb84d74720ull,"story_day_09","adac836dfb6f7da7178e6a6cb32ff588c6b5ca23d52abe8e7880f81a03d7f4c7"},
+{10906,9,6,31,206,209,210,7560,7800,1366,2096,61,144,0x16eb69cb84d74720ull,"story_day_09","adac836dfb6f7da7178e6a6cb32ff588c6b5ca23d52abe8e7880f81a03d7f4c7"},
 #include "japanese-entry-descriptors.inc"
 #include "asian-entry-descriptors.inc"
 #include "russian-entry-descriptors.inc"

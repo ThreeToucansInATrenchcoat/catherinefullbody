@@ -5,7 +5,7 @@ import json, subprocess, sys, tempfile
 root = Path(__file__).resolve().parents[2]
 if len(sys.argv) > 1 and sys.argv[1] == '--driver':
     out = Path(sys.argv[2])
-    for index in range(11):
+    for index in range(13):
         result = subprocess.run([str(root/'Build/updater-window-test.exe'),str(index)], capture_output=True, text=True, timeout=10)
         with (out/'result.txt').open('a') as log: log.write(result.stdout+result.stderr)
         if result.returncode: raise SystemExit(result.returncode)

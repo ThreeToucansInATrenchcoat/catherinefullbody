@@ -4,6 +4,9 @@
 extern "C" {
 #endif
 int catherine_text_language_index(void);
+// Distinguish overlays for live caches while preserving native language IDs.
+int catherine_display_language_index(void);
+#define CATHERINE_LANGUAGE_OVERLAYS 10
 int catherine_russian_assets(void);
 int catherine_text_language_count(void);
 int catherine_regional_audio_only(void);

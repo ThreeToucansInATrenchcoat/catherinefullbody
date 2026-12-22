@@ -30,6 +30,11 @@ static int catherine_dev_puzzle_restore(Cpu *c,uint64_t config){
     (LD8(config+0xce5c)&&LD32(config+0xce64)!=LD32(config+0x9b5c)))return -41;
  const uint64_t holder=LD64(0x7000cc9f60ull);
  if(!holder||LD64(holder)!=config)return -41;
+ /* New Game stores Classic/Remix as 0/1. Override only the isolated
+    story config. An alternate mode owns its own puzzle settings. */
+ const int type=catherine_dev_loader_puzzle_type(request);
+ if(type<0||type>CATHERINE_DEV_TYPE_REMIX)return -40;
+ if(type!=CATHERINE_DEV_TYPE_KEEP && LD8(config+0xce5c))return -42;
  const Cpu saved=*c;
  const uint64_t vm=(saved.sp-0x280ull)&~15ull;
  const uint64_t old_current=LD64(0x7003195c88ull);
@@ -41,6 +46,7 @@ static int catherine_dev_puzzle_restore(Cpu *c,uint64_t config){
  ST64(0x7003195c88ull,old_current);*c=saved;
  if(!valid)return -42;
  if(!catherine_dev_puzzle_arm(request,config))return -43;
+ if(type!=CATHERINE_DEV_TYPE_KEEP)ST32(config+0x9b5c,(uint32_t)(type-CATHERINE_DEV_TYPE_CLASSIC));
  return 1;
 }
 /* Main17's sole added hook. A single closed atomic read is the ordinary cost.

@@ -31,7 +31,7 @@ def main():
         'BlackBarUltrawide=false\nMovieInterpolation=0\nP1Device=keyboard\nP2Device=none\n'
         '[Game]\nPuzzleDifficulty=2\nPuzzleType=0\n')
     env = {k: v for k, v in os.environ.items() if not k.startswith(('NX_', 'CATHERINE_'))}
-    env.update(NX_HEADLESS='1', NX_MUTE='1', CATHERINE_PERF_BACKGROUND='1',
+    env.update(NX_HEADLESS='1', NX_MUTE='1', CATHERINE_PERF_BACKGROUND='1', CATHERINE_SKIP_UPDATE_CHECK='1',
                CATHERINE_RENDER_ASPECT=a.aspect, NX_PRESENT_TEST=a.present, TEMP=str(out), TMP=str(out))
     result = dict(passed=False, exe_sha256=q.sha(exe), aspect=a.aspect,
                   present=[width, height], captures=[])
@@ -125,15 +125,18 @@ def main():
         time.sleep(.3)
         assert probe.status()['request'] == request, 'Hover/scroll started a load'
         query(10101)
+        pointer(1100, 825, True)
+        capture('puzzle-type-dropdown')
+        pointer(1100, 757, True)  # Remix.
         capture('searched-level')
         pointer(500, 325, True)
         assert probe.status()['request'] == request, 'List click started a load'
         pointer(1450, 955, True)
         ready(10101)
         config = probe.q(probe.q(0x7000cc9f60))
-        difficulty = struct.unpack('<I', probe.read(config + 0x9b58, 4))[0]
+        difficulty, puzzle_type = struct.unpack('<II', probe.read(config + 0x9b58, 8))
         karma = struct.unpack('<I', probe.read(config + 0x9958, 4))[0]
-        assert (difficulty, karma) == (3, 96), (difficulty, karma)
+        assert (difficulty, puzzle_type, karma) == (3, 1, 96), (difficulty, puzzle_type, karma)
         key(119)
         capture('gameplay-picker')
         pointer(1230, 955, True)  # Close button.
@@ -152,7 +155,7 @@ def main():
         capture('movie-picker')
         result.update(passed=True, search=True, tabs=True, dropdowns=True, hover_and_scroll=True,
                       list_click_only_selects=True, explicit_load_button=True, keyboard_enter_load=True,
-                      difficulty='Safety', karma=96, loaded_level=10101, loaded_movie=30014,
+                      difficulty='Safety', puzzle_type='Remix', karma=96, loaded_level=10101, loaded_movie=30014,
                       F8=True, close_button=True)
     finally:
         if pad:

@@ -6,7 +6,11 @@
 #include "C:/catherine/recomp/Source/native-motion/native_ui_slide.h"
 #include "C:/catherine/recomp/Source/native-motion/native_save_tween.h"
 #include "phone_mail_tween.h"
+#include "community_phone.h"
+#include "community_phone_rtl.h"
 #include "regional_phone_mail.h"
+extern int catherine_community_font(void);
+extern void catherine_community_mail_row(void* row);
 #include "phone_save_mouse_pc.h"
 #include "save_dialog_mouse_pc.h"
 #include "phone_mouse_pc.h"
@@ -4758,6 +4762,7 @@ L_7000003860:;
     c->x[2] = (uint32_t)(0u | (uint32_t)x22);
     c->x[30] = 0x7000003874ull; c->x[8] = x8; c->x[20] = x20; c->x[21] = x21; c->x[22] = x22; f_70002fd9a0(c); x8 = c->x[8];
     { uint64_t ea = x21 + 0x4ull; ST32(ea, (uint32_t)c->x[24]); }
+    catherine_community_mail_row((void*)(uintptr_t)x21);
     { uint64_t ea = x19 + 0x0ull; uint64_t v = LD32(ea); x8 = (uint64_t)(v); }
     c->x[23] = (uint64_t)(c->x[23] + 0x1ull);
     x20 = (uint64_t)(x20 + x22);
@@ -7662,7 +7667,19 @@ void f_7000005f60(Cpu *c) {
     c->x[8] = x8; rt_udf(c, 0x7000005f7cull);
 }
 
-void f_7000005f80(Cpu *c) {
+static float phone_float(uint32_t bits) {
+    float value;
+    __builtin_memcpy(&value,&bits,sizeof(value));
+    return value;
+}
+static void phone_set_float(Cpu* c,unsigned reg,float value) {
+    uint32_t bits;
+    __builtin_memcpy(&bits,&value,sizeof(bits));
+    c->v[reg]=bits;
+}
+// Preserve all original per-dot timers, colours and transitions, distributing
+// the replacement lettering proportionally over the native animation slots.
+static void phone_dot(Cpu *c,CatherinePhoneHeader header,unsigned begin,unsigned end) {
     FN_ENTER(0x7000005f80ull);
     Flags F = {0};
     uint64_t x0 = c->x[0], x8 = c->x[8], x19 = c->x[19], x20 = c->x[20], x29 = c->x[29], sp_ = c->sp;
@@ -7732,7 +7749,22 @@ L_7000006020:;
     c->x[3] = (uint32_t)(0x37ull);
     c->v[3] = 0x3f800000ull;
     { uint64_t ea = sp_; u128 a = LD64(ea), b = LD64(ea + 8); c->v[9] = a; c->v[8] = b; sp_ = ea + 48; }
-    c->x[0] = x0; c->x[19] = x19; c->x[20] = x20; c->x[29] = x29; c->sp = sp_; __attribute__((musttail)) return f_700008fd00(c);
+    c->x[0] = x0; c->x[19] = x19; c->x[20] = x20; c->x[29] = x29; c->sp = sp_;
+    if(!header.count){f_700008fd00(c);return;}
+    // Top left of the phone display before the group and handset translations.
+    const float x=1.5f*(78.f+phone_float((uint32_t)c->v[10]));
+    const float y=1.5f*(63.f+phone_float((uint32_t)c->v[11]));
+    const float pulse=phone_float((uint32_t)c->v[2]);
+    for(unsigned i=begin;i<end;++i) {
+        const CatherinePhoneDot dot=header.dots[i];
+        Cpu copy=*c;
+        phone_set_float(&copy,0,x+dot.x+10.f*(1.f-pulse)*dot.scale);
+        phone_set_float(&copy,1,y+dot.y);
+        phone_set_float(&copy,2,dot.scale*pulse);
+        phone_set_float(&copy,3,dot.scale);
+        f_700008fd00(&copy);
+    }
+    return;
 L_7000006080:;
     x8 = (uint32_t)(0xd70aull);
     x8 = (uint32_t)((x8 & 0xffffffff0000ffffull) | 0x3c230000ull);
@@ -8120,7 +8152,21 @@ L_7000006578:;
     c->x[8] = x8; return;
 }
 
-void f_7000006580(Cpu *c) {
+void f_7000005f80(Cpu *c) {
+    phone_dot(c,(CatherinePhoneHeader){0},0,0);
+}
+static void phone_letter_dot(Cpu *c,CatherinePhoneHeader header,unsigned letter,
+                             unsigned letters,unsigned dot,unsigned dots) {
+    unsigned a=0,b=0;
+    if(header.count && letter<letters && letters<=32 && dot<dots && dots<=512) {
+        const unsigned left=header.count*letter/letters;
+        const unsigned group=header.count*(letter+1)/letters-left;
+        a=left+group*dot/dots;
+        b=left+group*(dot+1)/dots;
+    }
+    phone_dot(c,header,a,b);
+}
+static void phone_heading(Cpu *c,CatherinePhoneHeader header) {
     FN_ENTER(0x7000006580ull);
     Flags F = {0};
     uint64_t x8 = c->x[8], x14 = c->x[14], x16 = c->x[16], x17 = c->x[17], x19 = c->x[19], sp_ = c->sp;
@@ -8167,7 +8213,7 @@ L_70000065dc:;
     fp_op_s(c, FOP_ADD, 0, 10, 1);
     { uint64_t ea = c->x[24] + 4; c->v[2] = LD32(ea); c->x[24] = ea; }
     fp_op_s(c, FOP_ADD, 1, 11, 2);
-    c->x[30] = 0x7000006620ull; c->x[8] = x8; c->x[19] = x19; c->sp = sp_; f_7000005f80(c); x8 = c->x[8]; x14 = c->x[14]; x16 = c->x[16]; x17 = c->x[17];
+    c->x[30] = 0x7000006620ull; c->x[8] = x8; c->x[19] = x19; c->sp = sp_; phone_letter_dot(c,header,(unsigned)c->x[20],LD32(x19+12),0,LD32(c->x[23])); x8 = c->x[8]; x14 = c->x[14]; x16 = c->x[16]; x17 = c->x[17];
     { uint64_t ea = c->x[23] + 0x0ull; uint64_t v = LD32(ea); x8 = (uint64_t)(v); }
     (void)(fsub32(&F, (uint32_t)x8, 0x2ull));
     if (fc_sub32(&F, CC_LT)) { goto L_7000006664; }
@@ -8180,7 +8226,7 @@ L_7000006634:;
     { uint64_t ea = c->x[22] + 0x0ull; uint64_t v = LD64(ea); x8 = (uint64_t)(v); }
     fp_op_s(c, FOP_ADD, 1, 11, 1);
     c->x[0] = (uint64_t)(x8 + c->x[25]);
-    c->x[30] = 0x7000006650ull; c->x[8] = x8; f_7000005f80(c); x8 = c->x[8]; x14 = c->x[14]; x16 = c->x[16]; x17 = c->x[17];
+    c->x[30] = 0x7000006650ull; c->x[8] = x8; phone_letter_dot(c,header,(unsigned)c->x[20],LD32(x19+12),(unsigned)c->x[26],LD32(c->x[23])); x8 = c->x[8]; x14 = c->x[14]; x16 = c->x[16]; x17 = c->x[17];
     { uint64_t ea = c->x[23] + 0x0ull; uint64_t v = (uint64_t)(int64_t)(int32_t)LD32(ea); x8 = (uint64_t)(v); }
     c->x[26] = (uint64_t)(c->x[26] + 0x1ull);
     c->x[25] = (uint64_t)(c->x[25] + 0x20ull);
@@ -11207,6 +11253,9 @@ L_7000009190:;
     c->x[8] = x8; c->x[9] = x9; rt_udf(c, 0x700000919cull);
 }
 
+void f_7000006580(Cpu *c) {
+    phone_heading(c,(CatherinePhoneHeader){0});
+}
 void f_70000091a0(Cpu *c) {
     FN_ENTER(0x70000091a0ull);
     Flags F = {0};
@@ -11226,34 +11275,34 @@ L_70000091cc:;
     VW(vu64, 1, 0, VREG(vu64, 9) | VREG(vu64, 9));
     VW(vu64, 1, 1, VREG(vu64, 8) | VREG(vu64, 8));
     x0 = (uint64_t)(x19 + 0x18ull);
-    x30 = 0x70000091dcull; c->x[0] = x0; c->x[8] = x8; c->x[9] = x9; c->x[19] = x19; c->x[30] = x30; c->sp = sp_; f_7000006580(c); x0 = c->x[0]; x8 = c->x[8]; x9 = c->x[9]; x30 = c->x[30];
+    x30 = 0x70000091dcull; c->x[0] = x0; c->x[8] = x8; c->x[9] = x9; c->x[19] = x19; c->x[30] = x30; c->sp = sp_; phone_heading(c,catherine_community_phone_header(0)); x0 = c->x[0]; x8 = c->x[8]; x9 = c->x[9]; x30 = c->x[30];
     VW(vu64, 1, 0, VREG(vu64, 9) | VREG(vu64, 9));
     VW(vu64, 1, 1, VREG(vu64, 8) | VREG(vu64, 8));
     x0 = (uint64_t)(x19 + 0x48ull);
-    x30 = 0x70000091ecull; c->x[0] = x0; c->x[30] = x30; f_7000006580(c); x0 = c->x[0]; x8 = c->x[8]; x9 = c->x[9]; x30 = c->x[30];
+    x30 = 0x70000091ecull; c->x[0] = x0; c->x[30] = x30; phone_heading(c,catherine_community_phone_header(1)); x0 = c->x[0]; x8 = c->x[8]; x9 = c->x[9]; x30 = c->x[30];
     VW(vu64, 1, 0, VREG(vu64, 9) | VREG(vu64, 9));
     VW(vu64, 1, 1, VREG(vu64, 8) | VREG(vu64, 8));
     x0 = (uint64_t)(x19 + 0x78ull);
-    x30 = 0x70000091fcull; c->x[0] = x0; c->x[30] = x30; f_7000006580(c); x0 = c->x[0]; x8 = c->x[8]; x9 = c->x[9]; x30 = c->x[30];
+    x30 = 0x70000091fcull; c->x[0] = x0; c->x[30] = x30; phone_heading(c,catherine_community_phone_header(2)); x0 = c->x[0]; x8 = c->x[8]; x9 = c->x[9]; x30 = c->x[30];
     VW(vu64, 1, 0, VREG(vu64, 9) | VREG(vu64, 9));
     VW(vu64, 1, 1, VREG(vu64, 8) | VREG(vu64, 8));
     x0 = (uint64_t)(x19 + 0xa8ull);
-    x30 = 0x700000920cull; c->x[0] = x0; c->x[30] = x30; f_7000006580(c); x0 = c->x[0]; x8 = c->x[8]; x9 = c->x[9]; x30 = c->x[30];
+    x30 = 0x700000920cull; c->x[0] = x0; c->x[30] = x30; phone_heading(c,catherine_community_phone_header(3)); x0 = c->x[0]; x8 = c->x[8]; x9 = c->x[9]; x30 = c->x[30];
     VW(vu64, 1, 0, VREG(vu64, 9) | VREG(vu64, 9));
     VW(vu64, 1, 1, VREG(vu64, 8) | VREG(vu64, 8));
     x0 = (uint64_t)(x19 + 0xd8ull);
-    x30 = 0x700000921cull; c->x[0] = x0; c->x[30] = x30; f_7000006580(c); x0 = c->x[0]; x8 = c->x[8]; x9 = c->x[9]; x30 = c->x[30];
+    x30 = 0x700000921cull; c->x[0] = x0; c->x[30] = x30; phone_heading(c,catherine_community_phone_header(4)); x0 = c->x[0]; x8 = c->x[8]; x9 = c->x[9]; x30 = c->x[30];
     VW(vu64, 1, 0, VREG(vu64, 9) | VREG(vu64, 9));
     VW(vu64, 1, 1, VREG(vu64, 8) | VREG(vu64, 8));
     x0 = (uint64_t)(x19 + 0x108ull);
-    x30 = 0x700000922cull; c->x[0] = x0; c->x[30] = x30; f_7000006580(c); x0 = c->x[0]; x8 = c->x[8]; x9 = c->x[9]; x30 = c->x[30];
+    x30 = 0x700000922cull; c->x[0] = x0; c->x[30] = x30; phone_heading(c,catherine_community_phone_header(5)); x0 = c->x[0]; x8 = c->x[8]; x9 = c->x[9]; x30 = c->x[30];
     x0 = (uint64_t)(x19 + 0x138ull);
     { uint64_t ea = sp_ + 32; uint64_t a = LD64(ea), b = LD64(ea + 8); c->x[29] = (uint64_t)(a); x30 = (uint64_t)(b); }
     { uint64_t ea = sp_ + 0x10ull; uint64_t v = LD64(ea); x19 = (uint64_t)(v); }
     VW(vu64, 1, 0, VREG(vu64, 9) | VREG(vu64, 9));
     VW(vu64, 1, 1, VREG(vu64, 8) | VREG(vu64, 8));
     { uint64_t ea = sp_; u128 a = LD64(ea), b = LD64(ea + 8); c->v[9] = a; c->v[8] = b; sp_ = ea + 48; }
-    c->x[0] = x0; c->x[19] = x19; c->x[30] = x30; c->sp = sp_; __attribute__((musttail)) return f_7000006580(c);
+    c->x[0] = x0; c->x[19] = x19; c->x[30] = x30; c->sp = sp_; return phone_heading(c,catherine_community_phone_header(6));
 L_7000009248:;
     { uint64_t ea = x19 + 0x8ull; uint64_t v = LD32(ea); x8 = (uint64_t)(v); }
     (void)(fsub32(&F, (uint32_t)x8, 0x4ull));
@@ -31949,7 +31998,7 @@ L_700001b068:;
     { uint64_t ea = x19 + 0x28cull; uint64_t v = LD32(ea); x8 = (uint64_t)(v); }
     (void)(fsub32(&F, (uint32_t)x8, 0xffull));
     if (fc_sub32(&F, CC_NE)) { goto L_700001b0ec; }
-    c->v[0] = 0x40a00000ull;
+    FP_SETS(0, catherine_community_phone_rtl()?388.0f:5.0f);
     { uint64_t ea = x19 + 0x190ull; c->v[1] = LD32(ea); }
     c->v[2] = 0x40e00000ull;
     c->v[3] = 0x41c00000ull;
@@ -31971,7 +32020,7 @@ L_700001b068:;
     goto L_700001b14c;
 L_700001b0ec:;
     if (((c->x[21] >> 0) & 1) == 0) { goto L_700001b134; }
-    c->v[0] = 0x40a00000ull;
+    FP_SETS(0, catherine_community_phone_rtl()?388.0f:5.0f);
     { uint64_t ea = x19 + 0x190ull; c->v[1] = LD32(ea); }
     c->v[2] = 0x40e00000ull;
     c->v[3] = 0x41c00000ull;
@@ -32113,7 +32162,9 @@ void f_700001b240(Cpu *c) {
     { uint64_t ea = x20 + x9; uint64_t v = LD64(ea); x1 = (uint64_t)(v); }
     if (x1 == 0) { goto L_700001b344; }
     x8 = (uint64_t)(0x700071a000ull);
-    { uint64_t ea = x8 + 0x3ecull; c->v[0] = LD32(ea); }
+    // Use a 148px baseline instead of 153px for shaped fonts. Their descenders
+    // must fit above the subject stripe on both the read and reply screens.
+    { uint64_t ea = x8 + 0x3ecull; c->v[0] = catherine_community_font() ? 0x43140000u : LD32(ea); }
     { uint64_t ea = x19 + 0x2ull; uint64_t v = LD8(ea); x8 = (uint64_t)(v); }
     x8 = (uint64_t)(x8 + (x8 << 1));
     fp_op_s(c, FOP_ADD, 0, 8, 0);
@@ -32708,6 +32759,7 @@ L_700001bb5c:;
 
 void f_700001bb80(Cpu *c) {
     FN_ENTER(0x700001bb80ull);
+    uint64_t rtl_subject = 0;
     Flags F = {0};
     uint64_t x0 = c->x[0], x8 = c->x[8], x19 = c->x[19], x20 = c->x[20], x21 = c->x[21], sp_ = c->sp;
     { uint64_t ea = sp_ - 112; ST64(ea, VS64(11)); ST64(ea + 8, VS64(10)); sp_ = ea; }
@@ -32725,12 +32777,19 @@ void f_700001bb80(Cpu *c) {
     x8 = (uint64_t)((fc_sub64(&F, CC_EQ)) ? c->x[9] : (uint64_t)(x8));
     { uint64_t ea = x0 + x8; uint64_t v = LD64(ea); x20 = (uint64_t)(v); }
     if (x20 == 0) { goto L_700001bc98; }
+    // Subject and reply prefix are separate runs. Swap their draw order
+    // before centering, leaving both guest strings and the saved mail alone.
+    if (LD8(x0 + 0x14ull) && catherine_community_phone_rtl() && LD64(x0 + 0x148ull)) {
+        rtl_subject = x20;
+        x20 = LD64(x0 + 0x148ull);
+    }
     x8 = (uint64_t)(0x7000719000ull);
     { uint64_t ea = x8 + 0x7d8ull; c->v[4] = LD32(ea); }
     x8 = (uint64_t)(0x7000719000ull);
     fp_op_s(c, FOP_ADD, 2, 2, 4);
     fp_op_s(c, FOP_ADD, 0, 2, 0);
-    { uint64_t ea = x8 + 0x674ull; c->v[2] = LD32(ea); }
+    // Center the shaped subject and reply prefix together (185px vs 188px).
+    { uint64_t ea = x8 + 0x674ull; c->v[2] = catherine_community_font() ? 0x43390000u : LD32(ea); }
     x8 = (uint32_t)(0x4e30ull);
     fp_op_s(c, FOP_ADD, 2, 3, 2);
     fp_op_s(c, FOP_ADD, 8, 2, 1);
@@ -32747,7 +32806,7 @@ void f_700001bb80(Cpu *c) {
     fp_op_s(c, FOP_MUL, 9, 1, 2);
     x19 = (uint64_t)(0ull | x0);
     if ((uint32_t)x8 == 0) { goto L_700001bcb8; }
-    { uint64_t ea = x19 + 0x148ull; uint64_t v = LD64(ea); c->x[1] = (uint64_t)(v); }
+    c->x[1] = rtl_subject ? rtl_subject : LD64(x19 + 0x148ull);
     c->x[25] = (uint32_t)(0x4e30ull);
     { uint64_t ea = c->x[1] + c->x[25]; c->v[1] = LD32(ea); }
     FP_SETS(1, fromint_s(c, VS32(1), 32, 0, 0));
@@ -32774,7 +32833,7 @@ void f_700001bb80(Cpu *c) {
     c->x[24] = (uint64_t)(x19 + 0x18cull);
     x21 = (uint64_t)(x19 + 0x190ull);
     c->x[30] = 0x700001bc80ull; c->x[0] = x0; c->x[8] = x8; c->x[19] = x19; c->x[20] = x20; c->x[21] = x21; c->sp = sp_; f_7000000750(c); x0 = c->x[0]; x8 = c->x[8];
-    { uint64_t ea = x19 + 0x148ull; uint64_t v = LD64(ea); x8 = (uint64_t)(v); }
+    x8 = rtl_subject ? rtl_subject : LD64(x19 + 0x148ull);
     { uint64_t ea = x8 + c->x[25]; c->v[0] = LD32(ea); }
     FP_SETS(0, fromint_s(c, VS32(0), 32, 0, 0));
     fp_op_s(c, FOP_MUL, 0, 0, 10);
@@ -34765,6 +34824,7 @@ L_700001d914:;
 
 void f_700001d950(Cpu *c) {
     FN_ENTER(0x700001d950ull);
+    const float rtl_width = catherine_phone_text_box(c->x[30]);
     Flags F = {0};
     uint64_t x0 = c->x[0], x8 = c->x[8], x9 = c->x[9], x19 = c->x[19], x20 = c->x[20], sp_ = c->sp;
     sp_ = (uint64_t)(sp_ - 0xc0ull);
@@ -34914,6 +34974,9 @@ L_700001db4c:;
     if (fc_sub32(&F, CC_LE)) { goto L_700001dc18; }
 L_700001db64:;
     if (c->x[24] == 0) { goto L_700001dc20; }
+    if (rtl_width && (!x8 || (x8<771 && (LD32(c->x[22]+4*(x8-1))>>31)))) {
+        FP_SETS(10,catherine_phone_start(rtl_width-VSF32(13),c->x[24],c->x[22],x8,c->x[21]));
+    }
     c->x[25] = (uint64_t)(0ull | x8);
     { uint64_t ea = c->x[22] + (x8 << 2); uint64_t v = LD32(ea); x8 = (uint64_t)(v); }
     if (((x8 >> 31) & 1) != 0) { goto L_700001dbd0; }

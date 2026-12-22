@@ -6,7 +6,7 @@
 namespace {
 std::mutex setup_mutex;
 struct SetupProgress {
-    bool container = false, translation = false;
+    bool container = false;
     ULONGLONG last = 0;
     std::wstring stage;
 };
@@ -31,8 +31,6 @@ void setup_progress(void *user, const wchar_t *stage, const wchar_t *detail, dou
         else
             fraction = .01;
     }
-    if (state && state->translation)
-        fraction = !wcscmp(stage, L"Downloading Russian translation") ? .05 * fraction : .05 + .95 * fraction;
     auto utf8 = [](const wchar_t *text) {
         int n = WideCharToMultiByte(CP_UTF8, 0, text, -1, nullptr, 0, nullptr, nullptr);
         std::string result(n > 0 ? n : 1, '\0');
@@ -77,17 +75,6 @@ extern "C" int catherine_asset_setup_launch(const wchar_t *pack_path, const wcha
     if (!session)
         return 1;
     int code = 0;
-    if (prepare && _wgetenv(L"CATHERINE_INSTALL_RUSSIAN")) {
-        progress.translation = true;
-        progress.container = false;
-        code = catherine_setup_operation(session, 12, L"");
-        progress.container = game && *game;
-        if (code) {
-            setup_failure(session);
-            catherine_setup_destroy(session);
-            return code == -2 ? 2 : 1;
-        }
-    }
     if (std::filesystem::exists(pack))
         code = catherine_setup_operation(session, 7, L"");
     else if (game && *game) {
@@ -105,6 +92,9 @@ extern "C" int catherine_asset_setup_launch(const wchar_t *pack_path, const wcha
         }
     } else
         code = 1;
+    if (!code && prepare)
+        if (const wchar_t *mask = _wgetenv(L"CATHERINE_LANGUAGE_MASK"))
+            code = catherine_setup_operation(session, 12, mask);
     if (code)
         setup_failure(session);
     if (!code && (prepare || (game && *game))) {

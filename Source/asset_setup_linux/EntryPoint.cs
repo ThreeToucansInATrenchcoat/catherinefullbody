@@ -11,7 +11,8 @@ static class EntryPoint
         string? requestedPack = null, updateVersion=null, updateRoot=null;
         string? containerGame=null,containerUpdate=null,keys=null;
         var sources = new List<string>();
-        bool downloadRussian = false, headless = false, scanOnly = false, nativeProgress = false, launcher = false, packed = false;
+        int languageMask = -1;
+        bool headless = false, scanOnly = false, nativeProgress = false, launcher = false, packed = false;
         LinuxSetupDialogs? dialogs = null;
         using var cancellation = new CancellationTokenSource();
         Console.CancelKeyPress += (_, e) => { e.Cancel = true; cancellation.Cancel(); };
@@ -43,7 +44,7 @@ static class EntryPoint
                         containerUpdate=Path.GetFullPath(args[++i]);break;
                     case "--keys" when i + 1 < args.Length:
                         keys=Path.GetFullPath(args[++i]);break;
-                    case "--download-russian": downloadRussian=true;break;
+                    case "--language-mask" when i+1<args.Length: languageMask=int.Parse(args[++i]);break;
                     case "--launcher-progress":
                         launcher = true; break;
                     case "--packed":
@@ -106,7 +107,7 @@ static class EntryPoint
                 lastUpdate = now;
                 if (launcher) {
                     var state = containerGame!=null?LauncherProgress.ContainerState(progress):progress;
-                    LauncherProgress.Report(downloadRussian ? state with { Fraction=.05+.95*state.Fraction } : state);
+                    LauncherProgress.Report(state);
                 }
                 else dialogs.Report(progress);
             }
@@ -117,7 +118,6 @@ static class EntryPoint
                 dialogs.Notice(text);
             }
 
-            if(downloadRussian && launcher && !scanOnly) RussianDownload.Install(root,p=>LauncherProgress.Report(p with { Fraction=.05*p.Fraction }),cancellation.Token);
             if(File.Exists(pack)&&!scanOnly)
                 new Installer(root,pack,true,Report,_=>null,Log,cancellation.Token,true,detected).EnsureShaders();
             else if(containerGame!=null)
@@ -128,6 +128,7 @@ static class EntryPoint
                 new Installer(root,pack,true,Report,_=>null,Log,cancellation.Token,true,container.Profile).RunContainer(container);
             }
             else new Installer(root, pack, headless, Report, dialogs.Select, Log, cancellation.Token, packed, detected?.SourceComplete==true||detected?.Locale=="ru"?detected:null).Run(sources, scanOnly);
+            if (launcher && !scanOnly && languageMask >= 0) LanguageBundle.Apply(updateRoot,root,languageMask,cancellation.Token);
             if (launcher) Console.WriteLine("progress 1 Assets ready");
             return 0;
         }

@@ -1,3 +1,4 @@
+#include "setup_languages.h"
 #pragma once
 #include "window_icon_linux.h"
 #include <errno.h>
@@ -18,7 +19,7 @@ typedef struct {
     int page, enabled, selection, count;
     char notes[32768];
     unsigned short starts[10032];
-    int lines, top, skip_selected, russian;
+    int lines, top, skip_selected, language_mask, language_focus;
     char paths[3][4096], note[512], choices[64][4096];
 } CatherineSetupProgress;
 
@@ -116,19 +117,38 @@ static void catherine_draw_setup(SDL_Window *window,cairo_surface_t* logo,Cather
     setup_art(cr,logo,44,42,110,80,-1);cairo_set_source_rgb(cr,0,0,0);
     catherine_setup_text(cr,p->page==7?"Catherine Full Body Update":"Catherine Full Body Setup",190,95,29,CAIRO_FONT_WEIGHT_BOLD);
     if(p->page==1&&p->stage[0]&&strcmp(p->stage,"Select your keys and base game:"))cairo_set_source_rgb(cr,.8,0,.1);
-    catherine_setup_wrapped(cr,cancelling?"Cancelling setup…":p->page==1&&!p->stage[0]?"Select your keys and base game:":p->stage,40,170,820);
+    catherine_setup_wrapped(cr,cancelling?"Cancelling setupâ€¦":p->page==1&&!p->stage[0]?"Select your keys and base game:":p->stage,40,170,820);
     if(p->page==0) {
         setup_art(cr,setup_brush,40,240,390,95,p->hovered==1);setup_art(cr,setup_brush,470,240,390,95,p->hovered==2);
         cairo_set_source_rgb(cr,1,1,1);catherine_setup_text(cr,"XCI / NSPs",150,296,25,CAIRO_FONT_WEIGHT_BOLD);
         catherine_setup_text(cr,"Decrypted Files",555,296,25,CAIRO_FONT_WEIGHT_BOLD);
         cairo_set_source_rgb(cr,.2,.1,.15);catherine_setup_wrapped(cr,"Requires keys, supplied by you.",65,375,350);
         catherine_setup_wrapped(cr,"Files must already be decrypted.",490,375,350);
-        cairo_rectangle(cr,255,444,22,22);
-        if(p->russian){cairo_set_source_rgb(cr,.95,0,.38);cairo_fill(cr);cairo_set_source_rgb(cr,1,1,1);
-            cairo_move_to(cr,260,455);cairo_line_to(cr,265,460);cairo_line_to(cr,273,449);cairo_set_line_width(cr,3);cairo_stroke(cr);}
-        else{cairo_set_line_width(cr,1.5);cairo_stroke(cr);}
+    }else if(p->page==9) {
+        cairo_set_source_rgb(cr,.72,0,.29);
+        catherine_setup_text(cr,"(Note: AI Translations, may be mistakes)",460,170,16,CAIRO_FONT_WEIGHT_BOLD);
         cairo_set_source_rgb(cr,.12,.08,.1);
-        catherine_setup_text(cr,"Download Russian translation (133 MB)",290,461,17,CAIRO_FONT_WEIGHT_NORMAL);
+        catherine_setup_text(cr,"Select the extra text languages you want to install.",40,201,17,CAIRO_FONT_WEIGHT_NORMAL);
+        int kept=0;
+        for(int i=0;i<setup_language_count;i++){
+            int x=40+420*(i%2),y=216+43*(i/2),checked=p->language_mask&(1<<i);
+            cairo_set_source_rgb(cr,.76,0,.31);
+            if(i==p->language_focus){cairo_rectangle(cr,x,y,400,39);cairo_stroke(cr);}
+            cairo_rectangle(cr,x+10,y+9,20,20);
+            if(checked){
+                kept++;cairo_fill(cr);cairo_set_source_rgb(cr,1,1,1);
+                cairo_move_to(cr,x+14,y+19);cairo_line_to(cr,x+18,y+24);cairo_line_to(cr,x+26,y+14);cairo_stroke(cr);
+            }else cairo_stroke(cr);
+            cairo_set_source_rgb(cr,.12,.08,.1);
+            catherine_setup_text(cr,setup_languages[i].label,x+42,y+26,17,CAIRO_FONT_WEIGHT_NORMAL);
+        }
+        char summary[80];snprintf(summary,sizeof summary,"%d selected",kept);
+        catherine_setup_text(cr,summary,40,460,16,CAIRO_FONT_WEIGHT_BOLD);
+        catherine_setup_wrapped(cr,"Setup extracts selected packs and keeps Catherine-Languages.zip.",40,482,460);
+        setup_button(cr,"Back",540,455,150,1);setup_button(cr,"Install",710,455,150,1);
+        if(p->language_focus>=setup_language_count){
+            cairo_set_source_rgb(cr,.76,0,.31);cairo_rectangle(cr,p->language_focus==setup_language_count?540:710,495,150,2);cairo_fill(cr);
+        }
     }else if(p->page==1) {
         for(int i=0;i<3;i++) {
             if(i==2&&!(p->enabled&4))continue;
@@ -137,10 +157,10 @@ static void catherine_draw_setup(SDL_Window *window,cairo_surface_t* logo,Cather
             catherine_setup_text(cr,i==0?"1. Keys":i==1?"2. Base game":"3. Update NSP",40,y+27,17,CAIRO_FONT_WEIGHT_NORMAL);
             cairo_set_source_rgb(cr,1,1,1);cairo_rectangle(cr,205,y,490,42);cairo_fill_preserve(cr);cairo_set_source_rgb(cr,.6,.6,.6);cairo_stroke(cr);
             cairo_save(cr);cairo_rectangle(cr,215,y,470,42);cairo_clip(cr);cairo_set_source_rgb(cr,0,0,0);catherine_setup_text(cr,p->paths[i],215,y+27,15,CAIRO_FONT_WEIGHT_NORMAL);cairo_restore(cr);
-            setup_button(cr,"Browse…",710,y,150,active);
+            setup_button(cr,"Browseâ€¦",710,y,150,active);
         }
         if(p->enabled&4){cairo_set_source_rgb(cr,p->note[0]?.85:0,0,0);catherine_setup_wrapped(cr,p->note[0]?p->note:"This is optional, The game will work without it",205,416,655);}
-        setup_button(cr,"Back",540,455,150,1);setup_button(cr,"Install",710,455,150,p->enabled&8);
+        setup_button(cr,"Back",540,455,150,1);setup_button(cr,"Next",710,455,150,p->enabled&8);
     }else if(p->page==3) {
         for(int i=0;i<4&&i+p->selection<p->count;i++) {
             int n=i+p->selection;cairo_set_source_rgb(cr,i==0?1:.95,i==0?.02:.93,i==0?.45:.9);cairo_rectangle(cr,40,215+i*47,820,42);cairo_fill(cr);
@@ -167,8 +187,13 @@ static const char* setup_command(CatherineSetupProgress*p,int x,int y,int activa
     if(p->page==3&&wheel){int n=p->selection-wheel;if(n<0)n=0;if(n>=p->count)n=p->count-1;p->selection=n;}
     if(p->page==7&&wheel)p->top=SDL_clamp(p->top-wheel,0,SDL_max(0,p->lines-NOTES_VISIBLE));
     if(back)return p->page==7?"no":p->page==5||p->page==6?"skip":p->page==8?"cancel":"back";
-    if(p->page==0&&activate&&x>=245&&x<=650&&y>=432&&y<=480){
-        p->russian=!p->russian;return p->russian?"russian-on":"russian-off";
+    if(p->page==9&&activate){
+        if(y>=216&&y<431&&x>=40&&x<860&&(x-40)%420<400){
+            int i=((y-216)/43)*2+(x-40)/420;
+            p->language_focus=i;p->language_mask^=1<<i;
+            return NULL;
+        }
+        if(y>=455&&y<=497&&x>=710&&x<=860){snprintf(choice,sizeof choice,"finish%d",p->language_mask);return choice;}
     }
     if(p->page==0){p->hovered=(y>=240&&y<=335)?(x>=40&&x<430?1:x>=470&&x<860?2:0):0;if(activate)return p->hovered==1?"containers":p->hovered==2?"folders":NULL;}
     if(!activate)return NULL;
@@ -262,7 +287,15 @@ static pid_t catherine_monitor_setup(pid_t child, int fd, int command_fd, int *s
                 if(event.type==SDL_KEYDOWN&&progress.page==0&&(event.key.keysym.sym==SDLK_TAB||event.key.keysym.sym==SDLK_RIGHT||event.key.keysym.sym==SDLK_LEFT)){progress.hovered=progress.hovered==2?1:2;redraw=1;}
                 int x=progress.page==0?(progress.hovered==2?650:230):785,y=progress.page==0?280:475,w,h;SDL_GetWindowSize(window,&w,&h);
                 if(event.type==SDL_MOUSEMOTION||event.type==SDL_MOUSEBUTTONUP){x=(event.type==SDL_MOUSEMOTION?event.motion.x:event.button.x)*SETUP_WIDTH/w;y=(event.type==SDL_MOUSEMOTION?event.motion.y:event.button.y)*SETUP_HEIGHT/h;activate=event.type==SDL_MOUSEBUTTONUP&&event.button.button==SDL_BUTTON_LEFT;redraw=1;}
-                if(event.type==SDL_KEYDOWN&&progress.page==0&&event.key.keysym.sym==SDLK_r&&!event.key.repeat){activate=1;x=260;y=455;}
+                if(event.type==SDL_KEYDOWN&&progress.page==9){
+                    SDL_Keycode key=event.key.keysym.sym;
+                    int delta=key==SDLK_TAB?((event.key.keysym.mod&KMOD_SHIFT)?-1:1):key==SDLK_LEFT?-1:key==SDLK_RIGHT?1:key==SDLK_DOWN?2:key==SDLK_UP?-2:0;
+                    int n=setup_language_count+2;
+                    int f=progress.language_focus=(progress.language_focus+delta+n)%n;
+                    if(f<setup_language_count){x=60+420*(f%2);y=230+43*(f/2);}
+                    else x=f==setup_language_count?615:785;
+                    redraw=1;
+                }
                 int wheel=event.type==SDL_MOUSEWHEEL?event.wheel.y:0;
                 if(event.type==SDL_KEYDOWN&&progress.page==7){
                     SDL_Keycode key=event.key.keysym.sym;

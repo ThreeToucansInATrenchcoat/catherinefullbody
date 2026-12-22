@@ -151,6 +151,7 @@
         "C:/catherine/recomp/Source/imports/base/dev-start/generated/include/dev_loader_native.h",
         "C:/catherine/recomp/Source/imports/base/guest-timing/include/catherine_refresh.h",
         "C:/catherine/recomp/Source/imports/timing-audit/pub-geometry-repair-2026-11-19-1795084156536071500/../../../platform/renderer_defaults.h",
+        "C:/catherine/recomp/Source/platform/setup_languages.h",
         "C:/catherine/recomp/Source/imports/timing-audit/pub-geometry-repair-2026-11-19-1795084156536071500/win_launch_geometry_repair.c",
         "C:/catherine/recomp/Source/native-renderer/release.profdata",
         "C:/catherine/recomp/Source/native-renderer/selected-vfs.json",
@@ -297,7 +298,9 @@
         "C:/catherine/recomp/Source/imports/base/guest-timing/include/phone_mouse_pc.h",
         "C:/catherine/recomp/Source/native-motion/native_ui_slide.h",
         "C:/catherine/recomp/Source/native-motion/native_save_tween.h",
-        "C:/catherine/recomp/Source/imports/base/guest-timing/include/menu_mouse_pc.h"
+        "C:/catherine/recomp/Source/imports/base/guest-timing/include/menu_mouse_pc.h",
+        "C:/catherine/recomp/Source/imports/base/guest-timing/include/community_phone.h",
+        "C:/catherine/recomp/Source/imports/base/guest-timing/include/community_phone_rtl.h"
       ]
     },
     {
@@ -12379,6 +12382,7 @@
         "C:/catherine/recomp/Source/imports/base/guest-timing/include/pc_language_index.h",
         "C:/catherine/recomp/Source/imports/base/guest-timing/include/native_menu_exit_paint.h",
         "C:/catherine/recomp/Source/imports/base/guest-timing/include/native_menu_exit_localized.h",
+        "C:/catherine/recomp/Source/imports/base/guest-timing/include/community_language.h",
         "C:/catherine/recomp/Source/imports/base/guest-timing/include/pc_localization.h",
         "C:/catherine/recomp/Source/imports/base/guest-timing/include/pc_language_texture_index.h",
         "C:/catherine/recomp/Source/imports/base/third_party/miniz/miniz_tinfl.h",
@@ -14532,6 +14536,12 @@
         "C:/catherine/recomp/Source/native-renderer/release.profdata",
         "C:/catherine/recomp/Source/native-renderer/selected-vfs.json",
         "C:/catherine/recomp/Source/platform/launcher_paths.h",
+        "C:/catherine/recomp/Source/imports/base/guest-timing/include/community_language.h",
+        "C:/catherine/recomp/Source/imports/base/guest-timing/include/community_label_renderer.h",
+        "C:/catherine/recomp/Source/imports/base/guest-timing/include/community_language_pack.h",
+        "C:/catherine/recomp/Source/imports/base/guest-timing/include/community_record_index.h",
+        "C:/catherine/recomp/Source/imports/base/guest-timing/include/community_record_index.inc",
+        "C:/catherine/recomp/Source/imports/base/guest-timing/include/community_font_fingerprints.inc",
         "C:/catherine/recomp/Source/imports/base/guest-timing/include/pc_localization.h",
         "C:/catherine/recomp/Source/imports/base/guest-timing/include/pc_localization_data.h",
         "C:/catherine/recomp/Source/imports/base/asset_pak.h",
@@ -14543,7 +14553,10 @@
         "C:/catherine/recomp/Source/platform/screenshot.h",
         "C:/catherine/recomp/Source/platform/screenshot_png.h",
         "C:/catherine/recomp/Source/platform/screenshot_capture.inc",
-        "C:/catherine/recomp/Source/platform/app_version_default.h"
+        "C:/catherine/recomp/Source/platform/app_version_default.h",
+        "C:/catherine/recomp/Source/imports/base/guest-timing/include/community_phone.h",
+        "C:/catherine/recomp/Source/imports/base/guest-timing/include/community_language_paths.h",
+        "C:/catherine/recomp/Source/imports/base/guest-timing/include/community_label_surface.h"
       ]
     },
     {
@@ -14743,12 +14756,15 @@
         "C:/catherine/recomp/Source/native-renderer/release.profdata",
         "C:/catherine/recomp/Source/native-renderer/selected-vfs.json",
         "C:/catherine/recomp/Source/native-renderer/native_immutable_layout.h",
+        "C:/catherine/recomp/Source/imports/base/guest-timing/include/community_language.h",
         "C:/catherine/recomp/Source/imports/base/guest-timing/include/pc_localization.h",
         "C:/catherine/recomp/Source/platform/fps_counter_raster.h",
         "C:/catherine/recomp/Source/platform/screenshot.h",
         "C:/catherine/recomp/Source/platform/screenshot_png.h",
         "C:/catherine/recomp/Source/platform/screenshot_capture.inc",
-        "C:/catherine/recomp/Source/imports/graphics/src/nvn/controller_art_russian_catalog.inc"
+        "C:/catherine/recomp/Source/imports/graphics/src/nvn/controller_art_russian_catalog.inc",
+        "C:/catherine/recomp/Source/imports/base/guest-timing/include/community_live_sheets.h",
+        "C:/catherine/recomp/Source/imports/base/guest-timing/include/community_live_sheets.inc"
       ]
     },
     {
@@ -14984,7 +15000,10 @@
         "C:/catherine/recomp/Source/platform/screenshot.h",
         "C:/catherine/recomp/Source/platform/screenshot_png.h",
         "C:/catherine/recomp/Source/platform/screenshot_capture.inc",
-        "C:/catherine/recomp/Source/imports/base/native_setup_window.h"
+        "C:/catherine/recomp/Source/platform/setup_languages.h",
+        "C:/catherine/recomp/Source/imports/base/native_setup_window.h",
+        "C:/catherine/recomp/Source/imports/base/guest-timing/include/community_language_paths.h",
+        "C:/catherine/recomp/Source/imports/base/guest-timing/include/community_language.h"
       ]
     },
     {

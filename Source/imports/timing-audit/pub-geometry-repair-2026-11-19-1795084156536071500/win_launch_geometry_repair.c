@@ -1,6 +1,7 @@
 #ifdef _WIN32
 #define WIN32_LEAN_AND_MEAN
 #include <windows.h>
+#include "../../../platform/setup_languages.h"
 #include <shellapi.h>
 #include <stdio.h>
 #include <stdlib.h>
@@ -58,14 +59,21 @@ static const wchar_t *read_launch_arguments(wchar_t *path, DWORD capacity) {
     int argc = 0;
     wchar_t **argv = CommandLineToArgvW(GetCommandLineW(), &argc);
     if (!argv) return L"Could not read the launch arguments.";
-    _wputenv_s(L"CATHERINE_INSTALL_RUSSIAN", L"");
+    int language_mask = 0;
+    _wputenv_s(L"CATHERINE_LANGUAGE_MASK", L"");
     for (int i = 1; i < argc; ++i) if (!wcscmp(argv[i], L"--prepare")) prepare_only = 1;
     const wchar_t *error = NULL;
     uint32_t target = 0;
     BOOL startup_menu = FALSE;
     for (int index = 1; index < argc; ++index) {
-        if (!wcscmp(argv[index], L"--download-russian") && prepare_only) {
-            _wputenv_s(L"CATHERINE_INSTALL_RUSSIAN", L"1");
+        if (prepare_only && !wcsncmp(argv[index], L"--keep-language=", 16)) {
+            int i = 0;
+            while (i < setup_language_count && wcscmp(argv[index]+16, setup_languages[i].code)) ++i;
+            if (i == setup_language_count) { error=L"Unknown language pack."; break; }
+            language_mask |= 1 << i;
+            wchar_t mask[16];
+            swprintf_s(mask, ARRAYSIZE(mask), L"%d", language_mask);
+            _wputenv_s(L"CATHERINE_LANGUAGE_MASK", mask);
             continue;
         }
         if (wcscmp(argv[index], L"--prepare") == 0) { prepare_only = 1; continue; }

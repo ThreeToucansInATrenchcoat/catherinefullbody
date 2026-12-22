@@ -211,6 +211,8 @@ already in progress, after the current native resource operation is safe to end.
 Set devmenu=false under [Catherine] in catherine-settings.ini to hide the menu.
 Loading replaces the current scene
 directly; it does not operate the title, piano, pause or Save/Load menus.
+On story floors, use Puzzle Type beside Difficulty to choose Classic or Remix.
+Checkpoint keeps the saved layout. Direct --dev-level loads use that default.
 Story puzzles enter the requested floor without preceding polls, story events,
 loading minigames or stage introductions. Babel, Colosseum and all Rapunzel
 books and alternate layouts are also listed. Pair/Colosseum still require two
@@ -283,14 +285,17 @@ Set DistortionFilter=0 under [Catherine] to remove it from nightmare puzzles
 and landings. Restart after editing. This setting works with all three asset
 profiles and does not modify assets.pak or the regional asset packages.
 
-Unofficial Russian translation
+Optional text languages
 
-Select Download Russian translation in setup or RecompLauncher Easy Setup to
-download and verify the optional pack from GitHub. For manual installation,
-place Russian.pak in recompdata for RecompLauncher or beside the executable for standalone installs.
-Choose Russian under Text Language and save settings. Your original language
-choices remain available. Japanese and Chinese/Korean data require restarting
-when switching to or from Russian. Western language changes apply live.
+Select additional languages in setup or RecompLauncher Easy Setup. These AI
+translations use Western game data and may contain mistakes. Setup keeps
+Catherine-Languages.zip intact. To add more later, copy the desired
+.pak files from Catherine-Languages.zip into LanguagePacks under your game
+data folder and restart. Choose Text Language and save settings.
+
+A user-supplied Russian.pak in recompdata or beside the executable takes
+priority over the bundled ru.pak. The older pack also supports Japanese and
+Chinese/Korean data, where switching to or from Russian requires a restart.
 
 Setup no longer searches for or automatically assembles Russian patch inputs.
 Existing Russian asset packages remain usable with --assets-pak PATH or

@@ -48,7 +48,9 @@ int asset_pak_initialize_from(const wchar_t* p){return 1;}
 const char* asset_pak_error(void){return "fixture";}
 int asset_pak_probe_profile(const wchar_t* path,const char* native_path){return getenv("PRIMARY_PROFILE")?atoi(getenv("PRIMARY_PROFILE")):0;}
 int catherine_asset_setup_launch(const wchar_t* pack,const wchar_t* game,const wchar_t* update,int prepare){
-    assert(!!_wgetenv(L"CATHERINE_INSTALL_RUSSIAN") == !!getenv("EXPECT_RUSSIAN"));
+    const wchar_t *mask=_wgetenv(L"CATHERINE_LANGUAGE_MASK");
+    assert(!!mask == !!getenv("EXPECT_MASK"));
+    if(mask)assert(!wcscmp(mask,_wgetenv(L"EXPECT_MASK")));
     assert(prepare == atoi(getenv("EXPECT_PREPARE")));
     const wchar_t* expected=_wgetenv(L"EXPECT_GAME");
     assert(expected ? !_wcsicmp(expected,game) : !*game);
@@ -88,7 +90,7 @@ with tempfile.TemporaryDirectory(prefix='launcher paths ', dir=out) as temporary
         assert (b'GUEST-STARTED' in result.stdout) == guest, result.stdout
         return result
     run(['--prepare'], 0)
-    run(['--prepare','--download-russian'],0,dict(env,EXPECT_RUSSIAN='1'))
+    run(['--prepare','--keep-language=pt-BR','--keep-language=ru'],0,dict(env,EXPECT_MASK='513'))
     run(['--prepare'],0,dict(env,RECOMPLAUNCHER_DATA=str(out),EXPECT_CWD=str(out)))
     run(['--prepare','--assets-pak',str(base/'x.pak')],0)
     run(['--prepare','--profile','japanese'],0,dict(env,EXPECT_CWD=str(data/'Japanese')))

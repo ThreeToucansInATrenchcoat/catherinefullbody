@@ -49,6 +49,10 @@ static void check_persisted(const HostSettings& s) {
 int main(int argc, char** argv) {
     assert(argc == 2);
     const std::string mode = argv[1];
+    if(mode=="ru-community" || mode=="ru-legacy"){
+        assert(host_settings().text_language==(mode=="ru-community"?18:8));
+        return 0;
+    }
     if(mode=="camera-save"){
         auto start=host_settings();assert(start.camera_preset==0);
         begin_bindings_settings();auto draft=bindings_settings();draft.camera_preset=2;draft.player2.camera_preset=1;
@@ -241,7 +245,7 @@ int main(int argc, char** argv) {
         assert(catherine_text_language_index()==applied);
         s=host_settings();s.text_language=original;assert(store_host_settings(s));
         s=host_settings();s.text_language=-1;assert(!store_host_settings(s));
-        s.text_language=9;assert(!store_host_settings(s));
+        s.text_language=0x7fffffff;assert(!store_host_settings(s));
         s.text_language=original;s.fps=60;assert(store_host_settings(s));
         assert(std::string(catherine_text_language_code())==mode.substr(14));
         return 0;

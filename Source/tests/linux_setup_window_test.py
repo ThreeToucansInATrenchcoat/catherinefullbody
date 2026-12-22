@@ -60,8 +60,13 @@ int main(int argc,char** argv) {
     assert(!strcmp(setup_command(&progress,200,280,1,0,0),"containers"));
     assert(!strcmp(setup_command(&progress,600,280,1,0,0),"folders"));
     catherine_draw_setup(window,logo,&progress,0);assert(!SDL_SaveBMP(SDL_GetWindowSurface(window),argv[1]));
-    assert(!strcmp(setup_command(&progress,265,455,1,0,0),"russian-on") && progress.russian);
-    assert(!strcmp(setup_command(&progress,265,455,1,0,0),"russian-off") && !progress.russian);
+    char languages[]="V\t9\t1\tOptional languages\t\t\t\t";
+    catherine_parse_setup_progress(languages,&progress);
+    assert(!strcmp(setup_command(&progress,780,475,1,0,0),"finish0"));
+    for(int i=0;i<setup_language_count;i++)
+        assert(!setup_command(&progress,60+420*(i%2),230+43*(i/2),1,0,0));
+    assert(!strcmp(setup_command(&progress,780,475,1,0,0),"finish1023"));
+    catherine_draw_setup(window,logo,&progress,0);
     char form[]="V\t1\t3\tSelect your keys and base game:\tkeys\t\t\t";
     catherine_parse_setup_progress(form,&progress);assert(progress.enabled==3);
     assert(!strcmp(setup_command(&progress,780,305,1,0,0),"browse1"));

@@ -12,17 +12,19 @@
 
 namespace dev_level_picker {
 constexpr uint32_t white=0xffffffffu,pink=0xff3698ffu,muted=0xbcb8beffu;
-enum Field { Search,Area,Group,Results,Karma,Difficulty,Intoxication,Close,Load,LevelsTab,CutscenesTab,FieldCount };
+enum Field { Search,Area,Group,Results,Karma,Difficulty,PuzzleType,Intoxication,Close,Load,LevelsTab,CutscenesTab,FieldCount };
 struct Box {
     float x,y,w,h;
     bool contains(int px,int py)const{return px>=x&&px<x+w&&py>=y&&py<y+h;}
 };
 constexpr Box boxes[]={
     {340,172,594,62},{950,172,301,62},{1267,172,313,62},{340,283,1240,460},
-    {340,796,390,60},{762,796,390,60},{1184,796,396,60},{1140,925,182,65},{1342,925,238,65},
+    {340,796,390,60},{762,796,390,60},{968,796,290,60},{1184,796,396,60},{1140,925,182,65},{1342,925,238,65},
     {340,78,160,59},{510,78,216,59}
 };
+static_assert(sizeof(boxes)/sizeof(*boxes)==FieldCount);
 constexpr int visible_rows=8;
+constexpr const char* puzzle_types[]={"Checkpoint","Classic","Remix"};
 constexpr const char* areas[]={"All areas","Story puzzles","Bar","Landings","Rooms","Earned checkpoints","Babel","Colosseum","Rapunzel","Cutscenes"};
 constexpr const char* scene_types[]={"All cutscenes","Movies","In-game scenes"};
 constexpr const char* books[]={"Classic","Classic Extra","Remix","Remix Extra"};
@@ -43,7 +45,7 @@ struct Model {
     std::string query,notice;
     Field focus=Results,popup=Results;
     bool cutscenes=false,replace_query=false;
-    int area=0,scene_type=0,group=0,selected=0,scroll=0,karma=0,difficulty=0,intoxication=0,popup_row=0,popup_scroll=0;
+    int area=0,scene_type=0,group=0,selected=0,scroll=0,karma=0,difficulty=0,puzzle_type=CATHERINE_DEV_TYPE_KEEP,intoxication=0,popup_row=0,popup_scroll=0;
     int move=0,click=0,back=0,wheel=0;
     unsigned generation=0;
 };
@@ -196,9 +198,16 @@ static bool enabled(Field field){
     if(field==Group)return !model.stages.empty();
     if(field==Karma)return t&&(t->capabilities&CATHERINE_DEV_CAN_KARMA);
     if(field==Intoxication)return t&&t->kind!=CATHERINE_DEV_MOVIE;
+    if(field==PuzzleType)return catherine_dev_supports_puzzle_type(t);
     if(field==Difficulty)return t&&(t->capabilities&CATHERINE_DEV_CAN_DIFFICULTY);
     if(field==Load)return t&&(t->capabilities&CATHERINE_DEV_CAN_LOAD);
     return true;
+}
+// Preserve the three-column layout for destinations without a puzzle type.
+static Box field_box(Field field){
+    if(field>=Karma && field<=Intoxication && enabled(PuzzleType))
+        return {340.f+314.f*(field-Karma),796,field==Intoxication?298.f:290.f,60};
+    return boxes[field];
 }
 static int option_count(Field field){
     switch(field){
@@ -206,6 +215,7 @@ static int option_count(Field field){
     case Group:return 1+int(model.stages.size());
     case Intoxication:return 38; // Keep earned, then every native value 0..36.
     case Karma:return int(sizeof(karma_labels)/sizeof(*karma_labels));
+    case PuzzleType:return int(sizeof(puzzle_types)/sizeof(*puzzle_types));
     case Difficulty:return int(sizeof(difficulties)/sizeof(*difficulties));
     default:return 0;
     }
@@ -221,6 +231,7 @@ static const char* option(Field field,int i){
     }
     case Karma:return karma_labels[i];
     case Difficulty:return difficulties[i];
+    case PuzzleType:return puzzle_types[i];
     default:return "";
     }
 }
@@ -229,10 +240,11 @@ static int value(Field field){
     if(field==Group)return model.group;
     if(field==Intoxication)return model.intoxication;
     if(field==Karma)return model.karma;
+    if(field==PuzzleType)return model.puzzle_type;
     return model.difficulty;
 }
 static CatherineDevicePopup popup_geometry(Field field){
-    const Box& box=boxes[field];
+    const Box box=field_box(field);
     const unsigned count=unsigned(option_count(field));
     const unsigned visible=std::min(count,8u);
     const float height=55.0f*visible+20.0f;
@@ -258,6 +270,7 @@ static void choose(){
     else if(which==Group){model.group=selected;filter();}
     else if(which==Karma)model.karma=selected;
     else if(which==Difficulty)model.difficulty=selected;
+    else if(which==PuzzleType)model.puzzle_type=selected;
     else if(which==Intoxication)model.intoxication=selected;
     model.focus=Results;
 }
@@ -271,6 +284,7 @@ static void load(){
     request.difficulty=enabled(Difficulty)?model.difficulty-1:-1;request.route=-1;
     request.reserved[0]=enabled(Intoxication)&&model.intoxication!=0;
     request.reserved[1]=request.reserved[0]?unsigned(intoxication_values()[model.intoxication]):0;
+    if(enabled(PuzzleType))request.reserved[2]=unsigned(model.puzzle_type);
     if(catherine_dev_loader_request(&request))catherine_dev_overlay_close();
     else model.notice="This destination could not be loaded.";
 }
@@ -336,7 +350,7 @@ static void input(){
         if(hit>=0)return;
         for(int f=Search;f<=Load;++f){
             const auto field=static_cast<Field>(f);
-            if(!enabled(field)||!boxes[f].contains(x,y))continue;
+            if(!enabled(field)||!field_box(field).contains(x,y))continue;
             model.focus=field;
             if(field==Load)load();
             else if(field==Close)catherine_dev_overlay_close();
@@ -367,7 +381,7 @@ static void draw(void* ctx,CatherineOverlayRect rect,CatherineOverlayText text){
         if(model.focus==tab)catherine_dropdown_outline(ctx,rect,b.x,b.y,b.w,b.h,pink);
     }
     const auto box=[&](Field f,const char* label,const char* content){
-        const Box& b=boxes[f];
+        const Box b=field_box(f);
         const uint32_t color=!enabled(f)?muted:model.focus==f?pink:white;
         text(ctx,b.x,b.y-29,23,label,muted);
         rect(ctx,b.x,b.y,b.w,b.h,0x202020ffu);
@@ -409,6 +423,7 @@ static void draw(void* ctx,CatherineOverlayRect rect,CatherineOverlayText text){
     }
     if(enabled(Karma))box(Karma,"Karma",option(Karma,model.karma));
     if(enabled(Difficulty))box(Difficulty,"Difficulty",option(Difficulty,model.difficulty));
+    if(enabled(PuzzleType))box(PuzzleType,"Puzzle Type",option(PuzzleType,model.puzzle_type));
     if(enabled(Intoxication))box(Intoxication,"Intoxication",option(Intoxication,model.intoxication));
     const char* note=model.notice.empty()?"Loads use a temporary save until restart.":model.notice.c_str();
     CatherineDevLoadStatus status{};status.version=CATHERINE_DEV_LOADER_VERSION;catherine_dev_loader_status(&status);

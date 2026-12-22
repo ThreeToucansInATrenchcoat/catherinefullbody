@@ -38,21 +38,21 @@ static class UpdaterTests {
    update.ApplyStaged(f.Stage,new[]{ExeName,"Russian.pak","version.txt"},f.Work,false);
   Assert(File.ReadAllText(f.Exe)=="new executable","bundled update executable");
   Assert(File.ReadAllText(Path.Combine(f.Root,"version.txt"))=="1.3.4","bundled update version");
-  Assert(File.ReadAllText(f.Pack)==(existing?ExistingPack:BundledTranslation),"bundled translation outcome");
+  Assert(File.Exists(f.Pack)==existing,"legacy pack installation changed");
   string journal=File.ReadAllText(Path.Combine(f.Work,"journal"));
   if(existing){
    Assert(!journal.Contains("Russian.pak"),"existing translation was journaled or replaced");
    Assert(File.GetLastWriteTimeUtc(f.Pack)==originalTime,"existing translation was rewritten");
    Assert(File.ReadAllText(Path.Combine(f.Stage,"Russian.pak"))==BundledTranslation,"unused bundled translation not retained in stage");
-  }else Assert(journal.Contains("1|0|Russian.pak\n"),"new translation missing from transactional journal");
+  }else Assert(!journal.Contains("Russian.pak"),"legacy pack journaled");
   f.Preserved(existing);GameUpdater.Recover(f.Root,f.Exe);
-  Assert(!Directory.Exists(f.Work)&&File.Exists(f.Pack),"successful update cleanup removed translation");
+  Assert(!Directory.Exists(f.Work)&&File.Exists(f.Pack)==existing,"successful update cleanup removed translation");
  }
 
  static void CancelBundled(string parent,bool existing){
   var f=new Fixture(parent,existing?"cancel-existing":"cancel-missing",existing);f.StageRelease();
   using var cancel=new CancellationTokenSource();
-  string cancelAfter=existing?ExeName:"Russian.pak";
+  string cancelAfter=ExeName;
   using(var update=new GameUpdater(f.Root,f.Exe,p=>{if(p.Stage=="Applying update"&&p.Detail==cancelAfter)cancel.Cancel();},cancel.Token)){
    try{
     update.ApplyStaged(f.Stage,existing?new[]{ExeName,"Russian.pak","version.txt"}:new[]{"Russian.pak",ExeName,"version.txt"},f.Work,false);
@@ -72,7 +72,7 @@ static class UpdaterTests {
   if(!existing){File.WriteAllText(f.Pack,BundledTranslation);journal+="1|0|Russian.pak\n";}
   File.WriteAllText(Path.Combine(f.Work,"journal"),journal);GameUpdater.Recover(f.Root,f.Exe);
   Assert(File.ReadAllText(f.Exe)=="old executable"&&!Directory.Exists(f.Work),"interruption recovery");
-  Assert(existing?File.ReadAllText(f.Pack)==ExistingPack:!File.Exists(f.Pack),"translation interruption recovery");f.Preserved(existing);
+  Assert(File.ReadAllText(f.Pack)==(existing?ExistingPack:BundledTranslation),"translation interruption recovery");f.Preserved(existing);
  }
 
  static bool ExistingLink(string parent){

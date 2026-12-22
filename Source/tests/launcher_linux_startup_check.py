@@ -34,7 +34,17 @@ catherine_setup_brush_end:
 source = out / 'startup.c'
 source.write_text('''#include <wchar.h>
 #include "launch_linux.inc"
-int catherine_dev_save_isolate_startup(void){return 1;}
+#include <assert.h>
+int catherine_dev_save_isolate_startup(void){
+    CatherineSetupProgress ui={0};
+    ui.page=9;
+    assert(!strcmp(setup_command(&ui,785,475,1,0,0),"finish0"));
+    assert(!setup_command(&ui,60,230,1,0,0));
+    assert(!setup_command(&ui,480,402,1,0,0));
+    assert(!strcmp(setup_command(&ui,615,475,1,0,0),"back"));
+    assert(!strcmp(setup_command(&ui,785,475,1,0,0),"finish513"));
+    return 1;
+}
 int catherine_guest_main(void){
     const char *expected=getenv("EXPECT_CWD");
     char cwd[4096];
@@ -75,8 +85,8 @@ with tempfile.TemporaryDirectory(prefix='launcher paths ', dir=out) as temporary
     for arg in ('--headless', '--launcher-progress', '--packed', '--container-game','--container-update','--keys',str(data), str(game), str(update),str(keys)):
         assert 'ARG:'+arg+'\n' in output, (arg, output)
     assert 'progress 1 Fixture ready' in output
-    assert 'ARG:--download-russian' not in output
-    assert 'ARG:--download-russian' in run(['--prepare','--download-russian'],0)
+    assert 'ARG:--language-mask' not in output
+    assert 'ARG:--language-mask\nARG:513\n' in run(['--prepare','--keep-language=pt-BR','--keep-language=ru'],0)
     run(['--prepare'], 9, dict(env, SETUP_RESULT='9'))
     run(['--prepare', '--game', str(game)], 0)
     output=run(['--prepare','--game='+str(game),'--keys='+str(keys),'--update='],0)

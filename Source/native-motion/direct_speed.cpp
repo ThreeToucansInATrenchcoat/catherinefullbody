@@ -444,6 +444,14 @@ bool linked_block_position(uint64_t p,const BlockMotion&b,std::array<float,3>&po
  const int64_t cells=int64_t(b.linked_cell_y)-anchor->linked_cell_y;
  if(cells<=0||cells>128)return false;
  position[1]=anchor_y+float(cells)*scale;
+ // In Remix 34 a late push can catch the upper cells while the bottom
+ // of the piece is already falling outside the grid. A stationary cell
+ // must finish at its committed height even if the old anchor keeps falling.
+ if((flags&0xe3u)==1u){
+  int32_t y=0;
+  if(!read(p+0x10c,y))return false;
+  if(y>=0)position[1]=float(y)*scale;
+ }
  for(float value:position)if(!std::isfinite(value))return false;
  // Both identities must still match after the transform reads.
  return linked_block_identity(anchor_p,*anchor,flags)&&linked_block_identity(p,b,flags);

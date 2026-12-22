@@ -315,6 +315,7 @@ def run_linux(root, manifest, options):
             shutil.copy2(files[0], runtime / files[0].name)
     temporary.replace(build / output)
     shutil.copytree(root / "Source" / "CathAssets", build / "CathAssets", dirs_exist_ok=True)
+    shutil.copy2(root / "Source/resources/Catherine-Languages.zip", build / "Catherine-Languages.zip")
     shutil.copy2(root / "recomplauncher.json", build / "recomplauncher.json")
     shutil.copy2(root / "Source" / "resources" / "assets-required.json", build)
     for name in ('SMAA-LICENSE.txt','assets-required-jpn.json','assets-required-asian.json','assets-required-russian.json','assets-profiles.json','DEV-MODE.txt', 'CUTSCENES.txt', 'cutscene-catalog.json'):

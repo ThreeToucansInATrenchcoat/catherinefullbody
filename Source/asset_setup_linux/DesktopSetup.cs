@@ -12,7 +12,7 @@ sealed class DesktopSetup
     ContainerSource? container;
     SourceSearchResult? search;
     int page, selected;
-    bool downloadRussian;
+    int languageBack;
     public DesktopSetup(string root, string pack, LinuxSetupDialogs dialogs, CancellationTokenSource cancellation)
     { this.root=root;this.pack=pack;this.dialogs=dialogs;this.cancellation=cancellation; }
     static string Clean(string s)=>s.Replace('\t',' ').Replace('\r',' ').Replace('\n',' ');
@@ -44,7 +44,7 @@ sealed class DesktopSetup
         bool shown=false;
         while(!check.IsCompleted)
         {
-            if(!shown&&Task.WhenAny(check,Task.Delay(1000,cancellation.Token)).GetAwaiter().GetResult()!=check){View(5,"Checking for updates…");shown=true;}
+            if(!shown&&Task.WhenAny(check,Task.Delay(1000,cancellation.Token)).GetAwaiter().GetResult()!=check){View(5,"Checking for updatesâ€¦");shown=true;}
             if(check.IsCompleted)break;
             var winner=Task.WhenAny(check,Pending()).GetAwaiter().GetResult();
             if(winner!=check){Read();checkCancel.Cancel();try{check.GetAwaiter().GetResult();}catch{}return 0;}
@@ -67,7 +67,7 @@ sealed class DesktopSetup
             }
         }
         if(decision!="yes")return 0;
-        View(8,"Downloading update…");
+        View(8,"Downloading updateâ€¦");
         try{updater.DownloadAndApply(false);return 4;}
         catch(Exception e)when(e is not OperationCanceledException){View(6,"The update could not be installed. "+e.GetBaseException().Message);Read();return 0;}
     }
@@ -81,7 +81,10 @@ sealed class DesktopSetup
             while(true)
             {
                 string command=Read();
-                if(page==0 && (command=="russian-on" || command=="russian-off")){downloadRussian=command=="russian-on";continue;}
+                if (page==9 && command=="back") {
+                    View(languageBack,languageBack==3?"Multiple valid folders have been found. Which one do you want to use?":"");
+                    continue;
+                }
                 if(command=="back"){View(0,"What game files do you have?");continue;}
                 if(command=="containers"){View(1,"Select your keys and base game:");continue;}
                 if(command=="folders"){View(2,"Select your extracted game files. The game version is detected automatically.");continue;}
@@ -94,7 +97,7 @@ sealed class DesktopSetup
                         bool typed=command.StartsWith("path");int row=int.Parse(typed?command[4..separator]:command[6..]);if(row<0||row>2||row>0&&container==null||row==2&&container?.SupportsUpdate!=true)continue;
                         string? path=typed?command[(separator+1)..]:dialogs.PickFile(row==0?$"Select {KeyFileNames.Primary}":row==1?"Select your base game NSP or XCI":"Select the optional update NSP");
                         if(path==null){View(1,error);continue;}
-                        View(8,"Checking selected file…");
+                        View(8,"Checking selected fileâ€¦");
                         try
                         {
                             if(row==0){container?.Dispose();container=null;paths=new[]{path,"",""};updateNote="";container=new ContainerSource(root,path);}
@@ -109,17 +112,10 @@ sealed class DesktopSetup
                         }
                         View(1,error);continue;
                     }
-                    if(command=="install"&&container?.Ready==true)
-                    {
-                        View(8,"Installing game files…");
-                        if(downloadRussian)RussianDownload.Install(root,Report,cancellation.Token);
-                        new Installer(root,pack,true,Report,_=>null,Log,cancellation.Token,true,container.Profile).RunContainer(container);
-                        return 0;
-                    }
                     if(command=="select")
                     {
                         string? folder=dialogs.PickDirectory();if(folder==null){View(2);continue;}
-                        View(8,"Looking for game folders…");
+                        View(8,"Looking for game foldersâ€¦");
                         var roots=SourceDiscovery.FindRoots(folder,Report,cancellation.Token);
                         search=SourceDiscovery.CheckCandidates(root,roots.Count==0?new[]{SourceDiscovery.Normalize(folder)}:roots,Report,cancellation.Token,verifyContents:false);
                         if(search.Candidates.Count==0)throw new IOException(string.Join("\n\n",search.Problems));
@@ -130,11 +126,27 @@ sealed class DesktopSetup
                     if(command.StartsWith("choose")&&search!=null)
                     {
                         selected=int.Parse(command[6..]);if(selected<0||selected>=search.Candidates.Count)continue;
-                        var choice=search.Candidates[selected];
-                        View(8,"Installing game files…");
-                        if(downloadRussian)RussianDownload.Install(root,Report,cancellation.Token);
-                        new Installer(root,pack,true,Report,_=>null,Log,cancellation.Token,true,AssetManifest.Load(Path.Combine(root,AssetProfiles.Manifest(choice.Locale)))).RunExtracted(choice.Folder);return 0;
+                        languageBack=search.Candidates.Count>1?3:2;
                     }
+                    else if (command=="install" && page==1 && container?.Ready==true) languageBack=1;
+                    else if (page!=9 || !command.StartsWith("finish")) continue;
+
+                    int mask=0;
+                    if (page==9) {
+                        if (!int.TryParse(command[6..],out mask) || mask<0 || mask>=1024) continue;
+                    } else if (LanguageBundle.Available(updateRoot)) {
+                        View(9,"Optional languages");
+                        continue;
+                    }
+                    View(8,"Installing game files…");
+                    if (languageBack==1)
+                        new Installer(root,pack,true,Report,_=>null,Log,cancellation.Token,true,container!.Profile).RunContainer(container);
+                    else {
+                        var choice=search!.Candidates[selected];
+                        new Installer(root,pack,true,Report,_=>null,Log,cancellation.Token,true,AssetManifest.Load(Path.Combine(root,AssetProfiles.Manifest(choice.Locale)))).RunExtracted(choice.Folder);
+                    }
+                    LanguageBundle.Apply(updateRoot,root,mask,cancellation.Token);
+                    return 0;
                 }
                 catch(Exception e)when(e is not OperationCanceledException){Failure(e);}
             }

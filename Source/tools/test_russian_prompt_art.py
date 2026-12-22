@@ -22,8 +22,19 @@ unsigned keyboard_binding(unsigned i) noexcept{return catherine::kDefaultKeyboar
 uint64_t keyboard_binding_version() noexcept{return 1;}
 uint64_t controller_binding_map(){return selected_map;}
 }
+namespace catherine::community {
+uint64_t texture_identity(const uint8_t*,size_t,unsigned,unsigned){return 0;}
+int selected(){return -1;}
+bool live_sheets_available(){return false;}
+bool read_sheet_asset(uint64_t,unsigned,unsigned,std::vector<uint8_t>&){return false;}
+const void* find_texture(const uint8_t*,size_t,unsigned,unsigned){return nullptr;}
+void apply_texture(const void*,uint8_t*,size_t,unsigned,unsigned){}
+void arrange_labels(const void*,std::vector<LabelSlot>&,unsigned,unsigned&){}
+void paint_labels(const std::vector<LabelSlot>&,uint8_t*,unsigned,unsigned){}
+}
 extern "C" {
 int catherine_text_language_index(){return 8;}
+int catherine_display_language_index(){return 8;}
 unsigned catherine_language_texture_match(const uint8_t*,unsigned,unsigned,unsigned){return 0;}
 const uint8_t* catherine_language_texture_data(unsigned,unsigned*){return nullptr;}
 }
@@ -31,6 +42,9 @@ using namespace nx::nvn;
 void intact(const std::vector<uint8_t>& before,const std::vector<uint8_t>& after,const Identity& id,bool keyboard){
  assert(before.size()==after.size());auto regions=patches(id.kind,keyboard);
  if(id.kind==5||id.kind==12)regions.push_back({0,360,604,40,40});
+ // Config writes the PC Advanced heading into this spare cell and updates
+ // the same cell in its mip chain. The Russian pack has its own Audio tab.
+ if(id.kind==9)regions.push_back({0,740,944,284,80});
  size_t offset=0;
  for(unsigned level=0;offset<before.size();++level){
   assert(level<16);const unsigned w=std::max(1u,id.w>>level),h=std::max(1u,id.h>>level),bx=(w+3)/4,by=(h+3)/4;

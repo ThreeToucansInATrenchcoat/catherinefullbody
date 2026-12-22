@@ -58,11 +58,94 @@
     ],
     "options": [
       {
-        "id": "russian",
-        "label": "Download Russian translation (133 MB)",
-        "note": "Optional for all regions. Catherine downloads and verifies Russian.pak from GitHub.",
+        "id": "language_pt_br",
+        "label": "Portuguese (Brazil)",
+        "note": "(Note: AI Translations, may be mistakes) Install this bundled text language.",
         "default": false,
-        "args": ["--download-russian"]
+        "args": [
+          "--keep-language=pt-BR"
+        ]
+      },
+      {
+        "id": "language_pt_pt",
+        "label": "Portuguese (Portugal)",
+        "note": "(Note: AI Translations, may be mistakes) Install this bundled text language.",
+        "default": false,
+        "args": [
+          "--keep-language=pt-PT"
+        ]
+      },
+      {
+        "id": "language_hi",
+        "label": "Hindi",
+        "note": "(Note: AI Translations, may be mistakes) Install this bundled text language.",
+        "default": false,
+        "args": [
+          "--keep-language=hi"
+        ]
+      },
+      {
+        "id": "language_ar",
+        "label": "Arabic (Modern Standard)",
+        "note": "(Note: AI Translations, may be mistakes) Install this bundled text language.",
+        "default": false,
+        "args": [
+          "--keep-language=ar"
+        ]
+      },
+      {
+        "id": "language_tr",
+        "label": "Turkish",
+        "note": "(Note: AI Translations, may be mistakes) Install this bundled text language.",
+        "default": false,
+        "args": [
+          "--keep-language=tr"
+        ]
+      },
+      {
+        "id": "language_bn",
+        "label": "Bengali",
+        "note": "(Note: AI Translations, may be mistakes) Install this bundled text language.",
+        "default": false,
+        "args": [
+          "--keep-language=bn"
+        ]
+      },
+      {
+        "id": "language_pa_guru",
+        "label": "Punjabi (Gurmukhi)",
+        "note": "(Note: AI Translations, may be mistakes) Install this bundled text language.",
+        "default": false,
+        "args": [
+          "--keep-language=pa-Guru"
+        ]
+      },
+      {
+        "id": "language_es_mx",
+        "label": "Spanish (Mexico)",
+        "note": "(Note: AI Translations, may be mistakes) Install this bundled text language.",
+        "default": false,
+        "args": [
+          "--keep-language=es-MX"
+        ]
+      },
+      {
+        "id": "language_ur",
+        "label": "Urdu",
+        "note": "(Note: AI Translations, may be mistakes) Install this bundled text language.",
+        "default": false,
+        "args": [
+          "--keep-language=ur"
+        ]
+      },
+      {
+        "id": "language_ru",
+        "label": "Russian",
+        "note": "(Note: AI Translations, may be mistakes) Install this bundled text language.",
+        "default": false,
+        "args": [
+          "--keep-language=ru"
+        ]
       }
     ],
     "label": "Build assets.pak directly from your game and prepare shaders",
@@ -472,30 +555,6 @@
       "defaults": {
         "Catherine/ButtonPrompts": "0"
       }
-    },
-    {
-      "id": "native_gpu_skinning",
-      "label": "GPU skinning",
-      "group": "Display",
-      "choices": [
-        {
-          "label": "On",
-          "set": {
-            "Catherine/NativeGpuSkinning": "true"
-          }
-        },
-        {
-          "label": "CPU fallback",
-          "set": {
-            "Catherine/NativeGpuSkinning": "false"
-          }
-        }
-      ],
-      "defaults": {
-        "Catherine/NativeGpuSkinning": "true"
-      },
-      "help": "Uses the native GPU skinning path. Changes apply when the game starts.",
-      "advanced": true
     }
   ]
 }

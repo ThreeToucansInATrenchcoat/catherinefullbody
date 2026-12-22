@@ -11,6 +11,7 @@
 #include <gdiplus.h>
 // clang-format on
 #include <algorithm>
+#include "../../platform/setup_languages.h"
 #include <cmath>
 #include <memory>
 #include <mutex>
@@ -35,13 +36,27 @@ constexpr UINT update_reveal_delay_ms = 1000;
 constexpr UINT update_error_delay_ms = 2500;
 struct Window {
     HWND hwnd = nullptr, choices[2] = {}, paths[3] = {}, browse[3] = {}, action = nullptr, back = nullptr,
-         russian = nullptr, log = nullptr, combo = nullptr, problems = nullptr, bar = nullptr;
+         languages[setup_language_count] = {}, log = nullptr, combo = nullptr, problems = nullptr, bar = nullptr;
     void *session = nullptr;
     std::thread worker;
     std::mutex mutex;
     std::wstring root, pack, stage, detail, error, selected;
     std::wstring pending_stage, pending_detail;
     double pending_fraction = 0;
+    int language_back = 0;
+    std::wstring selected_folder;
+    int LanguageMask() const {
+        int mask = 0;
+        for (int i = 0; i < setup_language_count; ++i)
+            if (SendMessageW(languages[i], BM_GETCHECK, 0, 0) == BST_CHECKED) mask |= 1 << i;
+        return mask;
+    }
+    void SelectLanguages(int previous, std::wstring folder = {}) {
+        language_back = previous;
+        selected_folder = std::move(folder);
+        if (Text(8).empty()) Begin(previous == 1 ? 6 : 5, selected_folder);
+        else Show(8);
+    }
     int page = 0, operation = 0, result = 2;
     bool busy = false, closing = false;
     bool update_rejected = false;
@@ -190,6 +205,19 @@ struct Window {
         if (logo)
             g.DrawImage(logo.get(), S(36), S(30), S(100), S(76));
         Label(dc, updater ? L"Catherine Full Body Update" : L"Catherine Full Body Setup", R(154, 30, 710, 76), title);
+        if (page == 8) {
+            Label(dc, L"Optional languages", R(36, 122, 390, 34), bold);
+            Label(dc, L"(Note: AI Translations, may be mistakes)", R(432, 122, 432, 34), body,
+                  DT_RIGHT | DT_SINGLELINE | DT_VCENTER, RGB(185,0,75));
+            Label(dc, L"Select the extra text languages you want to install.", R(36, 160, 828, 32), body);
+            int count = 0;
+            for (int mask = LanguageMask(); mask; mask >>= 1) count += mask & 1;
+            Label(dc, std::to_wstring(count) + L" selected",
+                  R(36, 462, 465, 28), body);
+            Label(dc, L"Setup extracts selected packs and keeps Catherine-Languages.zip.",
+                  R(36, 493, 465, 48), body, DT_LEFT | DT_WORDBREAK);
+            return;
+        }
         std::wstring prompt = page == 0 ? L"What game files do you have?" : stage;
         Label(dc, prompt, R(36, 126, 828, 50), body,
               page == 0 || !error.empty() ? DT_CENTER | DT_WORDBREAK : DT_LEFT | DT_WORDBREAK,
@@ -314,7 +342,8 @@ struct Window {
     void Layout() {
         for (int i = 0; i < 2; i++)
             Place(choices[i], 36 + i * 440, 185, 388, 315, page == 0);
-        Place(russian, 275, 506, 380, 36, page == 0);
+        for (int i = 0; i < setup_language_count; ++i)
+            Place(languages[i], 45 + (i%2)*425, 202 + (i/2)*49, 390, 38, page == 8);
         bool show_update = UpdateAvailable();
         for (int i = 0; i < 3; i++) {
             bool visible = page == 1 && (i < 2 || show_update);
@@ -324,11 +353,11 @@ struct Window {
         Place(combo, 36, 209, 828, 240, page == 3);
         Place(problems, 36, 194, 828, 260, page == 4 || page == 6);
         Place(bar, 36, 335, 828, 25, page == 5);
-        Place(action, page == 6 ? 526 : 704, 492, 160, 44, page == 1 || page == 2 || page == 3 || page == 5 || page == 6 || page == 7);
-        Place(back, page == 4 || page == 6 ? 704 : 526, 492, 160, 44, (page >= 1 && page <= 4) || page == 6);
+        Place(action, page == 6 ? 526 : 704, 492, 160, 44, page == 1 || page == 2 || page == 3 || page == 5 || page == 6 || page == 7 || page == 8);
+        Place(back, page == 4 || page == 6 ? 704 : 526, 492, 160, 44, (page >= 1 && page <= 4) || page == 6 || page == 8);
         Place(log, 526, 492, 160, 44, page == 4);
         SetWindowTextW(action, page == 7 ? L"Play Now" : updater && busy && operation == 8 ? L"Skip"
-                               : page == 6 ? L"Yes" : page == 1   ? L"Install"
+                               : page == 6 ? L"Yes" : page == 8 ? L"Install" : page == 1 ? (Text(8).empty() ? L"Install" : L"Next")
                                : page == 2 ? L"Open Folder"
                                : page == 3 ? L"Choose"
                                            : L"Cancel");
@@ -362,10 +391,11 @@ struct Window {
         SetTimer(hwnd, progress_timer, 50, nullptr);
         if (updater && op == 8)
             SetTimer(hwnd, update_reveal_timer, update_reveal_delay_ms, nullptr);
-        bool download = (op == 5 || op == 6) && SendMessageW(russian, BM_GETCHECK, 0, 0) == BST_CHECKED;
-        worker = std::thread([this, op, download, path = std::move(path)] {
-            int code = download ? catherine_setup_operation(session, 12, L"") : 0;
-            if (!code) code = catherine_setup_operation(session, op, path.c_str());
+        int mask = LanguageMask();
+        worker = std::thread([this, op, mask, path = std::move(path)] {
+            int code = catherine_setup_operation(session, op, path.c_str());
+            if (!code && (op == 5 || op == 6))
+                code = catherine_setup_operation(session, 12, std::to_wstring(mask).c_str());
             PostMessageW(hwnd, finished_message, WPARAM(code), 0);
         });
     }
@@ -500,7 +530,7 @@ struct Window {
                         SetWindowTextW(p, L"");
             } else {
                 page = 4;
-                stage = error.find(L"Russian.pak") != std::wstring::npos ? L"Russian translation download failed." : updater ? L"The update could not be installed. Your existing game is retained." : L"The selected files are incomplete, invalid, or unreadable.";
+                stage = error.find(L"language") != std::wstring::npos ? L"Language setup failed." : updater ? L"The update could not be installed. Your existing game is retained." : L"The selected files are incomplete, invalid, or unreadable.";
                 SetWindowTextW(problems, error.c_str());
             }
             Layout();
@@ -515,7 +545,7 @@ struct Window {
                 error = Text(0);
                 SetWindowTextW(problems, error.c_str());
             } else if (code == 1) {
-                Begin(5, Text(3));
+                SelectLanguages(2, Text(3));
                 return;
             } else {
                 SendMessageW(combo, CB_RESETCONTENT, 0, 0);
@@ -567,6 +597,11 @@ struct Window {
         }
         case WM_COMMAND: {
             int id = LOWORD(w);
+            if (id >= 500 && id < 500 + setup_language_count) {
+                RECT area = self->R(36, 462, 465, 28);
+                InvalidateRect(hwnd, &area, FALSE);
+                return 0;
+            }
             if (id == 100) {
                 self->Show(1);
                 return 0;
@@ -589,7 +624,7 @@ struct Window {
                         MessageBoxW(hwnd,L"Could not save your choice. This update may appear again.",L"Catherine Full Body Update",MB_OK|MB_ICONWARNING);
                     self->result = 3; DestroyWindow(hwnd); return 0;
                 }
-                self->Show(self->page == 3 || self->page == 4 ? 2 : 0);
+                self->Show(self->page == 8 ? self->language_back : self->page == 3 || self->page == 4 ? 2 : 0);
                 return 0;
             }
             if (id == 402) {
@@ -601,7 +636,9 @@ struct Window {
                 if (self->page == 6)
                     self->Begin(9, L"");
                 else if (self->page == 1)
-                    self->Begin(6, L"");
+                    self->SelectLanguages(1);
+                else if (self->page == 8)
+                    self->Begin(self->language_back == 1 ? 6 : 5, self->selected_folder);
                 else if (self->page == 2) {
                     auto folder = self->PickFolder();
                     if (!folder.empty())
@@ -609,7 +646,7 @@ struct Window {
                 } else if (self->page == 3) {
                     int index = int(SendMessageW(self->combo, CB_GETCURSEL, 0, 0));
                     if (index >= 0)
-                        self->Begin(5, self->Text(3, index));
+                        self->SelectLanguages(3, self->Text(3, index));
                 } else
                     self->Cancel();
                 return 0;
@@ -699,7 +736,8 @@ struct Window {
             paths[i] = Control(L"EDIT", L"", ES_READONLY | ES_AUTOHSCROLL | WS_BORDER, 200 + i);
             browse[i] = Control(L"BUTTON", L"Browse…", BS_PUSHBUTTON, 300 + i);
         }
-        russian = Control(L"BUTTON", L"Download Russian translation (133 MB)", BS_AUTOCHECKBOX, 406);
+        for (int i = 0; i < setup_language_count; ++i)
+            languages[i] = Control(L"BUTTON", setup_languages[i].label, BS_AUTOCHECKBOX, 500+i);
         action = Control(L"BUTTON", L"", BS_DEFPUSHBUTTON, 400);
         back = Control(L"BUTTON", L"Back", BS_PUSHBUTTON, 401);
         log = Control(L"BUTTON", L"Open Full Log", BS_PUSHBUTTON, 402);
@@ -718,7 +756,8 @@ struct Window {
         MSG message;
         while (hwnd && GetMessageW(&message, nullptr, 0, 0) > 0) {
             if (message.message == WM_KEYDOWN && message.wParam == VK_ESCAPE) {
-                if (!busy && page == 1)
+                if (!busy && page == 8) Show(language_back);
+                else if (!busy && page == 1)
                     Show(0);
                 else if (!busy && (page == 3 || page == 4))
                     Show(2);

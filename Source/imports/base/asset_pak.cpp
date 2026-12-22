@@ -14,6 +14,7 @@
 #include <unistd.h>
 #endif
 #include "asset_pak.h"
+#include "guest-timing/include/community_language_paths.h"
 #include "third_party/zstd/zstddeclib.c"
 #include "third_party/libdeflate/libdeflate.h"
 #include "../../platform/launcher_paths.h"

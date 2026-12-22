@@ -9,6 +9,12 @@ Press F8 to open or close the developer picker. You can also start with
 "Catherine DEV.cmd" on Windows or ./"Catherine DEV.sh" on Linux to open the
 picker at startup. Developer mode must be enabled in the INI first.
 
+For a story puzzle, select a floor and set Difficulty and Puzzle Type before
+choosing Load map. Choose Classic or Remix to override the layout, or leave
+Puzzle Type on Checkpoint to use the saved layout. For example, search for
+10201 and select Hard and Remix to test Stage 2, Floor 1. The override only
+applies to the temporary developer save.
+
 Developer checkpoints are built into the executable.
 It supplies the checkpoints required for direct puzzle, bar, landing and room
 loading. CUTSCENES.txt and cutscene-catalog.json list the available cutscenes.

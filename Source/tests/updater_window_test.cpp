@@ -15,17 +15,20 @@ struct Scenario {
 struct Session { std::atomic<bool> cancelled{false}; };
 static Scenario scenario;
 static std::atomic<ULONGLONG> started{0};
-static int applies, skips;
+static int applies, skips, languageRoute, installed, kept=-1;
 extern "C" void* catherine_setup_create(const wchar_t*, const wchar_t*,
     void (*)(void*,const wchar_t*,const wchar_t*,double),void*) { return new Session; }
 extern "C" void catherine_setup_destroy(void* s) { delete static_cast<Session*>(s); }
 extern "C" void catherine_setup_cancel(void* s) { static_cast<Session*>(s)->cancelled = true; }
 extern "C" wchar_t* catherine_setup_text(void*, int field, int) {
-    const wchar_t* text = field == 7 ? L"Changes\r\nImproved setup" : field == 6 ? L"v1.3.4" : field == 0 ? L"GitHub is unavailable (test)." : L"";
+    const wchar_t* text = field==8 ? L"yes" : field==5 ? L"ready" : field==3 ? L"folder" : field == 7 ? L"Changes\r\nImproved setup" : field == 6 ? L"v1.3.4" : field == 0 ? L"GitHub is unavailable (test)." : L"";
     size_t bytes = (wcslen(text)+1)*sizeof(wchar_t);
     auto* copy = static_cast<wchar_t*>(CoTaskMemAlloc(bytes)); memcpy(copy,text,bytes); return copy;
 }
-extern "C" int catherine_setup_operation(void* s, int op, const wchar_t*) {
+extern "C" int catherine_setup_operation(void* s, int op, const wchar_t* arg) {
+    if (op==4) return 1;
+    if (op==5 || op==6) { installed=op;return 0; }
+    if (op==12) { kept=_wtoi(arg);return 0; }
     if (op == 11) { ++skips; return 0; }
     if (op == 9) { ++applies; return 0; }
     started = GetTickCount64();
@@ -92,7 +95,35 @@ static void CALLBACK Observe(HWND,UINT,UINT_PTR timer,DWORD) {
         KillTimer(nullptr,timer);w.Cancel();
     }
 }
+static void CALLBACK Languages(HWND,UINT,UINT_PTR timer,DWORD) {
+    auto& w=*active;
+    if (!w.hwnd || w.busy) return;
+    if (w.page==0) {
+        w.Show(languageRoute);
+        if (languageRoute==1) SendMessageW(w.action,BM_CLICK,0,0);
+        else w.Begin(4,L"folder");
+        return;
+    }
+    KillTimer(nullptr,timer);
+    Check(w.page==8 && w.LanguageMask()==0,"language page missing or nonempty");
+    for (auto box:w.languages) Check(IsWindowVisible(box),"hidden language");
+    SendMessageW(w.languages[0],BM_CLICK,0,0);
+    SendMessageW(w.languages[9],BM_CLICK,0,0);
+    SendMessageW(w.back,BM_CLICK,0,0);
+    Check(w.page==languageRoute && kept==-1,"Back applied selection");
+    w.SelectLanguages(languageRoute,L"folder");
+    Check(w.LanguageMask()==513,"Back lost selections");
+    SendMessageW(w.action,BM_CLICK,0,0);
+}
+
 int main(int argc,char** argv) {
+    if (argc>1 && atoi(argv[1])>=11) {
+        languageRoute=atoi(argv[1])-10;
+        catherine_setup_native::Window window(L".",L"assets.pak");active=&window;
+        SetTimer(nullptr,0,30,Languages);
+        Check(window.Run()==0 && installed==(languageRoute==1?6:5) && kept==513,"wrong setup result");
+        printf("PASS language page route %d\n",languageRoute);return 0;
+    }
     using namespace catherine_setup_native;
     const Scenario cases[] = {
         {"fast-current",150,0},{"near-threshold-current",850,0},

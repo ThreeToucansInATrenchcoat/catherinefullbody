@@ -30,6 +30,7 @@
 #include "pc_localization.h"
 #include "../asset_pak.h"
 #include "pc_localization_data.h"
+#include "community_language_pack.h"
 #include <cstring>
 
 namespace catherine {
@@ -138,7 +139,6 @@ std::filesystem::path settings_path() {
 }
 
 struct Ini : std::map<std::string, std::map<std::string, std::string>> {
-    bool retired_skinning_option = false;
     bool black_bar_ultrawide_hint = false, aspect_ratio_hint = false;
     bool anisotropic_hint = false, anisotropic_level_hint = false, dof_hint = false, shadow_filter_hint = false, supersampling_hint = false, distortion_filter_hint = false;
 };
@@ -200,10 +200,6 @@ Ini read_ini(const std::filesystem::path& path) {
                 ini.distortion_filter_hint |= hint.starts_with("distortionfilter:");
                 ini.supersampling_hint |= hint.starts_with("supersampling:");
             }
-            const auto equals = hint.find('=');
-            if (section == "catherine" && equals != hint.npos &&
-                trim(hint.substr(0, equals)) == "nativegpuskinning")
-                ini.retired_skinning_option = true;
             continue;
         }
         if (line.front() == '[' && line.back() == ']') {
@@ -329,9 +325,18 @@ void load_profile(const Ini& ini, HostSettings& settings, unsigned player, int v
 // Each regional profile exposes only the text sets present in its verified archive.
 int text_language(const Ini& ini) {
     const auto value = lower(field(ini, "Catherine", "TextLanguage"));
+    // Both packs use ru. Discovery hides the community pack when Russian.pak is present.
+    if(value=="ru" && asset_pak_peek_profile()==0 && community::fresh_russian_available())return community::russian;
     const char* codes[]{"en", "fr", "de", "it", "es", "ja", "zh-tw", "ko", "ru"};
     for (int index=0; index<9; ++index)
         if (value == codes[index]) return index;
+    for(int id=community::first; id<community::end; ++id)
+        if(value==lower(community::codes[id-community::first])) {
+            // Resolve a removed pack to the native default before configuring
+            // the live language or a later Save Settings could reselect it.
+            if(asset_pak_peek_profile()!=0 || community::locate(id).empty())return -1;
+            return id;
+        }
     return -1; // No explicit preference: choose the installed package default.
 
 }
@@ -509,7 +514,8 @@ bool write_settings(const std::filesystem::path& path, const HostSettings& value
         << "\n; TextLanguage: Western=en (default), fr, de, it, es; Asian=zh-TW (Traditional Chinese, default), ko (Korean)."
         << "\n; Japanese profiles keep Japanese text. Each profile uses only its own installed language resources."
         << "\n; Save Settings applies Western text languages. Russian on Japanese/Asian installs requires a restart. VoiceLanguage is separate."
-        << (value.text_language<0 ? std::string() : std::string("\nTextLanguage=")+(value.text_language == 8 ? "ru" : value.text_language == 7 ? "ko" : value.text_language == 6 ? "zh-TW" : value.text_language == 5 ? "ja" : value.text_language == 1 ? "fr" : value.text_language == 2 ? "de" : value.text_language == 3 ? "it" : value.text_language == 4 ? "es" : "en"))
+        << "\n; Additional Western packs in LanguagePacks/ use their filename as code, e.g. pt-BR. Restart after switching."
+        << (value.text_language<0 ? std::string() : std::string("\nTextLanguage=")+(community::valid(value.text_language) ? community::codes[value.text_language-community::first] : value.text_language == 8 ? "ru" : value.text_language == 7 ? "ko" : value.text_language == 6 ? "zh-TW" : value.text_language == 5 ? "ja" : value.text_language == 1 ? "fr" : value.text_language == 2 ? "de" : value.text_language == 3 ? "it" : value.text_language == 4 ? "es" : "en"))
         << "\n; ShadowResolution: Auto (default), 2048 (original), 4096, 8192, or 16384."
         << "\n; Auto uses 4096 at 720p, 8192 at 1080p/1440p, and 16384 at 2160p and above."
         << "\n; Auto follows internal resolution changes. Changes apply through the graphics preview."
@@ -665,9 +671,7 @@ struct RuntimeSettings {
     std::atomic<uint64_t> player2_keyboard_version{1};
     RuntimeSettings(){
         for(unsigned i=0;i<kKeyboardBindings;++i){keyboard[i].store(values.keyboard[i]);player2_keyboard[i].store(values.player2.keyboard[i]);}
-        if((initial_ini(path).retired_skinning_option ||
-           !field(initial_ini(path),"Catherine","NativeGpuSkinning").empty() ||
-           field(initial_ini(path),"Catherine","ShadowResolution").empty() ||
+        if((field(initial_ini(path),"Catherine","ShadowResolution").empty() ||
            field(initial_ini(path),"Catherine","ExclusiveFullscreen").empty() ||
            field(initial_ini(path),"Catherine","SkipStartupLogos").empty() ||
            field(initial_ini(path),"Catherine","BlackBarUltrawide").empty() ||
@@ -775,6 +779,7 @@ int live_language_choice(int requested){
     const int profile=asset_pak_peek_profile();
     int active=runtime().language.load(std::memory_order_acquire);
     if(active<0)active=profile==1?5:profile==2?6:0;
+    if(community::valid(requested) && (profile!=0 || !community::loaded(requested)))return active;
     if(asset_pak_russian_available()&&(profile==1||profile==2)&&active!=requested&&(active==8||requested==8))return active;
     return requested;
 }
@@ -794,7 +799,7 @@ bool store_host_settings(const HostSettings& value, bool explicit_fps) {
         value.anisotropic_filtering<0 || value.anisotropic_filtering>2 || value.anisotropic_filtering_level<1 ||
         value.depth_of_field_scale<0 || value.depth_of_field_scale>100 || value.fps_counter<0 || value.fps_counter>4 ||
         (value.shadow_resolution!=0&&value.shadow_resolution!=2048&&value.shadow_resolution!=4096&&value.shadow_resolution!=8192&&value.shadow_resolution!=16384) ||
-        !valid_input_settings(value)||value.button_prompts<0||value.button_prompts>4||value.internal_upscaling<0||value.internal_upscaling>4||value.text_language<0||value.text_language>8) return false;
+        !valid_input_settings(value)||value.button_prompts<0||value.button_prompts>4||value.internal_upscaling<0||value.internal_upscaling>4||value.text_language<0||value.text_language>=community::end) return false;
     auto& state = runtime();
     std::lock_guard lock(state.mutex);
     // Config choices preview except text language, which applies after Save Settings succeeds.
@@ -995,6 +1000,17 @@ uint64_t pad_binding_map() {
 
 }  // namespace catherine
 
+int catherine::community::selected() {
+    const int id=catherine::runtime().language.load(std::memory_order_acquire);
+    return valid(id)&&asset_pak_peek_profile()==0?id:-1;
+}
+extern "C" int catherine_community_font(void){return catherine::community::font_data()!=nullptr;}
+extern "C" int catherine_display_language_index(void) {
+    const int overlay=catherine::community::selected();
+    return overlay>=0 ? overlay : catherine_text_language_index();
+}
+static_assert(catherine::community::end-catherine::community::first==CATHERINE_LANGUAGE_OVERLAYS);
+
 extern "C" int catherine_requested_refresh_rate(void) {
     return catherine::runtime().effective.load(std::memory_order_acquire);
 }
@@ -1042,6 +1058,7 @@ extern "C" int catherine_shadow_resolution_setting(void) {
 extern "C" const char* catherine_pc_localize(const char* english) {
     if (!english) return "";
     const int language=catherine_text_language_index();
+    if(const auto* text=catherine::community::localize(english))return text;
     if (language<1 || language>8) return english;
     // These regional Config atlases retain English category headings.
     if (language>=5 && !std::strcmp(english,"Adv. Graphics")) return english;
@@ -1083,11 +1100,15 @@ extern "C" const uint16_t* catherine_pc_localize_utf16(const char* english) {
     return text;
 }
 
-extern "C" int catherine_russian_assets(void){return asset_pak_russian_available() || asset_pak_peek_contains("western/main.image");}
+extern "C" int catherine_russian_assets(void){
+    if(asset_pak_peek_profile()==0 && catherine::community::fresh_russian_available())return 0;
+    return asset_pak_russian_available() || asset_pak_peek_contains("western/main.image");
+}
 
 extern "C" int catherine_text_language_index(void) {
     const int profile=asset_pak_peek_profile();
     const int selected=catherine::runtime().language.load(std::memory_order_acquire);
+    if(catherine::community::valid(selected) && profile==0)return 0;
     if(selected==8 && asset_pak_russian_available())return 8;
     if (profile==1) return 5;
     if (profile==2) return selected==7 ? 7 : 6;
@@ -1099,7 +1120,9 @@ extern "C" int catherine_text_language_index(void) {
 extern "C" const void* catherine_classic_font_data(void) {
     const int language=catherine_text_language_index();
     if(language==8 && asset_pak_russian_available() && !catherine::runtime().classic_font.load(std::memory_order_acquire))return asset_pak_russian_font();
-    if(!catherine::runtime().classic_font.load(std::memory_order_acquire) || (language>=5 && language!=8))return nullptr;
+    if(const auto* face=catherine::community::font_data())return face;
+    const auto lang=catherine::community::selected();
+    if(lang!=catherine::community::turkish && lang!=catherine::community::russian && (!catherine::runtime().classic_font.load(std::memory_order_acquire) || (language>=5 && language!=8)))return nullptr;
     static const std::string bytes=[]{
         std::ifstream file(catherine_executable_root()/"CathAssets/Fonts/Chivo-Regular.ttf",std::ios::binary|std::ios::ate);
         if(!file || file.tellg()!=93756)return std::string{};
@@ -1261,10 +1284,23 @@ extern "C" int catherine_alt_build_mode(void) {
     auto& state=catherine::runtime();std::lock_guard lock(state.mutex);return state.values.alt_build_mode;
 }
 
-extern "C" int catherine_text_language_count(void){int profile=asset_pak_peek_profile();return (profile==1?1:profile==2?2:5)+(catherine_russian_assets()?1:0);}
-extern "C" int catherine_text_language_at(int index){int profile=asset_pak_peek_profile();int base=profile==1?5:profile==2?6:0;int count=profile==1?1:profile==2?2:5;return index>=count?8:base+std::clamp(index,0,count-1);}
+extern "C" int catherine_text_language_count(void){
+    const int profile=asset_pak_peek_profile();
+    return (profile==1?1:profile==2?2:5)+(catherine_russian_assets()?1:0)
+        +(profile==0?int(catherine::community::installed().size()):0);
+}
+extern "C" int catherine_text_language_at(int index){
+    const int profile=asset_pak_peek_profile(),base=profile==1?5:profile==2?6:0,count=profile==1?1:profile==2?2:5;
+    if(index<count)return base+(std::max)(0,index);
+    index-=count;
+    if(catherine_russian_assets() && index--==0)return 8;
+    if(profile==0 && unsigned(index)<catherine::community::installed().size())return catherine::community::installed()[index];
+    return base;
+}
 
 extern "C" unsigned catherine_font_face_variant(void){
+    // Shaped packs reuse the same private glyph codes for different scripts.
+    if(catherine::community::font_data())return unsigned(catherine::community::selected());
     if(catherine_text_language_index()==8 && asset_pak_russian_available() && !catherine::runtime().classic_font.load(std::memory_order_acquire))return 2;
     return catherine_classic_font_data()?1:0;
 }

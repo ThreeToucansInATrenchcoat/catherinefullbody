@@ -57,6 +57,7 @@ if not (B/'assets-required.json').exists() or (B/'assets-required.json').read_by
 res=M['resource'];q=subprocess.run([res['compiler'],'/fo',res['output'],res['source']],cwd=R,capture_output=True,text=True,**CREATE_NO_WINDOW);assert not q.returncode,q.stderr
 shutil.copytree(S/'CathAssets',B/'CathAssets',dirs_exist_ok=True)
 shutil.copy2(R/'recomplauncher.json',B/'recomplauncher.json')
+shutil.copy2(S/'resources/Catherine-Languages.zip',B/'Catherine-Languages.zip')
 for resource_name in ('SMAA-LICENSE.txt','LIBDEFLATE-LICENSE.txt','assets-required-jpn.json','assets-required-asian.json','assets-required-russian.json','assets-profiles.json','Catherine Japanese.cmd','Catherine Asian.cmd','Catherine Russian.cmd','Play Russian.cmd','Catherine DEV.cmd','DEV-MODE.txt','INSTALL-ASSETS.txt','CUTSCENES.txt','cutscene-catalog.json'):
  shutil.copyfile(S/'resources'/resource_name,B/resource_name)
 # Build/ outputs may be hard links shared with archived copies in Old/. The linker

@@ -1,12 +1,13 @@
 # Catherine: Full Body PC Port
 
-The main branch contains the **2.0 source**, with native gameplay movement, animation and cameras, expanded installation options, and optional Russian language support.
+The main branch contains the **2.0 source**, with native gameplay movement, animation and cameras, expanded installation options, and ten optional text translations.
 
 Based on the Switch version of the game.
 
 ## Features
 
 - Native Windows and Linux support.
+- Optional AI translations for Western game data include Arabic (Modern Standard), Bengali, Hindi, Portuguese (Brazil and Portugal), Punjabi (Gurmukhi), Russian, Spanish (Mexico), Turkish and Urdu.
 - 60 FPS by default but up to uncapped option. 100% Fully native Gameplay movement, animation and cameras support everywhere!
 - Full keyboard and mouse support. 
 - Native 21:9 and 32:9 ultrawide support, with proportioned gameplay, HUD, menus, dialogue, tutorials and cutscenes. Rapunzel retains its centred cabinet layout.
@@ -58,7 +59,7 @@ Windows setup accepts a base-game NSP or XCI using keys supplied by you, or an a
 | Western (North America / Europe) | 1.0 base game + optional 1.0.1 or 1.0.1a update |
 | Japanese | 1.0 base game only | 
 | Chinese / Korean | 1.0 base game only | 
-| Russian translation (optional) | The separate `Russian.pak` adds Russian to any supported region. Existing merged Russian asset packages also remain supported. |
+| Optional translations | [Ten bundled language packs](#optional-text-languages) for Western game data. Legacy Russian packs and merged Russian assets remain supported. |
 
 Example layout for the game:
 
@@ -76,11 +77,19 @@ Neither Western update is compatible with the Japanese or Chinese/Korean release
 For decrypted-folder installation, select `ExtractedGame`. Files such as extraction reports, movie-viewer error logs, and `main.npdm` are not required.
 
 
-### Russian language
+### Optional text languages
 
-Select **Download Russian translation (133 MB)** in the Windows or Linux installer or RecompLauncher Easy Setup. The game downloads `Russian.pak` from GitHub and verifies its SHA-256. The option is off by default. Existing packs are kept. RecompLauncher stores the pack in its data folder (`recompdata`). For manual installation, place it alongside `assets.pak`, normally beside the executable for standalone installs. Keep the file as downloaded. Select Russian under Text Language and save settings to use it. It works with Western 1.0, 1.0.1 and 1.0.1a, Japanese and Chinese/Korean assets. The original languages and `assets.pak` are retained, and installing the pack does not change your selected language. On Japanese and Chinese/Korean installations, switching to or from Russian takes effect after restarting the game; a translated note appears in the language menu. Western language switches keep their live behavior.
+Windows and Linux setup offer ten bundled AI translations for Western game data. Choose the packs to keep after selecting the game files, or check them individually in RecompLauncher Easy Setup. These translations may contain mistakes. Save your choice under Text Language in the game.
 
-The source copy of `Russian.pak` uses Git LFS. Install Git LFS and run `git lfs pull` to fetch the optional translation from a source checkout. The pack is translation data, not a standalone game; users still supply their original game files.
+Setup extracts only the selected packs into `LanguagePacks` and preserves existing packs.
+
+**Manual installation**
+
+1. Open `Catherine-Languages.zip` in your installation folder. It comes with the Windows and Linux packages.
+2. Extract the `.pak` file for your preferred language directly into the installation folder, beside the game executable.
+3. Restart the game, select your language under **Text Language** and save your settings.
+
+The included Russian translation is ru.pak. If you supply the older Russian.pak in the data folder (recompdata for RecompLauncher) or beside the executable, it takes priority on the next launch. Remove it to use the bundled version again. The older pack still supports Japanese and Chinese/Korean assets, where switching to or from Russian requires a restart.
 
 ### Game updates
 

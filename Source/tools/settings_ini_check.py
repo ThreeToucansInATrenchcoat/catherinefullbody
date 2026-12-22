@@ -26,15 +26,42 @@ def load():
 
 def main():
     OUT.mkdir(exist_ok=True)
-    unit = next(u for u in configure_workspace(ROOT, json.loads((ROOT / "Source/build-manifest.json").read_text()))["units"]
-                if u["source"].endswith("/catherine_refresh.cpp"))
+    units = configure_workspace(ROOT, json.loads((ROOT / "Source/build-manifest.json").read_text()))["units"]
+    unit = next(u for u in units if u["source"].endswith("/catherine_refresh.cpp"))
+    # The settings reader discovers community packs via miniz and Zstandard.
+    objects = []
+    miniz = next(u["command"] for u in units if u["source"].endswith("/miniz.c"))
+    for src in ("miniz/miniz.c", "miniz/miniz_tinfl.c", "miniz/miniz_zip.c", "zstd/zstddeclib.c"):
+        path = ROOT / "Source/imports/base/third_party" / src
+        obj = OUT / (path.stem + ".obj")
+        subprocess.run(miniz[:miniz.index("-c")-1] + [str(path), "-c", "-o", str(obj)],
+                       cwd=OUT, check=True)
+        objects.append(str(obj))
     command = [argument for argument in unit["command"] if argument != "-DNDEBUG"]
     subprocess.run(command[:command.index("-c")] + [str(ROOT / "Source/tools/settings_ini_check.cpp"),
-                   "-luser32", "-o", str(EXE)], cwd=OUT, check=True)
+                   *objects, "-luser32", "-o", str(EXE)], cwd=OUT, check=True)
     protected = {name: (BUILD / name).read_bytes() for name in ("save.dat", "catherine-settings.ini")
                  if (BUILD / name).is_file()}
     try:
         INI.write_text("[Catherine]\n")
+        with tempfile.TemporaryDirectory(dir=OUT) as folder:
+            exe=Path(folder)/EXE.name
+            shutil.copy2(EXE,exe)
+            data=Path(folder)/"data"
+            data.mkdir()
+            (data/"catherine-settings.ini").write_text("[Catherine]\nTextLanguage=ru\n")
+            import zipfile
+            with zipfile.ZipFile(ROOT/"Source/resources/Catherine-Languages.zip") as archive:
+                archive.extract("ru.pak",data)
+            def russian(mode):
+                subprocess.run([exe,"ru-"+mode],cwd=data,env=dict(os.environ,RECOMPLAUNCHER_DATA=str(data)),check=True,timeout=15)
+            russian("community")
+            for location in (data,exe.parent):
+                legacy=location/"Russian.pak"
+                legacy.touch()
+                russian("legacy")
+                legacy.unlink()
+                russian("community")
         check("camera-save");check("camera-load")
         assert load()["Catherine"].getint("CameraPreset")==2
         assert load()["Catherine"].getint("P2CameraPreset")==1
@@ -149,15 +176,20 @@ def main():
             check("shadow-resolution-" + str(expected))
             assert load()["Catherine"]["ShadowResolution"] == (str(expected) if expected else "Auto")
             check("shadow-resolution-" + str(expected))
-        # Legacy toggle values can never re-enable GPU skinning, and saving
-        # settings removes both the old key and its commented instructions.
+        # An obsolete launcher key alone must never trigger a startup rewrite.
+        manifest = (ROOT / 'recomplauncher.json').read_text(encoding='utf-8').lower()
+        assert 'native_gpu_skinning' not in manifest and 'nativegpuskinning' not in manifest
+        INI.write_text('[Catherine]\n');check('cpu-skinning-startup')
+        defaults = INI.read_text()
+        assert 'nativegpuskinning' not in defaults.lower()
         for old in ('true','false','1','0','invalid'):
-            INI.write_text('[Catherine]\nNativeGpuSkinning='+old+'\n')
+            INI.write_text(defaults.replace('[Catherine]', '[Catherine]\nNativeGpuSkinning='+old+'\n; NativeGpuSkinning=false', 1))
+            unchanged = INI.read_bytes()
+            assert b'NativeGpuSkinning=' in unchanged
+            check('cpu-skinning-startup')
+            assert INI.read_bytes() == unchanged
             check('cpu-skinning')
             assert 'nativegpuskinning' not in INI.read_text().lower()
-        INI.write_text('[Catherine]\n; NativeGpuSkinning=false\n')
-        check('cpu-skinning-startup')
-        assert 'nativegpuskinning' not in INI.read_text().lower()
         INI.write_text('[Catherine]\n');check('cpu-skinning-startup')
         text=INI.read_text()+'\n; personal note kept on launch\n';INI.write_text(text);unchanged=INI.read_bytes()
         check('cpu-skinning-startup');assert INI.read_bytes()==unchanged

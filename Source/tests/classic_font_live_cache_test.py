@@ -28,7 +28,11 @@ static uint64_t test_font_read(uint64_t address){
 const void* catherine_classic_font_data(void){return enabled?(void*)1:0;}
 unsigned catherine_font_face_variant(void){return enabled;}
 int asset_pak_russian_available(void){return 0;}
-int catherine_text_language_index(void){return language;}
+int catherine_text_language_index(void){return language>=9?0:language;}
+int catherine_display_language_index(void){return language;}
+int catherine_text_language_count(void){return 5;}
+int catherine_russian_language_restart(void){return 0;}
+int catherine_community_font(void){return enabled>2;}
 uint64_t catherine_language_raw_text(uint64_t raw){return 0;}
 void f_70000642c0(Cpu* c){
  assert(++providers==1);assert(c->x[0]==1234);
@@ -78,6 +82,21 @@ int main(void){
  catherine_live_font_release(&c,200);assert(releases==1);
  catherine_live_font_release(&c,100);assert(releases==3);
  assert(catherine_live_font_for(&c,100)==100);
+ // Overlay names share native English (zero), but every text handle must
+ // have a different variant even if both languages use the same typeface.
+ language=0;enabled=0;
+ catherine_live_font_register(300,args,0,55,0);
+ uint64_t choices[CATHERINE_LANGUAGE_OVERLAYS];
+ for(unsigned pass=0;pass<2;++pass)for(unsigned i=0;i<CATHERINE_LANGUAGE_OVERLAYS;++i){
+  language=9+i;
+  uint64_t v=catherine_live_font_for(&c,300);
+  if(!pass){assert(v!=300);choices[i]=v;for(unsigned j=0;j<i;++j)assert(v!=choices[j]);}
+  else assert(v==choices[i]);
+  enabled=language;
+  assert(catherine_live_font_variant()<CATHERINE_FONT_VARIANTS);
+  enabled=0;
+ }
+ catherine_live_font_release(&c,300);assert(releases==3+CATHERINE_LANGUAGE_OVERLAYS);
 }
 ''')
 m=json.loads((r/'Source/build-manifest.json').read_text());u=next(u for u in m['units']if u['source'].endswith('/catherine_refresh.cpp'));clang=u['command'][0].replace('clang++','clang');exe=d/'live.exe'

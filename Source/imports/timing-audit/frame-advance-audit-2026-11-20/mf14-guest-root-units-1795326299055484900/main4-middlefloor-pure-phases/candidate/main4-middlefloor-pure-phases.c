@@ -36133,7 +36133,9 @@ void f_70000d0540(Cpu *c) {
     c->x[0] = x0; c->x[8] = x8; c->x[19] = x19; c->x[20] = x20; c->x[30] = x30; c->sp = sp_; rt_udf(c, 0x70000d05bcull);
 }
 
+extern uint64_t catherine_confessional_text(uint64_t original, uint32_t cell);
 void f_70000d05c0(Cpu *c) {
+    uint32_t qa_cell;
     FN_ENTER(0x70000d05c0ull);
     qa_cf_retire(c->x[0]-0x38ull); cf_native_retire(c->x[0]-0x38ull);
     uint64_t x0 = c->x[0], x8 = c->x[8], x9 = c->x[9], x10 = c->x[10], x20 = c->x[20], sp_ = c->sp;
@@ -36161,11 +36163,12 @@ L_70000d0608:;
     c->x[23] = (uint32_t)(0x2cull);
     x9 = (uint64_t)(x10 + (uint64_t)((int64_t)(int32_t)(uint32_t)x9 * (int64_t)(int32_t)(uint32_t)c->x[23]));
     { uint64_t ea = x9 + 0x10ull; uint64_t v = (uint64_t)(int64_t)(int32_t)LD32(ea); x9 = (uint64_t)(v); }
+    qa_cell = (uint32_t)x9;
     { uint64_t ea = x8 + 48; uint64_t v = (uint64_t)(int64_t)(int32_t)LD32(ea); x8 = ea; x10 = (uint64_t)(v); }
     x8 = (uint64_t)(x8 + x10);
     x8 = (uint64_t)(x8 + (x9 << 2));
     { uint64_t ea = x8 + 20; uint64_t v = (uint64_t)(int64_t)(int32_t)LD32(ea); x8 = ea; x9 = (uint64_t)(v); }
-    c->x[3] = (uint64_t)(x8 + x9);
+    c->x[3] = catherine_confessional_text(x8 + x9, qa_cell);
     { uint64_t ea = x0 + 0x0ull; uint64_t v = LD64(ea); x8 = (uint64_t)(v); }
     { uint64_t ea = x8 + 0x20ull; uint64_t v = LD64(ea); x8 = (uint64_t)(v); }
     c->x[1] = (uint32_t)(0u | 0u);
@@ -36190,11 +36193,12 @@ L_70000d0678:;
     x9 = (uint64_t)(x10 + (uint64_t)((int64_t)(int32_t)(uint32_t)x9 * (int64_t)(int32_t)(uint32_t)c->x[23]));
     { uint64_t ea = x9 + 0x14ull; uint64_t v = (uint64_t)(int64_t)(int32_t)LD32(ea); x9 = (uint64_t)(v); }
     c->x[1] = (uint32_t)(0u | 0u);
+    qa_cell = (uint32_t)x9;
     { uint64_t ea = x8 + 48; uint64_t v = (uint64_t)(int64_t)(int32_t)LD32(ea); x8 = ea; x10 = (uint64_t)(v); }
     x8 = (uint64_t)(x8 + x10);
     x8 = (uint64_t)(x8 + (x9 << 2));
     { uint64_t ea = x8 + 20; uint64_t v = (uint64_t)(int64_t)(int32_t)LD32(ea); x8 = ea; x9 = (uint64_t)(v); }
-    c->x[3] = (uint64_t)(x8 + x9);
+    c->x[3] = catherine_confessional_text(x8 + x9, qa_cell);
     { uint64_t ea = x0 + 0x0ull; uint64_t v = LD64(ea); x8 = (uint64_t)(v); }
     { uint64_t ea = x8 + 0x20ull; uint64_t v = LD64(ea); x8 = (uint64_t)(v); }
     c->x[2] = (uint32_t)(0u | 0u);
@@ -36217,11 +36221,12 @@ L_70000d06e0:;
     x9 = (uint64_t)(x9 + (uint64_t)((int64_t)(int32_t)(uint32_t)x20 * (int64_t)(int32_t)(uint32_t)c->x[23]));
     { uint64_t ea = x9 + 0x18ull; uint64_t v = (uint64_t)(int64_t)(int32_t)LD32(ea); x9 = (uint64_t)(v); }
     c->x[1] = (uint32_t)(0u | 0u);
+    qa_cell = (uint32_t)x9;
     { uint64_t ea = x8 + 48; uint64_t v = (uint64_t)(int64_t)(int32_t)LD32(ea); x8 = ea; x10 = (uint64_t)(v); }
     x8 = (uint64_t)(x8 + x10);
     x8 = (uint64_t)(x8 + (x9 << 2));
     { uint64_t ea = x8 + 20; uint64_t v = (uint64_t)(int64_t)(int32_t)LD32(ea); x8 = ea; x9 = (uint64_t)(v); }
-    c->x[3] = (uint64_t)(x8 + x9);
+    c->x[3] = catherine_confessional_text(x8 + x9, qa_cell);
     { uint64_t ea = x0 + 0x0ull; uint64_t v = LD64(ea); x8 = (uint64_t)(v); }
     { uint64_t ea = x8 + 0x20ull; uint64_t v = LD64(ea); x8 = (uint64_t)(v); }
     c->x[2] = (uint32_t)(0u | 0u);

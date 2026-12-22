@@ -11,6 +11,7 @@ typedef struct { uint64_t x[32]; } Cpu;
 #include "asian_font_guest.h"
 static int enabled;
 int asset_pak_russian_available(void){return 0;}
+int catherine_community_font(void){return 0;}
 unsigned catherine_font_face_variant(void){return enabled?1:0;}
 const void* catherine_classic_font_data(void){return enabled?(void*)1:0;}
 int catherine_text_language_index(void){return 8;}

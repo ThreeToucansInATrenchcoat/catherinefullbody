@@ -2,6 +2,8 @@
 // All state is protected by the renderer's GPU mutex, like texture upload state.
 #include "nvn_controller_art.h"
 #include "pc_localization.h"
+#include "community_language.h"
+#include "community_live_sheets.h"
 #include "poll_badge.h"
 #include "controller_art_raster.h"
 #include "controller_asset_images.h"
@@ -15,6 +17,7 @@
 
 namespace nx::nvn {
 using namespace nx::vk;
+namespace stock = catherine::live_sheets;
 namespace {
 struct Identity {
     unsigned kind, w, h;
@@ -37,6 +40,10 @@ static constexpr uint8_t audio_heading_alpha[280*80]={
 };
 struct Stored {
     std::vector<uint8_t> original, replacement;
+    const void* localized_labels=nullptr;
+    const void* uploaded_labels=nullptr;
+    bool has_labels=false;
+    int label_language=-2;
     uint64_t version = 0;
     GpuImage hd;
     uint64_t hd_version = 0;
@@ -45,7 +52,28 @@ struct Stored {
     bool badge_loaded = false;
 };
 std::array<Stored, std::size(identities)> stored;
+// These BC sheets do not have an entry in the game's language resource
+// table. Keep one pristine copy per recognized sheet, never a translated
+// copy per language. The controller sheets already have their own cache.
+constexpr uint32_t label_sheet_base=0x20000u;
+struct LabelSheet {
+    uint64_t key;
+    std::vector<uint8_t> base;
+};
+std::vector<LabelSheet> label_sheets;
+uint32_t remember_sheet(uint64_t key,const uint8_t* pixels,size_t bytes) {
+    for(size_t i=0;i<label_sheets.size();++i)
+        if(label_sheets[i].key==key && label_sheets[i].base.size()==bytes)
+            return label_sheet_base+uint32_t(i);
+    label_sheets.push_back({key,{pixels,pixels+bytes}});
+    return label_sheet_base+uint32_t(label_sheets.size()-1);
+}
+void apply_sheet(uint8_t* pixels,size_t size,unsigned width,unsigned height) {
+    const auto* plan=catherine::community::find_texture(pixels,size,width,height);
+    catherine::community::apply_texture(plan,pixels,size,width,height);
+}
 struct Configuration {
+    int language=-1;
     bool ps = false, keyboard = false;
     unsigned layout=0,tutorial_layout=0;
     std::array<uint16_t,catherine::kKeyboardBindings> keys=catherine::kDefaultKeyboard;
@@ -69,7 +97,9 @@ const Configuration &configuration() {
     const bool keyboard=plat::prompt_input_layout()==plat::InputLayout::KeyboardMouse;
     const uint64_t key_version=plat::keyboard_binding_version();
     const unsigned tutorial_layout=catherine::resolve_tutorial_layout(unsigned(plat::active_input_layout()));
-    if (!initialized || map != previous_map || ps != cached.ps || unsigned(layout)!=cached.layout || tutorial_layout!=cached.tutorial_layout || keyboard != cached.keyboard || key_version != previous_keys) {
+    const int language=catherine_display_language_index();
+    if (!initialized || language!=cached.language || map != previous_map || ps != cached.ps || unsigned(layout)!=cached.layout || tutorial_layout!=cached.tutorial_layout || keyboard != cached.keyboard || key_version != previous_keys) {
+        cached.language=language;
         cached.layout=unsigned(layout);
         cached.tutorial_layout=tutorial_layout;
         for(unsigned i=0;i<cached.keys.size();++i)cached.keys[i]=uint16_t(plat::keyboard_binding(i));
@@ -236,11 +266,19 @@ std::vector<Patch> patches(unsigned kind,bool keyboard) {
 // Native artwork retains its dimensions and pixels. Each prompt gets a
 // separate uncompressed cell populated from the original CathAssets image.
 constexpr unsigned hd_cell=256,hd_pad=32;
-struct HdLayout {unsigned width,height,columns;std::vector<Patch> edits;};
+struct HdLayout {
+    unsigned width,height,columns;
+    std::vector<Patch> edits;
+    unsigned prompt_rows=0;
+    std::vector<catherine::community::LabelSlot> labels;
+    const void* labels_for=nullptr;
+};
 const HdLayout& hd_layout(unsigned index,bool keyboard) {
     static std::array<std::array<HdLayout,2>,std::size(identities)> layouts{};
-    auto& result=layouts[index][keyboard?1:0];if(result.columns)return result;
+    auto& result=layouts[index][keyboard?1:0];
+    if(result.columns && result.labels_for==stored[index].localized_labels)return result;
     const auto& id=identities[index];result={id.w,id.h,id.w/hd_cell,{}};
+    result.labels_for=stored[index].localized_labels;
     if(id.kind<5)return result;
     for(const auto& p:patches(id.kind,keyboard)) {
         if(id.kind==9&&(p.button==16||p.button==17))continue; // Native direction triangles.
@@ -253,6 +291,13 @@ const HdLayout& hd_layout(unsigned index,bool keyboard) {
     if(id.kind==13) {
         result.width=poll_badge::width+2*hd_pad;
         result.height+=poll_badge::height+2*hd_pad;
+    } else {
+        result.prompt_rows=result.height;
+        catherine::community::arrange_labels(result.labels_for,result.labels,result.width,result.height);
+        // Keep the VkImage extent stable across language changes. Layouts
+        // use the same upper bound, including when starting without a pack.
+        if(stored[index].has_labels && result.prompt_rows<4096)
+            result.height=(std::min)(4096u,result.prompt_rows+(1408u*1024u)/result.width);
     }
     return result;
 }
@@ -299,14 +344,24 @@ bool load_badge(controller_art::Canvas& canvas,int lang) {
     constexpr int stride=poll_badge::width*4;
     if(!in || in.tellg()!=stride*poll_badge::height)return false;
     in.seekg(0);
-    for(unsigned y=canvas.h-hd_pad-poll_badge::height;y<canvas.h-hd_pad;++y)
-        if(!in.read(reinterpret_cast<char*>(&canvas.pixels[(size_t(y)*canvas.w+hd_pad)*4]),stride))return false;
+    const unsigned top=canvas.h-hd_pad-poll_badge::height;
+    std::vector<uint8_t> board(stride*poll_badge::height);
+    if(!in.read(reinterpret_cast<char*>(board.data()),board.size()))return false;
+    if(lang==0) {
+        const auto* plan=catherine::community::find_texture(board.data(),board.size(),poll_badge::width,poll_badge::height);
+        catherine::community::apply_texture(plan,board.data(),board.size(),poll_badge::width,poll_badge::height);
+    }
+    for(unsigned y=0;y<poll_badge::height;++y)
+        std::memcpy(&canvas.pixels[(size_t(top+y)*canvas.w+hd_pad)*4],board.data()+size_t(y)*stride,stride);
     return true;
 }
 controller_art::Canvas hd_canvas(unsigned index,const Configuration& config) {
     const auto& id=identities[index];const auto& state=stored[index];
     const auto& layout=hd_layout(index,config.keyboard);
-    controller_art::Canvas canvas(layout.width,layout.height);
+    // Label rows don't change when switching input devices. On later uploads
+    // retain those rows in GPU memory and refresh just the prompt area.
+    const bool keep_labels=state.hd.uploaded&&state.uploaded_labels==layout.labels_for&&!layout.labels.empty();
+    controller_art::Canvas canvas(layout.width,keep_labels?layout.prompt_rows:layout.height);
     if(id.kind==18){
         // A single cabinet quad samples these baked controls. Keep normalized
         // UVs unchanged and render its replacement badges at double resolution.
@@ -333,10 +388,11 @@ controller_art::Canvas hd_canvas(unsigned index,const Configuration& config) {
         const auto& p=layout.edits[i];const auto cell=hd_slot(layout,i,id.h);
         prompt_glyph(canvas,config,p,cell.x,cell.y,cell.w,cell.h);
     }
+    if(!keep_labels)catherine::community::paint_labels(layout.labels,canvas.pixels.data(),canvas.w,canvas.h);
     return canvas;
 }
 bool make_hd_image(Stored& state,VkFormat original_format,const HdLayout& layout) {
-    if(state.hd.image)return true;
+    if(state.hd.image)return state.hd.width==layout.width && state.hd.height==layout.height;
     auto& img=state.hd;const VkDevice d=vk_device();
     VkImageCreateInfo ci{VK_STRUCTURE_TYPE_IMAGE_CREATE_INFO};
     ci.imageType=VK_IMAGE_TYPE_2D;
@@ -377,10 +433,10 @@ void refresh_hd(VkCommandBuffer cb,unsigned index,VkFormat format) {
     if(!staging.ptr)return;
     transition(cb,state.hd,VK_IMAGE_LAYOUT_TRANSFER_DST_OPTIMAL);
     VkBufferImageCopy copy{};copy.bufferOffset=staging.offset;
-    copy.imageSubresource={VK_IMAGE_ASPECT_COLOR_BIT,0,0,1};copy.imageExtent={layout.width,layout.height,1};
+    copy.imageSubresource={VK_IMAGE_ASPECT_COLOR_BIT,0,0,1};copy.imageExtent={layout.width,canvas.h,1};
     p_vkCmdCopyBufferToImage(cb,staging.buffer,state.hd.image,VK_IMAGE_LAYOUT_TRANSFER_DST_OPTIMAL,1,&copy);
     transition(cb,state.hd,VK_IMAGE_LAYOUT_SHADER_READ_ONLY_OPTIMAL);
-    state.hd.uploaded=true;state.hd_version=state.version;
+    state.hd.uploaded=true;state.hd_version=state.version;state.uploaded_labels=layout.labels_for;
 }
 
 void replace_grab_mark(controller_art::Canvas &canvas, std::vector<uint8_t> &blocks, const Configuration &config) {
@@ -459,6 +515,11 @@ const std::vector<uint8_t> &replacement(unsigned index, const Configuration &con
     const auto &id = identities[index];
     if (state.version == config.version && !state.replacement.empty())
         return state.replacement;
+    if(state.label_language!=config.language) {
+        state.label_language=config.language;
+        state.localized_labels=state.has_labels ? catherine::community::find_texture(
+            state.original.data(),state.original.size(),id.w,id.h) : nullptr;
+    }
     if (id.kind <= 4) {
         // Diagrams follow actual input, independently of the prompt preference.
         const auto &artwork = supplied_art::tutorial(config.tutorial_layout);
@@ -552,8 +613,37 @@ const std::vector<uint8_t> &replacement(unsigned index, const Configuration &con
         if (id.kind == 5 || id.kind == 12) replace_grab_mark(canvas, state.replacement, config);
     }
     prompt_mips(state,id,config.keyboard);
+    // Refresh and HD prompt generation both read the cached replacement.
+    catherine::community::apply_texture(state.localized_labels,state.replacement.data(),state.replacement.size(),id.w,id.h);
     state.version = config.version;
     return state.replacement;
+}
+// Handle both the initial upload and a replacement from another native
+// texture layout. Keep the controller map separate from the source UV map.
+unsigned paint_controls(const GpuImage& image,uint8_t* blocks,size_t size) {
+    if(supported(image,size))for(unsigned i=0;i<std::size(identities);++i) {
+        const auto& id=identities[i];
+        if(image.width!=id.w || image.height!=id.h || quick(blocks,id)!=id.quick)continue;
+        if(sha1_hex(blocks,size_t(id.w)*id.h)!=id.sha1)continue;
+        auto& state=stored[i];
+        if(state.original.size()!=size) {
+            state.original.assign(blocks,blocks+size);
+            state.has_labels=catherine::community::texture_identity(blocks,size,id.w,id.h)!=0;
+            state.label_language=-2;state.version=0;
+        }
+        const auto& data=replacement(i,configuration());
+        std::memcpy(blocks,data.data(),size);
+        static bool logged[std::size(identities)]{};
+        if(!logged[i]) {
+            log("nvn: PC controller artwork recognized %u (%ux%u)",id.kind,id.w,id.h);
+            logged[i]=true;
+        }
+        return i+1;
+    }
+    return 0;
+}
+uint64_t sheet_version(unsigned control) {
+    return control?configuration().version:uint64_t(catherine_display_language_index())+1;
 }
 } // namespace
 void controller_art_identify(GpuImage &image, uint8_t *blocks, size_t size) {
@@ -566,48 +656,51 @@ void controller_art_identify(GpuImage &image, uint8_t *blocks, size_t size) {
     if(std::getenv("CATHERINE_TRACE_PROMPT_MATCH")&&image.width>=512&&image.height>=128&&image.height<=2048&&size>=size_t(image.width)*image.height)
         log("Prompt texture: language=%d %ux%u levels=%u bytes=%zu format=%u supported=%d sha1=%s",catherine_text_language_index(),image.width,image.height,image.levels,size,unsigned(image.format),supported(image,size),sha1_hex(blocks,size_t(image.width)*image.height).c_str());
     if(const unsigned id=catherine_language_texture_match(blocks,unsigned(size),image.width,image.height)) {
+        const auto version=uint64_t(catherine_display_language_index())+1;
         unsigned bytes=0;const auto* data=catherine_language_texture_data(id,&bytes);
         if(data && bytes>=size) {
             std::memcpy(blocks,data,size);image.controller_art_id=0x10000u+id;
-            image.controller_art_version=uint64_t(catherine_text_language_index())+1;return;
+            apply_sheet(blocks,size,image.width,image.height);
+            image.controller_art_version=version;return;
         }
     }
-    if(!supported(image,size))return;
-    for (unsigned i = 0; i < std::size(identities); ++i) {
-        const auto &id = identities[i];
-        if (image.width != id.w || image.height != id.h || quick(blocks, id) != id.quick)
-            continue;
-        if (sha1_hex(blocks, size_t(id.w)*id.h) != id.sha1)
-            continue;
-        auto &state = stored[i];
-        if (state.original.size()!=size) {
-            state.original.assign(blocks, blocks + size);
-            state.version=0;
+    const auto slot=unsigned(catherine_text_language_index());
+    auto sheet=stock::identify(blocks,size,image.width,image.height,int(slot));
+    if(sheet && stock::current(sheet)!=slot) {
+        std::vector<uint8_t> target;
+        if(stock::read(sheet,slot,target)){
+            std::memcpy(blocks,target.data(),size);
+            sheet=stock::select(sheet,slot,0);
         }
-        const auto &config = configuration();
-        const auto &data = replacement(i, config);
-        std::memcpy(blocks, data.data(), size);
-        image.controller_art_id = i + 1;
-        image.controller_art_version = config.version;
-        static bool logged[std::size(identities)]{};
-        if (!logged[i]) {
-            log("nvn: PC controller artwork recognized %u (%ux%u)", id.kind, id.w, id.h);
-            logged[i] = true;
-        }
+    }
+    const auto control=paint_controls(image,blocks,size);
+    if(sheet || control) {
+        if(!control)apply_sheet(blocks,size,image.width,image.height);
+        image.controller_art_id=sheet|control;
+        image.controller_art_version=sheet_version(control);
         return;
+    }
+    if(const auto key=catherine::community::texture_identity(blocks,size,image.width,image.height)) {
+        image.controller_art_id=remember_sheet(key,blocks,size);
+        image.controller_art_version=uint64_t(catherine_display_language_index())+1;
+        apply_sheet(blocks,size,image.width,image.height);
     }
 }
 GpuImage* controller_art_hd_image(const GpuImage& image) {
-    if(!image.controller_art_id||image.controller_art_id>std::size(identities)||image.rendered||image.storage)return nullptr;
-    const unsigned i=image.controller_art_id-1;if(!hd_supported(i))return nullptr;
+    const unsigned id=stock::controller(image.controller_art_id);
+    if(!id||id>std::size(identities)||image.rendered||image.storage)return nullptr;
+    const unsigned i=id-1;if(!hd_supported(i))return nullptr;
     auto& state=stored[i];return state.hd.uploaded&&state.hd_version==image.controller_art_version?&state.hd:nullptr;
 }
 namespace {bool hd_draw_enabled=false;}
 void controller_art_hd_draw(bool enabled){hd_draw_enabled=enabled;}
 GpuImage* controller_art_hd_sampled_image(const GpuImage& image){return hd_draw_enabled?controller_art_hd_image(image):nullptr;}
-int controller_art_hd_region(const GpuImage& image,float u0,float v0,float u1,float v1) {
+bool controller_art_has_regions(const GpuImage& image) {
+    return stock::remapped(image.controller_art_id) || controller_art_hd_image(image);
+}
+static int hd_region(const GpuImage& image,float u0,float v0,float u1,float v1,unsigned target_height) {
     if(!controller_art_hd_image(image))return -1;
-    const unsigned index=image.controller_art_id-1;const auto& id=identities[index];
+    const unsigned index=stock::controller(image.controller_art_id)-1;const auto& id=identities[index];
     if(id.kind==18)return -1;
     const auto& layout=hd_layout(index,configuration().keyboard);
     const float x0=std::min(u0,u1)*id.w,y0=std::min(v0,v1)*id.h;
@@ -621,11 +714,44 @@ int controller_art_hd_region(const GpuImage& image,float u0,float v0,float u1,fl
         if(x0>=p.x-3&&x1<=p.x+p.w+3&&y0>=p.y-3&&y1<=p.y+p.h+3&&
            x1-x0>=p.w*.4f&&y1-y0>=p.h*.4f)return int(i);
     }
+    // The native 720p sheet already has coverage at the pixel grid of a
+    // 720p display. Downsampling the larger sheet at that size aliases stems.
+    if(target_height<=800)return -1;
+    // BC labels are rounded to the nearest 4px boundary. Allow that small
+    // discrepancy, but keep larger or composite sprites on the base atlas.
+    for(unsigned i=0;i<layout.labels.size();++i) {
+        const auto& p=layout.labels[i];
+        if(x0>=p.x-2.6f&&x1<=p.x+p.w+2.6f&&y0>=p.y-2.6f&&y1<=p.y+p.h+2.6f&&
+           x1-x0>=p.w*.5f&&y1-y0>=p.h*.5f) {
+            static const bool tracing=std::getenv("CATHERINE_LOCALE_TRACE")!=nullptr;
+            if(tracing) {
+                static std::array<std::array<bool,96>,std::size(identities)> seen{};
+                if(i<seen[index].size()&&!seen[index][i]){
+                    seen[index][i]=true;
+                    log("nvn: HD label atlas %u cell %u %u,%u %ux%u at %ux",id.kind,i,p.x,p.y,p.w,p.h,p.scale);
+                }
+            }
+            return int(layout.edits.size()+i);
+        }
+    }
     return -1;
 }
+int controller_art_hd_region(const GpuImage& image,float u0,float v0,float u1,float v1,unsigned target_height) {
+    const auto id=image.controller_art_id;
+    const int sprite=stock::region(id,u0,v0,u1,v1);
+    stock::correct(id,sprite,u0,v0);
+    stock::correct(id,sprite,u1,v1);
+    const int region=hd_region(image,u0,v0,u1,v1,target_height);
+    // A native-layout remap and a high-resolution cell can apply together.
+    return sprite<0?region:((sprite+1)<<16)|(region+1);
+}
 bool controller_art_hd_uv(const GpuImage& image,float& u,float& v,int region) {
+    if(region>=65536) {
+        stock::correct(image.controller_art_id,(region>>16)-1,u,v);
+        region=(region&65535)-1;
+    }
     if(!controller_art_hd_image(image))return false;
-    const unsigned index=image.controller_art_id-1;const auto& id=identities[index];
+    const unsigned index=stock::controller(image.controller_art_id)-1;const auto& id=identities[index];
     if(id.kind==18)return true;
     const auto& layout=hd_layout(index,configuration().keyboard);const float x=u*id.w,y=v*id.h;
     if(region==poll_region && id.kind==13) {
@@ -647,15 +773,20 @@ bool controller_art_hd_uv(const GpuImage& image,float& u,float& v,int region) {
         const auto cell=hd_slot(layout,unsigned(region),id.h);
         u=(cell.x+(x-p.x)*cell.w/p.w)/layout.width;
         v=(cell.y+(y-p.y)*cell.h/p.h)/layout.height;
-    }else {u*=float(id.w)/layout.width;v*=float(id.h)/layout.height;}
+    } else if(region>=0 && size_t(region)-layout.edits.size()<layout.labels.size()) {
+        const auto& cell=layout.labels[size_t(region)-layout.edits.size()];
+        u=(cell.left+(x-cell.x)*cell.scale)/layout.width;
+        v=(cell.top+(y-cell.y)*cell.scale)/layout.height;
+    } else {u*=float(id.w)/layout.width;v*=float(id.h)/layout.height;}
     return true;
 }
 bool controller_art_changed(const GpuImage &image) {
-    if(image.controller_art_id>=0x10000u)
-        return !image.rendered && !image.storage && image.controller_art_version!=uint64_t(catherine_text_language_index())+1;
-    const bool hd_pending=image.controller_art_id && image.controller_art_id<=std::size(identities) &&
-        hd_supported(image.controller_art_id-1) && !stored[image.controller_art_id-1].hd_failed &&
-        (stored[image.controller_art_id-1].hd_version!=image.controller_art_version || needs_badge(image.controller_art_id-1));
+    const unsigned control=stock::controller(image.controller_art_id);
+    if(!control || control>=0x10000u)
+        return image.controller_art_id && !image.rendered && !image.storage && image.controller_art_version!=uint64_t(catherine_display_language_index())+1;
+    const bool hd_pending=control<=std::size(identities) &&
+        hd_supported(control-1) && !stored[control-1].hd_failed &&
+        (stored[control-1].hd_version!=image.controller_art_version || needs_badge(control-1));
     return image.controller_art_id && !image.rendered && !image.storage &&
            (image.controller_art_version != configuration().version || hd_pending);
 }
@@ -673,11 +804,36 @@ void controller_art_refresh(VkCommandBuffer cb, GpuImage &image) {
     if (!controller_art_changed(image))
         return;
     const uint8_t* bytes=nullptr;size_t size=0;uint64_t version=0;
-    if(image.controller_art_id>=0x10000u) {
-        unsigned count=0;bytes=catherine_language_texture_data(image.controller_art_id-0x10000u,&count);
-        size=count;version=uint64_t(catherine_text_language_index())+1;
+    std::vector<uint8_t> localized;
+    auto next_id=image.controller_art_id;
+    const auto control=stock::controller(next_id);
+    const unsigned slot=unsigned(catherine_text_language_index());
+    if(stock::recognized(next_id) && (!control || stock::current(next_id)!=slot)) {
+        if(!stock::read(next_id,slot,localized))return;
+        size=localized.size();
+        const unsigned dest=paint_controls(image,localized.data(),size);
+        if(!dest)apply_sheet(localized.data(),size,image.width,image.height);
+        bytes=localized.data();
+        next_id=stock::select(next_id,slot,dest);
+        version=sheet_version(dest);
+    }else if(image.controller_art_id>=0x10000u && !stock::recognized(next_id)) {
+        version=uint64_t(catherine_display_language_index())+1;
+        if(image.controller_art_id>=label_sheet_base) {
+            const unsigned index=image.controller_art_id-label_sheet_base;
+            if(index>=label_sheets.size())return;
+            const auto& sheet=label_sheets[index].base;
+            bytes=sheet.data();size=sheet.size();
+        }else{
+            unsigned count=0;bytes=catherine_language_texture_data(image.controller_art_id-0x10000u,&count);
+            size=count;
+        }
+        if(const auto* plan=catherine::community::find_texture(bytes,size,image.width,image.height)){
+            localized.assign(bytes,bytes+size);
+            catherine::community::apply_texture(plan,localized.data(),size,image.width,image.height);
+            bytes=localized.data();
+        }
     }else {
-        const unsigned index=image.controller_art_id-1;if(index>=std::size(identities))return;
+        const unsigned index=control-1;if(index>=std::size(identities))return;
         const auto& config=configuration();const auto& data=replacement(index,config);
         bytes=data.data();size=data.size();version=config.version;
     }
@@ -698,15 +854,19 @@ void controller_art_refresh(VkCommandBuffer cb, GpuImage &image) {
         copies.push_back(copy);total+=bytes;
     }
     if(copies.empty())return;
-    Upload staging=upload(bytes,total,16);for(auto& copy:copies)copy.bufferOffset+=staging.offset;
+    Upload staging=upload(bytes,total,16);
+    if(!staging.ptr)return;
+    for(auto& copy:copies)copy.bufferOffset+=staging.offset;
     if (image.layout == VK_IMAGE_LAYOUT_TRANSFER_DST_OPTIMAL)
         transition(cb, image, VK_IMAGE_LAYOUT_GENERAL);
     transition(cb, image, VK_IMAGE_LAYOUT_TRANSFER_DST_OPTIMAL);
     p_vkCmdCopyBufferToImage(cb,staging.buffer,image.image,VK_IMAGE_LAYOUT_TRANSFER_DST_OPTIMAL,unsigned(copies.size()),copies.data());
+    image.controller_art_id=next_id;
     image.controller_art_version = version;
     image.uploaded = true;
-    if(image.controller_art_id && image.controller_art_id<=std::size(identities) &&
-       hd_supported(image.controller_art_id-1))refresh_hd(cb,image.controller_art_id-1,image.format);
+    const auto next_control=stock::controller(next_id);
+    if(next_control && next_control<=std::size(identities) &&
+       hd_supported(next_control-1))refresh_hd(cb,next_control-1,image.format);
     transition(cb, image, VK_IMAGE_LAYOUT_SHADER_READ_ONLY_OPTIMAL);
 }
 } // namespace nx::nvn

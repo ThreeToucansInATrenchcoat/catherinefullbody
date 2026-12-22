@@ -9,6 +9,29 @@ static class Test
   try
   {
    string data=Directory.CreateDirectory(Path.Combine(root,"recompdata")).FullName;
+   string bundle=Path.Combine(root,LanguageBundle.Name);
+   string fixture=Path.Combine("Source","resources",LanguageBundle.Name);
+   string langs=Directory.CreateDirectory(Path.Combine(data,"LanguagePacks")).FullName;
+   File.WriteAllText(Path.Combine(data,"Russian.pak"),"legacy");
+   File.WriteAllText(Path.Combine(langs,"ar.pak"),"custom");
+   File.Copy(fixture,bundle);
+   foreach (string script in new[]{"containers\npath0\tkeys\npath1\tgame\ninstall\nback\ninstall\nfinish513\n","folders\nselect\nback\nselect\nfinish8\n","folders\nselect\nfinish0\n"}) {
+    Console.SetIn(new StringReader(script));
+    using var output=new StringWriter(); Console.SetOut(output);
+    using var cancel=new CancellationTokenSource();
+    int status=new DesktopSetup(data,Path.Combine(data,"assets.pak"),new LinuxSetupDialogs(),cancel).Run(null,root);
+    if(status!=0 || !output.ToString().Contains("V\t9\t") || !File.ReadAllBytes(bundle).SequenceEqual(File.ReadAllBytes(fixture)))throw new Exception("Language page or archive retention failed");
+    if(script.Contains("513") && (!File.Exists(Path.Combine(langs,"pt-BR.pak"))||!File.Exists(Path.Combine(langs,"ru.pak"))))throw new Exception("Missing selection");
+    if(File.ReadAllText(Path.Combine(langs,"ar.pak"))!="custom" || File.ReadAllText(Path.Combine(data,"Russian.pak"))!="legacy" || Directory.GetFiles(langs).Length!=3)throw new Exception("Wrong language files");
+   }
+   try { LanguageBundle.Apply(root,data,1023,new CancellationToken(true));throw new Exception("Ignored cancellation"); } catch(OperationCanceledException){}
+   if(!File.Exists(bundle))throw new Exception("Cancelled cleanup");
+   LanguageBundle.Apply(root,data,1023,default);
+   if(Directory.GetFiles(langs).Length!=10 || !File.Exists(bundle))throw new Exception("Cannot reuse language bundle");
+   File.WriteAllText(bundle,"invalid");
+   LanguageBundle.Apply(root,data,0,default);
+   try { LanguageBundle.Apply(root,data,1,default);throw new Exception("Accepted corrupted archive"); } catch(InvalidDataException){}
+   if(!File.Exists(bundle))throw new Exception("Deleted unrelated file");
    GameUpdater.ExpectedRoot=root;
    string pack=Path.Combine(data,"assets.pak");File.WriteAllText(pack,"fixture");
    foreach(string mode in new[]{"fast","skip","failure","no","skip-version","yes"})
@@ -35,7 +58,7 @@ static class Test
 namespace Catherine.AssetSetup
 {
  sealed record ProgressState(string Stage,string Detail,double Fraction);
- sealed class LinuxSetupDialogs {public void Report(ProgressState p){} public string? PickFile(string title)=>null;public string? PickDirectory()=>null;}
+ sealed class LinuxSetupDialogs {public void Report(ProgressState p){} public string? PickFile(string title)=>null;public string? PickDirectory()=>"fixture";}
  sealed class GameUpdater:IDisposable
  {
   public static string ExpectedRoot="", Mode="";public static bool Applied,Skipped;readonly CancellationToken token;
@@ -54,7 +77,7 @@ namespace Catherine.AssetSetup
  sealed class ContainerSource:IDisposable {public bool Ready=>true;public bool SupportsUpdate=>true;public AssetManifest Profile=>new();public ContainerSource(string root,string keys){}public void ScanGame(string path,CancellationToken token){}public void ScanUpdate(string path,CancellationToken token){}public void Dispose(){}}
  sealed record SourceCandidate(string Folder,string Locale);
  sealed record SourceSearchResult(List<SourceCandidate> Candidates,List<string> Problems);
- static class SourceDiscovery {public static string Normalize(string p)=>p;public static List<string> FindRoots(string path,Action<ProgressState> report,CancellationToken token)=>new();public static SourceSearchResult CheckCandidates(string root,IReadOnlyList<string> paths,Action<ProgressState> report,CancellationToken token,bool verifyContents)=>new(new(),new());}
+ static class SourceDiscovery {public static string Normalize(string p)=>p;public static List<string> FindRoots(string path,Action<ProgressState> report,CancellationToken token)=>new();public static SourceSearchResult CheckCandidates(string root,IReadOnlyList<string> paths,Action<ProgressState> report,CancellationToken token,bool verifyContents)=>new(new(){new SourceCandidate("folder","western")},new());}
  static class KeyFileNames {public static string Primary=>"fixture.keys";}
  sealed class Installer {public Installer(string root,string pack,bool headless,Action<ProgressState> report,Func<bool,string?> select,Action<string> log,CancellationToken token,bool packed,AssetManifest? profile){}public void EnsureShaders(){}public void RunContainer(ContainerSource c){}public void RunExtracted(string folder){}}
 }

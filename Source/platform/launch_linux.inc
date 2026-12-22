@@ -23,7 +23,7 @@ int catherine_linux_run(int (*guest)(void));
 extern const unsigned char catherine_asset_setup_start[], catherine_asset_setup_end[];
 
 extern const char* catherine_app_version(void);
-static int prepare_only, download_russian;
+static int prepare_only, language_mask = -1;
 static char *game_source, *update_source, *keys_source, *requested_pack;
 
 static int asset_setup_error(const char *message) {
@@ -126,14 +126,18 @@ static int run_asset_setup(const char *root, char **argv, char *install_root) {
     int count = 3;
     if (!headless && !getenv("CATHERINE_UPDATE_RESTARTED") && !getenv("CATHERINE_SKIP_UPDATE_CHECK")) {
         args[count++]="--update-version"; args[count++]=(char*)catherine_app_version();
-        args[count++]="--update-root"; args[count++]=install_root;
     }
+    args[count++]="--update-root"; args[count++]=install_root;
     unsetenv("CATHERINE_UPDATE_RESTARTED");
     if(requested_pack){args[count++]="--pack";args[count++]=requested_pack;}
     if (game_source) { args[count++] = "--container-game"; args[count++] = game_source; }
     if (update_source) { args[count++] = "--container-update"; args[count++] = update_source; }
     if (keys_source) { args[count++] = "--keys"; args[count++] = keys_source; }
-    if (prepare_only && download_russian) args[count++] = "--download-russian";
+    char mask[16];
+    if (prepare_only && language_mask >= 0) {
+        snprintf(mask,sizeof mask,"%d",language_mask);
+        args[count++] = "--language-mask"; args[count++] = mask;
+    }
     if (prepare_only) { args[count++] = "--packed"; args[count++] = "--launcher-progress"; }
     char **progress_arg = &args[count];
     if (headless) args[count++] = "--headless";
@@ -227,7 +231,14 @@ int main(int argc, char **argv) {
     char *pack = NULL;
     for (int i = 1; i < argc; ++i) {
         if (!strcmp(argv[i], "--prepare")) continue;
-        if (prepare_only && !strcmp(argv[i], "--download-russian")) {download_russian=1;continue;}
+        if (prepare_only && !strncmp(argv[i], "--keep-language=",16)) {
+            int n = 0;
+            while (n < setup_language_count && strcmp(argv[i]+16,setup_languages[n].code)) ++n;
+            if (n == setup_language_count) return asset_setup_error("Unknown language pack.");
+            if (language_mask < 0) language_mask = 0;
+            language_mask |= 1 << n;
+            continue;
+        }
         if (!strcmp(argv[i], "--profile")) {++i;continue;}
         char **destination = NULL;
         const char *value = NULL;

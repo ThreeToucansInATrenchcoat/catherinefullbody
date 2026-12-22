@@ -2,6 +2,7 @@
 #include "asset_pak.h"
 #include "russian_live_language.h"
 #include "pc_localization.h"
+#include "community_language.h"
 #include "pc_localization_data.h"
 #include "pc_language_index.h"
 #include "pc_language_texture_index.h"
@@ -79,6 +80,49 @@ inline bool unpack(const std::vector<uint8_t>& input,std::vector<uint8_t>& outpu
     }
     if(bytes.size()!=size)return false;output=bytes;return true;
 }
+// Western revisions keep the same CPK block boundaries. Two French strings
+// mention a wireless controller in one revision, and the last embedded story
+// bank is 64 bytes earlier in all five languages. Accept only known layouts.
+// Offset corrections apply to our read-only mirrors, never the game's files.
+namespace revision {
+constexpr uint64_t french_bank=0xe1a6e888ce001c12ull;
+constexpr uint64_t french_wireless=0x4f652300facbd7d1ull;
+constexpr uint64_t french_asset=169181696ull;
+inline uint64_t bank_key(uint64_t id) { return id==french_wireless?french_bank:id; }
+inline uint64_t page_key(uint64_t id) {
+    if(id==0xf5439ec0c9df642aull)return 0xd2c698f65c43ddbeull;
+    if(id==0xe6fb90529f99d03full)return 0x74963b15b0211aa3ull;
+    return id;
+}
+inline uint32_t french_offset(uint32_t at) {
+    return at + (at>=28824?40:at>=28584?20:0);
+}
+inline bool read(const CatherineLanguageAsset& spec,const std::vector<uint8_t>& packed,std::vector<uint8_t>& out) {
+    if(packed.size()<16 || std::memcmp(packed.data(),"CRILAYLA",8))
+        return unpack(packed,out,spec.unpacked);
+    const uint64_t size=uint64_t(word32(packed.data()+8))+256;
+    if(spec.offset==french_asset && spec.unpacked==48653 && size==48693)
+        return unpack(packed,out,size_t(size)) && hash(out.data(),out.size())==0x8d027d5001fd371bull;
+    if(size+64==spec.unpacked) {
+        struct Layout { uint64_t offset,digest; unsigned last; };
+        static constexpr Layout stories[]={
+            {169265664,0x63799410c76814b8ull,42832},
+            {169277952,0xc7ed58ef90b4150eull,43344},
+            {169290240,0xca2872684dc616afull,43024},
+            {169302528,0x82397b9e7468c395ull,43216},
+            {169314816,0xff7a714b61e8e7e5ull,43216}
+        };
+        for(const auto& layout:stories)if(spec.offset==layout.offset) {
+            if(!unpack(packed,out,size_t(size)) || out.size()<layout.last ||
+               hash(out.data(),out.size())!=layout.digest)return false;
+            // Include the 24-byte BMD header before the mirrored bank.
+            out.insert(out.begin()+layout.last-64-24,64,0);
+            return true;
+        }
+    }
+    return unpack(packed,out,spec.unpacked);
+}
+}
 struct Assets {
     std::mutex mutex;
     const CatherineLanguageAsset* specs;
@@ -97,7 +141,11 @@ struct Assets {
             }
             if(spec.stored>(64u<<20) || spec.unpacked>(64u<<20))return nullptr;
             std::vector<uint8_t> packed(spec.stored);
-            if(!(catherine::russian_language::available()&&!spec.layer?catherine::russian_language::read_original(spec.offset,spec.stored,packed):asset_pak_read_romfs(packed.data(),spec.offset,packed.size())) || !unpack(packed,bytes[id],spec.unpacked))bytes[id].clear();
+            const bool ok=catherine::russian_language::available()&&!spec.layer
+                ? catherine::russian_language::read_original(spec.offset,spec.stored,packed)
+                : asset_pak_read_romfs(packed.data(),spec.offset,packed.size());
+            if(!ok || !(specs==catherine_language_assets ? revision::read(spec,packed,bytes[id])
+                                                        : unpack(packed,bytes[id],spec.unpacked)))bytes[id].clear();
         }
         return bytes[id].empty()?nullptr:&bytes[id];
     }
@@ -111,7 +159,7 @@ inline const uint32_t* embedded_banks(uint64_t bank) {
     for(const auto& group:groups)for(unsigned offset:group)if(bank==0x7000000000ull+offset || (catherine::russian_language::original_address().load()&&bank==catherine::russian_language::original_address().load()+offset) || (asset_pak_russian_available()&&catherine_text_language_index()==8&&bank==catherine::russian_language::russian_address(offset)))return group;
     return nullptr;
 }
-inline uint64_t embedded_message(uint64_t raw,uint64_t bank,const uint32_t* group) {
+inline uint64_t embedded_message(uint64_t raw,uint64_t bank,const uint32_t* group,uint64_t* output_bank=nullptr) {
     const unsigned requested=unsigned(catherine_text_language_index()),selected=requested==8?0:requested;if(selected>=6)return raw;
     const auto* source=reinterpret_cast<const uint8_t*>(uintptr_t(bank));
     const uint64_t target=asset_pak_russian_available()&&requested==8?catherine::russian_language::russian_address(group[selected]):(catherine::russian_language::available()&&requested==0&&catherine::russian_language::original_address().load()?catherine::russian_language::original_address().load():0x7000000000ull)+group[selected];const auto* output=reinterpret_cast<const uint8_t*>(uintptr_t(target));
@@ -122,13 +170,16 @@ inline uint64_t embedded_message(uint64_t raw,uint64_t bank,const uint32_t* grou
         if(word32(source+from) || word32(output+to) || std::memcmp(source+from+4,output+to+4,32))continue;
         const unsigned pages=word16(source+from+36);if(pages!=word16(output+to+36))continue;
         for(unsigned page=0;page<pages;++page)
-            if(bank+word32(source+from+40+4*page)==raw)return target+word32(output+to+40+4*page);
+            if(bank+word32(source+from+40+4*page)==raw){
+                if(output_bank)*output_bank=target;
+                return target+word32(output+to+40+4*page);
+            }
     }
     return raw;
 }
-inline uint64_t translated(uint64_t raw,uint64_t bank) {
+inline uint64_t translated(uint64_t raw,uint64_t bank,uint64_t* output_bank=nullptr) {
     if(!raw || word16(reinterpret_cast<const void*>(uintptr_t(raw)))!=0xd841)return raw;
-    if(const auto* group=embedded_banks(bank))return embedded_message(raw,bank,group);
+    if(const auto* group=embedded_banks(bank))return embedded_message(raw,bank,group,output_bank);
     const auto* source=reinterpret_cast<const uint8_t*>(uintptr_t(raw));
     unsigned words=0;bool complete=false;
     while(words<8192) {
@@ -137,7 +188,9 @@ inline uint64_t translated(uint64_t raw,uint64_t bank) {
         if(code>=0xd800 && code<=0xdfff)words+=(code>>8)&7;
     }
     if(!complete || words>8192)return raw;
-    const uint64_t h=hash(source,size_t(words)*2);
+    const uint64_t original_hash=hash(source,size_t(words)*2);
+    const uint64_t h=revision::page_key(original_hash);
+    if(h!=original_hash && (words==61 || words==107))words-=9;
     unsigned row=UINT32_MAX,language=0;
     auto first=std::begin(catherine_language_keys),last=std::end(catherine_language_keys);
     auto found=std::lower_bound(first,last,h,[](const auto& r,uint64_t key){return r.hash<key;});
@@ -148,23 +201,98 @@ inline uint64_t translated(uint64_t raw,uint64_t bank) {
         const auto* base=reinterpret_cast<const uint8_t*>(uintptr_t(bank));
         const unsigned size=word32(base+8),table=word32(base),count=word32(base+4);
         if(table==16 && count && count<=8192 && size<=(64u<<20) && size>=16+4*count && raw-bank<size) {
-            const uint64_t b=hash(base,size);
+            const uint64_t original_bank=hash(base,size);
+            const uint64_t b=revision::bank_key(original_bank);
             auto begin=std::begin(catherine_language_locations),end=std::end(catherine_language_locations);
             auto loc=std::lower_bound(begin,end,b,[](const auto& r,uint64_t key){return r.bank<key;});
-            for(;loc!=end && loc->bank==b;++loc)
-                if(loc->offset==raw-bank && loc->hash==h && loc->words==words){row=loc->row;language=loc->language;break;}
+            for(;loc!=end && loc->bank==b;++loc) {
+                const auto offset=b==original_bank?loc->offset:revision::french_offset(loc->offset+24)-24;
+                if(offset==raw-bank && loc->hash==h && loc->words==words){row=loc->row;language=loc->language;break;}
+            }
         }
     }
     const unsigned selected=catherine::russian_language::column(unsigned(catherine_text_language_index()));
     if(row==UINT32_MAX || row>=std::size(catherine_language_texts) || selected>=6 || selected==language)return raw;
     const auto& entry=catherine_language_texts[row];auto& cache=assets();std::lock_guard lock(cache.mutex);
     const auto* data=cache.read(entry.asset[selected]);
-    const uint64_t end=uint64_t(entry.offset[selected])+2ull*entry.words[selected];
-    if(!data || end>data->size())return raw;
-    return uint64_t(uintptr_t(data->data()+entry.offset[selected]));
+    if(!data)return raw;
+    uint32_t at=entry.offset[selected],length=entry.words[selected];
+    if(data->size()==48693 && catherine_language_assets[entry.asset[selected]].offset==revision::french_asset) {
+        if(at==28436 || at==28584)length+=9;
+        at=revision::french_offset(at);
+    }
+    const uint64_t end=uint64_t(at)+2ull*length;
+    if(!length || end>data->size() || word16(data->data()+end-2)!=0xd821)return raw;
+    // A page retained from e.g. the French config menu must first resolve
+    // to its English bank and offset, the keys used by the optional packs.
+    if(output_bank) {
+        for(const auto& candidate:catherine_language_banks) {
+            if(candidate.asset!=entry.asset[selected])continue;
+            const uint64_t start=uint64_t(candidate.offset)+24;
+            if(start>at || start+16>data->size())continue;
+            const auto* base=data->data()+start;
+            const uint64_t limit=start+word32(base+8);
+            if(word32(base)!=16 || limit>data->size() || end>limit)continue;
+            *output_bank=uint64_t(uintptr_t(base));break;
+        }
+    }
+    return uint64_t(uintptr_t(data->data()+at));
 }
 } // namespace catherine::live_language
+bool catherine::community::read_sheet_asset(uint64_t offset,unsigned stored,unsigned unpacked,std::vector<uint8_t>& output) {
+    // Only descriptors from the compiled Western sheet table reach this path.
+    if(!stored || !unpacked || stored>(64u<<20) || unpacked>(64u<<20))return false;
+    std::vector<uint8_t> bytes(stored);
+    if(!asset_pak_read_romfs(bytes.data(),offset,bytes.size()))return false;
+    return catherine::live_language::unpack(bytes,output,unpacked);
+}
 #include "asian_live_language.h"
+
+namespace catherine::live_language {
+inline Assets& raw_databases() {
+    static Assets cache(catherine_raw_assets,std::size(catherine_raw_assets));
+    return cache;
+}
+
+// EX2B uses self-relative string offsets. Resolve by cell, since two questions
+// can have identical English choices with different translations.
+inline const uint8_t* confessional_cell(const std::vector<uint8_t>& pac, unsigned cell) {
+    constexpr char name[]="MF/dbMfZangeQA.ex2b";
+    const auto entry=std::search(pac.begin(),pac.end(),name,name+sizeof(name));
+    const size_t available=size_t(pac.end()-entry);
+    if(available<256+80)return nullptr;
+    const auto* table=&*entry+256;
+    if(std::memcmp(table,"EX2B",4) || word32(table+24)!=44 ||
+       word32(table+32)!=15 || word32(table+36)!=14 || cell>=word32(table+72))return nullptr;
+    const size_t size=word32(table+4);
+    const uint64_t pos=64ull+word32(table+64)+20+4ull*cell;
+    if(size>available-256 || pos+4>size)return nullptr;
+    const uint64_t offset=pos+word32(table+pos);
+    if((offset&1) || offset<pos+4 || offset+2>size || !word16(table+offset))return nullptr;
+    for(size_t end=offset+2;end+2<=size;end+=2)
+        if(!word16(table+end))return table+offset;
+    return nullptr;
+}
+}
+
+// A settings change leaves the original database in the running scene.
+// Only redirect display strings. The guest still owns the question and vote.
+extern "C" uint64_t catherine_confessional_text(uint64_t original, uint32_t cell) {
+    using namespace catherine;
+    const unsigned language=unsigned(catherine_text_language_index());
+    if(language==5 || cell<6 || cell>=294)return original;
+    const bool asian=russian_language::asian(language);
+    auto& cache=asian?asian_language::raw_texts():live_language::raw_databases();
+    // Community packs translate English at the normal text renderer, including
+    // the shortened results header. Always supply that source after a switch.
+    const unsigned id=asian?asian_language::selected():
+        (community::selected()>=0?0u:russian_language::column(language));
+    std::lock_guard lock(cache.mutex);
+    if(const auto* database=cache.read(id))
+        if(const auto* text=live_language::confessional_cell(*database,cell))
+            return uint64_t(uintptr_t(text));
+    return original;
+}
 
 // A dev jump can start an FMV before any ordinary text is drawn. Prepare the
 // embedded subtitle pointers here too, so English remains available in a Russian pak.
@@ -174,6 +302,7 @@ extern "C" void catherine_prepare_movie_subtitles(void) {
 
 extern "C" uint64_t catherine_movie_subtitle_table(uint64_t address) {
     using namespace catherine::russian_language;
+    if(catherine::community::selected()>=0)return catherine::community::movie_table(address);
     if(asset_pak_russian_available() && catherine_text_language_index()==8){
         constexpr uint64_t guest=0x7000000000ull;
         if(address>=guest && address-guest<63758336)return russian_address(unsigned(address-guest));
@@ -217,7 +346,7 @@ extern "C" uint64_t catherine_language_bank(uint64_t address) {
     const auto* bank=reinterpret_cast<const uint8_t*>(uintptr_t(address));
     const auto size=word32(bank+8),table=word32(bank),count=word32(bank+4);
     if(table!=16 || !count || count>8192 || size>(64u<<20) || size<16+4*count)return 0;
-    const auto h=hash(bank,size);
+    const auto h=revision::bank_key(hash(bank,size));
     auto begin=std::begin(catherine_language_banks),end=std::end(catherine_language_banks);
     auto found=std::lower_bound(begin,end,h,[](const auto& r,uint64_t key){return r.hash<key;});
     if(found==end || found->hash!=h)return 0;
@@ -232,10 +361,41 @@ extern "C" uint64_t catherine_localized_message(uint64_t source,uint64_t bank) {
         const auto* group=catherine::live_language::embedded_banks(bank);
         return group?catherine::live_language::embedded_message(source,bank,group):source;
     }
+    if(catherine::community::selected()>=0) {
+        const auto direct=catherine::community::message(source,bank);
+        if(direct!=source)return direct;
+        uint64_t english_bank=bank;
+        const auto english=catherine::live_language::translated(source,bank,&english_bank);
+        return english==source?source:catherine::community::message(english,english_bank);
+    }
     return catherine::live_language::translated(source,bank);
 }
 extern "C" uint64_t catherine_language_raw_text(uint64_t raw) {
     catherine::russian_language::update(unsigned(catherine_text_language_index()));
+    // These seven HUD strings are direct references to the Western guest's
+    // language table, not BMD pages. Cached handles can survive many switches.
+    uint64_t hud=0;
+    const auto column=unsigned(catherine_text_language_index());
+    if(column<5 && raw>=0x7000790000ull && raw<0x70007a0000ull) {
+        static constexpr uint32_t rows[][5]={
+            {0x792f12,0x796064,0x792f12,0x796baa,0x794308},
+            {0x797916,0x79d8be,0x79bb2a,0x791dfc,0x794a50},
+            {0x79956e,0x79c732,0x79245e,0x79e0da,0x791e0a},
+            {0x79d8d4,0x79957a,0x795302,0x7999e8,0x798930},
+            {0x79b404,0x797922,0x795314,0x793684,0x799f34},
+            {0x79606c,0x79ce0a,0x796bb4,0x791e18,0x796bce},
+            {0x794a6e,0x7972c6,0x794a6e,0x798e80,0x79d306},
+        };
+        for(const auto& row:rows)for(auto offset:row)
+            if(raw==0x7000000000ull+offset)hud=0x7000000000ull+row[column];
+    }
+    if(catherine::community::selected()>=0) {
+        if(hud)raw=hud;
+        const auto phone=catherine::russian_language::phone_raw_text(raw,0);
+        if(const auto text=catherine::community::raw_text(phone?phone:raw))return text;
+        if(phone)return phone;
+    }
+    if(hud)return hud;
     if(const auto phone=catherine::russian_language::phone_raw_text(raw,unsigned(catherine_text_language_index())))return phone;
     if(catherine::russian_language::asian(catherine_text_language_index()))return catherine::asian_language::raw_text(raw);
     using namespace catherine::live_language;
@@ -251,10 +411,13 @@ extern "C" uint64_t catherine_language_raw_text(uint64_t raw) {
     auto key=std::lower_bound(first,last,h,[](const auto& entry,uint64_t value){return entry.hash<value;});
     if(key==last || key->hash!=h || key->words!=words)return 0;
     const unsigned language=catherine::russian_language::column(unsigned(catherine_text_language_index()));if(language>=6)return 0;
-    static Assets cache(catherine_raw_assets,std::size(catherine_raw_assets));std::lock_guard lock(cache.mutex);
+    auto& cache=raw_databases();std::lock_guard lock(cache.mutex);
     const auto& row=catherine_raw_texts[key->row];const auto* data=cache.read(language);
     if(!data || uint64_t(row.offset[language])+2ull*row.words[language]>data->size())return 0;
-    return uint64_t(uintptr_t(data->data()+row.offset[language]));
+    const auto native=uint64_t(uintptr_t(data->data()+row.offset[language]));
+    if(catherine::community::selected()>=0)
+        if(const auto text=catherine::community::raw_text(native))return text;
+    return native;
 }
 
 extern "C" unsigned catherine_language_texture_match(const uint8_t* pixels,unsigned size,unsigned width,unsigned height) {

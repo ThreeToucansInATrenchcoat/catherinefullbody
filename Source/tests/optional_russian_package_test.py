@@ -88,10 +88,20 @@ class OptionalRussianPackageTests(unittest.TestCase):
         import json
         profile = json.loads((ROOT / "recomplauncher.json").read_text())
         self.assertFalse(any(i.get("id") == "russian" for i in profile["inputs"]))
-        addon, = [i for i in profile["prepare"]["options"] if i["id"] == "russian"]
-        self.assertIs(addon["default"], False)
-        self.assertEqual(addon["args"], ["--download-russian"])
-        self.assertNotIn("--download-russian", profile["prepare"]["args"])
+        addons=profile["prepare"]["options"]
+        self.assertEqual(len(addons),10)
+        import hashlib,re
+        archive=ROOT/"Source/resources/Catherine-Languages.zip"
+        backend=(ROOT/"Source/asset_setup/LanguageBundle.cs").read_text()
+        self.assertIn(hashlib.sha256(archive.read_bytes()).hexdigest().upper(),backend)
+        codes=re.findall(r'SETUP_TEXT\("([^"]+)"\), SETUP_TEXT', (ROOT/"Source/platform/setup_languages.h").read_text())
+        self.assertEqual(codes,json.loads(re.search(r'Codes = (\[.*\]);',backend)[1]))
+        with zipfile.ZipFile(archive) as bundle:
+            self.assertEqual(bundle.namelist(),[code+".pak" for code in codes])
+            self.assertEqual([a["args"] for a in addons],[["--keep-language="+name[:-4]] for name in bundle.namelist()])
+            self.assertTrue(all(a["default"] is False for a in addons))
+            self.assertIn("ru.pak",bundle.namelist())
+            self.assertNotIn("Russian.pak",bundle.namelist())
 
     def test_standalone_pack(self):
         path = self.workspace / "Russian.pak"

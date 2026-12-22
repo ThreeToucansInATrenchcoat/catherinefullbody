@@ -118,7 +118,7 @@ sealed class GameUpdater : IDisposable
   if(name.StartsWith("ffmpeg-runtime/",StringComparison.Ordinal))return name.StartsWith("ffmpeg-runtime/lib",StringComparison.Ordinal)&&name.Contains(".so.")||name.StartsWith("ffmpeg-runtime/ffmpeg-",StringComparison.Ordinal)&&name.EndsWith(".tar.xz")||name is "ffmpeg-runtime/COPYING.LGPLv2.1" or "ffmpeg-runtime/build_bundled_ffmpeg.sh" or "ffmpeg-runtime/README.txt";
   return name is "Catherine.exe" or "catherine" or "CatherineInterpolation.dll" or "open_svpflow.dll" or "svpflow1_vs.dll" or "svpflow2_vs.dll" or
    "recomplauncher.json" or "assets-required.json" or "assets-required-jpn.json" or "assets-required-asian.json" or "assets-required-russian.json" or "assets-profiles.json" or
-   "SMAA-LICENSE.txt" or "ASSET-TOOLS-LICENSES.txt" or "LIBDEFLATE-LICENSE.txt" or "open-svpflow-LICENSE.txt" or "version.txt" or "Russian.pak";
+   "SMAA-LICENSE.txt" or "ASSET-TOOLS-LICENSES.txt" or "LIBDEFLATE-LICENSE.txt" or "open-svpflow-LICENSE.txt" or "version.txt" or "Catherine-Languages.zip" or "Russian.pak";
  }
  internal void DownloadAndApply(bool restart=true){
   string work=Path.Combine(root,".catherine-update-"+Guid.NewGuid().ToString("N"));Directory.CreateDirectory(work);
@@ -180,9 +180,8 @@ sealed class GameUpdater : IDisposable
     // Reject links in every parent component; never write through user-created links.
     for(string? at=target;at!=null&&at.Length>=root.Length;at=Path.GetDirectoryName(at))
      if((File.Exists(at)||Directory.Exists(at))&&(File.GetAttributes(at)&FileAttributes.ReparsePoint)!=0)throw new IOException("Cannot update through a symbolic link: "+name);
-    // Releases may provide the translation for a fresh installation. Keep an
-    // already-installed language pack, including a user's optional version.
-    if(name=="Russian.pak"&&File.Exists(target))continue;
+    // Legacy Russian.pak is entirely user-managed, even for older releases.
+    if(name=="Russian.pak")continue;
     Directory.CreateDirectory(Path.GetDirectoryName(target)!);
     string? old=null;
     File.AppendAllText(Path.Combine(work,"journal"),i+"|"+(File.Exists(target)?"1":"0")+"|"+(name==(OperatingSystem.IsWindows()?"Catherine.exe":"catherine")?Path.GetFileName(currentExe):name)+"\n");
@@ -225,6 +224,7 @@ sealed class GameUpdater : IDisposable
      string target=Path.Combine(root,name.Replace('/',Path.DirectorySeparatorChar));
      for(string? at=target;at!=null&&at.Length>=root.Length;at=Path.GetDirectoryName(at))
       if((File.Exists(at)||Directory.Exists(at))&&(File.GetAttributes(at)&FileAttributes.ReparsePoint)!=0)throw new IOException("Unsafe update recovery link.");
+     if(name=="Russian.pak")continue; // Old journals cannot remove a user-supplied pack.
      string old=Path.Combine(work,"old",id.ToString());
      if(File.Exists(old)){File.Delete(target);File.Move(old,target);}
      else if(fields[1]=="0")File.Delete(target);

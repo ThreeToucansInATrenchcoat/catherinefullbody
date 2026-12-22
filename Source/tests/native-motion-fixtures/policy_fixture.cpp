@@ -300,6 +300,11 @@ puzzle_task_present=false;
  assert(catherine_native_block_group_position(upper,xyz)&&xyz[1]==bits(-7.5f));
  place(linked_model_a.data(),-165);assert(catherine_native_block_group_position(upper,xyz)&&xyz[1]==bits(-15));
  flags(0x80,1);assert(catherine_native_block_group_list(group,4)==1); // between settling cells
+ // Remix 34: the purple platform catches the upper cells while the
+ // original anchor falls beyond the bottom of the board.
+ write32(paired_block.data(),0x10c,2);place(linked_model_a.data(),-1500);
+ assert(catherine_native_block_group_position(upper,xyz)&&xyz[1]==bits(300));
+ write32(paired_block.data(),0x10c,0);
  paired_block[0xf0]=0;flags(0x80,0x80);catherine_native_block_note(upper);
  place(linked_model_a.data(),-180);assert(catherine_native_block_group_position(upper,xyz)&&xyz[1]==bits(-30)); // upper also enters freefall
  puzzle_task_present=true;puzzle_task_vt=0x7000ac1010ULL;puzzle_task_phase=34;
