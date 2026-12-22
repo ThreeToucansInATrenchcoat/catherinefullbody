@@ -11,6 +11,7 @@
 #else
 #include <sys/mman.h>
 #endif
+#include "no_community_packs.h"
 #include "pc_live_language_assets.h"
 
 static int selected;

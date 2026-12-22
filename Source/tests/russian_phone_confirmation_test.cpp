@@ -7,6 +7,7 @@
 #include <fstream>
 #include <vector>
 #include <string>
+#include "no_community_packs.h"
 #include "pc_live_language_assets.h"
 
 extern "C" int asset_pak_russian_available(void){return 0;}

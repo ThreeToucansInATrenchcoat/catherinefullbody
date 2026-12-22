@@ -8,6 +8,7 @@
 #define WIN32_LEAN_AND_MEAN
 #define NOMINMAX
 #include <windows.h>
+#include "no_community_packs.h"
 #include "pc_live_language_assets.h"
 static int selected;
 static std::string directory;

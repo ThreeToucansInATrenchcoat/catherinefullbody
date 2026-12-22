@@ -3,6 +3,7 @@
 #include <cstdio>
 #include <cstdlib>
 #include <cstring>
+#include "no_community_packs.h"
 #include "pc_live_language_assets.h"
 static int selected;
 extern "C" int catherine_text_language_index(void){return selected;}
