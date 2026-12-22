@@ -9,7 +9,7 @@ def cf_native_input(path):
   if alt and sha(text)==M['units'][unit]['before']:
    path=Path(alt);text=path.read_text();assert sha(text)==M['units'][unit]['candidate'];break
  for n,m in M['callbacks'].items():
-  pattern=r'void f_'+n+r'\(Cpu \*c\) \{.*?(?=\nvoid |\Z)';hit=re.search(pattern,text,re.S)
+  pattern=r'void f_'+n+r'\(Cpu \*c\) \{.*?\n\}';hit=re.search(pattern,text,re.S)
   if hit:assert sha(strip_cf_post(hit[0].strip()))==m['new'],('Unreviewed actual native CF callback',n)
  return path
 def copy_cf_native_header(folder):
