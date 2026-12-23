@@ -7,7 +7,7 @@ Based on the Switch version of the game.
 ## Features
 
 - Native Windows and Linux support.
-- Optional AI translations for Western game data include Arabic (Modern Standard), Bengali, Hindi, Portuguese (Brazil and Portugal), Punjabi (Gurmukhi), Russian, Spanish (Mexico), Turkish and Urdu.
+- Optional AI translations for Western game data include Arabic (Modern Standard), Bengali, Hindi, Portuguese (Brazil and Portugal), Punjabi (Gurmukhi), Russian, Spanish (Mexico), Turkish and Urdu. (Picked based on the most popular languages)
 - 60 FPS by default but up to uncapped option. 100% Fully native Gameplay movement, animation and cameras support everywhere!
 - Full keyboard and mouse support. 
 - Native 21:9 and 32:9 ultrawide support, with proportioned gameplay, HUD, menus, dialogue, tutorials and cutscenes. Rapunzel retains its centred cabinet layout.
