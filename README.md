@@ -51,7 +51,7 @@ Piano menu and gameplay captured at 3840×2160 with all the bells and whistles.
 
 ## Supported game versions and installation files
 
-Windows setup accepts a base-game NSP or XCI using keys supplied by you, or an already decrypted folder. Keys are read locally and are never included in the game package. RecompLauncher and Quiver use NSP/XCI paths for automated setup on Windows and Linux; Linux's standalone folder picker remains available.
+Windows setup accepts a base-game `.nup` (no keys needed), an NSP or XCI using keys supplied by you, or an already decrypted folder. Keys are read locally and are never included in the game package. RecompLauncher and Quiver use NUP/NSP/XCI paths for automated setup on Windows and Linux; Linux's standalone folder picker remains available.
 
 | Region | Game files | 
 |---|---|
@@ -70,7 +70,7 @@ ExtractedGame/
 └── romfs/
 |   └── ...
 ```
-The Western update (1.0.1 or 1.0.1a) is **optional**. With container installation, select its NSP in the optional update field. With extracted files, extract the update together with the base game if you want to use it.
+The Western update (1.0.1 or 1.0.1a) is **optional**. With container installation, select its NUP or NSP in the optional update field; an update inside the game's `.nup` is used by itself. A `.nup` game needs its update as a `.nup` too. With extracted files, extract the update together with the base game if you want to use it.
 
 Neither Western update is compatible with the Japanese or Chinese/Korean release.
 
@@ -99,7 +99,7 @@ Normal desktop launches check the GitHub repository's latest stable release. If 
 
 ## Installation
 
-1. Launch `Catherine.exe` on Windows and choose **XCI / NSPs** or **Decrypted Files**. For containers, select your decryption key file, then the base game, and optionally the Western 1.0.1 or 1.0.1a update NSP.
+1. Launch `Catherine.exe` on Windows and choose **NUP / XCI / NSPs** or **Decrypted Files**. For containers, select your decryption key file (not needed for a `.nup`), then the base game, and optionally the Western 1.0.1 or 1.0.1a update.
 
 2. Setup builds `assets.pak`, then generates the Vulkan shaders.
 
@@ -126,7 +126,7 @@ For updates, install the newer bundle from GitHub. The in-game updater is disabl
 
 Release packaging includes `recomplauncher.json` for [Recomp Launcher](https://recomplauncher.com)
 and compatible [Quiver Launcher](https://quiverlauncher.com) versions. Recomp Launcher runs setup without a separate setup window. 
-Quiver reads the same launch/settings profile. Automated setup passes the base-game and keys paths, plus an optional Western update NSP, to the main executable. The converter streams directly into assets.pak and prepares shaders behind the scenes.
+Quiver reads the same launch/settings profile. Automated setup passes the base-game path, the keys path for an NSP or XCI, and an optional Western update to the main executable. The converter streams directly into assets.pak and prepares shaders behind the scenes.
 
 ## Reporting low FPS
 
