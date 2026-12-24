@@ -26,25 +26,28 @@ if mapping.exists():
   if isa:isa_available=int(isa[1],16)
 addresses=sorted(symbols)
 
-def bitwise_jump_table(start):
- # MSVC places 12 image-relative switch targets after BitwisePass in .text.
- # At some image layouts the second byte decodes as XOP vprotd. Verify the
- # bounds check, image-base load, indexed dispatch and targets before skipping.
- i=bisect.bisect_left(addresses,start)
- if not i:return False
- fn=addresses[i-1]
- if not symbols[fn].startswith('?BitwisePass@val@spvtools@@') or origins[fn]!=origins[start]:return False
- if start-fn>65536 or start%4:return False
- rva=start-pe.OPTIONAL_HEADER.ImageBase
- block=pe.get_data(rva-(start-fn),start-fn+48)
- if len(block)!=start-fn+48:return False
- code=block[:-48]
- pos=code.find(b'\x8b\x8c\x82'+struct.pack('<I',rva)+b'\x48\x03\xca\xff\xe1')
- if pos<20 or code[pos-20:pos-15]!=b'\x83\xf8\x0b\x0f\x87':return False
- if code[pos-7:pos-4]!=b'\x48\x8d\x15' or fn+pos+struct.unpack_from('<i',code,pos-4)[0]!=pe.OPTIONAL_HEADER.ImageBase:return False
- return all(fn+pos+12<=pe.OPTIONAL_HEADER.ImageBase+x<start for x in struct.unpack('<12I',block[-48:]))
+def jump_table(start):
+ # MSVC places image-relative switch targets after a function in .text. At some
+ # image layouts they decode as newer instructions (XOP vprotd, FMA). Verify the
+ # image-base load, indexed dispatch and every target; return the verified size.
+ i=bisect.bisect_left(addresses,start);end=addresses[i+1]if i+1<len(addresses)else start
+ while i>=0 and symbols[addresses[i]].startswith('$LN'):i-=1
+ if i<0:return 0
+ fn=addresses[i];image=pe.OPTIONAL_HEADER.ImageBase
+ if origins[fn]!=origins[start] or start-fn>65536 or start%4:return 0
+ code=pe.get_data(fn-image,start-fn)
+ # mov r32,[base+index*4+table]; add r64,base (either operand order); jmp r64
+ dispatch=re.search(rb'\x8b[\x84\x8c\x94][\x80-\xbf]'+re.escape(struct.pack('<I',start-image))+rb'[\x48\x49\x4c\x4d]\x03.(?:\x41)?\xff[\xe0-\xe7]',code,re.S)
+ if not dispatch:return 0
+ loads=re.finditer(rb'(?=[\x48\x4c]\x8d[\x05\x0d\x15\x1d\x25\x2d\x35\x3d](.{4}))',code[:dispatch.start()],re.S)
+ if not any(fn+m.start()+7+struct.unpack('<i',m[1])[0]==image for m in loads):return 0
+ size=0
+ for target,in struct.iter_unpack('<I',pe.get_data(start-image,(end-start)&~3)):
+  if not fn<=image+target<start:break
+  size+=4
+ return size
 
-tables={s for s in addresses if origins[s]=='SPIRV-Tools:validate_bitwise.obj' and symbols[s].startswith('$LN') and bitwise_jump_table(s)}
+tables={s:size for s in addresses if origins[s].startswith('SPIRV-Tools:') and symbols[s].startswith('$LN') and (size:=jump_table(s))}
 dis=capstone.Cs(capstone.CS_ARCH_X86,capstone.CS_MODE_64);dis.skipdata=True
 details=capstone.Cs(capstone.CS_ARCH_X86,capstone.CS_MODE_64);details.detail=True
 new_groups={X86_GRP_AVX2,X86_GRP_AVX512,X86_GRP_F16C,X86_GRP_FMA,X86_GRP_FMA4,X86_GRP_XOP}
@@ -72,7 +75,7 @@ for section in pe.sections:
   if mnemonic not in extra and 'pclmul'not in mnemonic and not newer_vector(mnemonic,data[address-base:address-base+size]):continue
   index=bisect.bisect_right(addresses,address)-1
   start=addresses[index] if index>=0 else address
-  if start in tables and address+size<=start+48:continue
+  if address<start+tables.get(start,0):continue
   symbol=(symbols[start]+'#'+hex(start))if index>=0 else hex(address)
   encoded=data[address-base:address-base+size]
   if encoded[0]==0x62:evex_functions.add(symbol)
