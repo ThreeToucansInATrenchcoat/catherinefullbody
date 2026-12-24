@@ -36,7 +36,14 @@
       "id": "keys",
       "label": "Your console's game keys (.keys)",
       "role": "key",
-      "shared": "switch.prod-keys"
+      "formats": [
+        {
+          "type": "file",
+          "extensions": [
+            "keys"
+          ]
+        }
+      ]
     }
   ],
   "start": {

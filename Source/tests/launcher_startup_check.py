@@ -10,11 +10,11 @@ import subprocess
 import tempfile
 
 ROOT = Path(__file__).resolve().parents[2]
-# Beta 70 rejects format-only key inputs and formats on shared keys.
+# Keys are a file the player picks for this game (read since RecompLauncher 0.95 Beta 1).
 profile = json.loads((ROOT / 'recomplauncher.json').read_text(encoding='utf-8'))
 inputs = {item['id']: item for item in profile['inputs']}
-assert inputs['keys']['role'] == 'key' and inputs['keys']['shared'] == 'switch.prod-keys'
-assert 'formats' not in inputs['keys']
+assert inputs['keys']['role'] == 'key' and inputs['keys']['formats'] == [{'type': 'file', 'extensions': ['keys']}]
+assert 'shared' not in inputs['keys']
 assert inputs['update']['optional'] is True
 # Show the key picker before the base game is selected.
 assert inputs['game']['role'] == 'game'
