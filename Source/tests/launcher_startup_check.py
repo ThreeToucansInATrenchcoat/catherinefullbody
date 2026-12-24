@@ -16,10 +16,12 @@ inputs = {item['id']: item for item in profile['inputs']}
 assert inputs['keys']['role'] == 'key' and inputs['keys']['formats'] == [{'type': 'file', 'extensions': ['keys']}]
 assert 'shared' not in inputs['keys']
 assert inputs['update']['optional'] is True
-# Show the key picker before the base game is selected.
+# Ask for the keys once an NSP or XCI is picked, and never for a .nup.
 assert inputs['game']['role'] == 'game'
 assert not inputs['keys'].get('optional', False)
-assert not any('keys' in fmt.get('requires', []) for item in inputs.values() for fmt in item.get('formats', []))
+for item, encrypted in (('game', ['nsp', 'xci']), ('update', ['nsp'])):
+    assert inputs[item]['formats'] == [{'type': 'file', 'extensions': ['nup']},
+                                       {'type': 'file', 'extensions': encrypted, 'requires': ['keys']}]
 assert '--keys={input:keys}' in profile['prepare']['args']
 
 unit = next(u for u in json.loads((ROOT / 'Source/build-manifest.json').read_text())['units'] if u['id'] == 2)
