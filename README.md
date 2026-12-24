@@ -95,7 +95,7 @@ The included Russian translation is `ru.pak`. If you supply the older Russian.pa
 
 ### Game updates
 
-Normal desktop launches check the GitHub repository's latest stable release. If a newer version is available, choose Yes to download, verify, apply and restart, or No to play the installed version. Prereleases are excluded. An unavailable network or failed check does not prevent play. Updates retain game packages, `Russian.pak`, settings and saves. Downloaded runtime files are staged and checked before replacement, with rollback and a recovery journal for interrupted updates. Launcher preparation and headless tests skip the prompt; development/Beta version labels are not automatically replaced by stable builds.
+Normal desktop launches check the GitHub repository's latest stable release. If a newer version is available, choose Yes to download, verify, apply and restart, or No to play the installed version. Prereleases are excluded. An unavailable network or failed check does not prevent play. Updates retain game packages, `Russian.pak`, settings and saves. Downloaded runtime files are staged and checked before replacement, with rollback and a recovery journal for interrupted updates. Launcher preparation and headless tests skip the prompt; development/Beta version labels are not automatically replaced by stable builds. The game doesn't check for updates when RecompLauncher or Quiver starts it (`RECOMPLAUNCHER` is set); they come from the launcher.
 
 ## Installation
 

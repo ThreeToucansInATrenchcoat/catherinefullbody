@@ -124,7 +124,9 @@ static int run_asset_setup(const char *root, char **argv, char *install_root) {
     int headless = prepare_only || game_source || (hidden && !strcmp(hidden, "1"));
     char *args[28] = {NULL, "--root", (char *)root};
     int count = 3;
-    if (!headless && !getenv("CATHERINE_UPDATE_RESTARTED") && !getenv("CATHERINE_SKIP_UPDATE_CHECK")) {
+    // The launcher installs updates itself.
+    if (!headless && !getenv("CATHERINE_UPDATE_RESTARTED") && !getenv("CATHERINE_SKIP_UPDATE_CHECK") &&
+        !getenv("RECOMPLAUNCHER")) {
         args[count++]="--update-version"; args[count++]=(char*)catherine_app_version();
     }
     args[count++]="--update-root"; args[count++]=install_root;

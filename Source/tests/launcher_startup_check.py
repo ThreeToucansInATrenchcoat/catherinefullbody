@@ -133,4 +133,30 @@ with tempfile.TemporaryDirectory(prefix='launcher paths ', dir=out) as temporary
     run([], 77, dict(env, EXPECT_PREPARE='0', EXPECT_CWD=str(data)), guest=True)
     (install/'assets.pak').touch()
     run([], 77, dict(ordinary, EXPECT_CWD=str(install)), guest=True)
+
+# The real update check over a stubbed setup backend: never under RecompLauncher, which installs releases itself.
+check = out / 'update-check.cpp'
+check.write_text(r'''
+#define NOMINMAX
+#include "SOURCE"
+#include <cstdio>
+static int sessions, checks;
+extern "C" const char* catherine_app_version(){++checks;return "0.0.0";}
+extern "C" void* catherine_setup_create(const wchar_t*,const wchar_t*,void (*)(void*,const wchar_t*,const wchar_t*,double),void*){++sessions;return nullptr;}
+extern "C" void catherine_setup_destroy(void*){}
+extern "C" void catherine_setup_cancel(void*){}
+extern "C" wchar_t* catherine_setup_text(void*,int,int){return nullptr;}
+extern "C" int catherine_setup_operation(void*,int,const wchar_t*){return 0;}
+extern "C" int catherine_setup_translate(const unsigned char*,int,const unsigned char*,void**,int*,char**){return 0;}
+int main(){catherine_check_game_updates();printf("%d %d",sessions,checks);}
+'''.replace('SOURCE', (ROOT / 'Source/imports/base/asset_setup_impl.h').as_posix()), encoding='utf-8')
+compiler = json.loads((ROOT / 'Source/build-manifest.json').read_text())['linker']
+libraries = ['-l' + name for name in ('user32', 'gdi32', 'gdiplus', 'comctl32', 'ole32', 'shell32', 'uuid', 'comdlg32')]
+subprocess.run([compiler, '--target=x86_64-pc-windows-msvc', '-std=c++20', '-fms-runtime-lib=static',
+                '-D_CRT_SECURE_NO_WARNINGS', str(check), *libraries, '-o', str(out / 'update-check.exe')], check=True)
+env = {k: v for k, v in os.environ.items() if not k.startswith(('RECOMPLAUNCHER', 'CATHERINE_', 'NX_'))}
+for extra, expected in (({}, b'1 1'), ({'RECOMPLAUNCHER_DATA': str(out)}, b'1 1'), ({'RECOMPLAUNCHER': '1'}, b'0 0'),
+                        ({'CATHERINE_UPDATE_RESTARTED': '1'}, b'1 0')):  # cleanup only
+    result = subprocess.run([str(out / 'update-check.exe')], env=dict(env, **extra), capture_output=True, check=True, timeout=10)
+    assert result.stdout == expected, (extra, result.stdout)
 print('Launcher startup passed: Unicode/spaces, optional update, failure codes, data paths, setup-only and ordinary launch.')

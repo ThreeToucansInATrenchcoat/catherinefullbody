@@ -153,6 +153,7 @@ extern "C" int catherine_check_game_updates(void) {
         return 0;
     }
     if (getenv("NX_HEADLESS") || getenv("CATHERINE_PERF_BACKGROUND") || getenv("CATHERINE_SKIP_UPDATE_CHECK")) return 0;
+    if (getenv("RECOMPLAUNCHER")) return 0; // The launcher installs updates itself.
     wchar_t executable[32768];
     if (!GetModuleFileNameW(nullptr, executable, 32768)) return 0;
     auto root = std::filesystem::path(executable).parent_path();
