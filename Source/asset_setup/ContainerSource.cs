@@ -18,23 +18,30 @@ using Path = System.IO.Path;
 
 namespace Catherine.AssetSetup;
 
+sealed class NupUpdateRequiredException() : IOException("A .nup game needs its update as a .nup too, or inside the same .nup.");
+
 // Keys stay in memory and are never copied to the installation or written to logs.
+// A .nup is not encrypted, so an empty key file is fine until an NSP or XCI is opened.
 sealed class ContainerSource : IDisposable, IGameAssetSource
 {
     readonly List<IDisposable> owned = new();
-    readonly KeySet keys;
+    readonly KeySet? keys;
     readonly string root;
     Nca? game, update;
     IFileSystem? mountedCode,mountedData;
     Dictionary<string,byte[]>? modules;
     ulong titleId;
+    (NupFile File, NupFile.Package Package)? nupGame;
+    List<(NupFile File, NupFile.Package Package)> includedUpdates = new(), selectedUpdates = new();
+    readonly Dictionary<string, (NupFile File, NupFile.Entry Entry)> nupFiles = new(StringComparer.Ordinal);
     public AssetManifest? Profile { get; private set; }
     public bool SupportsUpdate => Profile?.Locale == "western";
-    public bool Ready => game != null;
+    public bool Ready => game != null || nupGame != null;
 
     public ContainerSource(string root, string keyFile)
     {
         this.root = root;
+        if (keyFile.Length == 0) return;
         if (!File.Exists(keyFile)) throw new IOException($"Select your {KeyFileNames.Primary} file first.");
         if (new FileInfo(keyFile).Length > 1024 * 1024) throw new IOException($"The selected key file is too large. Select {KeyFileNames.Primary}.");
         try
@@ -77,7 +84,8 @@ sealed class ContainerSource : IDisposable, IGameAssetSource
         string extension = Path.GetExtension(filename);
         if (!(extension.Equals(".nsp", StringComparison.OrdinalIgnoreCase) ||
               !patch && extension.Equals(".xci", StringComparison.OrdinalIgnoreCase)))
-            throw new IOException(patch ? "The update must be an NSP file." : "Select a base-game NSP or XCI file.");
+            throw new IOException(patch ? "The update must be a NUP or NSP file." : "Select a base-game NUP, NSP or XCI file.");
+        if (keys == null) throw new IOException($"Select your {KeyFileNames.Primary} file first.");
         var storage = Own(new StreamStorage(File.OpenRead(filename), false));
         IFileSystem fs;
         if (extension.Equals(".xci", StringComparison.OrdinalIgnoreCase))
@@ -127,23 +135,75 @@ sealed class ContainerSource : IDisposable, IGameAssetSource
     public void ScanGame(string path, CancellationToken cancel)
     {
         game = update = null; Profile = null;mountedCode=mountedData=null;modules=null;
+        nupGame=null;includedUpdates.Clear();selectedUpdates.Clear();nupFiles.Clear();
+        if(NupFile.Is(path)){ScanNupGame(path);return;}
         var content = ReadContainer(path, false, cancel);
         using var fs = content.Program.OpenFileSystem(NcaSectionType.Code, IntegrityCheckLevel.ErrorOnInvalid);
         using var main = Open(fs, "/main");
         // Only the small executable is needed to identify the region at this step.
         string hash = Convert.ToHexString(SHA256.HashData(main));
-        Profile = AssetProfiles.Manifests.Where(n => n != AssetProfiles.Manifest("ru"))
-            .Select(n => Path.Combine(root, n)).Where(File.Exists).Select(AssetManifest.Load)
-            .SingleOrDefault(m => m.Files.Any(f => f.Path == "exefs/main" && f.Accepts(main.Length, hash)))
-            ?? throw new IOException("This is not a supported Catherine Full Body base game.");
+        Profile = FindProfile(main.Length, hash) ?? throw new IOException("This is not a supported Catherine Full Body base game.");
         game = content.Program; titleId = content.Metadata.TitleId;
+    }
+
+    AssetManifest? FindProfile(long size, string hash) =>
+        AssetProfiles.Manifests.Where(n => n != AssetProfiles.Manifest("ru"))
+            .Select(n => Path.Combine(root, n)).Where(File.Exists).Select(AssetManifest.Load)
+            .SingleOrDefault(m => m.Files.Any(f => f.Path == "exefs/main" && f.Accepts(size, hash)));
+
+    void ScanNupGame(string path)
+    {
+        var file = new NupFile(path);
+        foreach (var package in file.Packages.Where(p => p.Kind == NupFile.Base && p.Files.ContainsKey("exefs/main")))
+        {
+            var main = package.Files["exefs/main"];
+            Profile = FindProfile(main.Size, main.Sha256);
+            if (Profile == null) continue;
+            includedUpdates = SupportedUpdates(file);
+            SelectNupFiles((file, package));
+            var missing = Profile.Files.FirstOrDefault(f => !nupFiles.ContainsKey(f.Path));
+            if (missing != null) throw new IOException("This .nup file does not have a supported copy of " + missing.Path + ".");
+            nupGame = (file, package);
+            return;
+        }
+        throw new IOException("This is not a supported Catherine Full Body base game.");
+    }
+
+    // The .nup lists the hash of each file, so an unsupported update is known before reading it.
+    List<(NupFile File, NupFile.Package Package)> SupportedUpdates(NupFile file) => !SupportsUpdate ? new() :
+        file.Packages.Where(p => p.Kind == NupFile.Update && p.Files.ContainsKey("romfs/data/Base.cpk") &&
+            Profile!.Files.All(f => !p.Files.TryGetValue(f.Path, out var entry) || f.Accepts(entry.Size, entry.Sha256)))
+            .Select(p => (file, p)).ToList();
+
+    // Each file comes from the newest update that has it, then from the base game.
+    void SelectNupFiles((NupFile File, NupFile.Package Package)? baseGame)
+    {
+        nupFiles.Clear();
+        var packages = selectedUpdates.Concat(includedUpdates).OrderByDescending(u => u.Package.Version).ToList();
+        if (baseGame != null) packages.Add(baseGame.Value);
+        foreach (var wanted in Profile!.Files)
+            foreach (var (file, package) in packages)
+                if (package.Files.TryGetValue(wanted.Path, out var entry) && wanted.Accepts(entry.Size, entry.Sha256))
+                {
+                    nupFiles[wanted.Path] = (file, entry);
+                    break;
+                }
     }
 
     public void ScanUpdate(string path, CancellationToken cancel)
     {
-        if(game==null)throw new IOException("Select the base game first.");
+        if(!Ready)throw new IOException("Select the base game first.");
         if(!SupportsUpdate)return; // A launcher may supply an irrelevant update path.
         update = null;mountedCode=mountedData=null;modules=null;
+        selectedUpdates.Clear();SelectNupFiles(nupGame);
+        if(NupFile.Is(path))
+        {
+            selectedUpdates=SupportedUpdates(new NupFile(path));
+            if(selectedUpdates.Count==0)throw new IOException("The selected update is not a supported Western update.");
+            SelectNupFiles(nupGame);return;
+        }
+        // An NSP update only holds changes to the original encrypted game.
+        if(game==null)throw new NupUpdateRequiredException();
         var content = ReadContainer(path, true, cancel);
         // Reading patched data here catches wrong keys or a mismatched update before packaging.
         using var fs = game.OpenFileSystemWithPatch(content.Program, NcaSectionType.Data, IntegrityCheckLevel.ErrorOnInvalid);
@@ -156,9 +216,11 @@ sealed class ContainerSource : IDisposable, IGameAssetSource
 
     public Stream OpenFile(string path)
     {
-        if (!Ready || Profile == null || game == null) throw new IOException("Select the base game before installing.");
+        if (!Ready || Profile == null) throw new IOException("Select the base game before installing.");
         bool code=path.StartsWith("exefs/",StringComparison.Ordinal);
         if(!code&&!path.StartsWith("romfs/",StringComparison.Ordinal))throw new IOException("Invalid game input path.");
+        if(nupFiles.TryGetValue(path,out var nup))return nup.File.Open(nup.Entry);
+        if(game==null)throw new IOException("Unexpected game file: "+path);
         ref IFileSystem? mounted=ref (code?ref mountedCode:ref mountedData);
         var section=code?NcaSectionType.Code:NcaSectionType.Data;
         mounted??=Own(update!=null?game.OpenFileSystemWithPatch(update,section,IntegrityCheckLevel.ErrorOnInvalid):game.OpenFileSystem(section,IntegrityCheckLevel.ErrorOnInvalid));
@@ -195,6 +257,6 @@ sealed class ContainerSource : IDisposable, IGameAssetSource
     public void Dispose()
     {
         for (int i = owned.Count - 1; i >= 0; --i) owned[i].Dispose();
-        owned.Clear(); keys.ExternalKeySet.Clear();
+        owned.Clear(); keys?.ExternalKeySet.Clear();
     }
 }

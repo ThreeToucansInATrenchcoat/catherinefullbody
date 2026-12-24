@@ -73,7 +73,8 @@ with tempfile.TemporaryDirectory(prefix='launcher paths ', dir=out) as temporary
     base = Path(temporary)
     data, game, update, keys = [base / name for name in ('data café', 'game copy.nsp', 'update 1.0.1.nsp','local-test.keys')]
     data.mkdir()
-    for path in (game,update,keys): path.write_bytes(b'fixture')
+    nup = base / 'game copy.nup'
+    for path in (game,update,keys,nup): path.write_bytes(b'fixture')
     env = {k:v for k,v in os.environ.items() if not k.startswith(('RECOMPLAUNCHER', 'CATHERINE_', 'NX_'))}
     env.update(RECOMPLAUNCHER_DATA=str(data), SETUP_RESULT='0',NX_HEADLESS='1')
     def run(args, code, environment=env, guest=False):
@@ -89,6 +90,8 @@ with tempfile.TemporaryDirectory(prefix='launcher paths ', dir=out) as temporary
     assert 'ARG:--language-mask\nARG:513\n' in run(['--prepare','--keep-language=pt-BR','--keep-language=ru'],0)
     run(['--prepare'], 9, dict(env, SETUP_RESULT='9'))
     run(['--prepare', '--game', str(game)], 0)
+    output=run(['--prepare','--game='+str(nup)],0)
+    assert 'ARG:--container-game\nARG:'+str(nup)+'\n' in output and 'ARG:--keys' not in output
     output=run(['--prepare','--game='+str(game),'--keys='+str(keys),'--update='],0)
     assert 'ARG:--container-update' not in output
     for args in (['--prepare','--game'], ['--prepare','--dev-menu'],

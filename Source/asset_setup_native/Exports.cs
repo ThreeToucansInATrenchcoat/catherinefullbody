@@ -46,7 +46,7 @@ static unsafe class NativeExports
     case 1:
      s.Container?.Dispose();s.Container=null;s.Container=new ContainerSource(s.Root,path);break;
     case 2:
-     s.Container!.ScanGame(path,token);break;
+     (s.Container??=new ContainerSource(s.Root,"")).ScanGame(path,token);break;
     case 3:
      s.Container!.ScanUpdate(path,token);break;
     case 4:
@@ -101,7 +101,7 @@ static unsafe class NativeExports
    if(operation==3)
    {
     // ScanUpdate discards a rejected update; retain the validated base game and keys.
-    s.Error="This is the wrong update, if you click install now it will be ignored.";
+    s.Error=error is NupUpdateRequiredException?error.Message:"This is the wrong update, if you click install now it will be ignored.";
    }
    else if(operation is 1 or 2)
    {

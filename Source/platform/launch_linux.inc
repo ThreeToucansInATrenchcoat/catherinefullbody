@@ -254,7 +254,7 @@ int main(int argc, char **argv) {
         if (destination) {
             if(destination==&update_source && value && !*value)continue;
             if (*destination || !value || !*value)
-                return asset_setup_error("Use --game=FILE.nsp (or .xci), --keys=KEYS_FILE and optionally --update=FILE.nsp.");
+                return asset_setup_error("Use --game=FILE.nup (or .nsp/.xci with --keys=KEYS_FILE) and optionally --update=FILE.nup (or .nsp).");
             *destination=realpath(value,NULL);
             if(!*destination){if(*value=='/')*destination=strdup(value);else{char cwd[4096];if(!getcwd(cwd,sizeof cwd))return 2;size_t length=strlen(cwd)+strlen(value)+2;*destination=malloc(length);if(*destination)snprintf(*destination,length,"%s/%s",cwd,value);}}
             if(!*destination)return asset_setup_error("Could not resolve the supplied installation file path.");
@@ -276,7 +276,7 @@ int main(int argc, char **argv) {
             }
             target = number;
         } else {
-            fputs("Usage: catherine [--prepare] [--game=FILE.nsp] [--keys=KEYS_FILE] [--update=FILE.nsp] [--assets-pak PATH] [--dev-menu | --dev-level ID]\n", stderr);
+            fputs("Usage: catherine [--prepare] [--game=FILE.nup|FILE.nsp|FILE.xci] [--keys=KEYS_FILE] [--update=FILE.nup|FILE.nsp] [--assets-pak PATH] [--dev-menu | --dev-level ID]\n", stderr);
             return 2;
         }
     }

@@ -26,5 +26,7 @@
     <EmbeddedResource Include="../resources/assets-profiles.json" LogicalName="Catherine.AssetSetup.Profiles" />
     <EmbeddedResource Include="../resources/catherine.ico" LogicalName="Catherine.AssetSetup.GameIcon" />
     <EmbeddedResource Include="../asset_setup/vendor/licenses/*" LogicalName="licenses/%(Filename)%(Extension)" />
+    <!-- The game's own Zstandard decoder, compiled by build_linux.py for compressed .nup files. -->
+    <None Include="$(CatherineZstd)" Link="libcatherine_zstd.so" CopyToPublishDirectory="PreserveNewest" Condition="'$(CatherineZstd)' != ''" />
   </ItemGroup>
 </Project>

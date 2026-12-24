@@ -8,9 +8,10 @@ submission template; editing it does not update Quiver's live catalog.
 
 Automated setup accepts files, rather than extracted folders:
 
-- Base game: NSP or XCI, required for a fresh installation.
-- Keys: the user's decryption key file. An optional title.keys is read alongside it.
-- Update: an optional Western 1.0.1 or 1.0.1a NSP. Japanese and Chinese/Korean installations
+- Base game: NUP, NSP or XCI, required for a fresh installation.
+- Keys: the user's decryption key file, for NSP and XCI only. An optional title.keys is read alongside it.
+- Update: an optional Western 1.0.1 or 1.0.1a NUP or NSP. An update inside the game's NUP is used
+  by itself, and a NUP game can't take an NSP update. Japanese and Chinese/Korean installations
   completely ignore an update path without opening it.
 
 The optional **Download Russian translation (133 MB)** checkbox in Easy Setup
@@ -21,6 +22,7 @@ Existing packs are retained. Manual installation beside the executable still wor
 Both launchers invoke the same game executable with these paths:
 
 ```text
+Catherine.exe --prepare --game=GAME.nup [--update=UPDATE.nup]
 Catherine.exe --prepare --game=GAME.nsp --keys=KEYS_FILE [--update=UPDATE.nsp]
 ```
 
@@ -40,7 +42,7 @@ standalone folder picker remains available.
 
 With assets.pak present, installation is skipped. The program identifies its region
 from distinctive filenames in the RomFS index, generates missing shaders if needed,
-and launches. Original NSP/XCI, update and keys files are not needed afterward.
+and launches. Original NUP/NSP/XCI, update and keys files are not needed afterward.
 The archive reader validates its directory and checks CRCs as content is read;
 launch does not compare the package against known original-file fingerprints.
 
@@ -55,7 +57,7 @@ never changes the user's original game files, keys, saves or settings.
 
 ## Profiles and external launcher testing
 
-The game input accepts NSP/XCI files and requires the keys input. The update input
+The game input accepts NUP files, and NSP/XCI files that require the keys input. The update input
 has `optional: true`; it is never required. No unverified dump hashes are advertised.
 The Quiver catalog template uses corresponding file inputs and `portInput` names.
 Current Quiver versions can run the shared profile's prepare step before Play.

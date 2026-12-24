@@ -16,12 +16,13 @@ New installations always build assets.pak. An existing package takes precedence
 over the legacy AltBuildMode setting. A previously prepared assets/ folder can
 still be read in legacy folder mode when no package is present.
 
-On Windows, setup first asks whether you have XCI/NSPs or Decrypted Files.
-For XCI/NSPs, browse to your decryption key file first. If needed, put your title.keys
-beside it. Setup reads those files locally; keys are never copied into the game,
+On Windows, setup first asks whether you have NUP/XCI/NSPs or Decrypted Files.
+A .nup needs no keys: just select it as your base game. For XCI/NSPs, browse
+to your decryption key file first. If needed, put your title.keys beside it. Setup reads those files locally; keys are never copied into the game,
 the package, or a release. Next select your base-game NSP or XCI. Western copies
-may also use the matching optional 1.0.1 or 1.0.1a update NSP; Japanese and Chinese/Korean copies
-leave that input disabled. Click Install once the selected files are ready.
+may also use the matching optional 1.0.1 or 1.0.1a update; Japanese and Chinese/Korean copies
+leave that input disabled. An update inside a .nup game is used by itself, and a
+.nup game needs its update as a .nup too. Click Install once the selected files are ready.
 Setup streams decrypted data directly into assets.pak and applies the optional
 update as it reads. It does not unpack a second copy of the game first.
 Allow roughly 15 GB free for assets.pak in addition to your originals.

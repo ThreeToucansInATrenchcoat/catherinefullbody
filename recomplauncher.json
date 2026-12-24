@@ -6,14 +6,23 @@
   "inputs": [
     {
       "id": "game",
-      "label": "Catherine Full Body base game NSP or XCI (Western, Japanese, or Chinese/Korean)",
+      "label": "Catherine Full Body base game (.nup, or NSP or XCI with keys; Western, Japanese, or Chinese/Korean)",
       "role": "game",
       "formats": [
         {
           "type": "file",
           "extensions": [
+            "nup"
+          ]
+        },
+        {
+          "type": "file",
+          "extensions": [
             "nsp",
             "xci"
+          ],
+          "requires": [
+            "keys"
           ]
         }
       ]
@@ -22,12 +31,21 @@
       "id": "update",
       "role": "update",
       "optional": true,
-      "label": "Optional Western 1.01 or 1.01a update NSP (ignored for other regions)",
+      "label": "Optional Western 1.01 or 1.01a update (.nup, or NSP with keys; ignored for other regions)",
       "formats": [
         {
           "type": "file",
           "extensions": [
+            "nup"
+          ]
+        },
+        {
+          "type": "file",
+          "extensions": [
             "nsp"
+          ],
+          "requires": [
+            "keys"
           ]
         }
       ]
@@ -192,7 +210,7 @@
     ]
   },
   "exit_codes": {
-    "1": "Asset setup failed. Check the setup log, your NSP/XCI and supplied keys. The Western update is optional.",
+    "1": "Asset setup failed. Check the setup log and your .nup, or your NSP/XCI and supplied keys. The Western update is optional.",
     "2": "Setup was cancelled, a launch option was invalid, or required game files could not be opened."
   },
   "settings": [

@@ -21,8 +21,9 @@ with tempfile.TemporaryDirectory(prefix='linux-desktop-') as folder:
   raise AssertionError('Expected page '+str(page))
  def send(s):p.stdin.write(s+'\n');p.stdin.flush()
  try:
-  view(0);send('containers');assert view(1)[2]=='1'
-  send('browse0');assert view(1)[2]=='1' # Invalid keys keep the game/update locked.
+  view(0);send('containers');assert view(1)[2]=='3' # A .nup needs no keys.
+  send('browse0');assert view(1)[2]=='3' # Invalid keys keep the update/install locked.
+  send('browse1');v=view(1);assert v[2]=='3' and 'key file' in v[3] # Keys are checked again for other files.
   send('back');view(0);send('folders');view(2)
   send('select');view(4);assert (d/'assets-setup-report.txt').is_file()
   send('back');view(0)
