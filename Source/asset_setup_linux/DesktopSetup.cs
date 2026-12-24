@@ -108,7 +108,7 @@ sealed class DesktopSetup
                         }
                         catch(Exception e)when(e is not OperationCanceledException)
                         {
-                            if(row==2)updateNote="This is the wrong update, if you click install now it will be ignored.";
+                            if(row==2)updateNote=e is NupUpdateRequiredException ? e.Message : "This is the wrong update, if you click install now it will be ignored.";
                             else{error=e.GetBaseException().Message;if(row==1){container?.Dispose();container=null;paths[1]=paths[2]="";}}
                         }
                         View(1,error);continue;

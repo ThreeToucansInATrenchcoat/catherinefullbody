@@ -150,9 +150,12 @@ with tempfile.TemporaryDirectory(prefix='nup setup ', dir=ROOT / 'Build') as tem
                 command = [*command[:3], '--native-progress']
             env['PATH'] = str(tools) + os.pathsep + env['PATH']
             env['DOTNET_BUNDLE_EXTRACT_BASE_DIR'] = str(base / 'extracted')
-        clicks = f'containers\npath1\t{game}\ninstall\n' if window else ''
+        pick_update = f'path2\t{update}\n' if update else ''
+        clicks = f'containers\npath1\t{game}\n{pick_update}install\n' if window else ''
         result = subprocess.run(command, cwd=base, env=env, input=clicks, capture_output=True, text=True, errors='replace', timeout=120)
         output = result.stdout + result.stderr
+        if window and update:
+            assert 'needs its update as a .nup too' in output, output
         if result.returncode:
             assert result.returncode == 1 and not (data / 'assets.pak').exists(), (result.returncode, output)
             return output
@@ -201,7 +204,29 @@ with tempfile.TemporaryDirectory(prefix='nup setup ', dir=ROOT / 'Build') as tem
         assert 'file first' in install(base / name), name
     assert 'needs its update as a .nup too' in install(game, base / 'update.nsp')
 
+    if not WINDOWS:
+        check(install(game, base / 'update.nsp', window=True), western, old, image)
+
     broken = base / 'broken.nup'
+    # Keep the TOC checksum valid so each structural check is exercised.
+    original = game.read_bytes()
+    toc_size = struct.unpack_from('<Q', original, 0x10)[0]
+    dirs, files = struct.unpack_from('<QQ', original, 0x88)
+    first_dir = 0x80 + 0x30 + 0x40
+    first_file = first_dir + 0x18 * dirs
+    children = first_file + 0x50 * files
+    exefs = struct.unpack_from('<I', original, 0x80 + 0x30 + 12)[0]
+    slot = struct.unpack_from('<I', original, first_dir + exefs * 0x18 + 8)[0]
+    for pos, value in ((0x10, 0x7fffffff), (0x88, 0x7fffffff), (0x98, 1),
+                       (children + 4 * slot, exefs), (children + 4 * slot, dirs + files),
+                       (first_file, 0x7fffffff), (first_file + 0x10, len(original)),
+                       (first_file + 0x18, 1)):
+        data = bytearray(original)
+        struct.pack_into('<I', data, pos, value)
+        data[0x18:0x38] = hashlib.sha256(data[0x80:0x80 + toc_size]).digest()
+        broken.write_bytes(data)
+        assert 'damaged or incomplete' in install(broken), pos
+
     broken.write_bytes(b'NUP\1')
     assert 'damaged or incomplete' in install(broken)
     broken.write_bytes(game.read_bytes()[:-20000])

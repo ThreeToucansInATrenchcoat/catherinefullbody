@@ -6,6 +6,7 @@ symbol, rather than treating their presence as an unconditional requirement.
 from pathlib import Path
 import argparse,bisect,collections,hashlib,json,re,struct
 import capstone,pefile
+from spirv_jump_table import verified_table_size, inside_table
 from asset_decoder_isa import guarded_asset_kernel
 from skin_kernel_isa import guarded_skin_kernel
 from native_setup_isa import guarded_setup_kernel, guarded_gc_kernel
@@ -36,16 +37,8 @@ def jump_table(start):
  fn=addresses[i];image=pe.OPTIONAL_HEADER.ImageBase
  if origins[fn]!=origins[start] or start-fn>65536 or start%4:return 0
  code=pe.get_data(fn-image,start-fn)
- # mov r32,[base+index*4+table]; add r64,base (either operand order); jmp r64
- dispatch=re.search(rb'\x8b[\x84\x8c\x94][\x80-\xbf]'+re.escape(struct.pack('<I',start-image))+rb'[\x48\x49\x4c\x4d]\x03.(?:\x41)?\xff[\xe0-\xe7]',code,re.S)
- if not dispatch:return 0
- loads=re.finditer(rb'(?=[\x48\x4c]\x8d[\x05\x0d\x15\x1d\x25\x2d\x35\x3d](.{4}))',code[:dispatch.start()],re.S)
- if not any(fn+m.start()+7+struct.unpack('<i',m[1])[0]==image for m in loads):return 0
- size=0
- for target,in struct.iter_unpack('<I',pe.get_data(start-image,(end-start)&~3)):
-  if not fn<=image+target<start:break
-  size+=4
- return size
+ if len(code)!=start-fn:return 0
+ return verified_table_size(code,fn,image,end-start,pe.get_data)
 
 tables={s:size for s in addresses if origins[s].startswith('SPIRV-Tools:') and symbols[s].startswith('$LN') and (size:=jump_table(s))}
 dis=capstone.Cs(capstone.CS_ARCH_X86,capstone.CS_MODE_64);dis.skipdata=True
@@ -75,7 +68,7 @@ for section in pe.sections:
   if mnemonic not in extra and 'pclmul'not in mnemonic and not newer_vector(mnemonic,data[address-base:address-base+size]):continue
   index=bisect.bisect_right(addresses,address)-1
   start=addresses[index] if index>=0 else address
-  if address<start+tables.get(start,0):continue
+  if inside_table(address,size,start,tables.get(start,0)):continue
   symbol=(symbols[start]+'#'+hex(start))if index>=0 else hex(address)
   encoded=data[address-base:address-base+size]
   if encoded[0]==0x62:evex_functions.add(symbol)
