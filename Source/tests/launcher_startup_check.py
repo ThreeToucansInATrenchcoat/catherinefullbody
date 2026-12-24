@@ -58,6 +58,7 @@ int catherine_asset_setup_launch(const wchar_t* pack,const wchar_t* game,const w
     assert(expected ? !_wcsicmp(expected,update) : !*update);
     expected=_wgetenv(L"EXPECT_KEYS");
     if(expected)assert(!_wcsicmp(expected,_wgetenv(L"CATHERINE_INSTALL_KEYS")));
+    if(getenv("EXPECT_NO_KEYS"))assert(!_wgetenv(L"CATHERINE_INSTALL_KEYS"));
     wchar_t cwd[32768];assert(GetCurrentDirectoryW(32768,cwd));
     assert(!_wcsicmp(cwd,_wgetenv(L"EXPECT_CWD")));
     if(getenv("RECOMPLAUNCHER_DATA"))assert(!strcmp(getenv("NX_DATA_ROOT"),"."));
@@ -81,7 +82,8 @@ with tempfile.TemporaryDirectory(prefix='launcher paths ', dir=out) as temporary
     base = Path(temporary)
     data, game, update, keys = (base / name for name in ('data cafÃ©', 'game copy.nsp', 'update 1.0.1.nsp', 'local-test.keys'))
     data.mkdir()
-    for path in (game,update,keys): path.write_bytes(b'fixture')
+    nup = base / 'game copy.nup'
+    for path in (game,update,keys,nup): path.write_bytes(b'fixture')
     env = {k: v for k, v in os.environ.items() if not k.startswith(('RECOMPLAUNCHER', 'EXPECT_', 'CATHERINE_', 'NX_'))}
     env.update(EXPECT_PREPARE='1', EXPECT_CWD=str(data), RECOMPLAUNCHER_DATA=str(data), SETUP_RESULT='0')
     def run(args, code, environment=env, guest=False):
@@ -103,6 +105,7 @@ with tempfile.TemporaryDirectory(prefix='launcher paths ', dir=out) as temporary
     run(['--prepare', '--game=' + str(game), '--update=' + str(update)], 0,
         dict(env, EXPECT_GAME=str(game), EXPECT_UPDATE=str(update)))
     run(['--prepare', '--game', str(game)], 0, dict(env, EXPECT_GAME=str(game)))
+    run(['--prepare', '--game='+str(nup)], 0, dict(env, EXPECT_GAME=str(nup), EXPECT_NO_KEYS='1'))
     run(['--prepare','--game='+str(game),'--keys='+str(keys),'--update='],0,dict(env,EXPECT_GAME=str(game),EXPECT_KEYS=str(keys)))
     run(['--game='+str(game),'--keys='+str(keys)],77,dict(env,EXPECT_PREPARE='0',EXPECT_GAME=str(game),EXPECT_KEYS=str(keys)),guest=True)
     run(['--prepare'], 9, dict(env, SETUP_RESULT='9'))

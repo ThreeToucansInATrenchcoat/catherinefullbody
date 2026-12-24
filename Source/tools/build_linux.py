@@ -120,13 +120,17 @@ def install_desktop_files(icon_png, build):
 def build_setup_payload(root, build, objects, logs, compiler, dotnet, icon_png):
     setup = build / "asset-setup-linux"
     publish = setup / "embedded"
+    zstd = setup / "libcatherine_zstd.so"
+    setup.mkdir(parents=True, exist_ok=True)
+    subprocess.run([compiler, "-O2", "-fPIC", "-shared", "-s", "-o", str(zstd),
+                    str(root / "Source/imports/base/third_party/zstd/zstddeclib.c")], check=True)
     environment = dict(os.environ, DOTNET_CLI_HOME=str(setup), DOTNET_CLI_TELEMETRY_OPTOUT="1",
                        DOTNET_GENERATE_ASPNET_CERTIFICATE="false")
     command = [
         dotnet, "publish", str(root / "Source/asset_setup_linux/AssetSetupLinux.csproj"),
         "-c", "Release", "--self-contained", "-r", "linux-x64", "-o", str(publish), "--nologo",
         "-p:PublishSingleFile=true", "-p:IncludeNativeLibrariesForSelfExtract=true",
-        "-p:EnableCompressionInSingleFile=true",
+        "-p:EnableCompressionInSingleFile=true", "-p:CatherineZstd=" + str(zstd),
     ]
     result = subprocess.run(command, capture_output=True, text=True, env=environment, cwd=root)
     (logs / "asset-setup-build.log").write_text(result.stdout + result.stderr)

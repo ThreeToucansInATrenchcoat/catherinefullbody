@@ -27,7 +27,7 @@ if args.driver:
    u.SendMessageW(second,0x201,1,0x00320032);u.SendMessageW(second,0x202,0,0x00320032);time.sleep(.5)
    assert any(c['text']=='Open Folder'and c['visible']for c in windows(hwnd))
    u.PostMessageW(hwnd,0x111,401,u.GetDlgItem(hwnd,401));time.sleep(.1);u.SendMessageW(first,0x201,1,0x00320032);u.SendMessageW(first,0x202,0,0x00320032);time.sleep(.5)
-   assert u.IsWindowEnabled(u.GetDlgItem(hwnd,300))and not u.IsWindowEnabled(u.GetDlgItem(hwnd,301))and not u.IsWindowEnabled(u.GetDlgItem(hwnd,302))
+   assert u.IsWindowEnabled(u.GetDlgItem(hwnd,300))and u.IsWindowEnabled(u.GetDlgItem(hwnd,301))and not u.IsWindowEnabled(u.GetDlgItem(hwnd,302))
    assert not u.IsWindowVisible(u.GetDlgItem(hwnd,202)) and not u.IsWindowVisible(u.GetDlgItem(hwnd,302))
    children.update((c.pid,c.name())for c in process.children(recursive=True));u.PostMessageW(hwnd,0x10,0,0);assert p.wait(timeout=15)==0
    assert not children,children

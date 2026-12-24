@@ -232,7 +232,7 @@ struct Window {
             g.FillPolygon(&pink, points, 5);
         }
         if (page == 1) {
-            std::wstring labels[] = {L"1. Keys (" + Text(2) + L")", L"2. Base game", L"3. Update NSP"};
+            std::wstring labels[] = {L"1. Keys (" + Text(2) + L")", L"2. Base game", L"3. Update"};
             for (int i = 0; i < (UpdateAvailable() ? 3 : 2); i++)
                 Label(dc, labels[i], R(36, 205 + i * 83, 172, 36), body);
             if (UpdateAvailable())
@@ -303,10 +303,10 @@ struct Window {
             g.DrawImage(brush.get(), target, 0, 130, 2172, 465, Gdiplus::UnitPixel, &attrs);
         }
         int c = 255;
-        Label(dc, index == 0 ? L"XCI / NSPs" : L"Decrypted Files", R(8, 123, local - 16, 64), bold,
+        Label(dc, index == 0 ? L"NUP / XCI / NSPs" : L"Decrypted Files", R(8, 123, local - 16, 64), bold,
               DT_CENTER | DT_VCENTER | DT_SINGLELINE, RGB(c, c, c));
         Label(dc,
-              index == 0 ? L"Requires key files.\nYou must supply your own."
+              index == 0 ? L"XCI / NSPs require key files.\nYou must supply your own."
                          : L"Files must already be decrypted\nusing another tool.",
               R(8, 207, local - 16, 75), body, DT_CENTER | DT_WORDBREAK);
         // The brush is the only highlight; there is no rectangle or focus box.
@@ -331,7 +331,7 @@ struct Window {
     void Show(int next) {
         page = next;
         error.clear();
-        stage = page == 1   ? L"Select your keys and base game:"
+        stage = page == 1   ? L"Select your keys and base game (a .nup needs no keys):"
                 : page == 2 ? L"Select your extracted game files. The game version is detected automatically."
                 : page == 3 ? L"Multiple game folders were found. Which one do you want to use?"
                 : page == 4 ? L"The selected files are incomplete, invalid, or unreadable."
@@ -366,7 +366,7 @@ struct Window {
         std::wstring state = Text(5);
         for (int i = 0; i < 3; i++)
             EnableWindow(browse[i],
-                         !busy && (i == 0 || i == 1 && !state.empty() || i == 2 && Text(1) == L"western"));
+                         !busy && (i < 2 || Text(1) == L"western"));
         EnableWindow(action, !busy || page == 5);
         if (page == 1)
             EnableWindow(action, !busy && state == L"ready");
@@ -407,8 +407,8 @@ struct Window {
         dialog.nMaxFile = 32768;
         dialog.Flags = OFN_FILEMUSTEXIST | OFN_PATHMUSTEXIST | OFN_NOCHANGEDIR;
         dialog.lpstrFilter = index == 0   ? L"Key files (*.keys)\0*.keys\0All files\0*.*\0"
-                             : index == 1 ? L"Game containers (*.nsp;*.xci)\0*.nsp;*.xci\0"
-                                          : L"Update NSP (*.nsp)\0*.nsp\0";
+                             : index == 1 ? L"Game containers (*.nup;*.nsp;*.xci)\0*.nup;*.nsp;*.xci\0"
+                                          : L"Update (*.nup;*.nsp)\0*.nup;*.nsp\0";
         auto name = L"Select your " + Text(2) + L" file";
         dialog.lpstrTitle = index == 0   ? name.c_str()
                             : index == 1 ? L"Select your Catherine Full Body base game"
@@ -614,6 +614,8 @@ struct Window {
                 auto file = self->PickFile(id - 300);
                 if (!file.empty()) {
                     SetWindowTextW(self->paths[id - 300], file.c_str());
+                    if (id == 300) // New keys start over with the base game.
+                        for (int i = 1; i < 3; i++) SetWindowTextW(self->paths[i], L"");
                     self->Begin(id - 299, file);
                 }
                 return 0;
@@ -729,7 +731,7 @@ struct Window {
         if (!hwnd)
             return 1;
         for (int i = 0; i < 2; i++) {
-            choices[i] = Control(L"BUTTON", i ? L"Decrypted Files" : L"XCI / NSPs", BS_OWNERDRAW, 100 + i);
+            choices[i] = Control(L"BUTTON", i ? L"Decrypted Files" : L"NUP / XCI / NSPs", BS_OWNERDRAW, 100 + i);
             SetWindowSubclass(choices[i], ChoiceProc, i, (DWORD_PTR)this);
         }
         for (int i = 0; i < 3; i++) {

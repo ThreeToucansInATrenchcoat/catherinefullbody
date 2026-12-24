@@ -12,6 +12,7 @@
 // Themed Linux desktop pages, driven by the shared installer backend.
 enum { SETUP_WIDTH = 900, SETUP_HEIGHT = 530 };
 enum { NOTES_VISIBLE = 10 };
+static const char setup_container_prompt[] = "Select your keys and base game (a .nup needs no keys):";
 static const char setup_game_prompt[] = "Select your extracted game files. The game version is detected automatically.";
 typedef struct {
     char stage[560], detail[1024];
@@ -116,13 +117,13 @@ static void catherine_draw_setup(SDL_Window *window,cairo_surface_t* logo,Cather
     cairo_set_source_rgb(cr,.98,.96,.93);cairo_paint(cr);setup_art(cr,setup_paper,0,0,900,530,-1);
     setup_art(cr,logo,44,42,110,80,-1);cairo_set_source_rgb(cr,0,0,0);
     catherine_setup_text(cr,p->page==7?"Catherine Full Body Update":"Catherine Full Body Setup",190,95,29,CAIRO_FONT_WEIGHT_BOLD);
-    if(p->page==1&&p->stage[0]&&strcmp(p->stage,"Select your keys and base game:"))cairo_set_source_rgb(cr,.8,0,.1);
-    catherine_setup_wrapped(cr,cancelling?"Cancelling setupâ€¦":p->page==1&&!p->stage[0]?"Select your keys and base game:":p->stage,40,170,820);
+    if(p->page==1&&p->stage[0]&&strcmp(p->stage,setup_container_prompt))cairo_set_source_rgb(cr,.8,0,.1);
+    catherine_setup_wrapped(cr,cancelling?"Cancelling setupâ€¦":p->page==1&&!p->stage[0]?setup_container_prompt:p->stage,40,170,820);
     if(p->page==0) {
         setup_art(cr,setup_brush,40,240,390,95,p->hovered==1);setup_art(cr,setup_brush,470,240,390,95,p->hovered==2);
-        cairo_set_source_rgb(cr,1,1,1);catherine_setup_text(cr,"XCI / NSPs",150,296,25,CAIRO_FONT_WEIGHT_BOLD);
+        cairo_set_source_rgb(cr,1,1,1);catherine_setup_text(cr,"NUP / XCI / NSPs",110,296,25,CAIRO_FONT_WEIGHT_BOLD);
         catherine_setup_text(cr,"Decrypted Files",555,296,25,CAIRO_FONT_WEIGHT_BOLD);
-        cairo_set_source_rgb(cr,.2,.1,.15);catherine_setup_wrapped(cr,"Requires keys, supplied by you.",65,375,350);
+        cairo_set_source_rgb(cr,.2,.1,.15);catherine_setup_wrapped(cr,"XCI / NSPs require keys, supplied by you.",65,375,350);
         catherine_setup_wrapped(cr,"Files must already be decrypted.",490,375,350);
     }else if(p->page==9) {
         cairo_set_source_rgb(cr,.72,0,.29);
@@ -154,7 +155,7 @@ static void catherine_draw_setup(SDL_Window *window,cairo_surface_t* logo,Cather
             if(i==2&&!(p->enabled&4))continue;
             int y=215+i*70;int active=p->enabled&(1<<i);
             cairo_set_source_rgb(cr,active?0:.6,active?0:.6,active?0:.6);
-            catherine_setup_text(cr,i==0?"1. Keys":i==1?"2. Base game":"3. Update NSP",40,y+27,17,CAIRO_FONT_WEIGHT_NORMAL);
+            catherine_setup_text(cr,i==0?"1. Keys":i==1?"2. Base game":"3. Update",40,y+27,17,CAIRO_FONT_WEIGHT_NORMAL);
             cairo_set_source_rgb(cr,1,1,1);cairo_rectangle(cr,205,y,490,42);cairo_fill_preserve(cr);cairo_set_source_rgb(cr,.6,.6,.6);cairo_stroke(cr);
             cairo_save(cr);cairo_rectangle(cr,215,y,470,42);cairo_clip(cr);cairo_set_source_rgb(cr,0,0,0);catherine_setup_text(cr,p->paths[i],215,y+27,15,CAIRO_FONT_WEIGHT_NORMAL);cairo_restore(cr);
             setup_button(cr,"Browseâ€¦",710,y,150,active);

@@ -67,7 +67,7 @@ int main(int argc,char** argv) {
         assert(!setup_command(&progress,60+420*(i%2),230+43*(i/2),1,0,0));
     assert(!strcmp(setup_command(&progress,780,475,1,0,0),"finish1023"));
     catherine_draw_setup(window,logo,&progress,0);
-    char form[]="V\t1\t3\tSelect your keys and base game:\tkeys\t\t\t";
+    char form[]="V\t1\t3\tSelect your keys and base game (a .nup needs no keys):\tkeys\t\t\t";
     catherine_parse_setup_progress(form,&progress);assert(progress.enabled==3);
     assert(!strcmp(setup_command(&progress,780,305,1,0,0),"browse1"));
     assert(setup_command(&progress,780,375,1,0,0)==NULL);
@@ -100,3 +100,4 @@ subprocess.run([str(exe),str(out/'choose-files.bmp')],check=True,timeout=10,env=
 print('PASS native Linux setup renderer and protocol interaction')
 
 subprocess.run([sys.executable,str(root/'Source/tests/linux_desktop_protocol_test.py')],check=True)
+subprocess.run([sys.executable,str(root/'Source/tests/nup_setup_test.py')],check=True)

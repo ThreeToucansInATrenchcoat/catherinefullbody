@@ -93,7 +93,7 @@ static const wchar_t *read_launch_arguments(wchar_t *path, DWORD capacity) {
         if (source) {
             if(source==update_path && value && !*value)continue; // Optional launcher input.
             if (*source || !value || !*value || !wcsncmp(value, L"--", 2)) {
-                error = L"Use --game=FILE.nsp (or .xci), --keys=KEYS_FILE and optionally --update=FILE.nsp."; break;
+                error = L"Use --game=FILE.nup (or .nsp/.xci with --keys=KEYS_FILE) and optionally --update=FILE.nup (or .nsp)."; break;
             }
             DWORD count = GetFullPathNameW(value, 32768, source, NULL);
             // Do not require original sources after assets.pak has been built.

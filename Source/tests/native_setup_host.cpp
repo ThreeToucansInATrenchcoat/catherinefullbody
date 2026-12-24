@@ -71,7 +71,7 @@ static bool container_passed=false;
 static void CALLBACK ContainerVisibilityTest(HWND,UINT,UINT_PTR timer,DWORD){
     KillTimer(nullptr,timer);auto& w=*container_window;w.Show(1);
     auto visible=[&]{return IsWindowVisible(w.paths[2]) && IsWindowVisible(w.browse[2]);};
-    bool ok=!visible() && w.stage==L"Select your keys and base game:";
+    bool ok=!visible() && w.stage==L"Select your keys and base game (a .nup needs no keys):";
     auto keys=std::wstring(L"C:/catherine/")+L"prod"+L".keys";
     ok=ok && catherine_setup_operation(w.session,1,keys.c_str())==0;
     w.Show(1);ok=ok&&!visible();
@@ -87,7 +87,7 @@ static void CALLBACK ContainerVisibilityTest(HWND,UINT,UINT_PTR timer,DWORD){
             int rejected=catherine_setup_operation(w.session,3,path.c_str());
             w.operation=3;w.Finished(rejected);
             bool warning=rejected<0 && w.update_rejected && w.error.empty() &&
-                w.stage==L"Select your keys and base game:" && visible() && IsWindowEnabled(w.action);
+                w.stage==L"Select your keys and base game (a .nup needs no keys):" && visible() && IsWindowEnabled(w.action);
             fwprintf(stdout,L"rejected update: inline warning=%d base ready=%d\n",warning,w.Text(5)==L"ready");
             ok=ok&&warning;
         }

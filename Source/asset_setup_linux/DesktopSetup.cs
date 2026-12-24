@@ -15,12 +15,13 @@ sealed class DesktopSetup
     int languageBack;
     public DesktopSetup(string root, string pack, LinuxSetupDialogs dialogs, CancellationTokenSource cancellation)
     { this.root=root;this.pack=pack;this.dialogs=dialogs;this.cancellation=cancellation; }
+    const string ContainerPrompt="Select your keys and base game (a .nup needs no keys):";
     static string Clean(string s)=>s.Replace('\t',' ').Replace('\r',' ').Replace('\n',' ');
     void View(int next, string message="", string notes="")
     {
         page=next;
-        if(message.Length==0)message=next==1?"Select your keys and base game:":next==2?"Select your extracted game files. The game version is detected automatically.":"";
-        int enabled=container==null?1:container.Ready?15:3;
+        if(message.Length==0)message=next==1?ContainerPrompt:next==2?"Select your extracted game files. The game version is detected automatically.":"";
+        int enabled=container?.Ready==true?15:3;
         if(container?.SupportsUpdate!=true)enabled&=~4;
         Console.WriteLine("V\t"+page+"\t"+enabled+"\t"+Clean(message)+"\t"+string.Join("\t",paths.Select(Clean))+"\t"+Clean(updateNote)+(page==7?"\t"+notes.Replace('\n','\u001e'):""));
         if(page==3&&search!=null)foreach(var c in search.Candidates)Console.WriteLine("L\t"+Clean(c.ToString()));
@@ -86,7 +87,7 @@ sealed class DesktopSetup
                     continue;
                 }
                 if(command=="back"){View(0,"What game files do you have?");continue;}
-                if(command=="containers"){View(1,"Select your keys and base game:");continue;}
+                if(command=="containers"){View(1,ContainerPrompt);continue;}
                 if(command=="folders"){View(2,"Select your extracted game files. The game version is detected automatically.");continue;}
                 if(command=="log"){System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo("xdg-open"){ArgumentList={Path.Combine(root,"assets-setup-report.txt")},UseShellExecute=false});continue;}
                 try
@@ -94,14 +95,14 @@ sealed class DesktopSetup
                     if(command.StartsWith("browse")||command.StartsWith("path"))
                     {
                         int separator=command.IndexOf('\t');
-                        bool typed=command.StartsWith("path");int row=int.Parse(typed?command[4..separator]:command[6..]);if(row<0||row>2||row>0&&container==null||row==2&&container?.SupportsUpdate!=true)continue;
-                        string? path=typed?command[(separator+1)..]:dialogs.PickFile(row==0?$"Select {KeyFileNames.Primary}":row==1?"Select your base game NSP or XCI":"Select the optional update NSP");
+                        bool typed=command.StartsWith("path");int row=int.Parse(typed?command[4..separator]:command[6..]);if(row<0||row>2||row==2&&container?.SupportsUpdate!=true)continue;
+                        string? path=typed?command[(separator+1)..]:dialogs.PickFile(row==0?$"Select {KeyFileNames.Primary}":row==1?"Select your base game NUP, NSP or XCI":"Select the optional update NUP or NSP");
                         if(path==null){View(1,error);continue;}
                         View(8,"Checking selected fileâ€¦");
                         try
                         {
                             if(row==0){container?.Dispose();container=null;paths=new[]{path,"",""};updateNote="";container=new ContainerSource(root,path);}
-                            else if(row==1){paths[1]=path;paths[2]="";updateNote="";container!.ScanGame(path,cancellation.Token);}
+                            else if(row==1){paths[1]=path;paths[2]="";updateNote="";container??=new ContainerSource(root,path.EndsWith(".nup",StringComparison.OrdinalIgnoreCase)?"":paths[0]);container.ScanGame(path,cancellation.Token);}
                             else{paths[2]=path;container!.ScanUpdate(path,cancellation.Token);updateNote="";}
                             error="";
                         }
