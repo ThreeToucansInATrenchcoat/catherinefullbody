@@ -116,6 +116,8 @@ with tempfile.TemporaryDirectory(prefix='launcher paths ', dir=out) as temporary
     output = run([], 77, ui, guest=True)
     assert 'ARG:--update-root\nARG:' + str(install) + '\n' in output
     assert 'ARG:--root\nARG:' + str(fallback) + '\n' in output
+    assert 'ARG:--update-version\n' in output
+    assert 'ARG:--update-version' not in run([], 77, dict(ui, RECOMPLAUNCHER='1'), guest=True)
     (install/'assets.pak').touch()
     run([], 77, dict(ordinary, EXPECT_CWD=str(install)), guest=True)
 print('Linux launcher startup passed: setup arguments/progress, Unicode/spaces, failure codes and ordinary launch.')
