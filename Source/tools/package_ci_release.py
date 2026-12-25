@@ -43,6 +43,8 @@ with tempfile.TemporaryDirectory(prefix='release-stage-',dir=build)as folder:
         (stage/'ffmpeg-runtime/README.txt').write_text('FFmpeg is dynamically linked under the GNU LGPL v2.1 or later.\nThe corresponding source archive and build script are included here.\nhttps://ffmpeg.org/\n',encoding='utf-8')
     names=validate_layout(stage,root,platform)
     out=build/'release';out.mkdir(exist_ok=True)
+    if variant=='automatic':
+        shutil.copy2(root/'Source/resources/Catherine-Languages.zip',out/'Catherine-Languages.zip')
     variant_suffix='-AVX'if compatible else ''
     base=f'Catherine-Full-Body-PC-{version}-{platform}{variant_suffix}-x86_64'
     if platform=='Windows':

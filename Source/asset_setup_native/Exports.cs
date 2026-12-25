@@ -46,7 +46,8 @@ static unsafe class NativeExports
     case 1:
      s.Container?.Dispose();s.Container=null;s.Container=new ContainerSource(s.Root,path);break;
     case 2:
-     (s.Container??=new ContainerSource(s.Root,"")).ScanGame(path,token);break;
+     (s.Container??=new ContainerSource(s.Root,"")).ScanGame(path,token);
+     LanguageBundle.Prepare(LanguageBundle.InstallRoot,token);break;
     case 3:
      s.Container!.ScanUpdate(path,token);break;
     case 4:
@@ -54,6 +55,7 @@ static unsafe class NativeExports
      var folders=SourceDiscovery.FindRoots(path,s.Report,token);
      s.Search=SourceDiscovery.CheckCandidates(s.Root,folders.Count==0?new[]{path}:folders,s.Report,token,verifyContents:false);
      if(s.Search.Candidates.Count==0){s.Error=string.Join("\n\n",s.Search.Problems);if(s.Error.Length==0)s.Error="No complete extracted game set was found.";SaveReport(s);}
+     if(s.Search.Candidates.Count>0)LanguageBundle.Prepare(LanguageBundle.InstallRoot,token);
      return s.Search.Candidates.Count;
     case 5:
      var chosen=s.Search?.Candidates.FirstOrDefault(c=>Path.GetFullPath(c.Folder).Equals(Path.GetFullPath(path),StringComparison.OrdinalIgnoreCase));

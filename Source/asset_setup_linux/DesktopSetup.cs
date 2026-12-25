@@ -135,7 +135,7 @@ sealed class DesktopSetup
                     int mask=0;
                     if (page==9) {
                         if (!int.TryParse(command[6..],out mask) || mask<0 || mask>=1024) continue;
-                    } else if (LanguageBundle.Available(updateRoot)) {
+                    } else if (LanguageBundle.Prepare(updateRoot,cancellation.Token)) {
                         View(9,"Optional languages");
                         continue;
                     }

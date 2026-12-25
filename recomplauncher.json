@@ -85,7 +85,7 @@
       {
         "id": "language_pt_br",
         "label": "Portuguese (Brazil)",
-        "note": "(Note: AI Translations, may be mistakes) Install this bundled text language.",
+        "note": "(Note: AI Translations, may be mistakes) Download and install this optional text language.",
         "default": false,
         "args": [
           "--keep-language=pt-BR"
@@ -94,7 +94,7 @@
       {
         "id": "language_pt_pt",
         "label": "Portuguese (Portugal)",
-        "note": "(Note: AI Translations, may be mistakes) Install this bundled text language.",
+        "note": "(Note: AI Translations, may be mistakes) Download and install this optional text language.",
         "default": false,
         "args": [
           "--keep-language=pt-PT"
@@ -103,7 +103,7 @@
       {
         "id": "language_hi",
         "label": "Hindi",
-        "note": "(Note: AI Translations, may be mistakes) Install this bundled text language.",
+        "note": "(Note: AI Translations, may be mistakes) Download and install this optional text language.",
         "default": false,
         "args": [
           "--keep-language=hi"
@@ -112,7 +112,7 @@
       {
         "id": "language_ar",
         "label": "Arabic (Modern Standard)",
-        "note": "(Note: AI Translations, may be mistakes) Install this bundled text language.",
+        "note": "(Note: AI Translations, may be mistakes) Download and install this optional text language.",
         "default": false,
         "args": [
           "--keep-language=ar"
@@ -121,7 +121,7 @@
       {
         "id": "language_tr",
         "label": "Turkish",
-        "note": "(Note: AI Translations, may be mistakes) Install this bundled text language.",
+        "note": "(Note: AI Translations, may be mistakes) Download and install this optional text language.",
         "default": false,
         "args": [
           "--keep-language=tr"
@@ -130,7 +130,7 @@
       {
         "id": "language_bn",
         "label": "Bengali",
-        "note": "(Note: AI Translations, may be mistakes) Install this bundled text language.",
+        "note": "(Note: AI Translations, may be mistakes) Download and install this optional text language.",
         "default": false,
         "args": [
           "--keep-language=bn"
@@ -139,7 +139,7 @@
       {
         "id": "language_pa_guru",
         "label": "Punjabi (Gurmukhi)",
-        "note": "(Note: AI Translations, may be mistakes) Install this bundled text language.",
+        "note": "(Note: AI Translations, may be mistakes) Download and install this optional text language.",
         "default": false,
         "args": [
           "--keep-language=pa-Guru"
@@ -148,7 +148,7 @@
       {
         "id": "language_es_mx",
         "label": "Spanish (Mexico)",
-        "note": "(Note: AI Translations, may be mistakes) Install this bundled text language.",
+        "note": "(Note: AI Translations, may be mistakes) Download and install this optional text language.",
         "default": false,
         "args": [
           "--keep-language=es-MX"
@@ -157,7 +157,7 @@
       {
         "id": "language_ur",
         "label": "Urdu",
-        "note": "(Note: AI Translations, may be mistakes) Install this bundled text language.",
+        "note": "(Note: AI Translations, may be mistakes) Download and install this optional text language.",
         "default": false,
         "args": [
           "--keep-language=ur"
@@ -166,7 +166,7 @@
       {
         "id": "language_ru",
         "label": "Russian",
-        "note": "(Note: AI Translations, may be mistakes) Install this bundled text language.",
+        "note": "(Note: AI Translations, may be mistakes) Download and install this optional text language.",
         "default": false,
         "args": [
           "--keep-language=ru"

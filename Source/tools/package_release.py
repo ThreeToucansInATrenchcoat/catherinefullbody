@@ -29,6 +29,7 @@ def main():
             except PermissionError:
                 if attempt==9:raise
                 time.sleep(.5)
+    shutil.copy2(ROOT/'Source/resources/Catherine-Languages.zip',build/'Catherine-Languages.zip')
     digest=hashlib.file_digest(target.open('rb'),'sha256').hexdigest()
     target.with_name(target.name+'.sha256').write_text(digest+'  '+target.name+'\n')
     report=dict(passed=True,exe_sha256=hashlib.file_digest(executable.open('rb'),'sha256').hexdigest(),zip_sha256=digest,entries=len(names),runtime_artwork_files=len(RUNTIME_ARTWORK),runtime_only=True,launch_scripts_excluded=True,default_ini_generated_on_launch=True,game_and_user_data_excluded=True,files=names)

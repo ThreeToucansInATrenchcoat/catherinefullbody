@@ -113,12 +113,19 @@ sealed class GameUpdater : IDisposable
   return true;
  }
  internal static bool RuntimeFile(string name){
-  if(name.Contains('\\')||name.StartsWith('/')||name.Split('/').Any(p=>p is "" or "." or ".."))return false;
-  if(name.StartsWith("CathAssets/",StringComparison.Ordinal))return name.EndsWith(".rgba")||name.EndsWith(".bc3")||name.EndsWith(".ttf")||name.EndsWith(".txt");
-  if(name.StartsWith("ffmpeg-runtime/",StringComparison.Ordinal))return name.StartsWith("ffmpeg-runtime/lib",StringComparison.Ordinal)&&name.Contains(".so.")||name.StartsWith("ffmpeg-runtime/ffmpeg-",StringComparison.Ordinal)&&name.EndsWith(".tar.xz")||name is "ffmpeg-runtime/COPYING.LGPLv2.1" or "ffmpeg-runtime/build_bundled_ffmpeg.sh" or "ffmpeg-runtime/README.txt";
-  return name is "Catherine.exe" or "catherine" or "CatherineInterpolation.dll" or "open_svpflow.dll" or "svpflow1_vs.dll" or "svpflow2_vs.dll" or
-   "recomplauncher.json" or "assets-required.json" or "assets-required-jpn.json" or "assets-required-asian.json" or "assets-required-russian.json" or "assets-profiles.json" or
-   "SMAA-LICENSE.txt" or "ASSET-TOOLS-LICENSES.txt" or "LIBDEFLATE-LICENSE.txt" or "open-svpflow-LICENSE.txt" or "version.txt" or "Catherine-Languages.zip" or "Russian.pak";
+  // GitHub release contents may add runtime files without a client update.
+  // Paths must remain inside the installation and must never replace user data.
+  if(string.IsNullOrEmpty(name)||name.Contains('\\')||name.Contains(':')||name.StartsWith('/'))return false;
+  var parts=name.Split('/');
+  if(parts.Any(p=>p is "" or "." or ".." || p.EndsWith('.') || p.EndsWith(' ') || p.Any(c=>c<32)))return false;
+  string leaf=parts[^1];
+  if(leaf.Equals("Catherine-Languages.zip",StringComparison.OrdinalIgnoreCase) ||
+     leaf.Equals("assets.pak",StringComparison.OrdinalIgnoreCase) ||
+     leaf.Equals("save.dat",StringComparison.OrdinalIgnoreCase) ||
+     leaf.Equals("catherine-settings.ini",StringComparison.OrdinalIgnoreCase))return false;
+  if(parts.Any(p=>p.Equals("recompdata",StringComparison.OrdinalIgnoreCase)||p.Equals("LanguagePacks",StringComparison.OrdinalIgnoreCase)))return false;
+  if(parts.Any(p=>p.Equals("Russian.pak",StringComparison.OrdinalIgnoreCase)))return name=="Russian.pak";
+  return true;
  }
  internal void DownloadAndApply(bool restart=true){
   string work=Path.Combine(root,".catherine-update-"+Guid.NewGuid().ToString("N"));Directory.CreateDirectory(work);
@@ -142,7 +149,7 @@ sealed class GameUpdater : IDisposable
     using var zip=ZipFile.OpenRead(archive);long total=0;var unique=new HashSet<string>(StringComparer.OrdinalIgnoreCase);
     foreach(var entry in zip.Entries){
      cancel.ThrowIfCancellationRequested();string name=entry.FullName;
-     if(name.EndsWith('/'))continue;
+     if(name.EndsWith('/') || name=="Catherine-Languages.zip")continue;
      if(!RuntimeFile(name)||!unique.Add(name)||(entry.ExternalAttributes>>16&0xf000)==0xa000)throw new IOException("The update contains an unexpected file: "+name);
      total+=entry.Length;if(total>1024L*1024*1024||entry.Length>512L*1024*1024)throw new IOException("The update is oversized.");
      string target=Path.Combine(stage,name.Replace('/',Path.DirectorySeparatorChar));Directory.CreateDirectory(Path.GetDirectoryName(target)!);
@@ -153,7 +160,7 @@ sealed class GameUpdater : IDisposable
     long total=0;var unique=new HashSet<string>(StringComparer.Ordinal);TarEntry? entry;
     while((entry=tar.GetNextEntry())!=null){
      cancel.ThrowIfCancellationRequested();string name=entry.Name;
-     if(entry.EntryType==TarEntryType.Directory)continue;
+     if(entry.EntryType==TarEntryType.Directory || name=="Catherine-Languages.zip")continue;
      if(entry.EntryType is not(TarEntryType.RegularFile or TarEntryType.V7RegularFile)||!RuntimeFile(name)||!unique.Add(name))throw new IOException("The update contains an unexpected file: "+name);
      total+=entry.Length;if(total>1024L*1024*1024||entry.Length>512L*1024*1024)throw new IOException("The update is oversized.");
      string target=Path.Combine(stage,name);Directory.CreateDirectory(Path.GetDirectoryName(target)!);
@@ -174,6 +181,7 @@ sealed class GameUpdater : IDisposable
   try{
    for(int i=0;i<files.Count;++i){
     cancel.ThrowIfCancellationRequested();string name=files[i];
+    if(name=="Catherine-Languages.zip")continue;
     if(!RuntimeFile(name))throw new IOException("Unsafe runtime update path.");
     string target=name==(OperatingSystem.IsWindows()?"Catherine.exe":"catherine")?currentExe:Path.Combine(root,name.Replace('/',Path.DirectorySeparatorChar));
     if(!Path.GetDirectoryName(currentExe)!.Equals(root,StringComparison.OrdinalIgnoreCase))throw new IOException("The game executable is outside the update directory.");

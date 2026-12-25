@@ -1,5 +1,7 @@
 using Catherine.AssetSetup;
 using System.Diagnostics;
+using System.Net;
+using System.Net.Http;
 
 static class Test
 {
@@ -8,6 +10,22 @@ static class Test
   string root=Path.Combine(Path.GetTempPath(),"catherine-update-ui-"+Guid.NewGuid().ToString("N"));Directory.CreateDirectory(root);
   try
   {
+   foreach (string mode in new[]{"success","offline","corrupt","timeout","cancel"}) {
+    string download=Directory.CreateDirectory(Path.Combine(root,mode)).FullName;
+    using var client=new HttpClient(new BundleHandler(mode));
+    if(mode=="cancel") {
+     try { LanguageBundle.Prepare(download,new CancellationToken(true),client);throw new Exception("Ignored download cancellation"); }
+     catch(OperationCanceledException) { }
+     continue;
+    }
+    bool ready=LanguageBundle.Prepare(download,default,client);
+    if(ready!=(mode=="success") || LanguageBundle.Available(download)!=ready ||
+       Directory.GetFiles(download,"*.download").Length!=0)throw new Exception("Download case failed: "+mode);
+    if(mode=="success") {
+     LanguageBundle.Apply(download,Path.Combine(download,"data"),1,default);
+     if(!File.Exists(Path.Combine(download,"data","LanguagePacks","pt-BR.pak")))throw new Exception("Downloaded pack not installed");
+    }
+   }
    string data=Directory.CreateDirectory(Path.Combine(root,"recompdata")).FullName;
    string bundle=Path.Combine(root,LanguageBundle.Name);
    string fixture=Path.Combine("Source","resources",LanguageBundle.Name);
@@ -55,6 +73,17 @@ static class Test
  }
 }
 
+sealed class BundleHandler(string mode):HttpMessageHandler {
+ protected override Task<HttpResponseMessage> SendAsync(HttpRequestMessage request,CancellationToken token) {
+  if(request.RequestUri!.AbsoluteUri!=LanguageBundle.DownloadUrl)throw new Exception("Wrong download URL");
+  if(mode=="offline")throw new HttpRequestException("Offline");
+  if(mode=="timeout")throw new TaskCanceledException("Timeout");
+  return Task.FromResult(new HttpResponseMessage(HttpStatusCode.OK) {
+   Content=mode=="success"?new StreamContent(File.OpenRead("Source/resources/Catherine-Languages.zip")):new ByteArrayContent(new byte[]{1,2,3})
+  });
+ }
+}
+
 namespace Catherine.AssetSetup
 {
  sealed record ProgressState(string Stage,string Detail,double Fraction);
@@ -74,6 +103,7 @@ namespace Catherine.AssetSetup
  }
  sealed class AssetManifest {public string Locale=>"western";public static AssetManifest Load(string p)=>new();}
  static class AssetProfiles {public static string Manifest(string locale)=>"fixture";public static string ManifestPath(string root,string pack)=>"fixture";}
+ sealed class NupUpdateRequiredException:IOException {}
  sealed class ContainerSource:IDisposable {public bool Ready=>true;public bool SupportsUpdate=>true;public AssetManifest Profile=>new();public ContainerSource(string root,string keys){}public void ScanGame(string path,CancellationToken token){}public void ScanUpdate(string path,CancellationToken token){}public void Dispose(){}}
  sealed record SourceCandidate(string Folder,string Locale);
  sealed record SourceSearchResult(List<SourceCandidate> Candidates,List<string> Problems);

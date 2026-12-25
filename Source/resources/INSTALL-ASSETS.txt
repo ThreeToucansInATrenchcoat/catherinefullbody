@@ -289,10 +289,16 @@ profiles and does not modify assets.pak or the regional asset packages.
 Optional text languages
 
 Select additional languages in setup or RecompLauncher Easy Setup. These AI
-translations use Western game data and may contain mistakes. Setup keeps
-Catherine-Languages.zip intact. To add more later, copy the desired
-.pak files from Catherine-Languages.zip into LanguagePacks under your game
-data folder and restart. Choose Text Language and save settings.
+translations use Western game data and may contain mistakes.
+
+Setup downloads and verifies Catherine-Languages.zip from GitHub. If the
+download is unavailable, setup skips language selection and continues.
+The archive is also a separate download on the GitHub release page.
+Setup extracts selected packs and preserves existing language files.
+
+To install manually, download Catherine-Languages.zip from the GitHub release,
+open it and extract your preferred .pak file into the installation folder.
+Restart the game, choose Text Language and save your settings.
 
 A user-supplied Russian.pak in recompdata or beside the executable takes
 priority over the bundled ru.pak. The older pack also supports Japanese and

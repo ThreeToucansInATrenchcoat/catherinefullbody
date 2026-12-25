@@ -105,6 +105,7 @@ static class UpdaterTests {
   Assert(!GameUpdater.Newer("v1.2.2","1.2.2")&&!GameUpdater.Newer("v1.2","1.2.0"),"equal versions");
   Assert(GameUpdater.Newer("v1.2.3","1.2.2")&&!GameUpdater.Newer("v1.2.2","1.3.0"),"upgrade only");
   Assert(!GameUpdater.Newer("v1.4-beta","1.2.2")&&!GameUpdater.Newer("v1.4","1.3-beta"),"stable only");
+  Assert(!GameUpdater.RuntimeFile("Catherine-Languages.zip"),"setup-only language archive accepted as runtime");
   Assert(GameUpdater.RuntimeFile("Russian.pak"),"bundled translation rejected");
   string[] unsafeNames={"../Catherine.exe","/Catherine.exe","CathAssets/../save.dat","assets.pak","save.dat","catherine-settings.ini",
    "../Russian.pak","./Russian.pak","/Russian.pak","C:/Russian.pak","..\\Russian.pak","Russian.pak/child.txt","CathAssets/Russian.pak",
@@ -116,6 +117,13 @@ static class UpdaterTests {
    try{update.ApplyStaged(bad.Stage,new[]{name},bad.Work,false);throw new Exception("unsafe installation accepted: "+name);}catch(IOException){}
    Assert(File.ReadAllText(bad.Exe)=="old executable","unsafe path changed executable");bad.Preserved();
   }
+  var extra=new Fixture(root,"new-runtime-file");extra.StageRelease(false);
+  File.WriteAllText(Path.Combine(extra.Stage,"new-runtime.dat"),"future release file");
+  using(var update=new GameUpdater(extra.Root,extra.Exe,_=>{},CancellationToken.None))
+   update.ApplyStaged(extra.Stage,new[]{ExeName,"version.txt","new-runtime.dat","Catherine-Languages.zip"},extra.Work,false);
+  Assert(File.ReadAllText(Path.Combine(extra.Root,"new-runtime.dat"))=="future release file","new runtime file rejected");
+  Assert(!File.Exists(Path.Combine(extra.Root,"Catherine-Languages.zip")),"setup archive installed by updater");
+  extra.Preserved();
   BundledPack(root,false);BundledPack(root,true);CancelBundled(root,false);CancelBundled(root,true);
   Recovery(root,false);Recovery(root,true);bool linkTested=ExistingLink(root);
   var legacy=new Fixture(root,"package-without-translation");legacy.StageRelease(false);
@@ -137,6 +145,6 @@ static class UpdaterTests {
    recovery_missing=true,recovery_existing=true,legacy_package_preserved=true,unsafe_names=unsafeNames.Length,
    symbolic_link_tested=linkTested,download_requested=args.Skip(1).Contains("--download-v1.2.2")
   }));
-  Console.WriteLine("PASS: exact bundled language allowlist, missing/existing installation, cancellation and recovery, safe paths and optional-language preservation.");return 0;
+  Console.WriteLine("PASS: new runtime files, setup-only archive skip, missing/existing installation, cancellation and recovery, safe paths and optional-language preservation.");return 0;
  }
 }
