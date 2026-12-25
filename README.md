@@ -16,7 +16,7 @@ Based on the Switch version of the game.
 - Separate Rebind-able keys for both Player 1 and Player 2.
 - **Online confessional voting has been restored.** See how other players answered each question. The game shows built-in results when there are too few votes or the service is offline.
 - Local co-op. Online play is planned. For now: Babel Pair and Colosseum automatically use local co-op and stay greyed out until two distinct input devices are connected and assigned.
-- Optional AI translations for Western game data include Arabic (Modern Standard), Bengali, Hindi, Portuguese (Brazil and Portugal), Punjabi (Gurmukhi), Russian, Spanish (Mexico), Turkish and Urdu. (Picked based on the most popular languages)
+- Optional AI translations include Arabic (Modern Standard), Bengali, Hindi, Portuguese (Brazil and Portugal), Punjabi (Gurmukhi), Russian, Spanish (Mexico), Turkish and Urdu. (Picked based on the most popular languages)
 
 ## Screenshots
 
