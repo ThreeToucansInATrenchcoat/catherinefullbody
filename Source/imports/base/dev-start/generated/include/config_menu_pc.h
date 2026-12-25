@@ -1702,6 +1702,27 @@ static inline enum CatherineConfigPcInput catherine_config_pc_input(Cpu *c, uint
     return CATHERINE_CONFIG_INPUT_HANDLED;
 }
 
+// Literal language names are UTF-8 too, even when localization is bypassed.
+static inline void pc_literal_utf16(char16_t* out,unsigned capacity,const char* label) {
+    unsigned at=0;const unsigned char* p=(const unsigned char*)label;
+    while(*p && at+1<capacity) {
+        unsigned code=*p++;
+        if(code>=0x80) {
+            unsigned n=code>=0xf0?3:code>=0xe0?2:code>=0xc0?1:0;
+            code=n?code&((1u<<(6-n))-1):0xfffd;
+            for(unsigned i=0;i<n;++i) {
+                if((*p&0xc0)!=0x80){code=0xfffd;break;}
+                code=(code<<6)|(*p++&63);
+            }
+        }
+        if(code>0xffff && code<=0x10ffff) {
+            if(at+2>=capacity)break;
+            code-=0x10000;out[at++]=(char16_t)(0xd800+(code>>10));code=0xdc00+(code&1023);
+        }
+        out[at++]=(char16_t)(code<=0xffff?code:0xfffd);
+    }
+    out[at]=0;
+}
 static inline void pc_draw_text_encoded(Cpu *c, unsigned slot, const char *label, float x, float y,
                                       float scale, uint32_t rgba,int uniform,int localized) {
     char16_t text[192] = {0};
@@ -1715,10 +1736,10 @@ static inline void pc_draw_text_encoded(Cpu *c, unsigned slot, const char *label
             if(catherine_russian_assets()){uint64_t translated=catherine_language_raw_text((uint64_t)(uintptr_t)original);if(translated)original=(const uint16_t*)(uintptr_t)translated;}
             for(unsigned i=0;i<63&&original[i];++i)text[i]=original[i];
         } else if(catherine_regional_text_language()) {
-            for(unsigned i=0;label[i]&&i<63;++i)text[i]=(unsigned char)label[i];
+            pc_literal_utf16(text,192,label);
         } else catherine_pc_text_utf16((uint16_t*)text,192,label);
     } else if(localized)catherine_pc_text_utf16((uint16_t*)text,192,label);
-    else for(unsigned i=0;label[i]&&i<63;++i)text[i]=(unsigned char)label[i];
+    else pc_literal_utf16(text,192,label);
     Cpu draw = *c;
     if (!pc_text[slot].handle || memcmp(pc_text[slot].text, text, sizeof text)) {
         pc_destroy_text(c, slot);
@@ -2232,7 +2253,7 @@ static inline void catherine_config_pc_draw(Cpu *c, uint64_t menu) {
             pc_draw_text_scaled(c,50+i,number,1582.f,line,1.f,0xffffff00u|alpha);
         }
         if (catherine_config_pc_selected(menu)&&catherine_config_pc.row==1)
-            pc_draw_text(c,16,catherine_russian_language_restart()?"Restart the game to switch to or from Russian.":"Applies the text language when you save settings.",247.0f,915.0f+offset,0xffffff00u|alpha);
+            pc_draw_text(c,16,catherine_russian_language_restart()?"Restart the game to apply an added text language.":"Applies the text language when you save settings.",247.0f,915.0f+offset,0xffffff00u|alpha);
         return;
     }
     const int display_page = tab == CATHERINE_CONFIG_DISPLAY;

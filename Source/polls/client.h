@@ -15,9 +15,18 @@
 #include <dlfcn.h>
 #endif
 
+extern "C" int catherine_display_language_index(void);
+extern "C" int catherine_confessional_western_ready(unsigned question);
+
 namespace confessional {
 using namespace std::chrono;
 static std::atomic<bool> enabled{true};
+// Resource locale and question locale are separate. Added packs present the
+// Western questions and must never contribute to Japanese/Asian statistics.
+inline int question_language(int resource_language) {
+    const int selected=catherine_display_language_index();
+    return selected>=9 && selected<19 ? 0 : resource_language;
+}
 constexpr auto budget = milliseconds(1250);
 constexpr char host[] = "catherine-confessional-test.three-toucans-games.workers.dev";
 
@@ -106,7 +115,9 @@ extern "C" void catherine_poll_begin(unsigned q,unsigned answer,int lang) {
     using namespace confessional;
     poll_badge::low_sample_language.store(-1);
     pending.reset();
+    lang=question_language(lang);
     if(!enabled.load() || q<2 || q>97 || answer>1 || lang<0 || lang>8) return;
+    if(catherine_display_language_index()>=9 && !catherine_confessional_western_ready(q))return;
     try {
         pending=std::make_shared<Request>(q,lang);
         auto body=std::to_string(q)+","+std::to_string(lang)+","+std::to_string(answer);
@@ -117,6 +128,7 @@ extern "C" void catherine_poll_begin(unsigned q,unsigned answer,int lang) {
     } catch(...) { pending.reset(); }
 }
 extern "C" int catherine_poll_result(unsigned q,int lang) {
+    lang=confessional::question_language(lang);
     auto r=std::move(confessional::pending);
     const int value=r && r->question==q && r->language==unsigned(lang) ? r->percent.load() : -1;
     poll_badge::low_sample_language.store(value==poll_badge::low_sample ? lang : -1);

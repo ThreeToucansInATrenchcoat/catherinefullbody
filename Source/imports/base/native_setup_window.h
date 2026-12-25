@@ -306,7 +306,7 @@ struct Window {
         Label(dc, index == 0 ? L"NUP / XCI / NSPs" : L"Decrypted Files", R(8, 123, local - 16, 64), bold,
               DT_CENTER | DT_VCENTER | DT_SINGLELINE, RGB(c, c, c));
         Label(dc,
-              index == 0 ? L"XCI / NSPs require key files.\nYou must supply your own."
+              index == 0 ? L"XCI / NSPs require key files.\nYou must supply your own keys."
                          : L"Files must already be decrypted\nusing another tool.",
               R(8, 207, local - 16, 75), body, DT_CENTER | DT_WORDBREAK);
         // The brush is the only highlight; there is no rectangle or focus box.

@@ -4748,7 +4748,11 @@ void f_7000003800(Cpu *c) {
     x19 = (uint64_t)(0ull | c->x[0]);
     const int regional_mail = catherine_regional_phone_mail((void*)(uintptr_t)x21, (const void*)(uintptr_t)x19, LD32(sp_ + 0xc));
     c->x[30] = 0x7000003848ull; c->x[19] = x19; f_70002ab990(c); x8 = c->x[8];
-    if (regional_mail) goto L_7000003890;
+    if (regional_mail) {
+        for (unsigned row = 0; row < (unsigned)regional_mail; ++row)
+            catherine_community_mail_row((void*)(uintptr_t)(x21 + 8 + (uint64_t)row * 0x65d0));
+        goto L_7000003890;
+    }
     { uint64_t ea = x19 + 0x0ull; uint64_t v = LD32(ea); x8 = (uint64_t)(v); }
     if ((uint32_t)x8 == 0) { goto L_7000003890; }
     c->x[23] = (uint64_t)(0ull | 0ull);

@@ -22,7 +22,9 @@ struct LabelSlot {
 void arrange_labels(const void* plan,std::vector<LabelSlot>& slots,unsigned width,unsigned& height);
 void paint_labels(const std::vector<LabelSlot>& slots,uint8_t* rgba,unsigned width,unsigned height);
 uint64_t message(uint64_t source,uint64_t bank);
+bool mute_question_voice(uint64_t command);
 uint64_t raw_text(uint64_t source);
+uint64_t confessional_text(uint64_t source,unsigned cell);
 uint64_t movie_table(uint64_t table);
 bool live_sheets_available();
 bool read_sheet_asset(uint64_t offset,unsigned stored,unsigned unpacked,std::vector<uint8_t>& output);

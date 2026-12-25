@@ -3,6 +3,8 @@
 #include "community_label_renderer.h"
 #include "community_phone.h"
 #include "community_record_index.h"
+#include "community_regional.h"
+#include <deque>
 #include <algorithm>
 #include <array>
 #include <cstring>
@@ -70,11 +72,13 @@ struct Record {
     unsigned from,to;
     bool vector=false;
     const labels::Alphabet* alphabet=nullptr;
+    bool regional=false;
 };
 using Key=std::pair<unsigned,uint64_t>;
 using Position=std::pair<unsigned,unsigned>;
 struct Pack {
     Bytes table,font;
+    std::deque<Bytes> regional_programs;
     mutable Bytes subtitles;
     mutable std::once_flag subtitles_ready;
     std::multimap<Position,Record> pages;
@@ -164,7 +168,42 @@ struct Pack {
         }
         if(offset!=table.size() || pages.empty() || strings.empty())return false;
         if(needs_font(id) && (!zip.read("display.ttf",font,16u<<20)||!approved_font(id,font)))return false;
+        if(asset_pak_peek_profile()==1 || asset_pak_peek_profile()==2) add_regional_aliases();
         return true;
+    }
+    void add_regional_aliases() {
+        regional::each([&](const regional::Lookup& source,const regional::Lookup& target,const uint8_t* moves,unsigned count) {
+            if(source.kind==1) {
+                const auto found=pages.equal_range({target.a,target.b});
+                for(auto i=found.first;i!=found.second;++i) {
+                    if(i->second.regional || i->second.hash!=target.hash || i->second.from!=target.size)continue;
+                    // The canonical interpreter accepts the English page's
+                    // verified commands. A manual pack may only change its words.
+                    if(regional::control_hash(i->second.data,i->second.to)!=regional::get<uint64_t>(moves))continue;
+                    auto record=i->second;
+                    record.from=source.size;record.hash=source.hash;record.regional=true;
+                    pages.emplace(Position{source.a,source.b},record);
+                    break;
+                }
+            } else if(source.kind==2) {
+                const auto found=strings.find({2,target.hash});
+                if(found==strings.end() || found->second.from!=target.size)return;
+                auto record=found->second;record.from=source.size;record.hash=source.hash;record.regional=true;
+                strings.emplace(Key{2,source.hash},record);
+            } else if(source.kind==8) {
+                const auto found=overlays.equal_range({target.a,target.b});
+                for(auto i=found.first;i!=found.second;++i) {
+                    if(i->second.regional || !i->second.vector || i->second.hash!=target.hash || i->second.from!=target.size)continue;
+                    Bytes program(i->second.data,i->second.data+i->second.to);
+                    if(!regional::move_program(program,moves,count) ||
+                       !labels::valid_text({program.data(),unsigned(program.size())},source.a,source.b,source.size,glyphs))break;
+                    regional_programs.push_back(std::move(program));
+                    auto record=i->second;record.data=regional_programs.back().data();
+                    record.from=source.size;record.hash=source.hash;record.regional=true;
+                    overlays.emplace(Position{source.a,source.b},record);break;
+                }
+            }
+        });
     }
     static bool needs_font(int id) {return id==11||id==12||id==14||id==15||id==17;}
     static bool approved_font(int id,const Bytes& bytes) {
@@ -300,7 +339,7 @@ uint64_t message(uint64_t address,uint64_t bank) {
     const auto range=p->pages.equal_range({size,aligned});
     for(auto it=range.first;it!=range.second;++it){
         const auto& r=it->second;
-        if(digest(base+aligned,r.from)==r.hash && commands_match(base+aligned,r.from,r.data,r.to)) {
+        if(digest(base+aligned,r.from)==r.hash && (r.regional || commands_match(base+aligned,r.from,r.data,r.to))) {
             trace("message",r.hash,true);
             return uint64_t(uintptr_t(r.data));
         }
@@ -332,6 +371,29 @@ extern "C" void catherine_community_mail_row(void* row) {
     field(0xb0,400);
     for(unsigned i=0;i<128;++i)field(0x3d4+i*0xc4,96);
 }
+bool confessional_ready(unsigned question) {
+    const auto* p=active();if(!p || question<2 || question>97)return false;
+    for(unsigned cell=question*3;cell<question*3+3;++cell) {
+        const auto& key=regional::western_confessional[cell];
+        const auto it=p->strings.find({2,key.hash});
+        if(!key.bytes || it==p->strings.end() || it->second.from!=key.bytes)return false;
+    }
+    return true;
+}
+
+uint64_t confessional_text(uint64_t source,unsigned cell) {
+    const auto* p=active();
+    if(!p || cell>=std::size(regional::western_confessional))return source;
+    if(cell>=6 && !confessional_ready(cell/3))return source;
+    // Always use the canonical Western cell and answer ordering for overlays,
+    // including when the original regional wording differs.
+    const auto& key=regional::western_confessional[cell];
+    const auto it=p->strings.find({2,key.hash});
+    if(it!=p->strings.end() && it->second.from==key.bytes)
+        return uint64_t(uintptr_t(it->second.data));
+    return source;
+}
+
 uint64_t raw_text(uint64_t address) {
     const auto* p=active();if(!p||!address)return 0;
     const auto* text=reinterpret_cast<const uint8_t*>(uintptr_t(address));
@@ -372,7 +434,7 @@ static uint64_t sheet_hash(const uint8_t* pixels,size_t n,unsigned width,unsigne
     return digest(pixels,n);
 }
 uint64_t texture_identity(const uint8_t* pixels,size_t size,unsigned width,unsigned height) {
-    if(!pixels||asset_pak_peek_profile()!=0)return 0;
+    if(!pixels)return 0;
     static const auto index=[] {
         std::map<Position,std::map<unsigned,std::set<uint64_t>>> result;
         for(int id:installed())for(const auto& [w,h,n,key]:sheets[id-first])

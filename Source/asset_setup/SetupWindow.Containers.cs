@@ -22,7 +22,7 @@ sealed partial class SetupWindow
 
     void InitializeInstallWizard(Panel content)
     {
-        var encrypted = new CatherineChoiceButton { Name = "ChooseContainers", Text = "XCI / NSPs", Description = "Requires key files.\nYou must supply your own.", TabIndex = 0 };
+        var encrypted = new CatherineChoiceButton { Name = "ChooseContainers", Text = "XCI / NSPs", Description = "Requires key files.\nYou must supply your own keys.", TabIndex = 0 };
         var decrypted = new CatherineChoiceButton { Name = "ChooseDecrypted", Text = "Decrypted Files", Description = "Files must already be decrypted\nusing another tool.", Folder = true, TabIndex = 1 };
         methodChoices.Controls.AddRange(new Control[] { encrypted, decrypted });
         encrypted.Click += (_,_) => ShowContainers();

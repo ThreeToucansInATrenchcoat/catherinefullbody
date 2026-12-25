@@ -23,12 +23,28 @@ def verified_table_size(code, fn, image, available, read):
         return 0
     decoder = capstone.Cs(capstone.CS_ARCH_X86, capstone.CS_MODE_64)
     decoder.detail = True
-    recent = deque(maxlen=7)
+    recent = deque(maxlen=16)
     for ins in decoder.disasm(code, fn):
         recent.append(ins)
         if ins.mnemonic != "jmp" or len(recent) < 6:
             continue
         seq = list(recent)
+        # MSVC also hoists the image-base LEA above the index calculation.
+        # Accept that layout only while the base remains live and the guarded
+        # load/add/jump sequence stays intact in this basic block.
+        if [i.mnemonic for i in seq[-3:]]==["mov","add","jmp"] and seq[-5].mnemonic=="cmp" and seq[-4].mnemonic=="ja":
+            slot=seq[-3].operands[1]
+            if slot.type==X86_OP_MEM:
+                for at in range(len(seq)-6,-1,-1):
+                    candidate=seq[at]
+                    if candidate.mnemonic!="lea" or candidate.operands[0].reg!=slot.mem.base:continue
+                    base_name=decoder.reg_name(slot.mem.base)
+                    aliases={base_name,low32(base_name)}
+                    middle=seq[at+1:-5]
+                    if any(i.group(capstone.CS_GRP_JUMP) or i.group(capstone.CS_GRP_CALL) or
+                           aliases.intersection(decoder.reg_name(r) for r in i.regs_access()[1]) for i in middle):break
+                    seq=seq[-5:-3]+[candidate]+seq[-3:]
+                    break
         lea, load, add, jump = seq[-4:]
         if (lea.mnemonic, load.mnemonic, add.mnemonic) != ("lea", "mov", "add"):
             continue

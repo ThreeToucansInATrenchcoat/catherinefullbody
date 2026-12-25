@@ -43,5 +43,5 @@ static int catherine_regional_phone_mail(void* manager, const void* source, size
             catherine_mail_utf16(output + 4, input + 4, reply_bytes); /* reply: 20/30 -> 96 words */
         }
     }
-    return 1;
+    return (int)count; /* Caller can localize each normalized private row. */
 }

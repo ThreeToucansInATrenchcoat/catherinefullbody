@@ -38,3 +38,14 @@ assert switch_size("83f8017715",targets=(0x1000,0x1100,0x1003))==0
 assert inside_table(0x101d,6,0x101b,8)
 assert not inside_table(0x101e,6,0x101b,8)
 print('PASS guarded runtime kernels and bounded SPIRV-Tools jump tables')
+
+# Hoisted image base, guarded six-entry table. Reject base clobbering.
+def hoisted_size(clobber=False):
+    code=bytes.fromhex("4c8d0d")+struct.pack("<i",-(0x1000+7))
+    code+=bytes.fromhex("4589c9" if clobber else "0f1f00")
+    code+=bytes.fromhex("8b481c83c10583f905770d418b9489")+struct.pack("<I",0x1023)
+    code+=bytes.fromhex("4903d1ffe2c3")
+    assert len(code)==0x23
+    return verified_table_size(code,0x1000,0,24,lambda rva,n:struct.pack("<6I",*([0x1000]*6))[:n])
+assert hoisted_size()==24
+assert hoisted_size(True)==0

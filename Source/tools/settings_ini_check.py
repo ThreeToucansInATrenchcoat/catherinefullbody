@@ -82,6 +82,20 @@ def main():
                 russian("legacy")
                 legacy.unlink()
                 russian("community")
+        with tempfile.TemporaryDirectory(dir=OUT) as folder:
+            folder=Path(folder)
+            exe=folder/EXE.name
+            shutil.copy2(EXE,exe)
+            fonts=folder/"CathAssets/Fonts"
+            fonts.mkdir(parents=True)
+            shutil.copy2(BUILD/"CathAssets/Fonts/Chivo-Regular.ttf",fonts)
+            with zipfile.ZipFile(ROOT/"Source/resources/Catherine-Languages.zip") as archive:
+                archive.extractall(folder/"LanguagePacks")
+            codes=["pt-BR","pt-PT","hi","ar","tr","bn","pa-Guru","es-MX","ur","ru"]
+            for profile in (1,2):
+                for code in codes:
+                    (folder/"catherine-settings.ini").write_text("[Catherine]\nTextLanguage="+code+"\n")
+                    subprocess.run([exe,"regional-community-"+str(profile)],cwd=folder,check=True,timeout=30)
         check("camera-save");check("camera-load")
         assert load()["Catherine"].getint("CameraPreset")==2
         assert load()["Catherine"].getint("P2CameraPreset")==1

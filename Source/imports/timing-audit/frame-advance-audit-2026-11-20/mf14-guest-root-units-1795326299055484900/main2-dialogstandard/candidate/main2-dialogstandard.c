@@ -39,6 +39,9 @@ extern int catherine_dev_title_request(Cpu *c);
 #include "dev_loader_native.h"
 extern int catherine_dev_direct_boot_ready(Cpu*);
 extern uint64_t catherine_tutorial_message(uint64_t source);
+extern int catherine_mute_question_voice(uint64_t command);
+extern int catherine_question_voice_scope(uint64_t message);
+extern void catherine_question_voice_restore(int previous);
 
 #include "C:/catherine/recomp/Source/native-motion/native_qa_ornament.h"
 #define CATHERINE_LOAD_ICON_QA_IMPLEMENTATION 1
@@ -13465,7 +13468,7 @@ L_700006512c:;
     x21 = (uint32_t)((uint32_t)x8 - 0x1ull);
     x0 = (uint32_t)(0u | (uint32_t)x21);
     c->x[1] = (uint32_t)(0u | 0u);
-    x30 = 0x7000065158ull; c->x[0] = x0; c->x[8] = x8; c->x[9] = x9; c->x[21] = x21; c->x[30] = x30; c->sp = sp_; f_70002770d0(c); x0 = c->x[0]; x8 = c->x[8]; x9 = c->x[9]; x30 = c->x[30];
+    x30 = 0x7000065158ull; c->x[0] = x0; c->x[8] = x8; c->x[9] = x9; c->x[21] = x21; c->x[30] = x30; c->sp = sp_; if (!catherine_mute_question_voice(c->x[20])) f_70002770d0(c); x0 = c->x[0]; x8 = c->x[8]; x9 = c->x[9]; x30 = c->x[30];
     x0 = (uint32_t)(0u | (uint32_t)x21);
     x30 = 0x7000065160ull; c->x[0] = x0; c->x[30] = x30; f_700006b850(c); x0 = c->x[0]; x8 = c->x[8]; x9 = c->x[9]; x30 = c->x[30];
     x0 = (uint32_t)(0u | (uint32_t)x21);
@@ -18810,7 +18813,7 @@ L_700006999c:;
     { uint64_t ea = x8 + 0x38ull; uint64_t v = LD64(ea); x8 = (uint64_t)(v); }
     c->x[2] = (uint32_t)(0u | 0x1ull);
     x0 = (uint64_t)(0ull | c->x[21]);
-    c->pc = x8; x30 = 0x70000699bcull; c->x[0] = x0; c->x[8] = x8; c->x[30] = x30; rt_dispatch(c); x0 = c->x[0]; x8 = c->x[8]; x9 = c->x[9]; x10 = c->x[10]; x30 = c->x[30];
+    c->pc = x8; x30 = 0x70000699bcull; c->x[0] = x0; c->x[8] = x8; c->x[30] = x30; { const int previous=catherine_question_voice_scope(x19); rt_dispatch(c); catherine_question_voice_restore(previous); } x0 = c->x[0]; x8 = c->x[8]; x9 = c->x[9]; x10 = c->x[10]; x30 = c->x[30];
     if (c->x[22] != 0) { goto L_700006999c; }
 L_70000699c0:;
     { uint64_t ea = x19 + 0x58ull; uint64_t v = LD64(ea); x8 = (uint64_t)(v); }
@@ -18824,7 +18827,7 @@ L_70000699cc:;
     { uint64_t ea = x8 + 0x38ull; uint64_t v = LD64(ea); x8 = (uint64_t)(v); }
     c->x[2] = (uint32_t)(0u | 0x1ull);
     x0 = (uint64_t)(0ull | c->x[21]);
-    c->pc = x8; x30 = 0x70000699ecull; c->x[0] = x0; c->x[8] = x8; c->x[30] = x30; rt_dispatch(c); x0 = c->x[0]; x8 = c->x[8]; x9 = c->x[9]; x10 = c->x[10]; x30 = c->x[30];
+    c->pc = x8; x30 = 0x70000699ecull; c->x[0] = x0; c->x[8] = x8; c->x[30] = x30; { const int previous=catherine_question_voice_scope(x19); rt_dispatch(c); catherine_question_voice_restore(previous); } x0 = c->x[0]; x8 = c->x[8]; x9 = c->x[9]; x10 = c->x[10]; x30 = c->x[30];
     if (c->x[22] != 0) { goto L_70000699cc; }
 L_70000699f0:;
     if (!logic_tick) {

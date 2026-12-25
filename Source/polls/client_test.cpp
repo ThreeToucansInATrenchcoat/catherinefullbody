@@ -1,3 +1,6 @@
+static int display_language=-1,western_ready=1;
+extern "C" int catherine_confessional_western_ready(unsigned){return western_ready;}
+extern "C" int catherine_display_language_index(void){return display_language;}
 #include "client.h"
 #include <cassert>
 #include <iostream>
@@ -32,6 +35,23 @@ int main(int argc,char**) {
     enabled=false;
     catherine_poll_begin(2,0,5);
     assert(!pending);
+    for(display_language=9;display_language<19;++display_language) {
+        for(int native:{0,5,6,7}) {
+            assert(question_language(native)==0);
+            pending=std::make_shared<Request>(2,0);
+            pending->complete("2,0,2,3");
+            assert(catherine_poll_result(2,native)==67);
+            enabled=false;catherine_poll_begin(2,0,native);assert(!pending);
+        }
+    }
+    for(display_language=0;display_language<9;++display_language)
+        assert(question_language(display_language)==display_language);
+    display_language=5;
+    pending=std::make_shared<Request>(2,0);pending->complete("2,0,2,3");
+    assert(catherine_poll_result(2,5)==-1);
+    display_language=9;western_ready=0;enabled=true;
+    catherine_poll_begin(2,0,5);assert(!pending);
+    western_ready=1;display_language=-1;
     enabled=true;
     if(argc>1) {
         // Explicit integration run only, against a below-threshold poll.

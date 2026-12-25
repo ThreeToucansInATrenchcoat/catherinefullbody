@@ -11,7 +11,7 @@ static void check(size_t regional, size_t reply_bytes) {
     const auto original = source;
     std::vector<uint8_t> storage(guard + 8 + 128 * western + guard, 0xa5);
     auto* manager = storage.data() + guard;
-    assert(catherine_regional_phone_mail(manager, source.data(), source.size()));
+    assert(catherine_regional_phone_mail(manager, source.data(), source.size()) == count);
     assert(source == original); // The package buffer stays in its original byte order.
     auto text = [](const uint8_t* to, const uint8_t* from, size_t input, size_t capacity) {
         for (size_t i = 0; i < input; i += 2) {

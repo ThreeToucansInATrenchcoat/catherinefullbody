@@ -59,7 +59,7 @@ Windows setup accepts a base-game `.nup` (no keys needed), an NSP or XCI using k
 | Western (North America / Europe) | 1.0 base game + optional 1.0.1 or 1.0.1a update |
 | Japanese | 1.0 base game only | 
 | Chinese / Korean | 1.0 base game only | 
-| Optional translations | [Ten optional language packs](#optional-text-languages) for Western game data. Legacy Russian packs and merged Russian assets remain supported. |
+| Optional translations | [Ten optional language packs](#optional-text-languages) for Western, Japanese, and Chinese/Korean game data. Legacy Russian packs and merged Russian assets remain supported. |
 
 Example layout for the game:
 
@@ -79,11 +79,11 @@ For decrypted-folder installation, select `ExtractedGame`. Files such as extract
 
 ### Optional text languages
 
-Windows and Linux setup offer ten optional AI translations for Western game data. Choose the packs to keep after selecting the game files, or check them individually in RecompLauncher Easy Setup. These translations may contain mistakes. Save your choice under Text Language in the game.
+Windows and Linux setup offer ten optional AI translations for Western, Japanese, and Chinese/Korean game data. Choose the packs to keep after selecting the game files, or check them individually in RecompLauncher Easy Setup. These translations may contain mistakes. Save your choice under Text Language in the game.
 
 Setup downloads and verifies the separate language archive before offering language choices. If the download is unavailable, setup skips the language page and continues installing the game. RecompLauncher downloads the archive when a language is selected.
 
-Setup extracts only the selected packs into `LanguagePacks` and preserves existing packs.
+Setup extracts only the selected packs into `LanguagePacks` and preserves existing packs. Japanese and Chinese/Korean installations require a restart after switching to or from an added language. Added languages use the Western confessional questions and answer ordering, with online votes grouped into the Western poll. Native Japanese and Chinese/Korean text selections retain their regional polls. Added languages mute only the final spoken question before the answers appear; the surrounding dialogue remains voiced.
 
 **Manual installation**
 

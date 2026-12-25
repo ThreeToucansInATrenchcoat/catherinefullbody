@@ -160,7 +160,7 @@ inline const uint32_t* embedded_banks(uint64_t bank) {
     return nullptr;
 }
 inline uint64_t embedded_message(uint64_t raw,uint64_t bank,const uint32_t* group,uint64_t* output_bank=nullptr) {
-    const unsigned requested=unsigned(catherine_text_language_index()),selected=requested==8?0:requested;if(selected>=6)return raw;
+    const unsigned requested=unsigned(catherine_text_language_index()),selected=(requested==8 || catherine::community::selected()>=0)?0:requested;if(selected>=6)return raw;
     const auto* source=reinterpret_cast<const uint8_t*>(uintptr_t(bank));
     const uint64_t target=asset_pak_russian_available()&&requested==8?catherine::russian_language::russian_address(group[selected]):(catherine::russian_language::available()&&requested==0&&catherine::russian_language::original_address().load()?catherine::russian_language::original_address().load():0x7000000000ull)+group[selected];const auto* output=reinterpret_cast<const uint8_t*>(uintptr_t(target));
     if(bank==target)return raw;
@@ -280,6 +280,7 @@ inline const uint8_t* confessional_cell(const std::vector<uint8_t>& pac, unsigne
 extern "C" uint64_t catherine_confessional_text(uint64_t original, uint32_t cell) {
     using namespace catherine;
     const unsigned language=unsigned(catherine_text_language_index());
+    if(community::selected()>=0)return community::confessional_text(original,cell);
     if(language==5 || cell<6 || cell>=294)return original;
     const bool asian=russian_language::asian(language);
     auto& cache=asian?asian_language::raw_texts():live_language::raw_databases();
@@ -356,11 +357,6 @@ extern "C" uint64_t catherine_language_bank(uint64_t address) {
 }
 extern "C" uint64_t catherine_localized_message(uint64_t source,uint64_t bank) {
     catherine::russian_language::update(unsigned(catherine_text_language_index()));
-    if(catherine::russian_language::asian(catherine_text_language_index()))return catherine::asian_language::message(source,bank);
-    if(catherine_text_language_index()==5) {
-        const auto* group=catherine::live_language::embedded_banks(bank);
-        return group?catherine::live_language::embedded_message(source,bank,group):source;
-    }
     if(catherine::community::selected()>=0) {
         const auto direct=catherine::community::message(source,bank);
         if(direct!=source)return direct;
@@ -368,6 +364,12 @@ extern "C" uint64_t catherine_localized_message(uint64_t source,uint64_t bank) {
         const auto english=catherine::live_language::translated(source,bank,&english_bank);
         return english==source?source:catherine::community::message(english,english_bank);
     }
+    if(catherine::russian_language::asian(catherine_text_language_index()))return catherine::asian_language::message(source,bank);
+    if(catherine_text_language_index()==5) {
+        const auto* group=catherine::live_language::embedded_banks(bank);
+        return group?catherine::live_language::embedded_message(source,bank,group):source;
+    }
+
     return catherine::live_language::translated(source,bank);
 }
 extern "C" uint64_t catherine_language_raw_text(uint64_t raw) {

@@ -55,6 +55,9 @@ subprocess.run(["python", str(root/"Source/tools/native_renderer_checks.py")], c
 
 subprocess.run(["python", str(root/"Source/tests/launcher_startup_check.py")], check=True)
 subprocess.run(["python", str(root/"Source/tests/nup_setup_test.py")], check=True)
+subprocess.run(["python", str(root/"Source/tests/community_regional_packs_test.py")], check=True)
+subprocess.run(["python", str(root/"Source/tests/config_utf8_literal_test.py")], check=True)
+subprocess.run(["python", str(root/"Source/tests/confessional_poll_routing_test.py")], check=True)
 
 subprocess.run(["python", str(root/"Source/tests/puzzle_orbit_clock_test.py")], check=True)
 subprocess.run(["python", str(root/"Source/tools/test_lounge_clone_cleanup.py")], check=True)

@@ -12,6 +12,7 @@
 #include <iostream>
 
 extern "C" unsigned catherine_legacy_intro_flags(void);
+extern "C" const void* catherine_classic_font_data(void);
 extern "C" int catherine_title_mouse_enabled();
 extern "C" void catherine_menu_cursor_set(unsigned, int);
 extern "C" int asset_pak_russian_available(void){return 0;}
@@ -49,6 +50,24 @@ static void check_persisted(const HostSettings& s) {
 int main(int argc, char** argv) {
     assert(argc == 2);
     const std::string mode = argv[1];
+    if(mode.rfind("regional-community-",0)==0) {
+        fixture_profile=mode.back()=='1'?1:2;
+        auto initial=host_settings();
+        const int overlay=catherine_display_language_index();
+        assert(overlay>=9&&overlay<19&&initial.text_language==overlay);
+        assert(catherine_text_language_index()==(fixture_profile==1?5:6));
+        assert(catherine_text_language_count()==(fixture_profile==1?11:12));
+        assert(catherine_classic_font_data()!=nullptr);
+        assert(catherine_russian_language_restart());
+        begin_config_settings();
+        auto changed=initial;changed.text_language=fixture_profile==1?5:6;
+        assert(store_host_settings(changed));
+        assert(save_config_settings());
+        assert(catherine_display_language_index()==overlay);
+        assert(host_settings().text_language==changed.text_language);
+        assert(end_config_settings());
+        return 0;
+    }
     if(mode=="ru-community" || mode=="ru-legacy"){
         assert(host_settings().text_language==(mode=="ru-community"?18:8));
         return 0;
