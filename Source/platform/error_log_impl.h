@@ -30,7 +30,7 @@ static wchar_t log_path[32768], previous_path[32768], module_path[32768];
 static char system_info[4096], gpu_info[2048] = "GPU: not initialized\n";
 static char record[65536];
 static size_t used;
-static bool session_written;
+static bool session_written, launcher_output;
 static thread_local bool reporting;
 static void (*guest_provider)(char *, size_t);
 using Undecorate = DWORD (WINAPI *)(PCSTR, PSTR, DWORD, DWORD);
@@ -103,7 +103,7 @@ static BOOL CALLBACK initialize(PINIT_ONCE, PVOID, PVOID*) {
     GetModuleFileNameW(nullptr,executable,DWORD(sizeof(executable)/sizeof(*executable)));
     wcscpy_s(directory,executable);if(auto *slash=wcsrchr(directory,L'\\'))*slash=0;
     wchar_t data[32768];DWORD n=GetEnvironmentVariableW(L"RECOMPLAUNCHER_DATA",data,32768);
-    if(n&&n<32768)wcscpy_s(directory,data);
+    if(n&&n<32768){wcscpy_s(directory,data);launcher_output=true;}
     OSVERSIONINFOEXW os{};os.dwOSVersionInfoSize=sizeof(os);
     using Version=LONG(WINAPI*)(OSVERSIONINFOW*);
     auto version=reinterpret_cast<Version>(GetProcAddress(GetModuleHandleW(L"ntdll.dll"),"RtlGetVersion"));
@@ -190,6 +190,17 @@ static HANDLE open_log() {
     }
     return file;
 }
+// RecompLauncher captures stderr. Avoid CRT stream locks on a faulting thread.
+static void mirror_report(const char *bytes, DWORD length) {
+    if(!launcher_output)return;
+    HANDLE stream=GetStdHandle(STD_ERROR_HANDLE);
+    if(!stream||stream==INVALID_HANDLE_VALUE)return;
+    DWORD sent=0;
+    while(length&&WriteFile(stream,bytes,length,&sent,nullptr)&&sent){
+        bytes+=sent;
+        length-=sent;
+    }
+}
 static void emergency(const char *category,const char *routine,const char *message,EXCEPTION_POINTERS *exception){
     if(InterlockedCompareExchange(&emergency_busy,1,0))return;
     const uint64_t pc=exception&&exception->ContextRecord?exception->ContextRecord->Rip:0;
@@ -209,6 +220,7 @@ static void emergency(const char *category,const char *routine,const char *messa
         HANDLE file=CreateFileW(emergency_path,FILE_APPEND_DATA,FILE_SHARE_READ|FILE_SHARE_WRITE|FILE_SHARE_DELETE,nullptr,OPEN_ALWAYS,FILE_ATTRIBUTE_NORMAL,nullptr);
         if(file!=INVALID_HANDLE_VALUE){DWORD wrote=0;WriteFile(file,emergency_record,DWORD(length),&wrote,nullptr);FlushFileBuffers(file);CloseHandle(file);}
     }
+    mirror_report(emergency_record,DWORD(length));
     InterlockedExchange(&emergency_busy,0);
 }
 static void write(const char *category,const char *routine,const char *message,EXCEPTION_POINTERS *exception,bool fatal) {
@@ -217,7 +229,7 @@ static void write(const char *category,const char *routine,const char *message,E
     else AcquireSRWLockExclusive(&writer);
     if(!fatal&&duplicate(category,routine,message)){ReleaseSRWLockExclusive(&writer);reporting=false;return;}
     HANDLE file=open_log();
-    if(file==INVALID_HANDLE_VALUE){ReleaseSRWLockExclusive(&writer);reporting=false;return;}
+    if(file==INVALID_HANDLE_VALUE&&!launcher_output){ReleaseSRWLockExclusive(&writer);reporting=false;return;}
     used=0;
     SYSTEMTIME time{};GetSystemTime(&time);
     append("\n[%04u-%02u-%02u %02u:%02u:%02u.%03u UTC] %s %s; pid=%lu tid=%lu; routine=%s\n",
@@ -242,8 +254,12 @@ static void write(const char *category,const char *routine,const char *message,E
         stack(exception->ContextRecord);
     }else {CONTEXT context{};RtlCaptureContext(&context);stack(&context);}
     append("End of error report.\n");DWORD written=0;
-    if(WriteFile(file,record,DWORD(used),&written,nullptr)&&written==used)session_written=true;
-    FlushFileBuffers(file);CloseHandle(file);ReleaseSRWLockExclusive(&writer);reporting=false;
+    if(file!=INVALID_HANDLE_VALUE){
+        if(WriteFile(file,record,DWORD(used),&written,nullptr)&&written==used)session_written=true;
+        FlushFileBuffers(file);CloseHandle(file);
+    }
+    mirror_report(record,DWORD(used));
+    ReleaseSRWLockExclusive(&writer);reporting=false;
 }
 static LONG WINAPI exception_filter(EXCEPTION_POINTERS *exception){
     const bool cpp=exception&&exception->ExceptionRecord&&exception->ExceptionRecord->ExceptionCode==0xe06d7363;
@@ -295,9 +311,12 @@ extern "C" void catherine_error_init(void){}
 extern "C" void catherine_error_guest_provider(void (*)(char *,size_t)){}
 extern "C" void catherine_error_gpu(const char *text){std::lock_guard guard(error_mutex);snprintf(error_gpu,sizeof error_gpu,"%s",text);}
 extern "C" void catherine_error_reportv(const char *category,const char *routine,const char *format,va_list args){
-    std::lock_guard guard(error_mutex);FILE *file=std::fopen((catherine_data_root()/"catherine-error.log").c_str(),"a");if(!file)return;
-    utsname os{};uname(&os);std::fprintf(file,"ERROR %s routine=%s; %s %s %s; GPU/driver %s\n",category,routine,os.sysname,os.release,os.machine,error_gpu);
-    std::vfprintf(file,format,args);std::fputc('\n',file);
+    std::lock_guard guard(error_mutex);
+    FILE *file=std::fopen((catherine_data_root()/"catherine-error.log").c_str(),"a");
+    const char *data=std::getenv("RECOMPLAUNCHER_DATA");
+    bool mirror=data&&*data;
+    if(!file&&!mirror)return;
+    utsname os{};uname(&os);
     auto reader=[](uint64_t address,void* out,size_t size) {
 #if defined(__linux__)
         if(address<0x10000||size>0x7fffffffffffULL||address>0x7fffffffffffULL-size)return false;
@@ -307,8 +326,18 @@ extern "C" void catherine_error_reportv(const char *category,const char *routine
         return false;
 #endif
     };
-    char runtime[3072]{};catherine::error_context::format(runtime,sizeof runtime,reader);std::fputs(runtime,file);
-    std::fclose(file);
+    char runtime[3072]{};catherine::error_context::format(runtime,sizeof runtime,reader);
+    for(FILE *out : {file, mirror ? stderr : nullptr}){
+        if(!out)continue;
+        std::fprintf(out,"ERROR %s routine=%s; %s %s %s; GPU/driver %s\n",category,routine,os.sysname,os.release,os.machine,error_gpu);
+        va_list copy;va_copy(copy,args);
+        std::vfprintf(out,format,copy);
+        va_end(copy);
+        std::fputc('\n',out);
+        std::fputs(runtime,out);
+        if(out==file)std::fclose(out);
+        else std::fflush(out);
+    }
 }
 extern "C" void catherine_error_report(const char *category,const char *routine,const char *format,...){va_list args;va_start(args,format);catherine_error_reportv(category,routine,format,args);va_end(args);}
 extern "C" void catherine_error_fatal(const char *category,const char *routine,const char *format,...){va_list args;va_start(args,format);catherine_error_reportv(category,routine,format,args);va_end(args);}

@@ -44,7 +44,9 @@ for mode in ['quiet','handled-av','asset','error','cpu-error','fatal','av','work
         if mode=='terminate':assert 'std::terminate'in text
         if mode=='cpp-exception':assert 'Unhandled C++ exception'in text and '0xe06d7363'in text
         if mode=='rotation':assert prior.read_bytes()==before
-        if mode in ['av','worker-av','contended-crash','overflow','abort','terminate','cpp-exception']:assert p.returncode!=0
+        assert p.stderr==log.read_bytes(),f'{mode}: launcher output differs from report'
+    if mode in ['quiet','handled-av','existing-quiet']:assert not p.stderr
+    if mode in ['av','worker-av','contended-crash','overflow','abort','terminate','cpp-exception']:assert p.returncode!=0
     rows.append(dict(mode=mode,returncode=p.returncode,passed=True,log_created=log.exists()))
     print('PASS',mode,flush=True)
 (D/'result.json').write_text(json.dumps(dict(passed=True,embedded_symbols=metadata,checks=rows),indent=2))

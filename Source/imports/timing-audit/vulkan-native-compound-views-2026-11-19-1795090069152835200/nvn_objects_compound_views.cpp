@@ -593,6 +593,7 @@ void DescriptorPoolInitialize(CPU& c) {
         std::lock_guard lk(objects_lock());auto& slot=objects()[key];const bool replaced=bool(slot);
         if(slot)defer_object(std::move(slot));slot=std::make_unique<DescriptorPool>();d=static_cast<DescriptorPool*>(slot.get());
         publication=native_pools::initialize(key,d,replaced);
+        ++DescriptorPool::lifetime_changes;
     }
     // Preserve the original metadata publication window; incomplete native instances fall back.
     d->pool=c.x[1];d->offset=c.x[2];d->count=uint32_t(c.x[3]);
@@ -602,6 +603,7 @@ void DescriptorPoolInitialize(CPU& c) {
 void DescriptorPoolFinalize(CPU& c) {
     std::lock_guard lk(objects_lock());auto it=objects().find(c.x[0]);if(it==objects().end())return;
     native_pools::finalize(c.x[0]);defer_object(std::move(it->second));objects().erase(it);
+    ++DescriptorPool::lifetime_changes;
 }
 
 // nvnTexturePoolRegisterTexture / RegisterImage(pool, int id, const NVNtexture*, const NVNtextureView*)

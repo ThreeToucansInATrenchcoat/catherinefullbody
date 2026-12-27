@@ -10,6 +10,7 @@
 
 #include <cstdint>
 #include <atomic>
+#include <type_traits>
 #include <functional>
 #include <map>
 #include <memory>
@@ -72,6 +73,10 @@ std::unordered_map<uint64_t, std::unique_ptr<Object>>& objects();
 // always see the current one. NX_TEXTURE_RACE_OLD=1: no records, no marks (the old behaviour).
 inline thread_local uint64_t t_replay_mark = 0;  // the replaying thread's mark; 0 outside a replay
 inline thread_local uint64_t t_replay_serial = 0;  // which replay (ReplayScope counts them): keys get<T>'s replay cache
+struct Texture;
+struct DescriptorPool;
+// Caller holds objects_lock. Late creations can resolve to a different object within one replay.
+bool native_texture_stable_at_mark(uint64_t, uint64_t, const Object*);
 bool resolve_cache_on();  // NX_RESOLVE_CACHE (nvn_incarnation.cpp)
 bool texture_race_old();
 Object* find_object(uint64_t guest, uint64_t mark);  // under objects_lock (shared)
@@ -98,7 +103,7 @@ T* get(uint64_t guest) {
     // (docs/nvn/android-perf/PHASE4.md C4). The game threads bump the lock's generation ~180 times a frame, which
     // emptied the cache below during a replay (get<Texture> was 8.5% of the replay thread). Not for nulls: an object
     // created after the mark resolves to the current one (DEBUG.md #64). NX_RESOLVE_CACHE=0: off.
-    if (uint64_t serial = t_replay_serial; serial && t_replay_mark && resolve_cache_on()) {
+    if (uint64_t serial = t_replay_serial; !std::is_same_v<T, DescriptorPool> && serial && t_replay_mark && resolve_cache_on()) {
         struct Slot {
             uint64_t guest = 0, serial = 0;
             T* object = nullptr;
@@ -110,6 +115,9 @@ T* get(uint64_t guest) {
         {
             std::shared_lock lk(objects_lock());
             p = dynamic_cast<T*>(find_object(guest, t_replay_mark));
+            if constexpr (std::is_same_v<T, Texture>) {
+                if (!native_texture_stable_at_mark(guest, t_replay_mark, p)) return p;
+            }
         }
         if (p) s = {guest, serial, p};
         return p;
@@ -241,6 +249,10 @@ struct ViewInfo {
 ViewInfo read_view(CPU& c, uint64_t view);  // nvn_objects.cpp; a null view gives the defaults
 
 struct DescriptorPool : Object {  // an NVNtexturePool or NVNsamplerPool
+    // Pool addresses can be recycled within a replay. Ignore slot history from previous owners.
+    inline static std::atomic<uint64_t> lifetime_changes{0};
+    uint64_t born = current_epoch();
+    uint64_t slot_mark(uint64_t mark) const { return mark && mark < born ? born : mark; }
     uint64_t pool = 0, offset = 0;
     uint32_t count = 0;
     std::map<uint32_t, uint64_t> textures;     // id -> guest NVNtexture*

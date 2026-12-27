@@ -79,7 +79,7 @@ int api_stage(ShaderStage s) { return s == ShaderStage::Fragment ? 1 : s == Shad
 // The texture and sampler a handle names in the bound pools, looked up (texture_for without its cache).
 // `has_sampler`: the sampler pool had the slot (`sampler` is left alone otherwise).
 void lookup_handle(uint64_t handle, uint64_t& texture, SamplerInfo& sampler, ViewInfo* view,
-                   bool* has_sampler = nullptr) {
+                   bool* has_sampler = nullptr, uint64_t* registered = nullptr) {
     uint32_t sid = 0;
     uint32_t tid = handle_texture(handle, &sid);
     texture = 0;
@@ -93,7 +93,7 @@ void lookup_handle(uint64_t handle, uint64_t& texture, SamplerInfo& sampler, Vie
         std::shared_lock lk(objects_lock());
         // A slot empty at the mark was registered after the lists were recorded but before the submit: the current
         // entry (NVN reads descriptors when the GPU runs; DEBUG.md #64). NX_MARK_EMPTY_OLD=1: the empty entry.
-        if (tp && (!pool_entry_at(g_state.texture_pool, tid, t_replay_mark, e) || (!e.has && !mark_empty_old()))) {
+        if (tp && (!pool_entry_at(g_state.texture_pool, tid, tp->slot_mark(t_replay_mark), e) || (!e.has && !mark_empty_old()))) {
             e = {};
             if (auto it = tp->textures.find(tid); it != tp->textures.end()) e.has = true, e.texture = it->second;
             if (auto it = tp->snapshots.find(tid); it != tp->snapshots.end()) e.snapshot = it->second;
@@ -102,7 +102,7 @@ void lookup_handle(uint64_t handle, uint64_t& texture, SamplerInfo& sampler, Vie
         SamplerSlot ss;
         // A slot empty at the mark was registered after the lists were recorded but before the submit (NVN reads
         // descriptors when the GPU runs): the current entry is the one.
-        if (sp && sampler_entry_at(g_state.sampler_pool, sid, t_replay_mark, ss) && ss.has) {
+        if (sp && sampler_entry_at(g_state.sampler_pool, sid, sp->slot_mark(t_replay_mark), ss) && ss.has) {
             sampler = ss.info;
             if (has_sampler) *has_sampler = true;
         } else if (sp) {
@@ -114,6 +114,8 @@ void lookup_handle(uint64_t handle, uint64_t& texture, SamplerInfo& sampler, Vie
     }
     if (tp) {
         texture = e.texture;
+        // A pool born after the mark may shadow a populated slot of its previous owner.
+        if (registered && tp->born <= t_replay_mark && (!sp || sp->born <= t_replay_mark)) *registered = texture;
         // The slot's texture gone or re-initialized as another kind: the copy made at registration (nvn_objects.cpp).
         // NX_SNAPSHOT_SHAPE=1 also uses the copy when only the memory or size changed (the pool's descriptor copy):
         // it broke the course's foreground flowers (dynamic-resolution targets re-initialized every frame are meant
@@ -141,8 +143,8 @@ void lookup_handle(uint64_t handle, uint64_t& texture, SamplerInfo& sampler, Vie
     }
 }
 
-void lookup_handle_published(uint64_t handle,uint64_t& texture,SamplerInfo& sampler,ViewInfo* view,bool* has_sampler,native_pools::SamplerDescription& plan) {
-    if(!native_pools::mode())return lookup_handle(handle,texture,sampler,view,has_sampler);
+void lookup_handle_published(uint64_t handle,uint64_t& texture,SamplerInfo& sampler,ViewInfo* view,bool* has_sampler,native_pools::SamplerDescription& plan, uint64_t* registered) {
+    if(!native_pools::mode())return lookup_handle(handle,texture,sampler,view,has_sampler,registered);
     uint32_t sid = 0;
     uint32_t tid = handle_texture(handle, &sid);
     texture = 0;
@@ -160,7 +162,7 @@ void lookup_handle_published(uint64_t handle,uint64_t& texture,SamplerInfo& samp
             bool old_has=false;SamplerInfo old_sampler=sampler;
         // A slot empty at the mark was registered after the lists were recorded but before the submit: the current
         // entry (NVN reads descriptors when the GPU runs; DEBUG.md #64). NX_MARK_EMPTY_OLD=1: the empty entry.
-        if (tp && (!pool_entry_at(g_state.texture_pool, tid, t_replay_mark, e) || (!e.has && !mark_empty_old()))) {
+        if (tp && (!pool_entry_at(g_state.texture_pool, tid, tp->slot_mark(t_replay_mark), e) || (!e.has && !mark_empty_old()))) {
             e = {};
             if (auto it = tp->textures.find(tid); it != tp->textures.end()) e.has = true, e.texture = it->second;
             if (auto it = tp->snapshots.find(tid); it != tp->snapshots.end()) e.snapshot = it->second;
@@ -169,7 +171,7 @@ void lookup_handle_published(uint64_t handle,uint64_t& texture,SamplerInfo& samp
         SamplerSlot ss;
         // A slot empty at the mark was registered after the lists were recorded but before the submit (NVN reads
         // descriptors when the GPU runs): the current entry is the one.
-        if (sp && sampler_entry_at(g_state.sampler_pool, sid, t_replay_mark, ss) && ss.has) {
+        if (sp && sampler_entry_at(g_state.sampler_pool, sid, sp->slot_mark(t_replay_mark), ss) && ss.has) {
             old_sampler = ss.info;
             old_has = true;
         } else if (sp) {
@@ -186,6 +188,8 @@ void lookup_handle_published(uint64_t handle,uint64_t& texture,SamplerInfo& samp
     }
     if (tp) {
         texture = e.texture;
+        // A pool born after the mark may shadow a populated slot of its previous owner.
+        if (registered && tp->born <= t_replay_mark && (!sp || sp->born <= t_replay_mark)) *registered = texture;
         // The slot's texture gone or re-initialized as another kind: the copy made at registration (nvn_objects.cpp).
         // NX_SNAPSHOT_SHAPE=1 also uses the copy when only the memory or size changed (the pool's descriptor copy):
         // it broke the course's foreground flowers (dynamic-resolution targets re-initialized every frame are meant
@@ -222,7 +226,7 @@ std::string explain_texture_slot(uint64_t handle) {
     if (!tp) return "no pool";
     std::shared_lock lk(objects_lock());
     PoolEntry e;
-    bool at_mark = pool_entry_at(g_state.texture_pool, tid, t_replay_mark, e);
+    bool at_mark = pool_entry_at(g_state.texture_pool, tid, tp->slot_mark(t_replay_mark), e);
     auto cur = tp->textures.find(tid);
     auto cs = tp->snapshots.find(tid);
     auto desc = [](uint64_t key) {
@@ -245,17 +249,15 @@ std::string explain_texture_slot(uint64_t handle) {
 
 namespace {
 
-// What a handle resolves to, once per submit (docs/nvn/PERF-PLAN.md step 4). The replay's mark (nvn_incarnation.cpp,
-// DEBUG.md #55-#57) makes (texture pool, sampler pool, handle) -> (texture, its object, view) constant within a
-// submit: every lookup answers as of the mark, and what the mark resolves to is freed only by drain_objects, between
-// replays. Sampler slots have no such history; one registered again during a replay keeps its first value here. The
-// image's state is not cached (sampled_ready and sampled_view run for every draw). Open addressing, no removal;
-// emptied by bumping the generation.
+// Marked entries stay fixed. Late registrations follow the live pool, including snapshot and sampler changes.
+// Refresh in place so open-addressed collision chains and occupancy stay intact.
 struct HandleSlot {
     uint64_t generation = 0;  // g_handle_generation when filled
     uint64_t handle = 0, texture_pool = 0, sampler_pool = 0;  // the key (handle: its 32 bits)
     uint64_t texture = 0;       // as lookup_handle gives it
     Texture* object = nullptr;  // get<Texture>(texture)
+    uint64_t pool_version = 0;
+    uint64_t dynamic_epoch = 0;  // zero for immutable marked entries
     bool has_sampler = false;
     SamplerInfo sampler;
     native_pools::SamplerDescription published_sampler;
@@ -278,11 +280,17 @@ HandleSlot* handle_slot(uint64_t handle) {
     if (mark != g_handle_mark || g_handle_used > kHandleSlots / 2) handles_reset(), g_handle_mark = mark;
     handle &= 0xFFFFFFFFull;  // 20 bits of texture id, 12 of sampler id
     uint64_t tp = g_state.texture_pool, sp = g_state.sampler_pool;
+    const uint64_t pools = DescriptorPool::lifetime_changes.load(std::memory_order_acquire);
     uint64_t h = (handle + 1) * 0x9E3779B97F4A7C15ull ^ tp * 0xC2B2AE3D27D4EB4Full ^ sp * 0x165667B19E3779F9ull;
     for (uint32_t k = uint32_t(h >> 40);; k++) {
         HandleSlot& s = g_handle_slots[k & (kHandleSlots - 1)];
         if (s.generation == g_handle_generation) {
             if (s.handle != handle || s.texture_pool != tp || s.sampler_pool != sp) continue;
+        } else {
+            ++g_handle_used;
+        }
+        if (s.generation == g_handle_generation && s.pool_version == pools &&
+            (!s.dynamic_epoch || s.dynamic_epoch == current_epoch())) {
             g_handle_hits++;
             if(native_pools::mode()==2&&s.published_sampler) {
                 if(std::memcmp(&s.sampler,&s.published_sampler->source,sizeof s.sampler))fatal("Published sampler first-observation cache changed");
@@ -293,9 +301,23 @@ HandleSlot* handle_slot(uint64_t handle) {
         }
         s = HandleSlot{};
         s.generation = g_handle_generation, s.handle = handle, s.texture_pool = tp, s.sampler_pool = sp;
-        lookup_handle_published(handle,s.texture,s.sampler,&s.view,&s.has_sampler,s.published_sampler);
+        s.pool_version = pools;
+        // Sample before lookup so a concurrent registration forces another lookup on the next hit.
+        const uint64_t epoch = current_epoch();
+        uint64_t registered = 0;
+        lookup_handle_published(handle,s.texture,s.sampler,&s.view,&s.has_sampler,s.published_sampler,&registered);
         s.object = s.texture ? get<Texture>(s.texture) : nullptr;
-        g_handle_used++, g_handle_misses++;
+        bool dynamic = !s.object || !s.has_sampler || registered != s.texture;
+        if (!dynamic) {
+            std::shared_lock lock(objects_lock());
+            PoolEntry original;
+            SamplerSlot sampler;
+            dynamic = !native_texture_stable_at_mark(s.texture, mark, s.object) ||
+                      (pool_entry_at(tp, handle & 0xfffff, mark, original) && !original.has) ||
+                      (sampler_entry_at(sp, handle >> 20, mark, sampler) && !sampler.has);
+        }
+        if (dynamic) s.dynamic_epoch = epoch;
+        ++g_handle_misses;
         return &s;
     }
 }
