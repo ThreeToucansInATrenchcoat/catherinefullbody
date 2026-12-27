@@ -1,7 +1,7 @@
 """Package freshly compiled CI runtimes without launchers or development extras."""
 import hashlib,json,os,re,shutil,subprocess,sys,tarfile,tempfile,zipfile
 from pathlib import Path
-from release_package_layout import COMMON_FILES,WINDOWS_FILES,RUNTIME_ARTWORK,validate_layout
+from release_package_layout import COMMON_FILES,RUNTIME_ARTWORK,validate_layout,copy_windows_video_libraries
 
 root=Path(__file__).resolve().parents[2];build=root/'Build'
 from app_version import default_version
@@ -30,8 +30,7 @@ with tempfile.TemporaryDirectory(prefix='release-stage-',dir=build)as folder:
         prior=next((build/'previous').glob('*Windows-x86_64.zip'))
         assert hashlib.file_digest(prior.open('rb'),'sha256').hexdigest()=='3cb36758ac3294739d3179664b2c38117c1438c2ee16c476eb6fd5bf938ec6e9','Previous release checksum mismatch'
         with zipfile.ZipFile(prior)as archive:
-            for name in WINDOWS_FILES:
-                if name!=exe:(stage/name).write_bytes(archive.read(name))
+            copy_windows_video_libraries(build,stage,archive)
     else:
         for lib in ('avcodec','avutil','swscale'):
             candidates=list((build/'ffmpeg-runtime').glob('lib'+lib+'.so.*'));assert len(candidates)==1

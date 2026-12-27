@@ -1,6 +1,7 @@
 """The runtime-only release layout shared by local and CI packaging."""
 from pathlib import Path
 import hashlib,re,struct,zipfile
+import shutil
 
 COMMON_FILES=(
     'recomplauncher.json','assets-required.json','assets-required-jpn.json',
@@ -9,6 +10,15 @@ COMMON_FILES=(
 )
 WINDOWS_FILES=('Catherine.exe','CatherineInterpolation.dll','open_svpflow.dll',
                'svpflow1_vs.dll','svpflow2_vs.dll','open-svpflow-LICENSE.txt')
+
+def copy_windows_video_libraries(build,stage,archive):
+    # Catherine's adapter is always the one compiled from this checkout.
+    # Only third-party backend binaries and their license come from the archive.
+    build,stage=Path(build),Path(stage)
+    shutil.copy2(build/'CatherineInterpolation.dll',stage/'CatherineInterpolation.dll')
+    for name in WINDOWS_FILES:
+        if name not in ('Catherine.exe','CatherineInterpolation.dll'):
+            (stage/name).write_bytes(archive.read(name))
 POLL_ARTWORK=tuple('CathAssets/Polls/'+lang+'.rgba' for lang in ('en','fr','de','it','es','ja','zh-TW','ko','ru'))
 RUNTIME_ARTWORK=('CathAssets/prompts.rgba',)+POLL_ARTWORK+tuple(
     'CathAssets/Tutorials/'+family+'/tutorial.bc3'

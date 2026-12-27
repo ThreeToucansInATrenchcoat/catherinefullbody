@@ -45,6 +45,8 @@ with concurrent.futures.ThreadPoolExecutor(max_workers=a.jobs)as pool:
 (L/'last-build.json').write_text(json.dumps(rows,indent=2));assert all(x['status']!='FAIL'for x in rows),f'Compile failed; see {L}'
 STAMP.write_text(json.dumps({str(u['id']):signature(u)for u in M['units']},indent=2))if not a.check_dependencies else None
 if a.check_dependencies:print('All source dependencies resolve.');raise SystemExit(0)
+from Source.tools.build_interpolation import build as build_interpolation
+build_interpolation(R,M['linker'])
 # Statically link setup and shader conversion into the game process.
 local_dotnet=B/'toolchains/dotnet10/dotnet.exe'
 shared_dotnet=Path('C:/catherine/recomp/Build/toolchains/dotnet10/dotnet.exe')

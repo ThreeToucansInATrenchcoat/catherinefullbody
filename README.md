@@ -192,6 +192,13 @@ The header clone is a one-time setup step. If LLVM is installed separately, set 
 
 The executable is `Build\catherine.exe`.
 
+The Windows build also compiles `Build\CatherineInterpolation.dll` from
+[`Source/interpolation/catherine_interpolation.cpp`](Source/interpolation/catherine_interpolation.cpp).
+This adapter provides optional FMV smoothing through the third-party open-svpflow
+backend. Its source, interface, dependency details and standalone build command
+are documented in [the adapter build notes](Source/interpolation/README.md).
+Release packaging uses the newly compiled adapter rather than an older binary.
+
 The default build uses CPU-only character skinning, the selected CPU/rendering
 optimizations and higher-resolution shadows. The O3 + ThinLTO compiler profile is
 included in the repository; a separate experimental source folder is unnecessary.

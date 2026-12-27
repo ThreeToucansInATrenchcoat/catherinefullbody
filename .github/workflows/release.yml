@@ -115,11 +115,14 @@ jobs:
           python Source/tests/cpu_build_profile_test.py
           python Source/tools/cpu_dispatch_check.py
           python Source/tools/cpu_compat_check.py Build/Catherine.exe --allow-avx --allow-dispatched-avx2 --allow-dispatched-fma --allow-dispatched-assets --report Build/automatic-cpu-verified.json
-      - name: Fetch unchanged Windows video libraries
+      - name: Fetch third-party Windows video libraries
         if: runner.os == 'Windows'
         env:
           GH_TOKEN: ${{ github.token }}
         run: gh release download v1.0.0-alpha.1 --pattern '*Windows-x86_64.zip' --dir Build/previous
+      - name: Test compiled Windows FMV adapter
+        if: runner.os == 'Windows'
+        run: python Source/tests/interpolation_wrapper_test.py
       - name: Package
         env:
           RELEASE_VERSION: ${{ inputs.release_tag || github.ref_name }}
