@@ -82,7 +82,10 @@ VkRenderPass make_pass(const PassKey& k, uint32_t count) {
     ci.subpassCount = 1;
     ci.pSubpasses = &sp;
     VkRenderPass rp = VK_NULL_HANDLE;
-    if (p_vkCreateRenderPass(vk_device(), &ci, nullptr, &rp) != VK_SUCCESS) log("nvn/vk: vkCreateRenderPass failed");
+    if (p_vkCreateRenderPass(vk_device(), &ci, nullptr, &rp) != VK_SUCCESS) {
+        log("nvn/vk: vkCreateRenderPass failed");
+        return VK_NULL_HANDLE;
+    }
     return rp;
 }
 
@@ -95,7 +98,9 @@ VkRenderPass pass_for(uint32_t count, const VkFormat* colors, VkFormat depth, co
         for (uint32_t c = 0; c < 10; c++) k[10 + c] = loads[c];
     auto it = g_passes.find(k);
     if (it != g_passes.end()) return it->second;
-    return g_passes[k] = make_pass(k, count);
+    auto pass = make_pass(k, count);
+    if (pass) g_passes.emplace(k, pass);
+    return pass;
 }
 
 }  // namespace
@@ -116,7 +121,7 @@ VkRenderPass compatible_render_pass(uint32_t count, const VkFormat* colors, VkFo
     return pass_for(count, colors, depth, nullptr);
 }
 
-void begin_render_pass(VkCommandBuffer cb, uint32_t count, const VkFormat* formats,
+bool prepare_render_pass(VkRenderPassBeginInfo& bi, VkClearValue* clears, uint32_t count, const VkFormat* formats,
                        const VkRenderingAttachmentInfo* colors, VkFormat depth_format,
                        const VkRenderingAttachmentInfo& depth, const VkRenderingAttachmentInfo& stencil,
                        VkExtent2D extent) {
@@ -124,7 +129,6 @@ void begin_render_pass(VkCommandBuffer cb, uint32_t count, const VkFormat* forma
     VkFormat fmt[8];
     uint32_t loads[10] = {};  // load operation + 1 (0: the compatible variant's LOAD)
     FramebufferKey fk;
-    VkClearValue clears[9]{};
     uint32_t n = 0;
     for (uint32_t c = 0; c < count; c++) {
         fmt[c] = colors[c].imageView ? formats[c] : VK_FORMAT_UNDEFINED;
@@ -142,25 +146,33 @@ void begin_render_pass(VkCommandBuffer cb, uint32_t count, const VkFormat* forma
         fk.views[n++] = dview;
     }
     VkRenderPass rp = pass_for(count, fmt, depth_format, loads);
+    if (!rp) return false;
     fk.pass = pass_for(count, fmt, depth_format, nullptr);
+    if (!fk.pass) return false;
     fk.count = n, fk.width = extent.width, fk.height = extent.height;
-    VkFramebuffer& fb = g_framebuffers[fk];
-    if (!fb) {
+    VkFramebuffer fb = VK_NULL_HANDLE;
+    if (auto found = g_framebuffers.find(fk); found != g_framebuffers.end()) {
+        fb = found->second;
+    } else {
         VkFramebufferCreateInfo fi{VK_STRUCTURE_TYPE_FRAMEBUFFER_CREATE_INFO};
         fi.renderPass = fk.pass;
         fi.attachmentCount = n;
         fi.pAttachments = fk.views;
         fi.width = extent.width, fi.height = extent.height, fi.layers = 1;
-        if (p_vkCreateFramebuffer(vk_device(), &fi, nullptr, &fb) != VK_SUCCESS) log("nvn/vk: vkCreateFramebuffer failed");
+        if (p_vkCreateFramebuffer(vk_device(), &fi, nullptr, &fb) != VK_SUCCESS || !fb) {
+            log("nvn/vk: vkCreateFramebuffer failed");
+            return false;
+        }
+        g_framebuffers.emplace(fk, fb);
         g_framebuffers_made++;
     }
-    VkRenderPassBeginInfo bi{VK_STRUCTURE_TYPE_RENDER_PASS_BEGIN_INFO};
+    bi = {VK_STRUCTURE_TYPE_RENDER_PASS_BEGIN_INFO};
     bi.renderPass = rp;
     bi.framebuffer = fb;
     bi.renderArea = {{0, 0}, extent};
     bi.clearValueCount = n;
     bi.pClearValues = clears;
-    p_vkCmdBeginRenderPass(cb, &bi, VK_SUBPASS_CONTENTS_INLINE);
+    return true;
 }
 
 // A view is being destroyed (its image freed after the submits that used it were retired): its framebuffers too.

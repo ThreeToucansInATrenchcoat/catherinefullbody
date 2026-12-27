@@ -216,7 +216,11 @@ VkPipeline pipeline(const Key& key) {
     ri.stencilAttachmentFormat = stencil ? key.depth : VK_FORMAT_UNDEFINED;
     VkGraphicsPipelineCreateInfo ci{VK_STRUCTURE_TYPE_GRAPHICS_PIPELINE_CREATE_INFO};
     ci.pNext = &ri;
-    if (render_pass_objects()) ci.pNext = nullptr, ci.renderPass = compatible_render_pass(key.count, key.colors, key.depth);
+    if (render_pass_objects()) {
+        ci.pNext = nullptr;
+        ci.renderPass = compatible_render_pass(key.count, key.colors, key.depth);
+        if (!ci.renderPass) return VK_NULL_HANDLE;
+    }
     ci.stageCount = 2;
     ci.pStages = stages;
     ci.pVertexInputState = &vi;

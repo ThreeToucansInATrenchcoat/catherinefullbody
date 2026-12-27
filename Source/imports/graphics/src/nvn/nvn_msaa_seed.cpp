@@ -21,36 +21,47 @@ VkShaderModule module(const uint32_t* code, size_t bytes) {
     ci.codeSize = bytes;
     ci.pCode = code;
     VkShaderModule shader = VK_NULL_HANDLE;
-    p_vkCreateShaderModule(vk_device(), &ci, nullptr, &shader);
+    if (p_vkCreateShaderModule(vk_device(), &ci, nullptr, &shader) != VK_SUCCESS) return VK_NULL_HANDLE;
     return shader;
 }
 
 const SeedResources& resources() {
-    static const SeedResources result = [] {
-        SeedResources out;
-        VkSamplerCreateInfo sci{VK_STRUCTURE_TYPE_SAMPLER_CREATE_INFO};
-        if (p_vkCreateSampler(vk_device(), &sci, nullptr, &out.sampler) != VK_SUCCESS) return out;
-        const VkDescriptorSetLayoutBinding binding{
-            0, VK_DESCRIPTOR_TYPE_COMBINED_IMAGE_SAMPLER, 1, VK_SHADER_STAGE_FRAGMENT_BIT, &out.sampler};
-        VkDescriptorSetLayoutCreateInfo dci{VK_STRUCTURE_TYPE_DESCRIPTOR_SET_LAYOUT_CREATE_INFO};
-        dci.bindingCount = 1;
-        dci.pBindings = &binding;
-        if (p_vkCreateDescriptorSetLayout(vk_device(), &dci, nullptr, &out.descriptors) != VK_SUCCESS) return out;
-        VkPipelineLayoutCreateInfo lci{VK_STRUCTURE_TYPE_PIPELINE_LAYOUT_CREATE_INFO};
-        lci.setLayoutCount = 1;
-        lci.pSetLayouts = &out.descriptors;
-        if (p_vkCreatePipelineLayout(vk_device(), &lci, nullptr, &out.layout) != VK_SUCCESS) return out;
-        out.vertex = module(kSeedVertex, sizeof kSeedVertex);
-        out.fragment = module(kSeedFragment, sizeof kSeedFragment);
-        return out;
-    }();
+    // Resume at the first missing resource on the next seed attempt.
+    static SeedResources result;
+    if (result.vertex && result.fragment) return result;
+    VkSamplerCreateInfo sci{VK_STRUCTURE_TYPE_SAMPLER_CREATE_INFO};
+    if (!result.sampler) {
+        VkSampler created = VK_NULL_HANDLE;
+        if (p_vkCreateSampler(vk_device(), &sci, nullptr, &created) != VK_SUCCESS) return result;
+        result.sampler = created;
+    }
+    const VkDescriptorSetLayoutBinding binding{
+        0, VK_DESCRIPTOR_TYPE_COMBINED_IMAGE_SAMPLER, 1, VK_SHADER_STAGE_FRAGMENT_BIT, &result.sampler};
+    VkDescriptorSetLayoutCreateInfo dci{VK_STRUCTURE_TYPE_DESCRIPTOR_SET_LAYOUT_CREATE_INFO};
+    dci.bindingCount = 1;
+    dci.pBindings = &binding;
+    if (!result.descriptors) {
+        VkDescriptorSetLayout created = VK_NULL_HANDLE;
+        if (p_vkCreateDescriptorSetLayout(vk_device(), &dci, nullptr, &created) != VK_SUCCESS) return result;
+        result.descriptors = created;
+    }
+    VkPipelineLayoutCreateInfo lci{VK_STRUCTURE_TYPE_PIPELINE_LAYOUT_CREATE_INFO};
+    lci.setLayoutCount = 1;
+    lci.pSetLayouts = &result.descriptors;
+    if (!result.layout) {
+        VkPipelineLayout created = VK_NULL_HANDLE;
+        if (p_vkCreatePipelineLayout(vk_device(), &lci, nullptr, &created) != VK_SUCCESS) return result;
+        result.layout = created;
+    }
+    if (!result.vertex) result.vertex = module(kSeedVertex, sizeof kSeedVertex);
+    if (!result.fragment) result.fragment = module(kSeedFragment, sizeof kSeedFragment);
     return result;
 }
 
 VkPipeline seed_pipeline(VkFormat format, VkSampleCountFlagBits samples, const SeedResources& seed) {
     static std::map<std::pair<VkFormat, VkSampleCountFlagBits>, VkPipeline> pipelines;
-    auto [it, fresh] = pipelines.try_emplace({format, samples}, VK_NULL_HANDLE);
-    if (!fresh) return it->second;
+    const auto key = std::make_pair(format, samples);
+    if (auto it = pipelines.find(key); it != pipelines.end()) return it->second;
     const VkPipelineShaderStageCreateInfo stages[] = {
         {VK_STRUCTURE_TYPE_PIPELINE_SHADER_STAGE_CREATE_INFO, nullptr, 0, VK_SHADER_STAGE_VERTEX_BIT, seed.vertex, "main"},
         {VK_STRUCTURE_TYPE_PIPELINE_SHADER_STAGE_CREATE_INFO, nullptr, 0, VK_SHADER_STAGE_FRAGMENT_BIT, seed.fragment, "main"},
@@ -88,8 +99,10 @@ VkPipeline seed_pipeline(VkFormat format, VkSampleCountFlagBits samples, const S
     ci.pColorBlendState = &cb;
     ci.pDynamicState = &dyn;
     ci.layout = seed.layout;
-    p_vkCreateGraphicsPipelines(vk_device(), VK_NULL_HANDLE, 1, &ci, nullptr, &it->second);
-    return it->second;
+    VkPipeline pipeline = VK_NULL_HANDLE;
+    if (p_vkCreateGraphicsPipelines(vk_device(), VK_NULL_HANDLE, 1, &ci, nullptr, &pipeline) != VK_SUCCESS)
+        return VK_NULL_HANDLE;
+    return pipelines.emplace(key, pipeline).first->second;
 }
 }  // namespace
 

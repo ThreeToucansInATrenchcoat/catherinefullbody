@@ -238,13 +238,14 @@ uint32_t clears_apply(const Targets& t, VkRenderingAttachmentInfo* colors, VkRen
                       VkRenderingAttachmentInfo& stencil);
 void clears_flush(VkCommandBuffer cb);  // outside a pass: the pending clears in a pass of their own
 void clears_begin_submit();
+void clears_commit();
 void clears_log();
 bool pass_open();  // a render pass is being recorded
 // Render pass and framebuffer objects instead of dynamic rendering (nvn_renderpass.cpp, NX_RENDER_PASS_OBJECTS).
 bool render_pass_objects();
 VkFormat unused_slot_format();  // a pipeline's format for a colour slot with no image
 VkRenderPass compatible_render_pass(uint32_t count, const VkFormat* colors, VkFormat depth);
-void begin_render_pass(VkCommandBuffer cb, uint32_t count, const VkFormat* formats,
+bool prepare_render_pass(VkRenderPassBeginInfo& bi, VkClearValue* clears, uint32_t count, const VkFormat* formats,
                        const VkRenderingAttachmentInfo* colors, VkFormat depth_format,
                        const VkRenderingAttachmentInfo& depth, const VkRenderingAttachmentInfo& stencil,
                        VkExtent2D extent);

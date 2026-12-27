@@ -19,6 +19,34 @@ std::map<std::pair<VkImageViewType, bool>, GpuImage>& dummies() {
 
 }  // namespace
 
+// An image in the dummy cache must always have bound memory and a usable view.
+bool create_dummy_image(GpuImage& target, const VkImageCreateInfo& ci, VkImageViewCreateInfo vi) {
+    VkImage image = VK_NULL_HANDLE;
+    if (p_vkCreateImage(vk_device(), &ci, nullptr, &image) != VK_SUCCESS) return false;
+    VkMemoryRequirements req{};
+    p_vkGetImageMemoryRequirements(vk_device(), image, &req);
+    VkMemoryAllocateInfo ai{VK_STRUCTURE_TYPE_MEMORY_ALLOCATE_INFO};
+    ai.allocationSize = req.size;
+    ai.memoryTypeIndex = memory_type(req.memoryTypeBits, VK_MEMORY_PROPERTY_DEVICE_LOCAL_BIT);
+    VkDeviceMemory memory = VK_NULL_HANDLE;
+    if (p_vkAllocateMemory(vk_device(), &ai, nullptr, &memory) != VK_SUCCESS) {
+        p_vkDestroyImage(vk_device(), image, nullptr);
+        return false;
+    }
+    vi.image = image;
+    VkImageView view = VK_NULL_HANDLE;
+    if (p_vkBindImageMemory(vk_device(), image, memory, 0) != VK_SUCCESS ||
+        p_vkCreateImageView(vk_device(), &vi, nullptr, &view) != VK_SUCCESS) {
+        p_vkDestroyImage(vk_device(), image, nullptr);
+        p_vkFreeMemory(vk_device(), memory, nullptr);
+        return false;
+    }
+    target.image = image;
+    target.memory = memory;
+    target.view = view;
+    return true;
+}
+
 bool dummy_ready(const ImageShape& shape) {
     auto it = dummies().find({view_type(shape), shape.depth});
     return it != dummies().end() && it->second.image;
@@ -45,23 +73,14 @@ VkImageView dummy_view(VkCommandBuffer cb, const ImageShape& shape) {
     ci.arrayLayers = cube ? 6 : 1;
     ci.samples = VK_SAMPLE_COUNT_1_BIT;
     ci.usage = VK_IMAGE_USAGE_SAMPLED_BIT | VK_IMAGE_USAGE_TRANSFER_DST_BIT;
-    p_vkCreateImage(vk_device(), &ci, nullptr, &d.image);
-    VkMemoryRequirements req{};
-    p_vkGetImageMemoryRequirements(vk_device(), d.image, &req);
-    VkMemoryAllocateInfo ai{VK_STRUCTURE_TYPE_MEMORY_ALLOCATE_INFO};
-    ai.allocationSize = req.size;
-    ai.memoryTypeIndex = memory_type(req.memoryTypeBits, VK_MEMORY_PROPERTY_DEVICE_LOCAL_BIT);
-    p_vkAllocateMemory(vk_device(), &ai, nullptr, &d.memory);
-    p_vkBindImageMemory(vk_device(), d.image, d.memory, 0);
     d.format = ci.format;
     d.aspect = shape.depth ? VK_IMAGE_ASPECT_DEPTH_BIT : VK_IMAGE_ASPECT_COLOR_BIT;
     d.layers = ci.arrayLayers;
     VkImageViewCreateInfo vi{VK_STRUCTURE_TYPE_IMAGE_VIEW_CREATE_INFO};
-    vi.image = d.image;
     vi.viewType = type;
     vi.format = ci.format;
     vi.subresourceRange = {d.aspect, 0, 1, 0, ci.arrayLayers};
-    p_vkCreateImageView(vk_device(), &vi, nullptr, &d.view);
+    if (!create_dummy_image(d, ci, vi)) return VK_NULL_HANDLE;
     transition(cb, d, VK_IMAGE_LAYOUT_TRANSFER_DST_OPTIMAL);
     VkImageSubresourceRange r{d.aspect, 0, 1, 0, ci.arrayLayers};
     if (shape.depth) {
@@ -82,20 +101,11 @@ VkImageView dummy_view_native(VkCommandBuffer cb, const native_images::Contract&
     auto& d = dummies()[{type, contract.depth}];
     if (d.image) return d.view;
     VkImageCreateInfo ci=contract.sampled_dummy;
-    p_vkCreateImage(vk_device(), &ci, nullptr, &d.image);
-    VkMemoryRequirements req{};
-    p_vkGetImageMemoryRequirements(vk_device(), d.image, &req);
-    VkMemoryAllocateInfo ai{VK_STRUCTURE_TYPE_MEMORY_ALLOCATE_INFO};
-    ai.allocationSize = req.size;
-    ai.memoryTypeIndex = memory_type(req.memoryTypeBits, VK_MEMORY_PROPERTY_DEVICE_LOCAL_BIT);
-    p_vkAllocateMemory(vk_device(), &ai, nullptr, &d.memory);
-    p_vkBindImageMemory(vk_device(), d.image, d.memory, 0);
     d.format = ci.format;
     d.aspect = contract.depth ? VK_IMAGE_ASPECT_DEPTH_BIT : VK_IMAGE_ASPECT_COLOR_BIT;
     d.layers = ci.arrayLayers;
     VkImageViewCreateInfo vi=contract.sampled_view;
-    vi.image=d.image;
-    p_vkCreateImageView(vk_device(), &vi, nullptr, &d.view);
+    if (!create_dummy_image(d, ci, vi)) return VK_NULL_HANDLE;
     transition(cb, d, VK_IMAGE_LAYOUT_TRANSFER_DST_OPTIMAL);
     VkImageSubresourceRange r{d.aspect, 0, 1, 0, ci.arrayLayers};
     if (contract.depth) {

@@ -237,10 +237,11 @@ void restore_template_state(const fast89::Template& T, State& saved) {
 // Legacy (descriptor set) layouts: a new set 0 holding the template's set 0 with the matrix binding widened to the
 // N matrices (every other binding copied from the template's set), bound with the template's sets 1-3 the way
 // bind_sets binds them (runs of present sets; these layouts have no dynamic offsets).
-void bind_legacy(VkCommandBuffer cb, const fast89::Template& T, const VkDescriptorBufferInfo& matrices) {
+bool bind_legacy(VkCommandBuffer cb, const fast89::Template& T, const VkDescriptorBufferInfo& matrices) {
     descriptor_bytes_legacy_bind(cb);
     VkDescriptorSet sets[4] = {T.sets[0], T.sets[1], T.sets[2], T.sets[3]};
     const VkDescriptorSet s0 = frame_descriptor_set(T.layout->sets[0]);
+    if (!s0) return false;
     const uint32_t matrix = T.matrix_recipe.destination.binding;
     thread_local std::vector<VkCopyDescriptorSet> copies;
     copies.clear();
@@ -277,6 +278,7 @@ void bind_legacy(VkCommandBuffer cb, const fast89::Template& T, const VkDescript
         p_vkCmdBindDescriptorSets(cb, VK_PIPELINE_BIND_POINT_GRAPHICS, T.layout->layout, k, n, sets + k, 0, nullptr);
         k += n;
     }
+    return true;
 }
 
 void flush(VkCommandBuffer cb) {
@@ -300,8 +302,11 @@ void flush(VkCommandBuffer cb) {
             g_bound.pipeline = B.pipeline, g_state_set++;
         }
         if (T.legacy) {
-            if (!T.sets[0]) { if (mode != 1) g_state = saved; B.pending.clear(); continue; }  // cannot happen: the matrix is in set 0
-            bind_legacy(cb, T, matrices);
+            if (!T.sets[0] || !bind_legacy(cb, T, matrices)) {
+                if (mode != 1) g_state = saved;
+                B.pending.clear();
+                continue;
+            }
         } else {
             values = T.values;
             values[size_t(T.matrix_value)].buffer = matrices;

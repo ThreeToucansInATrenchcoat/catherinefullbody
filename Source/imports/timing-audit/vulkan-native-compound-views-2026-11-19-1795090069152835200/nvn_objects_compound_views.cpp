@@ -11,6 +11,7 @@
 #include <set>
 
 #include "nvn.h"
+#include "c03_native_api.h"
 #include "native_pool_publisher.h"
 #include "platform.h"
 
@@ -213,7 +214,8 @@ struct Buffer : Object {
     uint64_t memory = 0, gpu = 0;
 };
 
-void BufferInitialize(CPU& c) {  // NVNboolean (NVNbuffer*, const NVNbufferBuilder*)
+void BufferInitialize(CPU& c) {
+    catherine_c03_backing_retired(c.x[0]);  // NVNboolean (NVNbuffer*, const NVNbufferBuilder*)
     uint64_t guest = c.x[0], builder = c.x[1];
     auto& b = make<Buffer>(guest);
     b.pool = builder_getter(c,15,builder);
@@ -226,7 +228,8 @@ void BufferInitialize(CPU& c) {  // NVNboolean (NVNbuffer*, const NVNbufferBuild
     c.x[0] = 1;
 }
 
-void BufferFinalize(CPU& c) { destroy(c.x[0]); }
+void BufferFinalize(CPU& c) {
+    catherine_c03_backing_retired(c.x[0]); destroy(c.x[0]); }
 
 void BufferMap(CPU& c) {
     auto* b = get<Buffer>(c.x[0]);
@@ -454,7 +457,13 @@ void TextureFinalize(CPU& c) {
 constexpr uint64_t kSnapshot = 0xE000000000000000ull;
 uint64_t g_next_snapshot = 0;
 std::unordered_map<uint64_t, std::vector<uint64_t>> g_snapshots_of;  // guest texture -> its snapshots
-std::deque<std::pair<uint64_t, uint64_t>> g_snapshot_images;         // (snapshot, since ns) that own an image
+struct SnapshotImage {
+    uint64_t key, since;
+    std::weak_ptr<GpuImage> image;
+};
+std::deque<SnapshotImage> g_snapshot_images;
+// A retired texture stays owned by the registry or deferred_objects until the next drain.
+std::vector<std::pair<Texture*, std::vector<uint64_t>>> g_snapshot_transfers;
 
 uint64_t make_snapshot(uint64_t guest) {  // under objects_lock
     auto o = objects().find(guest);
@@ -477,7 +486,11 @@ uint64_t make_snapshot(uint64_t guest) {  // under objects_lock
     return key;
 }
 
-void drop_snapshot(uint64_t key) {  // under objects_lock
+void drop_snapshot(uint64_t guest, uint64_t key) {  // under objects_lock
+    if (auto it = g_snapshots_of.find(guest); it != g_snapshots_of.end()) {
+        std::erase(it->second, key);
+        if (it->second.empty()) g_snapshots_of.erase(it);
+    }
     auto o = objects().find(key);
     if (o == objects().end()) return;
     note_replaced(key);  // a replay in flight may resolve the slot to this copy (pool_entry_at, DEBUG.md #63)
@@ -490,24 +503,37 @@ void hand_image_to_snapshots(uint64_t guest) {  // under objects_lock: the textu
     if (s == g_snapshots_of.end()) return;
     auto o = objects().find(guest);
     auto* t = o == objects().end() ? nullptr : dynamic_cast<Texture*>(o->second.get());
-    uint64_t now = plat::monotonic_ns();
-    for (uint64_t key : s->second) {
-        auto so = objects().find(key);
-        auto* snap = so == objects().end() ? nullptr : dynamic_cast<Texture*>(so->second.get());
-        // Cubes and cube arrays only (the light probes): inheriting every image kept ~450 per second alive.
-        if (!snap || !t || !t->image || snap->image || (t->target != 8 && t->target != 9)) continue;
-        snap->image = t->image;
-        g_snapshot_images.push_back({key, now});
-    }
+    // Only cube light probes inherit images. Never touch the GPU thread's image here.
+    if (t && (t->target == 8 || t->target == 9))
+        g_snapshot_transfers.emplace_back(t, std::move(s->second));
     g_snapshots_of.erase(s);
-    // A copy holding an image nothing sampled for 2 s lets it go (their slots are rarely re-registered).
-    for (int n = 0; n < 8 && !g_snapshot_images.empty(); n++) {
-        auto [key, since] = g_snapshot_images.front();
-        auto so = objects().find(key);
-        auto* snap = so == objects().end() ? nullptr : dynamic_cast<Texture*>(so->second.get());
-        if (snap && std::max<uint64_t>(since, snap->last_sampled) + 2'000'000'000ull > now) break;
+}
+
+// Called under both the GPU and registry locks, before deferred textures are destroyed.
+void drain_snapshot_images_locked(std::vector<std::shared_ptr<GpuImage>>& retired) {
+    if (g_snapshot_transfers.empty() && g_snapshot_images.empty()) return;
+    const uint64_t now = plat::monotonic_ns();
+    for (auto& [source, keys] : g_snapshot_transfers) {
+        if (!source->image) continue;
+        for (auto key : keys) {
+            auto* snap = dynamic_cast<Texture*>(find_object(key, 0));
+            if (!snap || snap->image) continue;
+            snap->image = source->image;
+            g_snapshot_images.push_back({key, now, snap->image});
+        }
+    }
+    g_snapshot_transfers.clear();
+    // Rotate hot entries so none can prevent later cold images from expiring.
+    const auto budget = std::min<size_t>(g_snapshot_images.size(), 8);
+    for (size_t i = 0; i < budget; ++i) {
+        auto entry = std::move(g_snapshot_images.front());
         g_snapshot_images.pop_front();
-        if (snap) snap->image.reset();
+        auto* snap = dynamic_cast<Texture*>(find_object(entry.key, 0));
+        if (!snap || !snap->image || entry.image.lock() != snap->image) continue;
+        if (std::max(entry.since, snap->last_sampled.load()) + 2'000'000'000ull > now)
+            g_snapshot_images.push_back(std::move(entry));
+        else
+            retired.push_back(std::move(snap->image));
     }
 }
 
@@ -586,22 +612,47 @@ NX_TEXTURE_GETTER(TextureGetDepthStencilMode, depth_stencil_mode)
 
 // ---- samplers and descriptor pools ----------------------------------------------------------------------------
 
+// Reverse references belong to individual slots, not the lifetime of a guest address.
+// Call under objects_lock. Keep shared registrations and retire snapshots via replay history.
+void unregister_slot(uint64_t guest, uint64_t pool, uint32_t id) {
+    auto it = g_registered.find(guest);
+    if (it == g_registered.end()) return;
+    std::erase(it->second, std::pair{pool, id});
+    if (!it->second.empty()) return;
+    g_registered.erase(it);
+    if ((guest & kKeptTexture) == kKeptTexture) release_kept(guest);
+}
+
+void retire_pool_slots(uint64_t key, Object* object) {
+    auto* pool = dynamic_cast<DescriptorPool*>(object);
+    if (!pool) return;
+    for (auto [id, snapshot] : pool->snapshots) {
+        auto it = pool->textures.find(id);
+        drop_snapshot(it == pool->textures.end() ? 0 : it->second, snapshot);
+    }
+    for (auto [id, guest] : pool->textures) unregister_slot(guest, key, id);
+}
+
 // NVNboolean nvn{Texture,Sampler}PoolInitialize(pool, const NVNmemoryPool*, ptrdiff_t offset, int numDescriptors)
 void DescriptorPoolInitialize(CPU& c) {
     const uint64_t key=c.x[0];DescriptorPool* d=nullptr;uint64_t publication=0;
     { // Exactly make<DescriptorPool>'s original single object-lock acquisition.
         std::lock_guard lk(objects_lock());auto& slot=objects()[key];const bool replaced=bool(slot);
-        if(slot)defer_object(std::move(slot));slot=std::make_unique<DescriptorPool>();d=static_cast<DescriptorPool*>(slot.get());
+        if (slot) {
+            retire_pool_slots(key,slot.get());
+            defer_object(std::move(slot));
+        }
+        slot=std::make_unique<DescriptorPool>();d=static_cast<DescriptorPool*>(slot.get());
+        d->pool=c.x[1];d->offset=c.x[2];d->count=uint32_t(c.x[3]);
         publication=native_pools::initialize(key,d,replaced);
         ++DescriptorPool::lifetime_changes;
     }
-    // Preserve the original metadata publication window; incomplete native instances fall back.
-    d->pool=c.x[1];d->offset=c.x[2];d->count=uint32_t(c.x[3]);
     native_pools::complete(key,publication,d,c.x[1],c.x[2],uint32_t(c.x[3]));c.x[0]=1;
 }
 
 void DescriptorPoolFinalize(CPU& c) {
     std::lock_guard lk(objects_lock());auto it=objects().find(c.x[0]);if(it==objects().end())return;
+    retire_pool_slots(c.x[0],it->second.get());
     native_pools::finalize(c.x[0]);defer_object(std::move(it->second));objects().erase(it);
     ++DescriptorPool::lifetime_changes;
 }
@@ -618,10 +669,12 @@ void TexturePoolRegister(CPU& c) {
             (unsigned long long)(tt ? tt->memory : 0), tt ? tt->width : 0, tt ? tt->height : 0, (unsigned long long)c.x[3],
             v.base_level, v.levels, v.min_layer, v.layers, v.swizzle, v.format);
     }
+    std::lock_guard lk(objects_lock());
     if (v.swizzle)
-        if (auto* t = get<Texture>(c.x[2])) t->pool_swizzle = v.swizzle;
-    if (auto* d = get<DescriptorPool>(c.x[0])) {
-        std::lock_guard lk(objects_lock());
+        if (auto* t = dynamic_cast<Texture*>(find_object(c.x[2],0))) t->pool_swizzle = v.swizzle;
+    auto owner = objects().find(c.x[0]);
+    if (owner == objects().end()) return;
+    if (auto* d = dynamic_cast<DescriptorPool*>(owner->second.get())) {
         uint32_t id = uint32_t(c.x[1]);
         PoolEntry before;  // what a replay in flight still has to see in this slot (nvn_incarnation.cpp)
         if (auto it = d->textures.find(id); it != d->textures.end()) before.has = true, before.texture = it->second;
@@ -631,12 +684,13 @@ void TexturePoolRegister(CPU& c) {
         const uint64_t native_slot_epoch=current_epoch(); // snapshot destruction can advance it again below
         uint64_t old = before.texture;
         d->textures[id] = c.x[2];
-        if (auto s = d->snapshots.find(uint32_t(c.x[1])); s != d->snapshots.end()) drop_snapshot(s->second);
+        if (auto previous = d->snapshots.extract(id); !previous.empty())
+            drop_snapshot(old, previous.mapped());
         if (uint64_t snap = make_snapshot(c.x[2])) d->snapshots[uint32_t(c.x[1])] = snap;
         auto& slots = g_registered[c.x[2]];  // re-registered every frame: keep each slot once
         std::pair<uint64_t, uint32_t> slot{c.x[0], uint32_t(c.x[1])};
         if (std::find(slots.begin(), slots.end(), slot) == slots.end()) slots.push_back(slot);
-        if (old && old != c.x[2]) release_kept(old);
+        if (before.has && old != c.x[2]) unregister_slot(old, c.x[0], id);
         // A view setting only a base level, first layer or format counts too (it was dropped: level 0 sampled).
         if (v.base_level || v.levels || v.min_layer || v.layers || v.swizzle || v.format)
             d->views[uint32_t(c.x[1])] = v;
@@ -723,6 +777,10 @@ NX_HLE("nvnTexturePoolGetSize", DescriptorPoolGetSize);
 NX_HLE("nvnDeviceGetTextureHandle", DeviceGetTextureHandle);
 NX_HLE("nvnDeviceGetTexelFetchHandle", DeviceGetTexelFetchHandle);
 NX_HLE("nvnDeviceGetImageHandle", DeviceGetImageHandle);
+
+void drain_snapshot_images(std::vector<std::shared_ptr<GpuImage>>& retired) {
+    drain_snapshot_images_locked(retired);
+}
 
 }  // namespace nx::nvn
 

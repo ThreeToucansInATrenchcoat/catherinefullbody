@@ -140,7 +140,9 @@ VkDescriptorSetLayout set_layout(const std::vector<VkDescriptorSetLayoutBinding>
         if (bytes) ci.flags = VK_DESCRIPTOR_SET_LAYOUT_CREATE_DESCRIPTOR_BUFFER_BIT_EXT;
         ci.bindingCount = uint32_t(bindings.size());
         ci.pBindings = bindings.data();
-        p_vkCreateDescriptorSetLayout(vk_device(), &ci, nullptr, &l);
+        VkDescriptorSetLayout created = VK_NULL_HANDLE;
+        if (p_vkCreateDescriptorSetLayout(vk_device(), &ci, nullptr, &created) == VK_SUCCESS)
+            l = created;
     }
     return l;
 }
@@ -220,8 +222,10 @@ VkImageView view_of(GpuImage& img, VkImageViewType type, const ViewInfo& view) {
     uint64_t h = uintptr_t(img.image) >> 4 ^ range * 31 ^ mapping ^ uint64_t(type) << 5 ^ uint64_t(format);
     ViewHit& hit = g_view_hits[(h ^ h >> 8) & 255];
     if (hit.view && hit.key == key) return hit.view;
-    auto& v = cache[key];
-    if (!v) {
+    VkImageView v = VK_NULL_HANDLE;
+    if (auto found = cache.find(key); found != cache.end()) {
+        v = found->second;
+    } else {
         VkImageViewCreateInfo ci{VK_STRUCTURE_TYPE_IMAGE_VIEW_CREATE_INFO};
         ci.image = img.image;
         ci.viewType = type;
@@ -236,7 +240,10 @@ VkImageView view_of(GpuImage& img, VkImageViewType type, const ViewInfo& view) {
                                    ? VkImageAspectFlags(VK_IMAGE_ASPECT_DEPTH_BIT)
                                    : img.aspect,
                                base, levels, min_layer, layers};
-        if (p_vkCreateImageView(vk_device(), &ci, nullptr, &v) != VK_SUCCESS) v = img.view;
+        // A whole-image view cannot substitute for a specific mip, layer or format.
+        if (p_vkCreateImageView(vk_device(), &ci, nullptr, &v) != VK_SUCCESS || !v)
+            return VK_NULL_HANDLE;
+        cache.emplace(key, v);
     }
     if (v) hit = {key, v};  // never a null one: those are tried again
     return v;
@@ -257,6 +264,17 @@ namespace {
 }
 
 // ---- layouts ----------------------------------------------------------------------------------------------------------
+
+static bool create_program_layout(ProgramLayout& pl) {
+    for (auto set : pl.sets) if (!set) return false;
+    VkPipelineLayoutCreateInfo ci{VK_STRUCTURE_TYPE_PIPELINE_LAYOUT_CREATE_INFO};
+    ci.setLayoutCount = 4;
+    ci.pSetLayouts = pl.sets;
+    VkPipelineLayout result = VK_NULL_HANDLE;
+    if (p_vkCreatePipelineLayout(vk_device(), &ci, nullptr, &result) != VK_SUCCESS) return false;
+    pl.layout = result;
+    return true;
+}
 
 const ProgramLayout& program_layout(const std::vector<const ShaderInfo*>& stages) {
     static std::map<std::vector<const ShaderInfo*>, ProgramLayout> cache;
@@ -345,15 +363,15 @@ const ProgramLayout& program_layout(const std::vector<const ShaderInfo*>& stages
         use_bytes=false;
         for (int k = 0; k < 4; k++) pl.sets[k] = set_layout(bindings[k], false);
     }
-    VkPipelineLayoutCreateInfo ci{VK_STRUCTURE_TYPE_PIPELINE_LAYOUT_CREATE_INFO};
-    ci.setLayoutCount = 4;
-    ci.pSetLayouts = pl.sets;
-    const auto created=p_vkCreatePipelineLayout(vk_device(), &ci, nullptr, &pl.layout);
-    if(extension&&use_bytes&&created!=VK_SUCCESS) {
-        ++descriptor_layouts::census.fallback[6];use_bytes=false;
-        std::fill(std::begin(pl.bytes),std::end(pl.bytes),nullptr);pl.layout=VK_NULL_HANDLE;
-        for(unsigned k=0;k<4;++k)pl.sets[k]=set_layout(bindings[k],false);
-        p_vkCreatePipelineLayout(vk_device(),&ci,nullptr,&pl.layout);
+    // Keep failed attempts out of both lookup tables and the last-hit shortcut.
+    static const ProgramLayout unavailable{};
+    if (!create_program_layout(pl)) {
+        if (!extension || !use_bytes) return unavailable;
+        ++descriptor_layouts::census.fallback[6];
+        use_bytes = false;
+        std::fill(std::begin(pl.bytes), std::end(pl.bytes), nullptr);
+        for (unsigned k = 0; k < 4; ++k) pl.sets[k] = set_layout(bindings[k], false);
+        if (!create_program_layout(pl)) return unavailable;
     }
     if(extension){if(use_bytes)++descriptor_layouts::census.admitted;descriptor_layouts::report();}
     return cache[stages] = pl;
@@ -564,8 +582,11 @@ VkPipeline graphics_pipeline_impl(const PipelineKey& key, const ProgramLayout& l
     VkGraphicsPipelineCreateInfo ci{VK_STRUCTURE_TYPE_GRAPHICS_PIPELINE_CREATE_INFO};
     if (layout.bytes[0]) ci.flags |= VK_PIPELINE_CREATE_DESCRIPTOR_BUFFER_BIT_EXT;
     ci.pNext = &ri;
-    if (render_pass_objects())  // nvn_renderpass.cpp: compatible with every pass of these formats
-        ci.pNext = nullptr, ci.renderPass = compatible_render_pass(key.color_count, key.color_formats, key.depth_format);
+    if (render_pass_objects()) {
+        ci.pNext = nullptr;
+        ci.renderPass = compatible_render_pass(key.color_count, key.color_formats, key.depth_format);
+        if (!ci.renderPass) return VK_NULL_HANDLE;
+    }
     ci.stageCount = nstages;
     ci.pStages = stages;
     ci.pVertexInputState = &vi;
@@ -727,8 +748,11 @@ VkPipeline create_native_pipeline(const native_pipeline::Definition& key,const P
     VkGraphicsPipelineCreateInfo ci{VK_STRUCTURE_TYPE_GRAPHICS_PIPELINE_CREATE_INFO};
     if (layout.bytes[0]) ci.flags |= VK_PIPELINE_CREATE_DESCRIPTOR_BUFFER_BIT_EXT;
     ci.pNext = &ri;
-    if (render_pass_objects())  // nvn_renderpass.cpp: compatible with every pass of these formats
-        ci.pNext = nullptr, ci.renderPass = compatible_render_pass(key.color_count, key.color_formats, key.depth_format);
+    if (render_pass_objects()) {
+        ci.pNext = nullptr;
+        ci.renderPass = compatible_render_pass(key.color_count, key.color_formats, key.depth_format);
+        if (!ci.renderPass) return VK_NULL_HANDLE;
+    }
     ci.stageCount = nstages;
     ci.pStages = stages;
     ci.pVertexInputState = &vi;
@@ -760,7 +784,7 @@ struct NativePipelineEntry {
     VkPipelineLayout layout;
     bool descriptor_buffer,filtered;
 };
-const NativePipelineEntry& native_pipeline_entry(const native_pipeline::Definition& definition,const ProgramLayout& layout){
+const NativePipelineEntry* native_pipeline_entry(const native_pipeline::Definition& definition,const ProgramLayout& layout){
     using namespace native_pipeline;
     // Entries are never erased. References and pointers survive unordered_map
     // rehash, so a current-input memo may borrow this immutable value safely.
@@ -768,15 +792,17 @@ const NativePipelineEntry& native_pipeline_entry(const native_pipeline::Definiti
     auto& cache=caches[filter_shadows_active];
     static const std::pair<const Key,NativePipelineEntry>* variants[2]{};auto& last=variants[filter_shadows_active];
     const auto identity=key(definition,layout);
-    if(last&&last->first==identity){++cache_hits;return last->second;}
-    if(auto found=cache.find(identity);found!=cache.end()){++cache_hits;return(last=&*found)->second;}
+    if(last&&last->first==identity){++cache_hits;return &last->second;}
+    if(auto found=cache.find(identity);found!=cache.end()){++cache_hits;return &(last=&*found)->second;}
     ++creations;
     const auto pipeline=create_native_pipeline(definition,layout);
-    return(last=&*cache.emplace(identity,NativePipelineEntry{definition,pipeline,layout.layout,layout.bytes[0]!=nullptr,filter_shadows_active}).first)->second;
+    if (!pipeline) return nullptr;
+    return &(last=&*cache.emplace(identity,NativePipelineEntry{definition,pipeline,layout.layout,layout.bytes[0]!=nullptr,filter_shadows_active}).first)->second;
 }
 }
 VkPipeline graphics_pipeline_definition(const native_pipeline::Definition& definition,const ProgramLayout& layout){
-    return native_pipeline_entry(definition,layout).pipeline;
+    const auto* entry = native_pipeline_entry(definition,layout);
+    return entry ? entry->pipeline : VK_NULL_HANDLE;
 }
 namespace {
 #include "pipeline_bucket_selector.inc"
@@ -814,7 +840,8 @@ native_pipeline::Selection graphics_pipeline_current(const ShaderInfo* vs,const 
     ++memo_misses;
     auto fresh=current(vs,fs,draw);std::copy_n(colors,8,fresh.color_formats);fresh.depth_format=depth;fresh.color_count=count;fresh.ufloat_colors=ufloat;fresh.samples=samples;
     if(oracle)validate(fresh,*oracle,layout);
-    last=&native_pipeline_entry(fresh,layout);
+    last=native_pipeline_entry(fresh,layout);
+    if (!last) return {};
     auto& bucket=buckets[bucket_index];
     if(std::find(std::begin(bucket.ways),std::end(bucket.ways),last)==std::end(bucket.ways)){
         if(bucket.ways[bucket.next])++memo_evictions;
@@ -1029,14 +1056,19 @@ VkImageView attachment_view(GpuImage& img, uint32_t level, uint32_t layer, VkFor
         format == img.format)
         return img.view;
     auto& cache = g_attachment_views;
-    auto& v = cache[{img.image, level, layer, format}];
-    if (!v) {
+    const auto key = std::make_tuple(img.image, level, layer, format);
+    if (auto found = cache.find(key); found != cache.end()) return found->second;
+    VkImageView v = VK_NULL_HANDLE;
+    {
         VkImageViewCreateInfo ci{VK_STRUCTURE_TYPE_IMAGE_VIEW_CREATE_INFO};
         ci.image = img.image;
         ci.viewType = VK_IMAGE_VIEW_TYPE_2D;
         ci.format = format;
         ci.subresourceRange = {img.aspect, level, 1, layer, 1};
-        if (p_vkCreateImageView(vk_device(), &ci, nullptr, &v) != VK_SUCCESS) v = img.view;
+        // A whole-image view cannot substitute for a specific mip, layer or format.
+        if (p_vkCreateImageView(vk_device(), &ci, nullptr, &v) != VK_SUCCESS || !v)
+            return VK_NULL_HANDLE;
+        cache.emplace(key, v);
     }
     return v;
 }
@@ -1279,21 +1311,12 @@ VkImageView storage_view(VkCommandBuffer cb, uint64_t texture, const ImageShape&
         ci.arrayLayers = 1;
         ci.samples = VK_SAMPLE_COUNT_1_BIT;
         ci.usage = VK_IMAGE_USAGE_STORAGE_BIT;
-        p_vkCreateImage(vk_device(), &ci, nullptr, &d.image);
-        VkMemoryRequirements req{};
-        p_vkGetImageMemoryRequirements(vk_device(), d.image, &req);
-        VkMemoryAllocateInfo ai{VK_STRUCTURE_TYPE_MEMORY_ALLOCATE_INFO};
-        ai.allocationSize = req.size;
-        ai.memoryTypeIndex = memory_type(req.memoryTypeBits, VK_MEMORY_PROPERTY_DEVICE_LOCAL_BIT);
-        p_vkAllocateMemory(vk_device(), &ai, nullptr, &d.memory);
-        p_vkBindImageMemory(vk_device(), d.image, d.memory, 0);
         VkImageViewCreateInfo vi{VK_STRUCTURE_TYPE_IMAGE_VIEW_CREATE_INFO};
-        vi.image = d.image;
         vi.viewType = type == VK_IMAGE_VIEW_TYPE_3D ? VK_IMAGE_VIEW_TYPE_3D
                       : (type == VK_IMAGE_VIEW_TYPE_2D_ARRAY ? VK_IMAGE_VIEW_TYPE_2D_ARRAY : VK_IMAGE_VIEW_TYPE_2D);
         vi.format = ci.format;
         vi.subresourceRange = {VK_IMAGE_ASPECT_COLOR_BIT, 0, 1, 0, 1};
-        p_vkCreateImageView(vk_device(), &vi, nullptr, &d.view);
+        if (!create_dummy_image(d, ci, vi)) return VK_NULL_HANDLE;
         d.aspect = VK_IMAGE_ASPECT_COLOR_BIT;
         d.format = ci.format;
     }
@@ -1321,17 +1344,8 @@ VkImageView storage_view_native(VkCommandBuffer cb, uint64_t texture, const nati
     auto& d = dummies[type];
     if (!d.image) {
         VkImageCreateInfo ci=contract.storage_dummy;
-        p_vkCreateImage(vk_device(), &ci, nullptr, &d.image);
-        VkMemoryRequirements req{};
-        p_vkGetImageMemoryRequirements(vk_device(), d.image, &req);
-        VkMemoryAllocateInfo ai{VK_STRUCTURE_TYPE_MEMORY_ALLOCATE_INFO};
-        ai.allocationSize = req.size;
-        ai.memoryTypeIndex = memory_type(req.memoryTypeBits, VK_MEMORY_PROPERTY_DEVICE_LOCAL_BIT);
-        p_vkAllocateMemory(vk_device(), &ai, nullptr, &d.memory);
-        p_vkBindImageMemory(vk_device(), d.image, d.memory, 0);
         VkImageViewCreateInfo vi=contract.storage_view;
-        vi.image=d.image;
-        p_vkCreateImageView(vk_device(), &vi, nullptr, &d.view);
+        if (!create_dummy_image(d, ci, vi)) return VK_NULL_HANDLE;
         d.aspect = VK_IMAGE_ASPECT_COLOR_BIT;
         d.format = ci.format;
     }

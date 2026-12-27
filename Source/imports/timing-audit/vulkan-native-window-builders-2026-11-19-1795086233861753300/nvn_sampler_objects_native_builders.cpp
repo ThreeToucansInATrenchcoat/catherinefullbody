@@ -51,16 +51,27 @@ void log_sampler(const SamplerInfo& s) {
 void SamplerInitialize(CPU& c) {  // NVNboolean (NVNsampler*, const NVNsamplerBuilder*)
     uint64_t guest = c.x[0], builder = c.x[1];
     SamplerInfo info = decode_builder(c, builder);
-    make<Sampler>(guest).info = info;
+    auto sampler = std::make_unique<Sampler>();
+    sampler->info = info;
+    {
+        std::lock_guard lk(objects_lock());
+        publish_locked(guest, std::move(sampler));
+    }
     log_sampler(info);
     c.x[0] = 1;
 }
 
 void SamplerFinalize(CPU& c) { destroy(c.x[0]); }
 
-void register_info(uint64_t pool, uint32_t id, const SamplerInfo& info) {
-    if (auto* d = get<DescriptorPool>(pool)) {
-        std::lock_guard lk(objects_lock());
+void register_info(uint64_t pool, uint32_t id, SamplerInfo info, uint64_t source = 0) {
+    // Source, destination and history must all refer to the same registry state.
+    std::lock_guard lk(objects_lock());
+    if (source) {
+        auto* sampler = dynamic_cast<Sampler*>(find_object(source, 0));
+        if (!sampler) return;
+        info = sampler->info;
+    }
+    if (auto* d = dynamic_cast<DescriptorPool*>(find_object(pool, 0))) {
         // A replay in flight resolves the slot as of its mark (nvn_incarnation.cpp): a changed sampler keeps the
         // one it replaces (re-registering the same sampler every frame records nothing).
         SamplerSlot before;
@@ -73,7 +84,7 @@ void register_info(uint64_t pool, uint32_t id, const SamplerInfo& info) {
 }
 
 void RegisterSampler(CPU& c) {  // (NVNsamplerPool*, int id, const NVNsampler*)
-    if (auto* s = get<Sampler>(c.x[2])) register_info(c.x[0], uint32_t(c.x[1]), s->info);
+    if (c.x[2]) register_info(c.x[0], uint32_t(c.x[1]), {}, c.x[2]);
 }
 
 void RegisterSamplerBuilder(CPU& c) {  // (NVNsamplerPool*, int id, const NVNsamplerBuilder*)

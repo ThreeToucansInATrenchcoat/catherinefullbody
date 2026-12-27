@@ -99,11 +99,41 @@ static void load_symbols() {
     for(unsigned i=0;i<32;++i)snprintf(build_id+i*2,3,"%02x",header[24+i]);
     DWORD old=0;VirtualProtect(data,SIZE_T(bytes-56),PAGE_READONLY,&old);
 }
+// A launcher can stop draining its pipe while the game is reporting a crash.
+// Allocate the pipe worker before any fault. It owns a copy even after timeout.
+static HANDLE pipe_request, pipe_done;
+static SRWLOCK pipe_writer = SRWLOCK_INIT;
+static char pipe_record[sizeof record];
+static DWORD pipe_length;
+static void write_stream(HANDLE stream,const char* bytes,DWORD length) {
+    DWORD sent=0;
+    while(length && WriteFile(stream,bytes,length,&sent,nullptr) && sent){
+        bytes+=sent;
+        length-=sent;
+    }
+}
+static DWORD WINAPI pipe_worker(void*) {
+    while(WaitForSingleObject(pipe_request,INFINITE)==WAIT_OBJECT_0){
+        write_stream(GetStdHandle(STD_ERROR_HANDLE),pipe_record,pipe_length);
+        SetEvent(pipe_done);
+    }
+    return 0;
+}
+static void prepare_pipe() {
+    if(GetFileType(GetStdHandle(STD_ERROR_HANDLE))!=FILE_TYPE_PIPE)return;
+    pipe_request=CreateEventW(nullptr,FALSE,FALSE,nullptr);
+    pipe_done=CreateEventW(nullptr,TRUE,TRUE,nullptr);
+    HANDLE worker=pipe_request&&pipe_done ? CreateThread(nullptr,0,pipe_worker,nullptr,0,nullptr) : nullptr;
+    if(worker){CloseHandle(worker);return;}
+    if(pipe_request)CloseHandle(pipe_request);
+    if(pipe_done)CloseHandle(pipe_done);
+    pipe_request=pipe_done=nullptr;
+}
 static BOOL CALLBACK initialize(PINIT_ONCE, PVOID, PVOID*) {
     GetModuleFileNameW(nullptr,executable,DWORD(sizeof(executable)/sizeof(*executable)));
     wcscpy_s(directory,executable);if(auto *slash=wcsrchr(directory,L'\\'))*slash=0;
     wchar_t data[32768];DWORD n=GetEnvironmentVariableW(L"RECOMPLAUNCHER_DATA",data,32768);
-    if(n&&n<32768){wcscpy_s(directory,data);launcher_output=true;}
+    if(n&&n<32768){wcscpy_s(directory,data);launcher_output=true;prepare_pipe();}
     OSVERSIONINFOEXW os{};os.dwOSVersionInfoSize=sizeof(os);
     using Version=LONG(WINAPI*)(OSVERSIONINFOW*);
     auto version=reinterpret_cast<Version>(GetProcAddress(GetModuleHandleW(L"ntdll.dll"),"RtlGetVersion"));
@@ -195,11 +225,17 @@ static void mirror_report(const char *bytes, DWORD length) {
     if(!launcher_output)return;
     HANDLE stream=GetStdHandle(STD_ERROR_HANDLE);
     if(!stream||stream==INVALID_HANDLE_VALUE)return;
-    DWORD sent=0;
-    while(length&&WriteFile(stream,bytes,length,&sent,nullptr)&&sent){
-        bytes+=sent;
-        length-=sent;
+    if(GetFileType(stream)!=FILE_TYPE_PIPE){write_stream(stream,bytes,length);return;}
+    if(!pipe_done || length>sizeof pipe_record || !TryAcquireSRWLockExclusive(&pipe_writer))return;
+    if(WaitForSingleObject(pipe_done,0)==WAIT_OBJECT_0){
+        ResetEvent(pipe_done);
+        memcpy(pipe_record,bytes,length);
+        pipe_length=length;
+        SetEvent(pipe_request);
+        // Local file is already flushed. Never wait indefinitely for the launcher.
+        WaitForSingleObject(pipe_done,200);
     }
+    ReleaseSRWLockExclusive(&pipe_writer);
 }
 static void emergency(const char *category,const char *routine,const char *message,EXCEPTION_POINTERS *exception){
     if(InterlockedCompareExchange(&emergency_busy,1,0))return;
@@ -303,9 +339,30 @@ extern "C" void catherine_error_fatal(const char *category,const char *routine,c
 #include <sys/utsname.h>
 #if defined(__linux__)
 #include <sys/uio.h>
+#include <sys/stat.h>
+#include <fcntl.h>
+#include <pthread.h>
 #include <unistd.h>
 #endif
 #include "launcher_paths.h"
+#if defined(__linux__)
+// Use an independent pipe description: never set O_NONBLOCK on inherited stderr.
+static void mirror_linux_pipe(const char* bytes,size_t size) {
+    int fd=open("/proc/self/fd/2",O_WRONLY|O_NONBLOCK|O_CLOEXEC);
+    if(fd<0)return;
+    sigset_t set,old,pending;
+    sigemptyset(&set);sigaddset(&set,SIGPIPE);
+    if(pthread_sigmask(SIG_BLOCK,&set,&old)==0){
+        sigpending(&pending);
+        if(::write(fd,bytes,size)<0 && errno==EPIPE && !sigismember(&pending,SIGPIPE)){
+            timespec zero{};
+            sigtimedwait(&set,nullptr,&zero);
+        }
+        pthread_sigmask(SIG_SETMASK,&old,nullptr);
+    }
+    close(fd);
+}
+#endif
 namespace {std::mutex error_mutex;char error_gpu[2048]="not initialized";}
 extern "C" void catherine_error_init(void){}
 extern "C" void catherine_error_guest_provider(void (*)(char *,size_t)){}
@@ -327,7 +384,15 @@ extern "C" void catherine_error_reportv(const char *category,const char *routine
 #endif
     };
     char runtime[3072]{};catherine::error_context::format(runtime,sizeof runtime,reader);
-    for(FILE *out : {file, mirror ? stderr : nullptr}){
+    FILE* output=mirror ? stderr : nullptr;
+#if defined(__linux__)
+    char* text=nullptr;
+    size_t size=0;
+    struct stat st{};
+    if(mirror && fstat(STDERR_FILENO,&st)==0 && S_ISFIFO(st.st_mode))
+        output=open_memstream(&text,&size);
+#endif
+    for(FILE *out : {file, output}){
         if(!out)continue;
         std::fprintf(out,"ERROR %s routine=%s; %s %s %s; GPU/driver %s\n",category,routine,os.sysname,os.release,os.machine,error_gpu);
         va_list copy;va_copy(copy,args);
@@ -335,9 +400,12 @@ extern "C" void catherine_error_reportv(const char *category,const char *routine
         va_end(copy);
         std::fputc('\n',out);
         std::fputs(runtime,out);
-        if(out==file)std::fclose(out);
-        else std::fflush(out);
+        if(out==stderr)std::fflush(out);
+        else std::fclose(out);
     }
+#if defined(__linux__)
+    if(text){mirror_linux_pipe(text,size);std::free(text);}
+#endif
 }
 extern "C" void catherine_error_report(const char *category,const char *routine,const char *format,...){va_list args;va_start(args,format);catherine_error_reportv(category,routine,format,args);va_end(args);}
 extern "C" void catherine_error_fatal(const char *category,const char *routine,const char *format,...){va_list args;va_start(args,format);catherine_error_reportv(category,routine,format,args);va_end(args);}

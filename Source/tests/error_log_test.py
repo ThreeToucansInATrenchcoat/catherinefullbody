@@ -49,4 +49,24 @@ for mode in ['quiet','handled-av','asset','error','cpu-error','fatal','av','work
     if mode in ['av','worker-av','contended-crash','overflow','abort','terminate','cpp-exception']:assert p.returncode!=0
     rows.append(dict(mode=mode,returncode=p.returncode,passed=True,log_created=log.exists()))
     print('PASS',mode,flush=True)
+# Hold the read end open without consuming anything. The child must finish on its own.
+for case in ('closed','blocked'):
+    folder=D/case;folder.mkdir(exist_ok=True)
+    log=folder/'catherine-error.log';log.unlink(missing_ok=True)
+    read_fd,write_fd=os.pipe()
+    try:
+        if case=='closed':
+            os.close(read_fd);read_fd=None
+        else:
+            assert os.write(write_fd,b'x'*4096)==4096
+        result=subprocess.run([str(exe),'av'],cwd=folder,stderr=write_fd,timeout=5,
+                              env=dict(os.environ,RECOMPLAUNCHER_DATA=str(folder)))
+        assert result.returncode & 0xffffffff == 0xc0000005
+        report=log.read_text(encoding='utf8')
+        assert 'error_log_probe_fault' in report and 'End of error report.' in report
+        print('PASS',case,flush=True)
+        rows.append(dict(mode=case,returncode=result.returncode,passed=True,log_created=True))
+    finally:
+        os.close(write_fd)
+        if read_fd is not None:os.close(read_fd)
 (D/'result.json').write_text(json.dumps(dict(passed=True,embedded_symbols=metadata,checks=rows),indent=2))

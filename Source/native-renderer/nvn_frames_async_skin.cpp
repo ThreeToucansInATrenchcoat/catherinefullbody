@@ -167,17 +167,18 @@ std::vector<std::tuple<uint64_t, VkBuffer, VkDeviceMemory>> g_staging;  // stagi
 struct ReuseKey {
     uint64_t memory = 0;
     uint32_t format = 0, width = 0, height = 0, depth = 0, levels = 0, target = 0, samples = 0, swizzle = 0;
+    bool alpha_from_r = false;
     bool operator<(const ReuseKey& o) const {
-        return std::tie(memory, format, width, height, depth, levels, target, samples, swizzle) <
-               std::tie(o.memory, o.format, o.width, o.height, o.depth, o.levels, o.target, o.samples, o.swizzle);
+        return std::tie(memory, format, width, height, depth, levels, target, samples, swizzle, alpha_from_r) <
+               std::tie(o.memory, o.format, o.width, o.height, o.depth, o.levels, o.target, o.samples, o.swizzle, o.alpha_from_r);
     }
 };
-ReuseKey reuse_key(const Texture& t) {
+ReuseKey reuse_key(const Texture& t, bool alpha_from_r) {
     uint32_t swizzle = uint32_t(t.swizzle[0]) | uint32_t(t.swizzle[1]) << 8 | uint32_t(t.swizzle[2]) << 16 |
                   uint32_t(t.swizzle[3]) << 24;
     static const bool key_swizzle = std::getenv("NX_KEY_SWIZZLE") != nullptr;  // as image_of's key (#46)
     if (!key_swizzle) swizzle = 0;
-    return {t.memory, t.format, t.width, t.height, t.depth, t.levels, t.target, t.samples, swizzle};
+    return {t.memory, t.format, t.width, t.height, t.depth, t.levels, t.target, t.samples, swizzle, alpha_from_r};
 }
 std::map<ReuseKey, std::pair<uint64_t, std::shared_ptr<GpuImage>>> g_reusable;  // key -> (kept at, image)
 uint64_t g_reuse_clock = 0, g_reused = 0;
@@ -716,10 +717,14 @@ VkDescriptorSet frame_descriptor_set(VkDescriptorSetLayout layout) {
     s.descriptors_used = true;
     VkDescriptorSetAllocateInfo ai{VK_STRUCTURE_TYPE_DESCRIPTOR_SET_ALLOCATE_INFO};
     ai.descriptorPool = s.descriptors;
+    if (!ai.descriptorPool || !layout) return VK_NULL_HANDLE;
     ai.descriptorSetCount = 1;
     ai.pSetLayouts = &layout;
     VkDescriptorSet set = VK_NULL_HANDLE;
-    if (p_vkAllocateDescriptorSets(vk_device(), &ai, &set) != VK_SUCCESS) log("nvn/vk: descriptor pool exhausted");
+    if (p_vkAllocateDescriptorSets(vk_device(), &ai, &set) != VK_SUCCESS) {
+        log("nvn/vk: descriptor pool exhausted");
+        return VK_NULL_HANDLE;
+    }
     return set;
 }
 
@@ -817,7 +822,12 @@ void free_retired_images(uint64_t completed) {
     for (auto& [b, m] : staging) p_vkDestroyBuffer(vk_device(), b, nullptr), p_vkFreeMemory(vk_device(), m, nullptr);
     for (auto& img : dead) {
         if (!img || !img->image) continue;
-        if (img.use_count() > 1) continue;  // another live texture shares it (image_of): freed with the last one
+        // Consume each completed reference now. Otherwise duplicate entries in
+        // this batch keep one another alive and all skip Vulkan destruction.
+        if (img.use_count() > 1) {
+            img.reset();
+            continue;
+        }
         free_msaa_attachment(*img);
         forget_image_views(*img);
         if (img->view) p_vkDestroyImageView(vk_device(), img->view, nullptr);
@@ -835,7 +845,7 @@ Texture::~Texture() {
     if (!image) return;
     std::lock_guard lk(g_grave_lock);
     if (image->rendered && image->image && memory) {
-        auto& slot = g_reusable[reuse_key(*this)];
+        auto& slot = g_reusable[reuse_key(*this, image->alpha_from_r)];
         if (slot.second) g_grave.push_back({g_submitted + 1, std::move(slot.second)});
         slot = {g_reuse_clock, std::move(image)};
         return;
@@ -874,9 +884,8 @@ Upload staging_alloc(uint64_t size) {
 }
 
 std::shared_ptr<GpuImage> reuse_image(const Texture& t) {
-    // Off unless NX_IMAGE_REUSE=1: a CPU-written texture placed over a freed render target's memory would sample the
-    // old render, and swizzle/alpha_from_r come from the old texture (review of #34). The pass breaks it avoided came
-    // mostly from destroyed pool textures (fixed separately).
+    // Key the retired image by its physical representation. The pool swizzle
+    // requested for its replacement can require an expanded R8 image.
     // On by default (NX_IMAGE_REUSE=0 turns it off): the course's player samples AO/ambient targets of a destroyed
     // texture object two frames later (DEBUG.md #39); without the reused image they were black (a dark Mario).
     static const bool off = [] {
@@ -885,7 +894,7 @@ std::shared_ptr<GpuImage> reuse_image(const Texture& t) {
     }();
     if (!t.memory || off) return nullptr;
     std::lock_guard lk(g_grave_lock);
-    auto it = g_reusable.find(reuse_key(t));
+    auto it = g_reusable.find(reuse_key(t, t.format == 0x1 && t.pool_swizzle == 0x02010101u));
     if (it == g_reusable.end()) return nullptr;
     std::shared_ptr<GpuImage> img = std::move(it->second.second);
     g_reusable.erase(it);

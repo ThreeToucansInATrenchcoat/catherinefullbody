@@ -702,10 +702,14 @@ VkDescriptorSet descriptor_set(VkDescriptorSetLayout layout) {
     if (async_gpu()) return frame_descriptor_set(layout);
     VkDescriptorSetAllocateInfo ai{VK_STRUCTURE_TYPE_DESCRIPTOR_SET_ALLOCATE_INFO};
     ai.descriptorPool = g_descriptors;
+    if (!ai.descriptorPool || !layout) return VK_NULL_HANDLE;
     ai.descriptorSetCount = 1;
     ai.pSetLayouts = &layout;
     VkDescriptorSet set = VK_NULL_HANDLE;
-    if (p_vkAllocateDescriptorSets(g_device, &ai, &set) != VK_SUCCESS) log("nvn/vk: descriptor pool exhausted");
+    if (p_vkAllocateDescriptorSets(g_device, &ai, &set) != VK_SUCCESS) {
+        log("nvn/vk: descriptor pool exhausted");
+        return VK_NULL_HANDLE;
+    }
     return set;
 }
 

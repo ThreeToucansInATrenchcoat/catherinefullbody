@@ -94,6 +94,18 @@ struct StorageKey {
 };
 std::map<StorageKey, std::weak_ptr<GpuImage>> g_live_images;
 
+// GPU thread only. Map insertion preserves the cursor. Limit work per submit
+// and also sweep during upload bursts so unique storage keys cannot outrun cleanup.
+void sweep_live_images(size_t budget) {
+    static auto cursor = g_live_images.end();
+    budget = std::min(budget, g_live_images.size());
+    while (budget--) {
+        if (cursor == g_live_images.end()) cursor = g_live_images.begin();
+        if (cursor->second.expired()) cursor = g_live_images.erase(cursor);
+        else ++cursor;
+    }
+}
+
 GpuImage* image_from_texture_scaled_original(uint64_t guest,Texture& texture,bool effect_target,bool full_resolution=false) {
     Texture* t=&texture;
     auto distortion_source=t->image?t->image->distortion_source:nullptr;
@@ -104,10 +116,15 @@ GpuImage* image_from_texture_scaled_original(uint64_t guest,Texture& texture,boo
     // With them, the shadow map and the UI's text strips were sampled as stale uploads (#46). Env: bisecting.
     static const bool key_swizzle = std::getenv("NX_KEY_SWIZZLE") != nullptr;
     if (!key_swizzle) swizzle = 0;
+    const bool widened = t->format == 0x1 && t->pool_swizzle == 0x02010101u;
     StorageKey key{t->memory, t->format, t->width, t->height, t->depth, t->levels, t->target, t->samples, swizzle, shadow,
         unsigned((t->format==0x44||t->format==0x48)&&t->width==256&&t->height==256&&catherine::requested_distortion_filter())};
     std::shared_ptr<GpuImage> latest;
-    if(t->memory)if(auto found=g_live_images.find(key);found!=g_live_images.end())latest=found->second.lock();
+    if (t->memory) {
+        if (auto found = g_live_images.find(key); found != g_live_images.end())
+            latest = found->second.lock();
+        if (latest && latest->alpha_from_r != widened) latest.reset();
+    }
     full_resolution=full_resolution || (t->image && t->image->effect_full_resolution) || (latest && latest->effect_full_resolution);
     const auto wanted=effect_target?screen_effect_quality::extent(*t,full_resolution):VkExtent2D{t->width,t->height};
     if(t->image && !effect_target && latest && latest->image && latest->effect_base_width && t->image!=latest) {
@@ -132,7 +149,6 @@ GpuImage* image_from_texture_scaled_original(uint64_t guest,Texture& texture,boo
     static const bool share = std::getenv("NX_NO_IMAGE_SHARE") == nullptr;  // bisecting
     // An R8 image widened for alpha-from-red keeps its own.
     static const bool old_rule = std::getenv("NX_SHARE_NO_POOL_SWIZZLE") != nullptr;  // bisecting
-    bool widened = t->format == 0x1 && t->pool_swizzle == 0x02010101u;
     if (share && t->memory && (old_rule ? t->pool_swizzle == 0 : !widened))
         if (auto it = g_live_images.find(key); it != g_live_images.end())
             if (auto shared = it->second.lock(); shared && shared->image && !shared->alpha_from_r && distortion_settings_current(*shared) &&
@@ -144,7 +160,7 @@ GpuImage* image_from_texture_scaled_original(uint64_t guest,Texture& texture,boo
                 return shared.get();
             }
     if (auto reused = reuse_image(*t)) {
-        if (distortion_settings_current(*reused) && (!shadow || reused->shadow_requested == shadow) &&
+        if (reused->alpha_from_r == widened && distortion_settings_current(*reused) && (!shadow || reused->shadow_requested == shadow) &&
             (!effect_target || (reused->width==wanted.width && reused->height==wanted.height))) {
             native_resources::invalidate(guest);
             t->image = std::move(reused);
@@ -158,7 +174,7 @@ GpuImage* image_from_texture_scaled_original(uint64_t guest,Texture& texture,boo
     img->distortion_filter_enabled=catherine::requested_distortion_filter();
     img->format = bc_host_decode(t->format) ? bc_decoded_format(t->format) : vk_format(t->format);  // nvn_bc.cpp
     img->nvn_format = t->format;
-    if (t->format == 0x1 && t->pool_swizzle == 0x02010101u) {
+    if (widened) {
         img->format = VK_FORMAT_R8G8B8A8_UNORM;
         img->alpha_from_r = true;
     }
@@ -301,7 +317,16 @@ GpuImage* image_from_texture_scaled_original(uint64_t guest,Texture& texture,boo
     // A sampled depth/stencil view reads depth.
     vi.subresourceRange = {aspect == 3 ? VkImageAspectFlags(VK_IMAGE_ASPECT_DEPTH_BIT) : img->aspect, 0, img->levels, 0,
                            img->layers};
-    check(p_vkCreateImageView(vk_device(), &vi, nullptr, &img->view), "vkCreateImageView");
+    // No commands reference this allocation yet. Publish only a complete image.
+    VkImageView view = VK_NULL_HANDLE;
+    if (!check(p_vkCreateImageView(vk_device(), &vi, nullptr, &view), "vkCreateImageView") || !view) {
+        p_vkDestroyImage(vk_device(), img->image, nullptr);
+        if (img->memory) p_vkFreeMemory(vk_device(), img->memory, nullptr);
+        img->image = VK_NULL_HANDLE;
+        img->memory = VK_NULL_HANDLE;
+        return nullptr;
+    }
+    img->view = view;
     static uint64_t created = 0;
     if (g_trace || ++created % 1000 == 0)  // a sample of what keeps being created
         log("nvn/vk: image %llu for texture %llx (memory %llx): %ux%u x%u layers, %u levels, target %u format %#x -> %d",
@@ -311,7 +336,10 @@ GpuImage* image_from_texture_scaled_original(uint64_t guest,Texture& texture,boo
         log("Screen effect: texture %llx authored %ux%u -> %ux%u, internal %ux%u",(unsigned long long)guest,t->width,t->height,img->width,img->height,screen_effect_quality::render_width,screen_effect_quality::render_height);
     native_resources::invalidate(guest);
     t->image = img;
-    if (t->memory) g_live_images[key] = img;
+    if (t->memory) {
+        sweep_live_images(4);
+        g_live_images[key] = img;
+    }
     return img.get();
 }
 bool image_fast_eligible(const Texture& t,bool effect_target) {
@@ -427,5 +455,7 @@ void transition(VkCommandBuffer cb, GpuImage& img, VkImageLayout to) {
                            nullptr, 1, &b);
     img.layout = to;
 }
+
+void prune_live_images() { sweep_live_images(8); }
 
 }  // namespace nx::nvn

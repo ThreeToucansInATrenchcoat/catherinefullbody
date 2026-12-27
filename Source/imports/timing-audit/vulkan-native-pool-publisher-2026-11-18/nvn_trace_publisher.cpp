@@ -227,12 +227,19 @@ std::vector<std::pair<uint64_t, std::unique_ptr<Object>>>& deferred_objects() { 
 
 void defer_object(std::unique_ptr<Object> o) { deferred_objects().push_back({current_epoch(), std::move(o)}); }
 
+void drain_snapshot_images(std::vector<std::shared_ptr<GpuImage>>& retired);
+void retire_gpu_image(std::shared_ptr<GpuImage> image);
+void prune_live_images();
+
 void drain_objects() {
+    prune_live_images();
+    std::vector<std::shared_ptr<GpuImage>> retired;
     // Only what no replay can name any more: retired at or before the last replay's mark (nvn_incarnation.cpp). A
     // later submit's lists were recorded after that, so they cannot mean those objects.
     std::vector<std::unique_ptr<Object>> dead;
     {
         std::lock_guard lk(objects_lock());
+        drain_snapshot_images(retired);
         uint64_t upto = replay_floor();
         auto& all = deferred_objects();
         size_t keep = 0;
@@ -246,6 +253,7 @@ void drain_objects() {
         purge_incarnations(upto);  // the records point at objects freed here
         native_pools::drained(upto); // publication retirement follows the actual old purge, same lock
     }
+    for (auto& image : retired) retire_gpu_image(std::move(image));
 }  // destructors run here, outside the lock (a Texture's takes the graveyard lock)
 
 std::unordered_map<uint64_t, std::unique_ptr<Object>>& objects() {

@@ -124,9 +124,13 @@ uint32_t clears_apply(const Targets& t, VkRenderingAttachmentInfo* colors, VkRen
         if (g_pending.ds & VK_IMAGE_ASPECT_STENCIL_BIT) stencil.loadOp = VK_ATTACHMENT_LOAD_OP_CLEAR;
         cleared |= 1u << 8;
     }
+    return cleared;
+}
+
+// Only consume pending load operations once the pass can actually begin.
+void clears_commit() {
     g_pending.on = false;
     g_as_load++;
-    return cleared;
 }
 
 // A pending clear that no pass takes, as transfer clears instead of an empty pass (docs/nvn/android-perf/PHASE4.md
@@ -192,8 +196,14 @@ void clears_flush(VkCommandBuffer cb) {
     Targets t = g_pending.t;
     g_alone++;
     if (transfer_clears() && clears_transfer(cb, t)) return;
-    g_as_load--;           // counted by clears_apply
-    pass_begin(cb, t);     // takes the clears as its loadOps
+    pass_begin(cb, t);
+    if (!pass_open()) {
+        // This explicit flush is an ordering boundary. Never replay a failed
+        // clear over subsequent writes to the same address.
+        g_pending.on = false;
+        return;
+    }
+    g_as_load--;
     pass_end_only(cb, 3);
 }
 
@@ -268,6 +278,7 @@ void draw_clear_native(VkCommandBuffer cb, const Targets& t, const producer_clea
     if (!pass_open_on(t)) {
         draw_end_rendering(cb, 3);
         pass_begin(cb, t);
+        if (!pass_open()) return;
     }
     VkExtent2D pe = pass_extent();
     if (transfer && !color) a.aspectMask = img->aspect;  // the old clears ignored the masks

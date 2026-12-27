@@ -417,6 +417,7 @@ struct Descriptors {
     std::vector<VkDescriptorBufferInfo> buffers;
     std::vector<VkDescriptorImageInfo> images;
     std::vector<DescriptorValue> values;
+    bool failed = false;
     bool compact = false;
     std::vector<SetWrite> key;  // scratch for the set cache
     uint64_t dynamic = 0;              // set 0 bindings given a dynamic offset (ProgramLayout::dynamic)
@@ -495,7 +496,11 @@ void resolve_sets(const ProgramLayout& layout) {
         d.sets[k] = descriptor_set(layout.sets[k]), g_set_misses++;
         for (size_t i = 0; i < d.writes.size(); i++)
             if (d.set_index[i] == k) d.writes[i].dstSet = d.sets[k];
-        if (!d.sets[k] || g_set_used >= kSetSlots / 2) continue;
+        if (!d.sets[k]) {
+            d.failed = true;
+            continue;
+        }
+        if (g_set_used >= kSetSlots / 2) continue;
         *slot = {g_set_generation, h, layout.sets[k], uint32_t(g_set_arena.size()), uint32_t(d.key.size()), d.sets[k]};
         g_set_arena.insert(g_set_arena.end(), d.key.begin(), d.key.end());
         g_set_used++;
@@ -881,6 +886,7 @@ void build_sets(VkCommandBuffer cb, const std::vector<const ShaderInfo*>& shader
         d = Descriptors{};
     else
         d.writes.clear(), d.set_index.clear(), d.buffers.clear(), d.images.clear();
+    d.failed = false;
     d.dynamic = 0;
     static const bool compact_values = [] {
         const char* setting = std::getenv("NX_COMPACT_DESCRIPTOR_VALUES");
@@ -890,11 +896,15 @@ void build_sets(VkCommandBuffer cb, const std::vector<const ShaderInfo*>& shader
     if (d.compact) d.values.clear();
     const bool every_set = draw_slow(kSlowEmptySets), shared = !draw_slow(kSlowUploads);
     const bool cached = layout.bytes[0] || set_cache_on();
-    for (int k = 0; k < 4; k++) d.sets[k] = every_set ? descriptor_set(layout.sets[k]) : VK_NULL_HANDLE;
+    for (int k = 0; k < 4; k++) {
+        d.sets[k] = every_set && !layout.bytes[0] ? descriptor_set(layout.sets[k]) : VK_NULL_HANDLE;
+        if (every_set && !layout.bytes[0] && !d.sets[k]) d.failed = true;
+    }
     auto set_of = [&](uint32_t k) {  // with the set cache, made (or found) in bind_sets
         d.set_index.push_back(uint8_t(k));
         if (cached) return VkDescriptorSet(VK_NULL_HANDLE);
         if (!d.sets[k]) d.sets[k] = descriptor_set(layout.sets[k]);
+        if (!d.sets[k]) d.failed = true;
         return d.sets[k];
     };
     auto& writes = d.writes;
@@ -1060,7 +1070,9 @@ void build_sets(VkCommandBuffer cb, const std::vector<const ShaderInfo*>& shader
         ii.imageLayout = VK_IMAGE_LAYOUT_SHADER_READ_ONLY_OPTIMAL;
         ii.imageView = r.texture ? sampled_view(cb, r.texture, b->image, &r.view, &ii.imageLayout)
                                  : dummy_view(cb, b->image);
+        if (!ii.imageView) { d.failed = true; return; }
         ii.sampler = r.vk_sampler ? r.vk_sampler : sampler_for(r.sampler, b->image.depth);
+        if (!ii.sampler) { d.failed = true; return; }
         if (d.compact) {
             d.values.emplace_back(VkDescriptorType(b->type), b->binding, 2, ii);
             continue;
@@ -1087,6 +1099,7 @@ void build_sets(VkCommandBuffer cb, const std::vector<const ShaderInfo*>& shader
             if (handle) texture_for(handle & 0xFFFFF, texture, si, &view);
             VkDescriptorImageInfo ii{};
             ii.imageView = storage_view(cb, texture, b.image, texture ? &view : nullptr);
+            if (!ii.imageView) { d.failed = true; return; }
             ii.imageLayout = VK_IMAGE_LAYOUT_GENERAL;
             if (d.compact) {
                 d.values.emplace_back(VkDescriptorType(b.type), b.binding, 3, ii);
@@ -1124,6 +1137,7 @@ void build_sets(VkCommandBuffer cb, const std::vector<const ShaderInfo*>& shader
             ii.imageView=binding?sampled_view_bound(cb,*binding,recipe.contract,&ii.imageLayout):
                 resolved.texture?sampled_view_native(cb,resolved.texture,recipe.contract,&resolved.view,&ii.imageLayout):dummy_view_native(cb,recipe.contract);
             ii.sampler=binding?binding->sampler:resolved.vk_sampler?resolved.vk_sampler:sampler_for(resolved.sampler,recipe.contract.depth);
+            if (!ii.imageView || !ii.sampler) { d.failed = true; return; }
             emit_image(recipe,ii);++image_materials::census.sampled;
         }
         for(const auto& recipe:material.storage) {
@@ -1134,6 +1148,7 @@ void build_sets(VkCommandBuffer cb, const std::vector<const ShaderInfo*>& shader
             auto* binding=reference.get();
             if(binding)prepare_bound_view(*binding,recipe.contract,image_of_bound(*binding),true);
             VkDescriptorImageInfo ii{};ii.imageView=binding?storage_view_bound(cb,*binding,recipe.contract):storage_view_native(cb,texture,recipe.contract,texture?&view:nullptr);
+            if (!ii.imageView) { d.failed = true; return; }
             ii.imageLayout=VK_IMAGE_LAYOUT_GENERAL;emit_image(recipe,ii);++image_materials::census.storage;
         }
     }
@@ -1143,18 +1158,22 @@ void build_sets(VkCommandBuffer cb, const std::vector<const ShaderInfo*>& shader
 // A set with no binding in the layout is statically used by no shader, so nothing need be bound there: the runs of
 // sets build_sets allocated are bound, in ascending order (each bind leaves the lower sets, bound with this same
 // layout, undisturbed).
-void bind_sets(VkCommandBuffer cb, VkPipelineBindPoint point, const ProgramLayout& layout) {
+bool bind_sets(VkCommandBuffer cb, VkPipelineBindPoint point, const ProgramLayout& layout) {
     Descriptors& d = g_sets;
+    if (d.failed) return false;
     if (layout.bytes[0]) {
         if (d.compact)
             bind_descriptor_values(cb, point, layout, d.values);
         else
             bind_descriptor_bytes(cb, point, layout, d.writes, d.set_index);
-        return;
+        return true;
     }
     descriptor_bytes_legacy_bind(cb);
     if (set_cache_on()) resolve_sets(layout);
     if (!d.writes.empty()) p_vkUpdateDescriptorSets(vk_device(), uint32_t(d.writes.size()), d.writes.data(), 0, nullptr);
+    // resolve_sets may have cached other new sets. Finish their writes even
+    // when one allocation failed, then suppress this entire draw/dispatch.
+    if (d.failed) return false;
     // Set 0's dynamic offsets, in binding order (every dynamic binding of the layout; one no stage wrote: 0).
     uint32_t offsets[64];
     uint32_t noff = 0;
@@ -1164,7 +1183,7 @@ void bind_sets(VkCommandBuffer cb, VkPipelineBindPoint point, const ProgramLayou
     }
     if (draw_slow(kSlowEmptySets)) {
         p_vkCmdBindDescriptorSets(cb, point, layout.layout, 0, 4, d.sets, noff, offsets);
-        return;
+        return true;
     }
     for (uint32_t k = 0; k < 4;) {
         if (!d.sets[k]) {
@@ -1176,6 +1195,7 @@ void bind_sets(VkCommandBuffer cb, VkPipelineBindPoint point, const ProgramLayou
         p_vkCmdBindDescriptorSets(cb, point, layout.layout, k, n, d.sets + k, k == 0 ? noff : 0, offsets);
         k += n;
     }
+    return true;
 }
 
 // Texture bindings of a program's stages and their handles, into g_textures. kNeedBreak: one needs a transfer or a

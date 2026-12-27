@@ -376,6 +376,7 @@ bool present_pass_record(VkCommandBuffer cb, GpuImage& src, const int32_t* crop,
     // the slot is retired): nothing a frame still in flight reads is written. Per swapchain image they were not safe
     // (MAILBOX can hand an image back before the frame that last drew into it finished; review of DEBUG-2.md #88).
     VkDescriptorSet set = descriptor_set(g.set_layout);
+    if (!set) return false;
     Upload ubo = upload_alloc(sizeof(float) * 4 * kOverlayMax, 256);
     std::memset(ubo.ptr, 0, sizeof(float) * 4 * kOverlayMax);
     VkDescriptorImageInfo ii{g.sampler, filtered->view, VK_IMAGE_LAYOUT_SHADER_READ_ONLY_OPTIMAL};

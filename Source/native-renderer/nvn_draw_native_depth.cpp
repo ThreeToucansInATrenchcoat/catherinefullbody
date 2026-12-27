@@ -473,16 +473,14 @@ void begin_rendering(VkCommandBuffer cb, const Targets& t, bool allow_msaa = tru
                                                    : (t.colors[k] ? image_of(t.colors[k]) : nullptr);
         g_pass_images[k] = img;
         if (!img) continue;
-        keep_msaa_samples(*img, g_msaa_requested);
         if (img->layout == VK_IMAGE_LAYOUT_UNDEFINED && !load_undefined) fresh |= 1u << k;
-        transition(cb, *img, VK_IMAGE_LAYOUT_GENERAL);  // rendered images stay GENERAL (sampled while rendered)
-        img->rendered = true;
         uint32_t level = native_targets.complete ? native_targets.attachments[k].level
                                                  : std::min<uint32_t>(t.views.level[k], img->levels - 1);
         formats[k] = native_targets.complete ? native_targets.attachments[k].format
                                             : view_format(*img, t.views.format[k]);
         const uint32_t layer = native_targets.complete ? native_targets.attachments[k].layer : t.views.layer[k];
         colors[k].imageView = attachment_view(*img, level, layer, formats[k]);
+        if (!colors[k].imageView && (!img->usage || (img->usage & VK_IMAGE_USAGE_COLOR_ATTACHMENT_BIT))) return;
         // NX_TRACE_CUBES=<first frame>: writes into cube images from that frame on. With 400 from the start, the log
         // ran out at the first 3D scene (frame ~171) and never reached a course load.
         static const char* trace_cubes = std::getenv("NX_TRACE_CUBES");
@@ -504,15 +502,13 @@ void begin_rendering(VkCommandBuffer cb, const Targets& t, bool allow_msaa = tru
                                               : (t.depth ? image_of(t.depth) : nullptr);
     g_pass_images[8] = dimg;
     if (dimg && dimg->aspect != VK_IMAGE_ASPECT_COLOR_BIT) {
-        keep_msaa_samples(*dimg, g_msaa_requested);
         if (dimg->layout == VK_IMAGE_LAYOUT_UNDEFINED && !load_undefined) fresh |= 1u << 8;
-        transition(cb, *dimg, VK_IMAGE_LAYOUT_GENERAL);
-        dimg->rendered = true;
         uint32_t level = native_targets.complete ? native_targets.attachments[8].level
                                                  : std::min<uint32_t>(t.views.level[8], dimg->levels - 1);
         const uint32_t layer = native_targets.complete ? native_targets.attachments[8].layer : t.views.layer[8];
         depth.imageView = native_targets.complete ? attachment_view(*dimg, level, layer, native_targets.attachments[8].format)
                                                  : attachment_view(*dimg, level, layer);
+        if (!depth.imageView && (!dimg->usage || (dimg->usage & VK_IMAGE_USAGE_DEPTH_STENCIL_ATTACHMENT_BIT))) return;
         depth.imageLayout = VK_IMAGE_LAYOUT_GENERAL;
         depth.loadOp = fresh >> 8 & 1 ? VK_ATTACHMENT_LOAD_OP_CLEAR : VK_ATTACHMENT_LOAD_OP_LOAD;
         depth.clearValue.depthStencil = {1.0f, 0};  // far (a fresh depth buffer; the course passes test LESS)
@@ -536,6 +532,21 @@ void begin_rendering(VkCommandBuffer cb, const Targets& t, bool allow_msaa = tru
         if (dimg->aspect & VK_IMAGE_ASPECT_STENCIL_BIT) ri.pStencilAttachment = &stencil;
     }
     g_render_pass = render_pass_objects();
+    VkRenderPassBeginInfo begin{};
+    VkClearValue clears[9];
+    if (g_render_pass && !prepare_render_pass(begin, clears, t.color_count, formats, colors,
+            dimg ? dimg->format : VK_FORMAT_UNDEFINED, depth, stencil, extent)) return;
+
+    // A failed allocation must leave the targets and their pending clears retryable.
+    if (cleared) clears_commit();
+    auto activate = [&](GpuImage* image) {
+        keep_msaa_samples(*image, g_msaa_requested);
+        transition(cb, *image, VK_IMAGE_LAYOUT_GENERAL);
+        image->rendered = true;
+    };
+    for (uint32_t k = 0; k < t.color_count; ++k)
+        if (colors[k].imageView) activate(g_pass_images[k]);
+    if (depth.imageView) activate(dimg);
     const bool try_msaa = g_msaa_requested >= 2 && !g_render_pass && allow_msaa;
     g_pass_samples = try_msaa
                          ? prepare_msaa_pass(cb, g_pass_images, g_msaa_requested, t.color_count, formats,
@@ -575,8 +586,7 @@ void begin_rendering(VkCommandBuffer cb, const Targets& t, bool allow_msaa = tru
     g_attachment_only = g_pass_samples == VK_SAMPLE_COUNT_1_BIT && !g_render_pass && scoped_pass_barriers() &&
                         !narrow_pass_barrier();
     if (g_render_pass)
-        begin_render_pass(cb, t.color_count, formats, colors, dimg ? dimg->format : VK_FORMAT_UNDEFINED, depth, stencil,
-                          extent);
+        p_vkCmdBeginRenderPass(cb, &begin, VK_SUBPASS_CONTENTS_INLINE);
     else
         p_vkCmdBeginRendering(cb, &ri);
     g_rendering = true;
@@ -695,6 +705,7 @@ void dispatch(VkCommandBuffer cb, const Cmd& c) {
     perf22::seq('c');
     std::vector<const ShaderInfo*> stages{cs};
     const ProgramLayout& layout = program_layout(stages);
+    if (!layout.layout) return;
     VkPipeline pipeline = compute_pipeline(cs, layout);
     if (!pipeline) return;
     draw_end_rendering(cb, 2);
@@ -702,7 +713,7 @@ void dispatch(VkCommandBuffer cb, const Cmd& c) {
     gather_textures(stages);
     build_sets(cb, stages, layout);
     if(replay::native_compute_bind_needed(cb,pipeline))p_vkCmdBindPipeline(cb, VK_PIPELINE_BIND_POINT_COMPUTE, pipeline);
-    bind_sets(cb, VK_PIPELINE_BIND_POINT_COMPUTE, layout);
+    if (!bind_sets(cb, VK_PIPELINE_BIND_POINT_COMPUTE, layout)) return;
     if (gpu_profile_on()) gpu_profile_mark(cb, "compute " + cs->hash);
     if (!gpu_args || !written_indirect(cb, args)) p_vkCmdDispatch(cb, x, y, z);
     written_pose_dispatch_complete(*cs, x, gpu_args);
@@ -788,6 +799,7 @@ bool draw(VkCommandBuffer cb, const Targets& t, uint32_t mode, bool indexed, con
     if (!dbg_ok) return false;
     const uint64_t ps_lay = perf22::start();
     const ProgramLayout& layout = program_layout(*shaders);
+    if (!layout.layout) return false;
     perf22::add(perf22::PreLayout, ps_lay);
     const uint64_t ps_blk = perf22::start();
     const bool batch91_block = batch91::on() && batch91::active() && batch91::block_shader(vs);
@@ -958,6 +970,7 @@ bool draw(VkCommandBuffer cb, const Targets& t, uint32_t mode, bool indexed, con
             gpu_profile_mark(cb, label);
         }
         begin_rendering(cb, tt, !feedback);
+        if (!g_rendering) return false;
     }
     fit_screen_gradient(in, c, mode, indexed, *vs, fs, g_pass_extent);
     const auto native_raster = producer_raster::prepare(g_state,g_pass_extent);
@@ -1020,7 +1033,7 @@ bool draw(VkCommandBuffer cb, const Targets& t, uint32_t mode, bool indexed, con
     } else {
         g_state_kept++;
     }
-    { perf22::Scope ps(perf22::BdSets); bind_sets(cb, VK_PIPELINE_BIND_POINT_GRAPHICS, layout); }
+    { perf22::Scope ps(perf22::BdSets); if (!bind_sets(cb, VK_PIPELINE_BIND_POINT_GRAPHICS, layout)) return false; }
     const uint64_t ps_vx = perf22::start();
 
     // The vertex buffers resolved above, plus the zero stream (binding 15).
@@ -1187,6 +1200,7 @@ __attribute__((noinline)) bool draw_native64(VkCommandBuffer cb, const Targets& 
     if (!dbg_ok) return false;
     const uint64_t ps_lay = perf22::start();
     const ProgramLayout& layout = program_layout(*shaders);
+    if (!layout.layout) return false;
     perf22::add(perf22::PreLayout, ps_lay);
     const uint64_t ps_blk = perf22::start();
     const bool batch91_block = batch91::on() && batch91::active() && batch91::block_shader(vs);
@@ -1373,6 +1387,7 @@ __attribute__((noinline)) bool draw_native64(VkCommandBuffer cb, const Targets& 
             gpu_profile_mark(cb, label);
         }
         begin_rendering(cb, tt, !feedback);
+        if (!g_rendering) return false;
     }
     fit_screen_gradient(in, c, mode, indexed, *vs, fs, g_pass_extent);
     const auto native_raster = producer_raster::prepare(g_state,g_pass_extent);
@@ -1435,7 +1450,7 @@ __attribute__((noinline)) bool draw_native64(VkCommandBuffer cb, const Targets& 
     } else {
         g_state_kept++;
     }
-    { perf22::Scope ps(perf22::BdSets); bind_sets(cb, VK_PIPELINE_BIND_POINT_GRAPHICS, layout); }
+    { perf22::Scope ps(perf22::BdSets); if (!bind_sets(cb, VK_PIPELINE_BIND_POINT_GRAPHICS, layout)) return false; }
     const uint64_t ps_vx = perf22::start();
 
     // The vertex buffers resolved above, plus the zero stream (binding 15).

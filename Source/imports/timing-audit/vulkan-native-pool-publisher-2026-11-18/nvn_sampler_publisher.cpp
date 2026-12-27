@@ -35,17 +35,26 @@ VkSamplerAddressMode vk_wrap(uint32_t w) {  // NVN: 0 clamp, 1 repeat, 2 mirror 
 // ---- samplers -------------------------------------------------------------------------------------------------------
 namespace {
 using SamplerCacheKey=ByteKey<sizeof(SamplerInfo)+1+2*sizeof(int)>;
-void quality_key(SamplerCacheKey& key){const int values[]={catherine::requested_anisotropic_filtering(),catherine::requested_anisotropic_filtering_level()};std::memcpy(key.b+sizeof(SamplerInfo)+1,values,sizeof values);}
+// Live settings can change between lookup and allocation. Use exactly the
+// values encoded in the key for both sampler creation paths.
+struct SamplerQuality { int mode, level; };
+SamplerQuality quality_key(SamplerCacheKey& key) {
+    const SamplerQuality quality{catherine::requested_anisotropic_filtering(),
+                                 catherine::requested_anisotropic_filtering_level()};
+    const int values[] = {quality.mode, quality.level};
+    std::memcpy(key.b + sizeof(SamplerInfo) + 1, values, sizeof values);
+    return quality;
+}
 auto& sampler_cache() {static std::unordered_map<SamplerCacheKey,VkSampler,ByteKeyHash> cache;return cache;}
 }
 
-void sampler_quality(VkSamplerCreateInfo& ci,const SamplerInfo& source,bool shadow) {
+void sampler_quality(VkSamplerCreateInfo& ci,const SamplerInfo& source,bool shadow,SamplerQuality quality) {
     static const bool trace=std::getenv("CATHERINE_SHADOW_TRACE")!=nullptr;
     if(shadow && trace)log("shadow-sampler min=%u mag=%u mip=%u compare=%u bias=%g aniso=%g",unsigned(ci.minFilter),unsigned(ci.magFilter),unsigned(ci.mipmapMode),unsigned(ci.compareOp),double(ci.mipLodBias),double(ci.maxAnisotropy));
 
     static const float maximum=[] {VkPhysicalDeviceProperties properties{};p_vkGetPhysicalDeviceProperties(vk_physical(),&properties);return vk_features().samplerAnisotropy?properties.limits.maxSamplerAnisotropy:1.f;}();
-    const int mode=catherine::requested_anisotropic_filtering();
-    const float level=resolve_anisotropic_level(mode,catherine::requested_anisotropic_filtering_level(),maximum);
+    const int mode=quality.mode;
+    const float level=resolve_anisotropic_level(mode,quality.level,maximum);
     if(improve_world_sampler(ci,shadow,source.min_filter,level)) {
         static std::set<float> reported;
         if(reported.insert(level).second)log("nvn/vk: anisotropic filtering mode=%d level=%gx device_max=%g",mode,double(level),double(maximum));
@@ -60,7 +69,7 @@ VkSampler sampler_for(const SamplerInfo& s, bool shadow) {
     Key key;
     std::memcpy(key.b, &s, sizeof s);
     key.b[sizeof s] = shadow ? '1' : '0';
-    quality_key(key);
+    const auto quality = quality_key(key);
     auto& v = cache[key];
     if (v) return v;
     VkSamplerCreateInfo ci{VK_STRUCTURE_TYPE_SAMPLER_CREATE_INFO};
@@ -86,7 +95,7 @@ VkSampler sampler_for(const SamplerInfo& s, bool shadow) {
     ci.borderColor = white ? VK_BORDER_COLOR_FLOAT_OPAQUE_WHITE
                      : s.border[3] > 0.5f ? VK_BORDER_COLOR_FLOAT_OPAQUE_BLACK
                                           : VK_BORDER_COLOR_FLOAT_TRANSPARENT_BLACK;
-    sampler_quality(ci,s,shadow);
+    sampler_quality(ci,s,shadow,quality);
     p_vkCreateSampler(vk_device(), &ci, nullptr, &v);
     return v;
 }
@@ -130,8 +139,8 @@ VkSampler sampler_for_published(const native_pools::SamplerPlan& plan,bool shado
     ++native_pools::census.sampler_uses;
     // Same cache as the old entry: no duplicate sampler owners or changed identity.
     // The key and every Vulkan creation field were compiled at registration.
-    SamplerCacheKey key;std::memcpy(key.b,plan.keys[index].data(),sizeof(SamplerInfo)+1);quality_key(key);auto& v=sampler_cache()[key];
-    if(!v){sampler_quality(ci,plan.source,shadow);p_vkCreateSampler(vk_device(),&ci,nullptr,&v);}return v;
+    SamplerCacheKey key;std::memcpy(key.b,plan.keys[index].data(),sizeof(SamplerInfo)+1);const auto quality = quality_key(key);auto& v=sampler_cache()[key];
+    if(!v){sampler_quality(ci,plan.source,shadow,quality);p_vkCreateSampler(vk_device(),&ci,nullptr,&v);}return v;
 }
 
 // ---- pitch-linear texture contents (moved from nvn_pipeline.cpp) ------------------------------------------------
