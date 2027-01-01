@@ -407,7 +407,7 @@ bool present_pass_record(VkCommandBuffer cb, GpuImage& src, const int32_t* crop,
         float aspect=float(g.extent.width)/float(g.extent.height);
         p.fps_uv[2]=std::min(0.96f,profile_raster::width/(1080.f*aspect));
         p.fps_uv[3]=p.fps_uv[2]*aspect*profile_raster::height/profile_raster::width;
-    }else p.aa[3]=menu&&catherine_dev_overlay_visible()?1.0f:0.0f;
+    }else p.aa[3]=menu&&!dev_overlay_raster::commands.empty()?1.0f:0.0f;
     p.aa[0] = 1.0f / float(src.width), p.aa[1] = 1.0f / float(src.height);
 #ifdef CATHERINE_HIGH_REFRESH_BUILD
     p.aa[2] = plat::anti_aliasing() == 1 ? 1.0f : 0.0f;

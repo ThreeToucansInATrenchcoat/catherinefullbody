@@ -55,9 +55,15 @@ __attribute__((always_inline)) inline void ultrawide_ui_raster(DrawInputs& in, c
     // are not pixel coordinates and must retain the original full viewport.
     if (shader.hash == "52421ce0a854d776" &&
         std::max({std::fabs(left),std::fabs(right),std::fabs(top),std::fabs(bottom)}) <= 4.0f) return;
+    // The story depth-of-field composite (e009_010) shares a UI shader,
+    // but its four corners are scaled by the target dimensions twice.
+    // Keep the composite aligned with the scene behind it.
+    if (shader.hash == "093a5ab71a472c34" && count == 4 &&
+        left == 0 && top == 0 && right == width * width && bottom == height * height) return;
     // Fullscreen fades and lighting gradients must still cover the whole world.
     if (shader.hash == "52421ce0a854d776" && right - left >= width * 0.8f) return;
     bool sprite_atlas=false, tutorial_image=false;
+    bool screen_shade=false, subtitle_shade=false;
     if(g_state.textures[1][0]) {
         uint64_t texture=0; SamplerInfo sampler{};
         texture_for(g_state.textures[1][0],texture,sampler);
@@ -65,9 +71,21 @@ __attribute__((always_inline)) inline void ultrawide_ui_raster(DrawInputs& in, c
             uint32_t block_width=1,block_height=1,bytes=0;
             format_block(source->format,block_width,block_height,bytes);
             sprite_atlas=block_width>1 || block_height>1;
+            screen_shade=sprite_atlas && source->width==64 && source->height==32;
+            subtitle_shade=sprite_atlas && source->width==32 && source->height==512;
             // The four controller tutorial pictures have exact content identities.
             tutorial_image=source->image && source->image->controller_art_id>=1 && source->image->controller_art_id<=4;
         }
+    }
+    // The cinematic shade combines a screen-sized layer and a lower
+    // gradient that overscans the authored 1280x720 canvas. Both cover
+    // the scene even when dialogue or pause controls are centred.
+    if (!movie_active && !tutorial_image && shader.hash == "f772736a5b6f7087" && count == 6) {
+        if (screen_shade && left == 0 && top == 0 && right == width && bottom == height) return;
+        if (subtitle_shade && std::fabs(left + width / 128.f) <= 1.f &&
+            std::fabs(right - width * (1300.f / 1280.f)) <= 1.f &&
+            std::fabs(top - height * (440.f / 720.f)) <= 1.f &&
+            std::fabs(bottom - height * (740.f / 720.f)) <= 1.f) return;
     }
     // Native tutorial backdrops include a full-width lower shade and a pair
     // of full-height gradient quads. Both cover the expanded world, separate

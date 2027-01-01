@@ -36,6 +36,7 @@ static unsigned char progress_base[PROGRESS_SIZE], progress_sample[PROGRESS_SIZE
 static int progress_dirty, progress_scan_pending;
 static unsigned progress_temp_id;
 static uint64_t progress_next_try;
+#include "achievements.h"
 
 /* PC Config owns the preference bytes game+0x2f4..0x301. Only a native system
    save may rewrite those on disk. Capturing a settings preview must not do so. */
@@ -78,6 +79,7 @@ static void progress_scan_locked(void) {
 void catherine_progress_loaded(unsigned char *record) {
     AcquireSRWLockExclusive(&save_lock);
     if (!dev_save_active && !progress_owner && record) {
+        trophy_load();
         progress_owner = record;
         // Keep the disk baseline before recovery so the recovered fields get saved.
         memcpy(progress_base, record, PROGRESS_SIZE);
@@ -194,6 +196,7 @@ void catherine_progress_frame(unsigned char *record) {
                 progress_commit_locked();
             }
         }
+        trophy_refresh();
     }
     ReleaseSRWLockExclusive(&save_lock);
 }
@@ -233,6 +236,7 @@ void catherine_freeze_saves(void) {
         }
     }
     if (!progress_commit_locked()) fputs("Could not save pending system progress on exit.\n", stderr);
+    trophy_refresh();
     /* Retain the lock until process exit, including across guest threads. */
 }
 

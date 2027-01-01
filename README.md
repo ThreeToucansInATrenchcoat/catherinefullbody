@@ -9,7 +9,7 @@ Based on the Switch version of the game.
 - Native Windows and Linux support.
 - 60 FPS by default but up to uncapped option. 100% Fully native Gameplay movement, animation and cameras support everywhere!
 - Full keyboard and mouse support. 
-- Native 21:9 and 32:9 ultrawide support, with proportioned gameplay, HUD, menus, dialogue, tutorials and cutscenes. Rapunzel retains its centred cabinet layout. If a cutscene appears twice, select **Display > Aspect ratio > 16:9** in RecompLauncher or set `AspectRatio=1` under `[Catherine]` in `catherine-settings.ini`. Restart the game to use a centred 16:9 picture with black side bars in ultrawide fullscreen.
+- Native 21:9 and 32:9 ultrawide support, with proportioned gameplay, HUD, menus, dialogue, tutorials and cutscenes. Rapunzel retains its centred cabinet layout. In-engine cutscenes expand to fill ultrawide displays. Pre-rendered movies keep their original 16:9 framing with black side bars.
 - Button prompts switch automatically between keyboard and mouse icons and the active controller’s icons.
 - Updated Menus, Xbox controllers and more now have updated tutorials.
 - Real game configuration options that are inside of the game like a real PC game. Includes things like MSAA anti-aliasing and FMV smoothing.

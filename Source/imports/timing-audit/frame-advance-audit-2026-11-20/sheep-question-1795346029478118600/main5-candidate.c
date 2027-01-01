@@ -30702,6 +30702,8 @@ void f_70000fa740(Cpu *c) {
 
 void f_70000fa750(Cpu *c) {
     FN_ENTER(0x70000fa750ull);
+    extern void catherine_trophy_award(unsigned);
+    catherine_trophy_award((uint32_t)c->x[1]);
     uint64_t x0 = c->x[0];
     x0 = (uint32_t)(0u | 0x1ull);
     c->x[0] = x0; return;
@@ -30738,8 +30740,8 @@ void f_70000fa780(Cpu *c) {
 
 void f_70000fa790(Cpu *c) {
     FN_ENTER(0x70000fa790ull);
-    uint64_t x0 = c->x[0];
-    x0 = (uint32_t)(0u | 0x1ull);
+    extern unsigned catherine_trophy_owned(unsigned);
+    uint64_t x0 = catherine_trophy_owned((uint32_t)c->x[1]);
     c->x[0] = x0; return;
     c->x[0] = x0; rt_udf(c, 0x70000fa798ull);
     c->x[0] = x0; rt_udf(c, 0x70000fa79cull);

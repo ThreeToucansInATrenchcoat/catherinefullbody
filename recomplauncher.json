@@ -269,7 +269,7 @@
       "defaults": {
         "Catherine/AspectRatio": "0"
       },
-      "help": "Choose 16:9 to add black side bars on ultrawide displays if a cutscene appears twice. Applies when the game starts."
+      "help": "Choose Auto to match your display or 16:9 to add black side bars on ultrawide displays. Changes apply when the game starts."
     },
     {
       "id": "fps",

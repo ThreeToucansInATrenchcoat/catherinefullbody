@@ -66,11 +66,23 @@ static Glyph make_glyph(const std::string& value,int size,const char* family="Se
 #include "../../../../platform/overlay_font_linux.inc"
 #endif
 #endif
+extern "C" int catherine_trophy_notice(const char**,const char**);
 static bool refresh(){
  commands.clear();
- if(!catherine_dev_overlay_visible())return false;
- catherine_dev_overlay_frame(nullptr,rect,text);
- if(!catherine_dev_overlay_visible())return false;
+ if(catherine_dev_overlay_visible()){
+  catherine_dev_overlay_frame(nullptr,rect,text);
+  if(!catherine_dev_overlay_visible())return false;
+ }else{
+  const char *title,*tier;
+  if(!catherine_trophy_notice(&title,&tier))return false;
+  const uint32_t accent=tier[0]=='P'?0x94eaffff:tier[0]=='G'?0xffd15eff:
+                        tier[0]=='S'?0xced7ebff:0xefad80ff;
+  rect(nullptr,1300,70,570,114,0x150e19f5);
+  rect(nullptr,1300,70,7,114,accent);
+  text(nullptr,1332,84,23,"ACHIEVEMENT UNLOCKED",0xff759cff);
+  text(nullptr,1730,84,23,tier,accent);
+  text(nullptr,1332,120,30,title,0xfff6ebff);
+ }
  uint64_t hash=0xcbf29ce484222325ull;
  auto add=[&](const void* p,size_t n){const auto* b=static_cast<const unsigned char*>(p);while(n--){hash^=*b++;hash*=0x100000001b3ull;}};
  for(const auto& cmd:commands){add(&cmd.x,sizeof(float)*4);add(&cmd.color,4);add(cmd.text.data(),cmd.text.size());}

@@ -36,7 +36,7 @@ struct Range {uint64_t address=0,size=0;};
 struct State {std::vector<Attribute>attribs{{}};std::vector<Stream>streams{{}};Range vertex_buffers[16];uint64_t textures[2][1]{{0},{1}};}g_state;
 struct {uint64_t done=0;}g_stats;
 struct Image {unsigned controller_art_id=0;};
-struct Texture {unsigned format=0x44;std::shared_ptr<Image> image=std::make_shared<Image>();}texture;
+struct Texture {unsigned format=0x44,width=0,height=0;std::shared_ptr<Image> image=std::make_shared<Image>();}texture;
 struct SamplerInfo {};
 const uint8_t* guest_bytes(uint64_t address){return reinterpret_cast<const uint8_t*>(uintptr_t(address));}
 void texture_for(uint64_t,uint64_t& result,SamplerInfo&){result=1;}
@@ -54,7 +54,7 @@ void quad(float x,float y,float w,float h){
  for(auto xy:std::array<std::array<float,2>,4>{{{x,y},{x,y+h},{x+w,y+h},{x+w,y}}})vertices.push_back({xy[0],xy[1],0,0xffffffff,0,0});
  for(unsigned i:{0u,1u,2u,0u,2u,3u})indices.push_back(base+i);
 }
-void reset(){movie_active=false;menu_active=false;preserve_hud=false;field_hud=false;stage_world_hud=false;bar_hud=false;puzzle_hud=false;vertices.clear();indices.clear();uploads.clear();texture.format=0x44;texture.image->controller_art_id=0;}
+void reset(){movie_active=false;menu_active=false;preserve_hud=false;field_hud=false;stage_world_hud=false;bar_hud=false;puzzle_hud=false;vertices.clear();indices.clear();uploads.clear();texture.format=0x44;texture.width=texture.height=0;texture.image->controller_art_id=0;}
 DrawInputs inputs(){g_state.vertex_buffers[0]={uint64_t(uintptr_t(vertices.data())),vertices.size()*sizeof(Vertex)};DrawInputs in;in.vertex[0].ptr=reinterpret_cast<uint8_t*>(vertices.data());in.index.ptr=reinterpret_cast<uint8_t*>(indices.data());return in;}
 Cmd command(){Cmd c;c.i[0]=int32_t(indices.size());return c;}
 void same(float a,float b){assert(std::fabs(a-b)<.001f);}
@@ -87,6 +87,26 @@ int main(){
  // Exact native tutorial backdrop geometry: lower shade and two side gradients.
  reset();quad(-13.125f,440,1719.375f,300);in=inputs();vp={};sc={};ultrawide_ui_raster(in,command(),4,true,sprite,vp,sc);assert(uploads.empty());same(vp.x,0);same(vp.width,1680);
  reset();quad(122.062f,0,717.938f,720);quad(840,0,717.938f,720);in=inputs();vp={};sc={};ultrawide_ui_raster(in,command(),4,true,sprite,vp,sc);assert(uploads.empty());same(vp.x,0);same(vp.width,1680);
+ // e009_010, MSG_001: the postprocess covers the world even with centred dialogue.
+ for(float h:{720.f,1440.f})for(float aspect:{21.f/9.f,32.f/9.f}){
+  reset();menu_active=true;const float w=std::round(h*aspect);
+  quad(0,0,w*w,h*h);in=inputs();vp={0,h,w,-h,0,1};sc={{0,0},{uint32_t(w),uint32_t(h)}};
+  Cmd strip{};strip.i[1]=4;
+  ultrawide_ui_raster(in,strip,5,false,ShaderInfo{"093a5ab71a472c34"},vp,sc);
+  same(vp.x,0);same(vp.width,w);assert(sc.offset.x==0 && sc.extent.width==uint32_t(w));
+ }
+ // Pausing a story retains full-width shading but centres individual controls.
+ for(float w:{1680.f,2560.f})for(bool lower:{false,true}){
+  reset();menu_active=true;
+  texture.width=lower?32:64;texture.height=lower?512:32;
+  if(lower)quad(-w/128,440,w*1310/1280,300);else quad(0,0,w,720);
+  in=inputs();vp={0,720,w,-720,0,1};sc={{0,0},{uint32_t(w),720}};
+  ultrawide_ui_raster(in,command(),4,true,sprite,vp,sc);
+  same(vp.x,0);same(vp.width,w);assert(sc.extent.width==uint32_t(w));
+ }
+ reset();menu_active=true;quad(680,300,320,120);
+ in=inputs();vp={};sc={};ultrawide_ui_raster(in,command(),4,true,sprite,vp,sc);
+ same(vp.x,200);same(vp.width,1280);
  // Decoded fullscreen FMVs and their overlays stay in the centred 16:9 area.
  const ShaderInfo movie_fragment{"eaf335c3d6a05d48"};
  reset();movie_active=true;quad(0,0,1680,720);in=inputs();vp={};sc={};ultrawide_ui_raster(in,command(),4,true,sprite,vp,sc,&movie_fragment);assert(uploads.empty());same(vp.x,200);same(vp.width,1280);assert(sc.offset.x==200 && sc.extent.width==1280);

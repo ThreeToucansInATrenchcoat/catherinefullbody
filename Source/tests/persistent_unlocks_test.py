@@ -73,7 +73,73 @@ static void rules(void) {
     puts("Passed slot validity, medal rules, deduplication, styles, endings and notice masks");
 }
 int main(int argc,char **argv) {
-    if(!strcmp(argv[1],"rules")){rules();return 0;}
+    if(!strcmp(argv[1],"rules")){
+        rules();
+        TrophyProgress progress[TROPHY_COUNT];
+        assert(TROPHY_COUNT==56);
+        memset(source,0,sizeof source);
+        source[11]=0xe0;
+        source[CATHERINE_MEDALS+1]=255;
+        trophy_evaluate(progress,source);
+        assert(!progress[0].current && !progress[18].current);
+        source[CATHERINE_MEDALS+27]=3; // Easy
+        trophy_evaluate(progress,source);
+        assert(progress[1].current && !progress[49].current);
+        for(int i=1;i<=10;++i){
+            source[CATHERINE_MEDALS+i+(i%2)*39]=3;
+            source[CATHERINE_MEDALS+i+13+(i%2)*39]=3;
+        }
+        trophy_evaluate(progress,source);
+        assert(progress[49].current && progress[50].current==5);
+        assert(progress[51].current==21);
+        source[10]=source[11]=255;
+        for(int row=0;row<6;++row)memset(source+CATHERINE_MEDALS+13*row+1,3,10);
+        trophy_evaluate(progress,source);
+        assert(progress[18].current==13 && progress[50].current==10);
+        assert(progress[51].current==60 && progress[0].current==21 && progress[0].goal==55);
+        assert(!catherine_trophy_owned(0));
+        catherine_trophy_award(0);
+        catherine_trophy_award(56);
+        assert(!catherine_trophy_owned(0) && !catherine_trophy_owned(56));
+        for(unsigned i=1;i<56;++i) {
+            assert(!catherine_trophy_owned(i) && !catherine_trophy_owned(0));
+            catherine_trophy_award(i);
+            catherine_trophy_award(i);
+            assert(catherine_trophy_owned(i));
+        }
+        assert(catherine_trophy_owned(0) && trophy_notices==TROPHY_ALL);
+        const char *title,*tier;
+        assert(catherine_trophy_notice(&title,&tier) && !strcmp(title,trophies[1].name));
+        assert(catherine_trophy_notice(&title,&tier) && !strcmp(title,trophies[1].name));
+        char tiny[32];
+        assert(!trophy_report(tiny,sizeof tiny,progress));
+        return 0;
+    }
+    if(!strcmp(argv[1],"complete") || !strcmp(argv[1],"verify")){
+        assert(trophy_load());
+        if(!strcmp(argv[1],"complete")){
+            for(unsigned i=1;i<56;++i)catherine_trophy_award(i);
+            trophy_refresh();
+        }else{
+            assert(!trophy_notices);
+            for(unsigned i=0;i<56;++i)assert(catherine_trophy_owned(i));
+        }
+        return 0;
+    }
+    if(!strcmp(argv[1],"damaged")){
+        catherine_trophy_award(1);
+        trophy_refresh();
+        assert(!trophy_loaded);
+        return 0;
+    }
+    if(!strcmp(argv[1],"restart")){
+        assert(trophy_load() && catherine_trophy_owned(6) && catherine_trophy_owned(35));
+        assert(!trophy_notices);
+        catherine_trophy_award(35);
+        assert(!trophy_notices);
+        return 0;
+    }
+    catherine_trophy_award(35);
     slot(0);slot(19);medal(0,1,0,3);medal(19,0,1,3);medal(19,1,2,3);
     disk[PROGRESS_OFFSET+0x20]=0x10;
     memcpy(before,disk,sizeof disk);write_disk();
@@ -135,10 +201,27 @@ def main():
         exe = folder / "check.exe"
         subprocess.run([shutil.which("clang") or "clang", "-D_CRT_SECURE_NO_WARNINGS",
                         "-I", str(RUNTIME), "-O2", str(source), "-o", str(exe)], check=True)
-        for mode in ("rules", "store", "dev"):
+        for mode in ("rules", "dev", "store", "restart"):
             subprocess.run([exe, mode], cwd=folder, check=True, timeout=10)
             assert not list(folder.glob("save.dat.progress-*.tmp"))
-        print("Passed persistent unlock recovery")
+            report = folder / "catherine-achievements.html"
+            assert not list(folder.glob("catherine-achievements-*.tmp"))
+            if mode in ("rules", "dev"):
+                assert not (folder / "catherine-achievements.dat").exists()
+                assert not report.exists()
+            else:
+                html = report.read_text()
+                assert html.count("<article ") == 56 and html.count("<details>") == 25
+                assert "4 of 56 earned" in html and "1 / 13" in html
+                for tier,count in (("Platinum",1),("Gold",2),("Silver",5),("Bronze",48)):
+                    assert html.count(f"<small class={tier}>") == count
+        for mode in ("complete", "verify"):
+            subprocess.run([exe, mode], cwd=folder, check=True, timeout=10)
+        ledger = folder / "catherine-achievements.dat"
+        ledger.write_bytes(b"truncated")
+        subprocess.run([exe, "damaged"], cwd=folder, check=True, timeout=10)
+        assert ledger.read_bytes() == b"truncated"
+        print("Passed persistent unlock recovery and achievement ledger checks")
 
 
 if __name__ == "__main__":
