@@ -237,6 +237,41 @@
       }
     },
     {
+      "id": "aspect_ratio",
+      "label": "Aspect ratio",
+      "group": "Display",
+      "choices": [
+        {
+          "label": "Auto",
+          "set": {
+            "Catherine/AspectRatio": "0"
+          }
+        },
+        {
+          "label": "16:9 (pillarbox on ultrawide)",
+          "set": {
+            "Catherine/AspectRatio": "1"
+          }
+        },
+        {
+          "label": "21:9",
+          "set": {
+            "Catherine/AspectRatio": "2"
+          }
+        },
+        {
+          "label": "32:9",
+          "set": {
+            "Catherine/AspectRatio": "3"
+          }
+        }
+      ],
+      "defaults": {
+        "Catherine/AspectRatio": "0"
+      },
+      "help": "Choose 16:9 to add black side bars on ultrawide displays if a cutscene appears twice. Applies when the game starts."
+    },
+    {
       "id": "fps",
       "label": "Frame rate",
       "group": "Display",

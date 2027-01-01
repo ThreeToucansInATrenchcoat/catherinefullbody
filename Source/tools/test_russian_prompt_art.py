@@ -41,7 +41,6 @@ const uint8_t* catherine_language_texture_data(unsigned,unsigned*){return nullpt
 using namespace nx::nvn;
 void intact(const std::vector<uint8_t>& before,const std::vector<uint8_t>& after,const Identity& id,bool keyboard){
  assert(before.size()==after.size());auto regions=patches(id.kind,keyboard);
- if(id.kind==5||id.kind==12)regions.push_back({0,360,604,40,40});
  // Config writes the PC Advanced heading into this spare cell and updates
  // the same cell in its mip chain. The Russian pack has its own Audio tab.
  if(id.kind==9)regions.push_back({0,740,944,284,80});

@@ -173,6 +173,14 @@ def main():
             assert load()["Catherine"]["TextLanguage"] == ("ko" if mode=="ko" else "zh-TW")
         INI.write_text("[Catherine]\nTextLanguage=en\n")
         check("japanese-profile")
+        profile = json.loads((ROOT / "recomplauncher.json").read_text(encoding="utf-8"))
+        [aspect] = [s for s in profile["settings"] if s["id"] == "aspect_ratio"]
+        assert aspect["defaults"] == {"Catherine/AspectRatio": "0"}
+        assert len(aspect["choices"]) == 4
+        for expected, label in enumerate(("Auto", "16:9", "21:9", "32:9")):
+            choice = aspect["choices"][expected]
+            assert choice["label"].startswith(label)
+            assert choice["set"] == {"Catherine/AspectRatio": str(expected)}
         for value, expected in [(None,0),("0",0),("Auto",0),("1",1),("2",2),("3",3),("4",0),("-1",0),("invalid",0)]:
             INI.write_text("[Catherine]\nBlackBarUltrawide=true\n" + ("AspectRatio="+value+"\n" if value is not None else ""))
             check("aspect-"+str(expected))

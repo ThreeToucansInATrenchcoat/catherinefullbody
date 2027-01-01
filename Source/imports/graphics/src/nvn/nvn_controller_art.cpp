@@ -136,10 +136,13 @@ struct Patch {
 std::vector<Patch> patches(unsigned kind,bool keyboard) {
     std::vector<Patch> p;
     auto add = [&](unsigned b, int x, int y, int w, int h) { p.push_back({b, x, y, w, h}); };
-    auto row = [&](int x, int y) {
+    auto row = [&](int x, int y, int size = 32) {
         for (unsigned i = 0; i < 4; ++i)
-            add(std::array<unsigned, 4>{0, 2, 3, 1}[i], x + 40 * i, y, 32, 32);
+            add(std::array<unsigned, 4>{0, 2, 3, 1}[i], x + 40 * i, y, size, size);
     };
+    // Grab includes a 56px disk. Replace its entire alpha silhouette in
+    // the base atlas, mip chain and HD remap, including composite HUD draws.
+    if (kind == 5 || kind == 12) add(keyboard ? 20 : 0, 352, 598, 56, 56);
     if (kind == 5) {
         add(6, 684, 464, 40, 24);
         add(6, 684, 512, 40, 24);
@@ -197,8 +200,10 @@ std::vector<Patch> patches(unsigned kind,bool keyboard) {
                 add(std::array<unsigned,4>{0,2,3,1}[i],6+42*i,824+42*row,32,32);
     }
     if (kind == 10) {
-        row(556, 100);
-        row(556, 144);
+        // Resume and Skip use both platform rows. Include the outer rim
+        // of each original button, which extends beyond the 32px centre.
+        row(552, 96, 40);
+        row(552, 140, 40);
     }
     if (kind == 11) {
         // The phone has two platform rows of the same four face buttons.
@@ -284,8 +289,6 @@ const HdLayout& hd_layout(unsigned index,bool keyboard) {
         if(id.kind==9&&(p.button==16||p.button==17))continue; // Native direction triangles.
         result.edits.push_back(p);
     }
-    if(id.kind==5||id.kind==12)
-        result.edits.push_back({keyboard?20u:0u,360,604,40,40});
     if(id.kind==18){result.width=id.w*2;result.height=id.h*2;return result;}
     result.height+=unsigned((result.edits.size()+result.columns-1)/result.columns)*hd_cell;
     if(id.kind==13) {
@@ -439,32 +442,6 @@ void refresh_hd(VkCommandBuffer cb,unsigned index,VkFormat format) {
     state.hd.uploaded=true;state.hd_version=state.version;state.uploaded_labels=layout.labels_for;
 }
 
-void replace_grab_mark(controller_art::Canvas &canvas, std::vector<uint8_t> &blocks, const Configuration &config) {
-    const unsigned button = config.physical[0];
-
-    // Grab uses a separate A mark baked into the puzzle HUD. Keep the badge's
-    // original disk and alpha, which also supply the silhouette for its glow.
-    constexpr unsigned left = 360, top = 604, width = 40, height = 40;
-    constexpr controller_art::Color disk{60, 61, 60, 255}, ink{255, 255, 255, 255};
-    canvas.rect(left, top, width, height, disk);
-    const auto* supplied=supplied_art::find(config.keyboard?supplied_art::keyboard(config.keys[20]):supplied_art::gamepad(config.layout,button));
-    if(supplied)supplied_art::draw(canvas,supplied,left,top,width,height);
-    else if(config.keyboard){
-        const char* label=catherine::keyboard_badge(config.keys[20]);
-        const float height=std::min(23.f,34.f*7/(6*std::strlen(label)-1));
-        controller_art::text(canvas,label,380.f-(6*std::strlen(label)-1)*height/14,624.f-height/2,height,ink);
-    }else controller_art::mark(canvas, button, config.ps, 380.0f, 624.0f, 40.0f, ink, disk);
-    for (unsigned y = top; y < top + height; y += 4) {
-        for (unsigned x = left; x < left + width; x += 4) {
-            uint8_t encoded[16];
-            controller_art::encode_block(&canvas.pixels[(size_t(y) * canvas.w + x) * 4], canvas.w * 4, encoded);
-            const size_t offset = (size_t(y / 4) * (canvas.w / 4) + x / 4) * 16;
-            if(supplied)std::memcpy(blocks.data()+offset,encoded,16);
-            else std::memcpy(blocks.data() + offset + 8, encoded + 8, 8);
-        }
-    }
-}
-
 // Russian atlases often include full mip chains. Update the prompt footprints
 // in every mip, retaining the supplied translated artwork everywhere else.
 void prompt_mips(Stored& state,const Identity& id,bool keyboard) {
@@ -476,7 +453,6 @@ void prompt_mips(Stored& state,const Identity& id,bool keyboard) {
     bc_decode(0x44,state.replacement.data(),id.w,id.h,1,source.pixels.data());
     auto regions=patches(id.kind,keyboard);
     if(id.kind<=4)regions={{0,0,0,int(id.w),int(id.h)}};
-    if(id.kind==5||id.kind==12)regions.push_back({0,360,604,40,40});
     if(id.kind==9)regions.push_back({0,740,944,284,80});
     if(id.kind==9&&catherine_regional_text_language())regions.push_back({0,740,624,284,80});
     size_t offset=base;
@@ -610,7 +586,6 @@ const std::vector<uint8_t> &replacement(unsigned index, const Configuration &con
                 controller_art::encode_block(&canvas.pixels[(size_t(y)*id.w+x)*4],id.w*4,
                     &state.replacement[(size_t(y/4)*(id.w/4)+x/4)*16]);
         }
-        if (id.kind == 5 || id.kind == 12) replace_grab_mark(canvas, state.replacement, config);
     }
     prompt_mips(state,id,config.keyboard);
     // Refresh and HD prompt generation both read the cached replacement.
