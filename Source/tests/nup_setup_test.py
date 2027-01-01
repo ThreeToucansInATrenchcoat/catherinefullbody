@@ -148,12 +148,16 @@ with tempfile.TemporaryDirectory(prefix='nup setup ', dir=ROOT / 'Build') as tem
             command += ['--container-update', str(update)] if update else []
             if window:
                 command = [*command[:3], '--native-progress']
+                # Exercise the optional page without relying on a live GitHub download.
+                shutil.copyfile(ROOT / 'Source/resources/Catherine-Languages.zip', data / 'Catherine-Languages.zip')
             env['PATH'] = str(tools) + os.pathsep + env['PATH']
             env['DOTNET_BUNDLE_EXTRACT_BASE_DIR'] = str(base / 'extracted')
         pick_update = f'path2\t{update}\n' if update else ''
-        clicks = f'containers\npath1\t{game}\n{pick_update}install\n' if window else ''
+        clicks = f'containers\npath1\t{game}\n{pick_update}install\nfinish0\n' if window else ''
         result = subprocess.run(command, cwd=base, env=env, input=clicks, capture_output=True, text=True, errors='replace', timeout=120)
         output = result.stdout + result.stderr
+        if window:
+            assert 'V\t9\t' in output, output
         if window and update:
             assert 'needs its update as a .nup too' in output, output
         if result.returncode:
