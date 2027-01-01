@@ -1142,8 +1142,9 @@ extern "C" int catherine_text_language_index(void) {
     if(selected==8 && asset_pak_russian_available())return 8;
     if (profile==1) return 5;
     if (profile==2) return selected==7 ? 7 : 6;
-    if(asset_pak_peek_contains("western/main.image"))return selected==8||selected<0?8:selected<5?selected:8;
-    return selected>=0 && selected<5 ? selected : 0;
+    // Both Western archive layouts use the same five built-in languages.
+    if (selected>=0 && selected<5) return selected;
+    return asset_pak_peek_contains("western/main.image") ? 8 : 0;
 }
 
 // Keep the replacement alive for all native faces and validate the bundled bytes.

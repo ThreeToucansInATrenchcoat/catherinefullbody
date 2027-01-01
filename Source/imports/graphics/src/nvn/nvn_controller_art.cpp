@@ -47,6 +47,9 @@ struct Stored {
     uint64_t version = 0;
     GpuImage hd;
     uint64_t hd_version = 0;
+    // UVs must use the layout that was uploaded, even if the active
+    // input device changes before the next atlas refresh.
+    bool hd_keyboard = false;
     bool hd_failed = false;
     int badge_language = -1;
     bool badge_loaded = false;
@@ -429,16 +432,18 @@ bool make_hd_image(Stored& state,VkFormat original_format,const HdLayout& layout
 }
 void refresh_hd(VkCommandBuffer cb,unsigned index,VkFormat format) {
     auto& state=stored[index];if(state.hd_failed||(state.hd_version==state.version&&!needs_badge(index)))return;
-    const auto& layout=hd_layout(index,configuration().keyboard);
+    const auto& config=configuration();
+    const auto& layout=hd_layout(index,config.keyboard);
     if(!make_hd_image(state,format,layout))return;
     state.hd_version=0;
-    auto canvas=hd_canvas(index,configuration());auto staging=upload(canvas.pixels.data(),canvas.pixels.size(),16);
+    auto canvas=hd_canvas(index,config);auto staging=upload(canvas.pixels.data(),canvas.pixels.size(),16);
     if(!staging.ptr)return;
     transition(cb,state.hd,VK_IMAGE_LAYOUT_TRANSFER_DST_OPTIMAL);
     VkBufferImageCopy copy{};copy.bufferOffset=staging.offset;
     copy.imageSubresource={VK_IMAGE_ASPECT_COLOR_BIT,0,0,1};copy.imageExtent={layout.width,canvas.h,1};
     p_vkCmdCopyBufferToImage(cb,staging.buffer,state.hd.image,VK_IMAGE_LAYOUT_TRANSFER_DST_OPTIMAL,1,&copy);
     transition(cb,state.hd,VK_IMAGE_LAYOUT_SHADER_READ_ONLY_OPTIMAL);
+    state.hd_keyboard=config.keyboard;
     state.hd.uploaded=true;state.hd_version=state.version;state.uploaded_labels=layout.labels_for;
 }
 
@@ -677,7 +682,7 @@ static int hd_region(const GpuImage& image,float u0,float v0,float u1,float v1,u
     if(!controller_art_hd_image(image))return -1;
     const unsigned index=stock::controller(image.controller_art_id)-1;const auto& id=identities[index];
     if(id.kind==18)return -1;
-    const auto& layout=hd_layout(index,configuration().keyboard);
+    const auto& layout=hd_layout(index,stored[index].hd_keyboard);
     const float x0=std::min(u0,u1)*id.w,y0=std::min(v0,v1)*id.h;
     const float x1=std::max(u0,u1)*id.w,y1=std::max(v0,v1)*id.h;
     // Native Offline is (1,529,330,118). Leave the adjacent Online sprite untouched.
@@ -728,7 +733,7 @@ bool controller_art_hd_uv(const GpuImage& image,float& u,float& v,int region) {
     if(!controller_art_hd_image(image))return false;
     const unsigned index=stock::controller(image.controller_art_id)-1;const auto& id=identities[index];
     if(id.kind==18)return true;
-    const auto& layout=hd_layout(index,configuration().keyboard);const float x=u*id.w,y=v*id.h;
+    const auto& layout=hd_layout(index,stored[index].hd_keyboard);const float x=u*id.w,y=v*id.h;
     if(region==poll_region && id.kind==13) {
         if(stored[index].badge_loaded) {
             u=(hd_pad+(x-1.f)*4.f)/layout.width;

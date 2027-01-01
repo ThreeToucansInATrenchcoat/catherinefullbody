@@ -512,6 +512,22 @@ void record(uint64_t guest, Cmd cmd, const void* blob, size_t size) {
         return;
     }
     std::lock_guard lk(cb->lock);
+    // These binds carry all their state inline. None of the native packet
+    // producers below attach data to them. Preserve locking and record order.
+    if (!blob) {
+        switch (cmd.op) {
+        case Cmd::BindProgram:
+        case Cmd::BindUniformBuffer:
+        case Cmd::BindStorageBuffer:
+        case Cmd::BindTexture:
+        case Cmd::BindVertexBuffer:
+        case Cmd::BindImage:
+            cb->recording->cmds.push_back(cmd);
+            return;
+        default:
+            break;
+        }
+    }
     if (cmd.op == Cmd::CopyBufferToTexture) {
         cmd.a[2] = cb->copy_row_stride;
         cmd.a[3] = cb->copy_image_stride;
